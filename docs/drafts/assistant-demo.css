@@ -1,0 +1,24 @@
+#guideDemo{width:min(940px,92vw);max-height:94vh;padding:0;border:0;border-radius:21px;color:#172826;background:white;overscroll-behavior:contain}
+#guideDemo header,#guideDemo footer{position:sticky;z-index:6;background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 26px}
+#guideDemo header{top:0;border-bottom:1px solid var(--line)}
+#guideDemo header small{display:inline-block;font-weight:500;padding:4px 8px;border-radius:6px;background:#e9f5f0;font-size:12px;color:#096650;vertical-align:middle;margin-left:8px}
+#guideDemo header button{background:#eef3f1;border-radius:50%;width:34px;height:34px;font-size:22px}
+#guideDemo .gd-body{padding:12px 26px 2px;font-size:14px}
+#guideDemo .gd-note{color:var(--muted);font-size:12px}
+#guideDemo .gd-query{margin:8px 0 10px auto;padding:9px 16px;background:#e5f5ee;border-radius:15px 15px 2px 15px;width:fit-content}
+#guideDemo .gd-answer p{margin:4px 0;line-height:1.6}
+#guideDemo .gd-alt{color:#166254}
+#guideDemo .modelLine{top:58px;padding:8px 0}
+#guideDemo .modelLine button{font-size:18px;padding:10px 18px}
+#guideDemo .heroPair{margin:10px auto 14px;row-gap:5px}
+#guideDemo .heroPair .art{height:121px}
+#guideDemo .heroPair .price{font-size:18px}
+#guideDemo .heroPair .audio{padding:6px 12px}
+#guideDemo .groupTitle{padding:5px 0 8px}
+#guideDemo .groupTitle h2,#guideDemo summary{font-size:20px}
+#guideDemo .trio strong{font-size:21px}
+#guideDemo .snap{padding:12px 0 16px}
+#guideDemo footer{bottom:0;border-top:1px solid var(--line);font-size:14px}
+#guideDemo footer div{display:flex;gap:9px;align-items:center}
+#guideDemo footer button:not(.primary){border:1px solid #d1dcd6;padding:8px 12px;border-radius:24px}
+#guideDemo footer strong{margin-right:10px}

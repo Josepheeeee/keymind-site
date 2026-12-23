@@ -1,8 +1,8 @@
-# KeyMind · 机械键盘选购实验室
+# KeyMind · 机械键盘与配件实验室
 
 [学习看板](learn/README.md)　·　[产品任务](docs/TASKS.md)　·　[建站实操](docs/建站实操.md)　·　[变更记录](CHANGELOG.md)
 
-用六款模拟键盘练习产品设计、编程和 AI 选购。当前可运行的是 v0.1 静态网站，后端、知识库和 Agent 属于后续练习。
+新版 [产品需求](docs/PRD.md) 面向电脑网页。用户可让 AI 从整个品类挑选商品，在回复里直接看双列对比，也可以在键盘、键帽、轴体总览手动选款。当前只有内部交互草稿，公开站点代码仍为 v0.1 静态教学站。
 
 ## 你想解决什么问题？
 
@@ -10,6 +10,11 @@
 |---|---|
 | 继续上次的练习 | [九条学习主线](learn/README.md) 显示各自的进度、在做的任务和下一项 |
 | 确定网站应该做什么 | [产品需求](docs/PRD.md) 和 [产品任务](docs/TASKS.md) |
+| 验证用户能否选到合适的商品 | [试用任务与记录表](docs/PRD.md#12-怎么验证用户真的选对了) · [首发前还要决定什么](docs/PRD.md#42-首发范围与剩余问题) |
+| 试用总览和对比 | 本地打开[总览](docs/双款对比草稿.html)，点“让 AI 帮我选”，或[直达已有两款的示例](docs/双款对比草稿.html#D-0)。固定脚本演示，不会联网。 |
+| 单独检验多轮对话 | [竞品分析](docs/对话选购竞品分析.md) 与[多轮交互原型](docs/对话选购原型.html)，用于测试引导、改预算、优先级排序和撤销。 |
+| 查看自己的商品库 | [本地操作说明](docs/上线与维护.md)，导入后运行 `node tools/catalog.js show P01` 查看罗技 K98M |
+| 核对数据来源与价格 | [首批 5 条报价验证](docs/商品报价小批量验证.md)，长期采集方案暂定 |
 | 弄清某个功能怎么实现 | [架构与数据流](docs/技术设计与架构.md) 把需求对应到代码和测试 |
 | 自己搭建、修改和发布网站 | [建站实操](docs/建站实操.md) 与 [上线维护](docs/上线与维护.md) |
 | 和 AI 一起开发 | [协作约定](AGENTS.md) 与 [版本记录](CHANGELOG.md) |
@@ -26,6 +31,7 @@
 
 ```powershell
 node --test tests/search.test.js
+node --test tests/price-pilot.test.js
 node learn/progress.js
 ```
 
@@ -40,6 +46,12 @@ keymind-site/
 │   ├── PRD.md
 │   ├── TASKS.md
 │   ├── 技术设计与架构.md
+│   ├── 商品报价小批量验证.md
+│   ├── 对话选购竞品分析.md
+│   ├── 双款对比草稿.html       总览、右侧详情、对话内对比与手选对比的共用入口
+│   ├── drafts/                共用交互逻辑、样式、演示数据及插画
+│   ├── 对话选购原型.html       专项测试多轮追问、优先级与撤销
+│   ├── 键音播放器.js       按需加载指定视频分集
 │   ├── 建站实操.md
 │   └── 上线与维护.md
 ├── learn/                 我能独立完成什么
@@ -60,7 +72,15 @@ keymind-site/
 │   ├── catalog.js         商品
 │   ├── search.js          检索
 │   └── app.js             交互
+├── tools/                 本地试验工具，不随网站发布
+│   ├── catalog.js         SQLite 导入、查询与导出
+│   └── catalog-view.html  离线浏览模板
 ├── tests/
+│   ├── fixtures/
+│   │   ├── catalog-details.json  参数与反馈证据
+│   │   └── price-pilot.json    5 条报价核对记录
+│   ├── catalog.test.js         资料库回归测试
+│   ├── price-pilot.test.js     报价离线验证
 │   ├── search.test.js     筛选规则测试
 │   └── progress.test.js   学习看板测试
 ├── netlify.toml           静态站发布配置

@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="x-dns-prefetch-control" content="off">
+<title>键盘样本库 · KeyMind</title>
+<style>
+  :root { --ink:#162f30; --muted:#566c6b; --accent:#07665c; --line:#dae3e0; --wash:#e5f4ef }
+  * { box-sizing:border-box }
+  body { margin:0; background:#f5f7f6; color:var(--ink); font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif }
+  h1,h2,h3,p,dl,dd { margin:0 }
+  button,input { font:inherit; color:inherit }
+  button { background:none; border:0; cursor:pointer }
+  :focus-visible { outline:3px solid #308e82; outline-offset:2px }
+  a,#reset { color:var(--accent); text-underline-offset:4px }
+  small, .muted { font-size:13px; color:var(--muted) }
+  .wrap { width:min(1120px,92%); margin:auto }
+  header { background:white; border-bottom:1px solid var(--line) }
+  header .wrap,.row { display:flex; align-items:center; justify-content:space-between; gap:12px }
+  header .wrap { min-height:68px }
+  h1 { font-size:16px; font-weight:500 }
+  h1 b { font-size:21px; color:var(--accent); margin-right:14px; letter-spacing:-.7px }
+  main { display:grid; grid-template-columns:285px minmax(0,1fr); gap:30px; padding:32px 0 60px; align-items:start }
+  aside { position:sticky; top:20px; min-width:0 }
+  label { font-weight:650 }
+  #reset { padding:4px; font-size:14px }
+  input { width:100%; padding:10px 14px; background:white; border:1px solid #bacbc6; border-radius:9px; margin:9px 0 14px }
+  nav { display:grid; gap:6px }
+  nav button { border-radius:10px; padding:12px 14px; text-align:left; border:1px solid transparent }
+  nav button:hover { background:#ecf0ef }
+  nav button[aria-pressed=true] { background:var(--wash); border-color:#89c3b4; color:var(--accent) }
+  nav small { display:block; margin-top:4px }
+  .id { font:600 12px ui-monospace,monospace; color:var(--accent); letter-spacing:.06em }
+  article { background:white; border:1px solid var(--line); border-radius:16px; padding:clamp(18px,3vw,36px); overflow-wrap:anywhere }
+  h2 { font-size:clamp(24px,3vw,32px); letter-spacing:-.6px; line-height:1.35; margin:4px 0 }
+  h3 { margin:26px 0 10px; font-size:17px }
+  .quote { margin-top:22px; background:#f4f8f7; border-radius:11px; padding:18px }
+  .price { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums }
+  .flag { color:#855309; font-size:13px; background:#fff0d2; border-radius:5px; padding:3px 8px }
+  .context { display:flex; flex-wrap:wrap; gap:4px 20px; margin:9px 0; font-size:13px; color:var(--muted) }
+  .quote p { margin-bottom:10px }
+  .source { font-size:13px }
+  .listen { display:inline-block; color:#fff; background:#07665c; border-radius:8px; padding:8px 12px; text-decoration:none; font-size:14px; margin-top:6px }
+  .preview { border-top:1px solid var(--line); margin-top:14px; padding-top:12px }
+  .preview label { display:block; font-size:14px }
+  .preview input { padding:8px; font-size:13px; max-width:100%; box-sizing:border-box }
+  .preview audio { display:block; width:100%; max-width:440px }
+  button.listen{padding:10px 15px;font-weight:600;border:1px solid #07665c}
+  button.listen:hover{color:#fff;background:#055048}
+  .player{margin-top:12px;padding:0;overflow:hidden;border-radius:12px;background:#162f30}
+  .player iframe{display:block;width:100%;aspect-ratio:16/9;min-height:190px;border:none}
+  .watch{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .preview audio[hidden],.preview img[hidden]{display:none}
+  .preview img{display:block;max-height:340px;max-width:100%;border-radius:10px;margin:8px auto}
+  .item { display:grid; grid-template-columns: minmax(105px,21%) 1fr; padding:13px 0; gap:16px; border-top:1px solid var(--line) }
+  dt { font-weight:600 }
+  .meta { margin-top:4px; display:flex; gap:4px 12px; flex-wrap:wrap; align-items:baseline }
+  @media (max-width:760px) {
+    header .wrap { min-height:56px }
+    h1 b { font-size:18px; margin-right:8px }
+    main { display:block; padding-top:16px }
+    aside { position:static }
+    nav { display:flex; overflow-x:auto; padding:5px 4px 10px; margin:0 -4px 6px }
+    nav button { white-space:nowrap; padding:8px 12px }
+    nav .row { gap:8px }
+    nav small { display:none }
+    input { margin:6px 0 }
+    .quote { padding:14px; margin-top:14px }
+    .item { grid-template-columns:1fr; gap:3px }
+    .row { flex-wrap:wrap }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1><b>KeyMind</b>键盘样本库</h1><small>本地快照</small></div></header>
+<main class="wrap">
+  <aside>
+    <div class="row">
+      <label for="search">查找样本 <small id="count" role="status"></small></label>
+      <button id="reset" type="button">重置</button>
+    </div>
+    <input id="search" type="search" placeholder="输入型号、版本或编号" autocomplete="off">
+    <nav aria-label="键盘样本"></nav>
+    <p class="muted">页面标价仅供核对，不含运费。打开来源链接时会访问外部网站。</p>
+  </aside>
+  <article aria-labelledby="title"></article>
+</main>
+<script type="application/json" id="data">__CATALOG_JSON__</script>
+<script>
+  'use strict';
+  const items = JSON.parse(document.querySelector('#data').textContent);
+  const search = document.querySelector('#search');
+  const nav = document.querySelector('nav');
+  const article = document.querySelector('article');
+  const statuses = new Map([
+    ['store-listing', '页面标价'],
+    ['price-unreadable', '价格未读到'],
+    ['source-unverified', '来源待核验'],
+    ['expired-promotion', '活动已结束']
+  ]);
+  function add(parent, tag, text = '', className = '') {
+    const element = document.createElement(tag);
+    element.className = className;
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+  function source(parent, raw, label) {
+    let url;
+    try { url = new URL(raw); } catch { /* 未提供有效地址 */ }
+    if (url?.protocol !== 'https:' || url.username || url.password) {
+      add(parent, 'small', '来源待核验');
+      return;
+    }
+    const link = add(parent, 'a', label || '查看来源 · ' + url.hostname + ' ↗', label ? 'listen' : 'source');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  }
+  let audioURL,photoURL;
+  function clearAudio(){
+    const player=article.querySelector('audio');
+    if(player){player.pause();player.removeAttribute('src');player.load();player.hidden=true;}
+    if(audioURL)URL.revokeObjectURL(audioURL);
+    audioURL=undefined;
+  }
+  function appearance(item){
+    add(article,'h3','外观与配色');
+    add(article,'p',item.version+'。尚未保存经核实的同版图片。','muted');
+    if(item.evidence==='store-listing'){
+      source(article,item.source,'去原商家核对外观 ↗');
+    }
+    const pane=add(article,'details','','preview');
+    add(pane,'summary','在本机预览自己的照片');
+    const label=add(pane,'label','选择与当前版本对应的照片。仅本机预览，不上传、不保存。');
+    const picker=add(label,'input');
+    picker.type='file';
+    picker.accept='image/jpeg,image/png,image/webp';
+    const photo=add(pane,'img');
+    photo.alt='自行选择的照片，未核验';
+    photo.hidden=true;
+    const status=add(pane,'small');
+    picker.onchange=()=>{
+      if(photoURL)URL.revokeObjectURL(photoURL);
+      photoURL=undefined;
+      photo.hidden=true;
+      status.textContent='';
+      const file=picker.files[0];
+      if(!file)return;
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+        status.textContent='请选择 JPEG、PNG 或 WebP 照片。';return;
+      }
+      photoURL=URL.createObjectURL(file);
+      photo.src=photoURL;
+      photo.hidden=false;
+    };
+    photo.onerror=()=>{photo.hidden=true;status.textContent='图片无法显示，请重新选择。';};
+  }
+  /*__VIDEO_REFERENCE__*/
+  function listening(item){
+    add(article, 'h3', '键音与整机噪声');
+    add(article,'p','同版本平均声级（dBA）尚未核实。音频仅供听音色，播放音量不能代表实物响度。','muted');
+    const refs=(item.details || []).filter(d=>d.category==='试听参考');
+    if(!refs.length) add(article,'small','暂无同版实录。');
+    for(const entry of refs.slice().reverse()){
+      const block=add(article,'section','','preview');
+      add(block,'strong',entry.scope);
+      add(block,'p',entry.value,'muted');
+      if(!videoReference(block,entry))source(block,entry.source,'查看异配列参考资料 ↗');
+    }
+    const local=add(article,'details','','preview');
+    add(local,'summary','在本机试听自己的音频');
+    const label=add(local,'label','选择音频后点播放。仅本机预览，不上传、不保存、不参与排名。');
+    const input=add(label,'input');
+    input.type='file';
+    input.accept='audio/*';
+    const player=add(local,'audio');
+    player.controls=true;
+    player.onplay=()=>{for(const btn of article.querySelectorAll('button[aria-expanded="true"]'))btn.click();};
+    player.hidden=true;
+    const status=add(local,'small');
+    status.setAttribute('role','status');
+    input.onchange=()=>{
+      clearAudio();
+      status.textContent='';
+      const file=input.files[0];
+      if(!file)return;
+      if(!file.type.startsWith('audio/')){status.textContent='请选音频文件。';return;}
+      audioURL=URL.createObjectURL(file);
+      player.src=audioURL;
+      player.hidden=false;
+    };
+    player.onerror=()=>{if(audioURL)status.textContent='无法播放，请尝试其他音频格式。';};
+  }
+  function show(item) {
+    clearAudio();
+    if(photoURL)URL.revokeObjectURL(photoURL);
+    photoURL=undefined;
+    article.replaceChildren();
+    if (!item) {
+      add(article, 'h2', '没有匹配的样本').id = 'title';
+      add(article, 'p', '试试更短的型号，或点“重置”查看全部样本。', 'muted');
+      return;
+    }
+    add(article, 'span', item.id, 'id');
+    add(article, 'h2', item.model).id = 'title';
+    add(article, 'p', item.version || '版本待核验');
+    const quote = add(article, 'section', '', 'quote');
+    const priced = item.evidence === 'store-listing' && Number.isFinite(item.price) && item.price > 0;
+    add(quote, 'small', statuses.get(item.evidence) || '报价待核验');
+    const row = add(quote, 'div', '', 'row');
+    add(row, 'strong', priced ? '¥' + item.price : '未核价', 'price');
+    if (!priced || item.unconditional !== true || item.available !== true) {
+      add(row, 'span', '待核验', 'flag');
+    }
+    const context = add(quote, 'div', '', 'context');
+    const state = value => value === true ? '是' : value === false ? '否' : '待核验';
+    add(context, 'span', '核对日期　' + (item.checkedOn || '未知'));
+    add(context, 'span', '无门槛　' + state(item.unconditional));
+    add(context, 'span', '核对时可购　' + state(item.available));
+    add(quote, 'p', item.note || '暂无核价说明');
+    source(quote, item.source);
+    appearance(item);
+    listening(item);
+    const groups = new Map();
+    for (const detail of item.details || []) {
+      if(detail.category==='试听参考') continue;
+      const category = detail.category || '其他资料';
+      if (!groups.has(category)) groups.set(category, []);
+      groups.get(category).push(detail);
+    }
+    if (!groups.size) {
+      add(article, 'h3', '参数与评测');
+      add(article, 'p', '此样本暂未收录详细参数和评测意见。', 'muted');
+    }
+    for (const [category, entries] of groups) {
+      add(article, 'h3', category);
+      const list = add(article, 'dl');
+      for (const detail of entries) {
+        const pair = add(list, 'div', '', 'item');
+        add(pair, 'dt', detail.label);
+        const value = add(pair, 'dd', detail.value ?? '未知');
+        const meta = add(value, 'div', '', 'meta');
+        if (detail.scope) add(meta, 'small', detail.scope);
+        source(meta, detail.source);
+      }
+    }
+  }
+  function filter() {
+    const normalize = text => text.toLowerCase().replace(/\s+/g, '');
+    const term = normalize(search.value);
+    const matches = items.filter(item => normalize([item.id, item.model, item.version].join(' ')).includes(term));
+    document.querySelector('#count').textContent = matches.length + ' / ' + items.length;
+    nav.replaceChildren();
+    nav.scrollLeft = 0;
+    const selected = matches.find(item => item.id === 'P01') || matches[0];
+    for (const item of matches) {
+      const button = add(nav, 'button');
+      button.setAttribute('aria-pressed', item === selected);
+      const row = add(button, 'span', '', 'row');
+      add(row, 'strong', item.model);
+      add(row, 'span', item.id, 'id');
+      add(button, 'small', item.version || '版本待核验');
+      button.onclick = () => {
+        for (const option of nav.children) option.setAttribute('aria-pressed', option === button);
+        show(item);
+      };
+    }
+    show(selected);
+  }
+  search.oninput = filter;
+  document.querySelector('#reset').onclick = () => { search.value = ''; filter(); search.focus(); };
+  filter();
+</script>
+</body>
+</html>

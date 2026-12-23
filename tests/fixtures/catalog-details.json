@@ -1,0 +1,132 @@
+[
+  {
+    "id": "P01",
+    "category": "结构与布局",
+    "scope": "K98M 型号资料，未核对中国区白款的具体料号",
+    "source": "https://gaming.logitech.com.cn/zh-cn/shop/p/alto-keys-k98m.920-013042",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "键位": "98 键",
+      "结构": "Gasket",
+      "轴体": "Marble 机械轴，支持热插拔",
+      "键帽": "PBT 透光键帽",
+      "背光": "白色"
+    }
+  },
+  {
+    "id": "P01",
+    "category": "尺寸与手感",
+    "scope": "K98M 型号资料，未核对中国区白款的具体料号",
+    "source": "https://support.logi.com/hc/en-ph/articles/34718634702103-Specification-Alto-Keys-K98M",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "型号标识": "YR0104",
+      "宽 × 深 × 高": "401 × 147 × 39.6 mm",
+      "重量": "约 1100 g",
+      "触发压力": "40 g（厂商标称）",
+      "触发行程": "1.9 mm",
+      "总行程": "3.2 mm",
+      "标称按键寿命": "5000 万次"
+    }
+  },
+  {
+    "id": "P01",
+    "category": "连接与供电",
+    "scope": "K98M 型号资料，未核对中国区白款的具体料号",
+    "source": "https://support.logi.com/hc/en-ph/articles/34718634702103-Specification-Alto-Keys-K98M",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "连接协议": "蓝牙低功耗、Logi Bolt",
+      "标称通信距离": "10 m",
+      "电池": "1500 mAh 聚合物锂电池",
+      "标称充满时间": "约 4 小时",
+      "配套软件": "Logi Options+"
+    }
+  },
+  {
+    "id": "P01",
+    "category": "使用反馈",
+    "scope": "单条白款点评 · 原帖日期 2025-09-05 · 未独立核实购买版本",
+    "source": "https://detail.zol.com.cn/2110/2109480/review.shtml",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "用户点评": "一位提到白色和大理石轴的用户觉得打字舒适，声音可以接受。没有提供测量条件。"
+    }
+  },
+  {
+    "id": "P01",
+    "category": "使用反馈",
+    "scope": "RTINGS 测试石墨灰款 · 不可代替白款整机实测",
+    "source": "https://www.rtings.com/keyboard/reviews/logitech/alto-keys-k98m-wireless",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "专业评测": "评测者认为打字声音偏响，建议在安静的共享办公区慎选。未核实珍珠白版本的整机分贝值。"
+    }
+  },
+  {
+    "id": "P02",
+    "category": "版本信息",
+    "scope": "雷神商城所选版本",
+    "source": "https://www.thunderobot.com/item/1385.html",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "连接": "有线",
+      "轴体": "红轴，未核实具体轴体厂商",
+      "版本": "幻彩版"
+    }
+  },
+  {
+    "id": "P03",
+    "category": "版本信息",
+    "scope": "联想商城商品名称",
+    "source": "https://item.lenovo.com.cn/product/1047127.html",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "连接": "三模",
+      "键位": "98 键",
+      "轴体与颜色": "茶轴 · 白色"
+    }
+  },
+  {
+    "id": "P04",
+    "category": "版本信息",
+    "scope": "仅作历史版本线索 · 商城未复核",
+    "source": "https://newkeeb.com/zh/k/mchose-g87-v3",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "布局": "87 配列",
+      "轴体选项": "资料中有冰蓝轴和快金轴 V3，不能跨版本套价。"
+    }
+  },
+  {
+    "id": "P05",
+    "category": "历史优惠",
+    "scope": "已结束的促销记录 · 不作现价",
+    "source": "https://www.smzdm.com/p/184578764/",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "当时支付": "299 元，含立减与领券",
+      "积分折算": "返积分后折合 289 元，不能按此金额判断支付预算。"
+    }
+  },
+  {
+    "id": "P01",
+    "category": "试听参考",
+    "scope": "日本白款 102 键 JIS · 与中国 98 键不同",
+    "source": "https://gigazine.net/news/20260203-logicool-k98m/",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "日版录音": "GIGAZINE 文章附打字视频，属于异配列参考，不能用于判定本款响度。"
+    }
+  },
+  {
+    "id": "P01",
+    "category": "试听参考",
+    "scope": "同型号大理石轴 · 未核实配色与录音条件",
+    "source": "https://www.bilibili.com/video/BV1a14UeDEZk/?p=2",
+    "checkedOn": "2026-12-23",
+    "fields": {
+      "大理石轴原帖": "分集目录第 2 段为大理石轴打字音。第 3 段换过轴，不能混用。已在桌面浏览器验证第 2 段可播放，时长 1 分 38 秒。"
+    }
+  }
+]

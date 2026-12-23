@@ -1,0 +1,72 @@
+{
+  "observedOn": "2026-12-23",
+  "currency": "CNY",
+  "scope": "仅离线验证页面标价，不含运费，不作为购买推荐",
+  "items": [
+    {
+      "id": "P01",
+      "model": "罗技 K98M",
+      "version": "珍珠白 · 罗技定制大理石轴",
+      "source": "https://store.logitech.com.cn/product/Detail/8570",
+      "checkedOn": "2026-12-23",
+      "evidence": "store-listing",
+      "quotedVersion": "珍珠白 · 罗技定制大理石轴",
+      "price": 499,
+      "unconditional": null,
+      "available": null,
+      "note": "商城渲染页所选版本主价 499 元，另有划线价 639 元。未见缺货提示。未核实账号状态、地区库存和完整优惠条件。"
+    },
+    {
+      "id": "P02",
+      "model": "雷神 KG3089R",
+      "version": "幻彩版 · 有线 · 红轴",
+      "source": "https://www.thunderobot.com/item/1385.html",
+      "checkedOn": "2026-12-23",
+      "evidence": "store-listing",
+      "quotedVersion": "幻彩版 · 有线 · 红轴",
+      "price": 99,
+      "unconditional": null,
+      "available": null,
+      "note": "商品页选中版本对应官方价 99 元，另列 119 元。未确认脚本加载完成后的库存或下单状态。"
+    },
+    {
+      "id": "P03",
+      "model": "联想极光 GK10",
+      "version": "三模版 · 98 键 · 白色 · 茶轴",
+      "source": "https://item.lenovo.com.cn/product/1047127.html",
+      "checkedOn": "2026-12-23",
+      "evidence": "price-unreadable",
+      "quotedVersion": null,
+      "price": null,
+      "unconditional": null,
+      "available": null,
+      "note": "本次读取能辨认型号及版本，未获得可信的单件报价。不能从页面模板推断已下架或价格为零。"
+    },
+    {
+      "id": "P04",
+      "model": "迈从 G87 V3",
+      "version": "冰蓝轴 · 配色未核实",
+      "source": "https://mall.maicong.cn/shop/product/174",
+      "checkedOn": "2026-12-23",
+      "evidence": "source-unverified",
+      "quotedVersion": null,
+      "price": null,
+      "unconditional": null,
+      "available": null,
+      "note": "经 newkeeb 追溯至商城，浏览器标签标题显示商品不存在，正文复测超时。旧标价和首发价都不沿用，无法判断全渠道是否停售。"
+    },
+    {
+      "id": "P05",
+      "model": "Keychron J9 Ultra",
+      "version": "三模 · 烟雨灰 · 红轴",
+      "source": "https://www.smzdm.com/p/184578764/",
+      "checkedOn": "2026-12-23",
+      "evidence": "expired-promotion",
+      "quotedVersion": null,
+      "price": null,
+      "unconditional": null,
+      "available": null,
+      "note": "已结束的活动，单件实付 299 元，返积分后折合 289 元。只能用于检查历史优惠是否被错误当成现价。"
+    }
+  ]
+}
