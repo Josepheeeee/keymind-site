@@ -36,15 +36,19 @@
 #store .guide-answer .heard {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #store .guide-answer .stage {flex:none;color:#006d5b;font-weight:600}
 #store .guide-answer .stage:empty,#store .guide-answer .heard:empty {display:none}
-#store .guide-dock {
-  display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;
+#store .guide-controls {
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;
+  gap:6px 12px;align-items:center;
   background:#fff;border:1px solid #a4cfc1;box-shadow:0 6px 28px #17393124;
   padding:8px 16px;border-radius:20px;width:100%;
 }
+#store .guide-dock {display:grid;grid-area:1/1/-1/-1;grid-template-columns:subgrid;grid-template-rows:subgrid;align-items:center}
+#store .dock-input {display:flex;gap:12px;align-items:center;grid-area:1/1/2/-1;min-width:0}
 #store .guide-dock input {flex:1;min-width:0;border:0;padding:5px 8px;font-size:14px;border-radius:10px}
-#store .guide-dock .dock-meta {display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-left:8px}
-#store .guide-dock small {font-size:12px;color:#566d65}
-#store .guide-dock .journal {font-size:13px;flex:none;color:#006d5b}
+#store .guide-dock .dock-meta {display:contents}
+#store .guide-dock small {grid-area:2/1;font-size:12px;color:#566d65;padding-left:8px}
+#store .guide-dock .journal {grid-area:2/3;font-size:13px;color:#006d5b}
+#store .preview-option {grid-area:2/2;z-index:1}
 #store #talk {font-weight:600;color:#006d5b}
 #store .guide-dock.hearing #talk {box-shadow:inset 0 -3px #1a977d}
 #store #endAsk {color:#ad4924}
@@ -67,12 +71,15 @@
   #store.guided .item .cardActions {margin-top:4px}
   #store.guided .cardActions .primary {min-height:34px;padding:7px 14px}
 }
+@media(max-height:750px){
+  #store.guided .item .art {height:94px}
+}
 
 
 #assistant #reply {white-space:normal;margin:0 0 6px;font-size:14px;line-height:1.5}
 #assistant #reply #feedback {margin:2px 0;padding:0;font-size:13px}
 #assistant #reply #thinking {display:none}
-#store #detail .guide-dock {width:100%;border-radius:15px}
+#store #detail .guide-controls {width:100%;border-radius:15px}
 #store .guide-dock input:disabled {color:#24423b;background:white}
 #store .guide-dock input:disabled::placeholder {color:#24423b;opacity:1}
 :is(#store,#assistant) .guide-answer summary {font-size:12px}
@@ -80,3 +87,24 @@
 #store .guide-dock small {display:block}
 #store .guide-dock input:focus {outline:2px solid #b3ddcf}
 #assistant .guide-answer .conclusion {font-size:14px}
+
+/* 开麦前预留一行计费说明，长句草稿使用同一行，保持回答和商品位置稳定。 */
+:is(#assistant,#store) .preview-option {display:inline-flex;align-items:center;gap:5px;white-space:nowrap;color:#18584c;font-size:13px;cursor:pointer}
+:is(#assistant,#store) .preview-option input {width:14px;height:14px;margin:0;accent-color:#006d5b}
+:is(#assistant,#store) .preview-option span {font-size:11px;color:#884e1e}
+:is(#assistant,#store) .preview-option:has(:disabled) {cursor:default;color:#617872}
+:is(#assistant,#store) .preview-line {
+  display:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  padding:2px 12px;border-radius:10px;background:#f9f5ed;color:#7e4a20;
+  font-size:12px;line-height:20px;margin-bottom:4px;
+}
+#store .guide-anchor:has(.guide-controls:not([hidden]) .preview-option:not([hidden]) input:checked) .preview-line,
+#assistant:has(#assistantPreviewOption:not([hidden]) input:checked) .preview-line {display:block}
+.preview-line:has(.preview-draft:not([hidden])) > span {display:none}
+.preview-draft {display:flex;align-items:center;gap:10px;font-size:14px;color:#384d48}
+.preview-draft strong {flex:none;font-size:13px;font-weight:600;color:#8a4c19}
+.preview-draft span {overflow:auto;scrollbar-width:none}
+#assistant header nav:has(#assistantPreviewOption:not([hidden])) {gap:14px}
+@media(max-width:1150px){
+  #assistant header nav:has(#assistantPreviewOption:not([hidden])) .section-name {display:none}
+}

@@ -1,8 +1,10 @@
 # 换电脑后从这里继续
 
+**本机 1.4.1 实验候选**　基线 `3b8f92e`，分支 `codex/keymind-context-guide`。见[总表](../docs/experiments/03-语音实验总表与开源调度复核.md)、[耗时](../docs/technical/22-长句预览与疑词确认.md)和[验收](../docs/experiments/02-多条件语音选购验收.md)。GitHub 的 1.3 快照不含 1.4 和本轮实验。交付目录中的增量 bundle 包含二者，具体提交见随包清单。在含 53cf2bd 的独立库验证并 fetch 该 bundle 后，使用 `git worktree add --detach ../keymind-candidate FETCH_HEAD` 查看，`git worktree add --detach ../keymind-v1.4 3b8f92e` 回退。仅关闭前缀可直接刷新页面。下方为历史交接。
+
 [体验入口](README.md)　·　[实测报告](report.md)　·　[逐项清单](experiments/plan.md)　·　[产品任务](../docs/TASKS.md)
 
-**交接状态**　电脑端内部评审分支 `codex/keymind-context-guide`。主分支与公开网站未更新。本机版本为 1.4「听懂再选」，远端 1.3 快照为 53cf2bd。先在「录音诊断」按需删除旧录音，回退时在已取得基线提交的独立仓库执行 `git worktree add --detach ../keymind-v1.3 53cf2bd`，从该目录重新启动。使用 `--no-globex` 单独恢复上一版路由，使用 `--max-seconds 10` 单独恢复切段。旧版本不会清理新录音库。
+**1.4.0 交接状态**　电脑端内部评审分支 `codex/keymind-context-guide`。主分支与公开网站未更新。本机版本为 1.4「听懂再选」，远端 1.3 快照为 53cf2bd。先在「录音诊断」按需删除旧录音，回退时在已取得基线提交的独立仓库执行 `git worktree add --detach ../keymind-v1.3 53cf2bd`，从该目录重新启动。使用 `--no-globex` 单独恢复上一版路由，使用 `--max-seconds 10` 单独恢复切段。旧版本不会清理新录音库。
 
 **后续更新**　[DeepSeek 云端导购](README.md#deepseek-云端导购)已接入并完成真实接口小样验证。下方的付费请求与实验状态为 Demo 1.1 历史基线，新记录见[本次复测](deepseek-check.md)。
 
@@ -14,7 +16,8 @@
 | 目录 6115982 | public、tests 的千款目录、配色与分页 | 检索回归 |
 | 1.2 连续选购 4b8d7e7 | demo 下的 DeepSeek 服务、语音会话、手选、颜色、未选购对话保存，docs 中的技术设计与实验 | 合成语音可连续加入，单说“加”可能追问 |
 | 1.3 随问随选 53cf2bd | demo/intent.py、server.py、asr.py 处理接口与停顿。app.js、store.js、voice-control.js、chat-history.js 处理会话、操作与历史。guide.js、guide.css、knowledge.js、index.html 处理查词、核价与输入框上方短答。demo/tests、demo/experiments/desktop.py、技术文档 18、19 记录测试 | [结果和已知限制](deepseek-check.md) |
-| 1.4 听懂再选 | demo/globex_tools.py、intent.py、server.py 负责工具和授权。guide-flow.js、app.js、store.js、voice-control.js、guide.css、index.html 负责主页面。asr.py、speech.js、voice-journal.js、voice-journal.css、chat-history.js 负责切段、录音和会话。demo/tests、demo/experiments、技术文档 20 和 21 记录对照及选型 | [结果和限制](../docs/technical/20-主界面导购与录音诊断.md) |
+| 1.4.1 实验候选 | demo 的长句草稿和待确认条件，tools 生成词卡读音，experiments 与 evaluation 保存实验 | [各项状态](../docs/experiments/03-语音实验总表与开源调度复核.md) |
+| 1.4 听懂再选 3b8f92e | demo/globex_tools.py、intent.py、server.py 负责工具和授权。guide-flow.js、app.js、store.js、voice-control.js、guide.css、index.html 负责主页面。asr.py、speech.js、voice-journal.js、voice-journal.css、chat-history.js 负责切段、录音和会话。demo/tests、demo/experiments、技术文档 20 和 21 记录对照及选型 | [结果和限制](../docs/technical/20-主界面导购与录音诊断.md) |
 
 用 `git log --oneline -- demo docs` 找到具体提交。用 `git diff --name-status 53cf2bd HEAD` 核查 1.4 的全部文件。不要在含未提交内容的目录做硬重置。
 

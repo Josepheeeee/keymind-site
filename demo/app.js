@@ -9,7 +9,7 @@
   let conversationId=null, temporary=false, savedRows=[];
   let comparing=false, batch=0, commandReply='', continuous=false, speechQueue=Promise.resolve(), beforeVoice=null;
   let inline=false, operation=null, lastValue=false, voiceMark=null;
-  let journal=null, beforeTurn;
+  let journal=null, beforeTurn, pendingDraft=null;
   function turnState(){
     const view=inline?KeyMindStore.snapshot():null;
     return {count:view?.total??state.matches.length,conditions:JSON.stringify([chips(view?.criteria??state.current),view?.query]),
@@ -22,9 +22,9 @@
   }
   function snapshot(){
     const context=KeyMindGuide.context();
-    if(inline)return {...KeyMindStore.snapshot(),context};
+    if(inline)return {...KeyMindStore.snapshot(),context,prompt:pendingDraft};
     const ids=desk.hidden||search.current?[]:displayed().map(p=>p.id);
-    return {ids,context,revision:state.revision};
+    return {ids,context,revision:state.revision,prompt:pendingDraft};
   }
   function syncStore(){
     const view=KeyMindStore.snapshot();
@@ -304,6 +304,8 @@
     $('handsFree').hidden=!idle||!device.assistant||device.mode==='unavailable';
     $('journal').hidden=!window.KeyMindJournal||device.mode!=='deepseek'||temporary;
     $('journal').disabled=!idle;
+    $('assistantPreviewOption').hidden=device.mode!=='deepseek'||!device.assistant;
+    $('assistantPreview').disabled=!idle;
     $('privacy').textContent=temporary?'本次不留记录':KeyMindHistory.available?'对话保存在当前浏览器 90 天，可在「对话历史」中删除或开启临时对话。':'浏览器存储不可用，记录只保留到刷新。';
     if(!temporary&&device.mode==='deepseek'){
       $('privacy').textContent+=recordingEnabled()?' 已发送的录音在此浏览器保留 7 天，可在「录音诊断」关闭或删除。':' 本机录音保存已关闭。';
@@ -341,16 +343,21 @@
   }
   function stopSource(){
     continuous=false;speechQueue=Promise.resolve();voiceMark=null;
+    KeyMindStore.preview('');
     token++; clearTimeout(timer); controller?.abort();controller=null;
     recorder?.cancel();recorder=null;
   }
   function cancel(notify=true){
+    const discarded=!!pendingDraft;
+    pendingDraft=null;
     if(beforeVoice){state.picks=beforeVoice.picks;selected=beforeVoice.selected;comparing=beforeVoice.comparing;batch=beforeVoice.batch;}
     beforeVoice=null;commandReply='';journal=null;
     KeyMindSound.stop();audition=null;soundReply='';
     invalidate();stopSource();state.cancel();phase='idle';warning='';moved=null;
     $('text').value='';
-    render(); if(notify) toast('本轮已取消，已恢复之前的筛选');
+    render();
+    if(discarded&&inline)KeyMindStore.status({text:'已取消预览，筛选没变。',temporary});
+    if(notify) toast('本轮已取消，已恢复之前的筛选');
   }
   function begin(kind,continuation=false){
     commandReply='';operation=null;
@@ -449,6 +456,21 @@
       commandReply=KeyMindGuide.compare(state.picks.map(get));lastValue=true;
     }
   }
+  function describeDraft(draft){
+    const criteria={...state.current,...draft.patch};
+    const candidate=draft.candidate;
+    if(candidate)criteria[candidate.field]=null;
+    const matches=c=>inline?KeyMindStore.previewMatches(c):KeyMindEngine.rank(products,c);
+    const tags=chips(criteria).map(([key,s])=>key==='wireless'&&criteria.wireless==='wiredOnly'?'纯有线':s).join('、');
+    const list=matches(criteria);
+    const lead=(tags||'当前条件')+(list.length?'，共 '+list.length+' 款。':'，暂时没有匹配的键盘。');
+    if(!candidate)return lead+'要按这些条件筛选吗？';
+    const {field,heard,term}=candidate;
+    const label=field==='quiet'?'轴体':'数字区';
+    const note=list.length?'其中 '+matches({...criteria,[field]:true}).length+' 款'+(field==='quiet'?'标了静音轴':'带独立数字区')+'。':'';
+    const names=list.length?'\n'+(list.length>6?'前 6 款':'初选')+' · '+list.slice(0,6).map(p=>p.name).join('、'):'';
+    return lead+note+'你说的“'+heard+'”是指'+term+'吗？\n确认后才筛选。也可以说“不限定'+label+'”。'+names;
+  }
   async function understand(round,segment,spoken){
     // 后一句先到时合并尚未解释的文字。已完成的条件通过 current 传递。
     const prior=understanding;
@@ -458,7 +480,7 @@
     const last=dialogue.at(-1);
     const previous=state.entries.findLast(e=>e.final);
     const question=previous?.interpretation?.question;
-    const followup=question&&!previous.interpretation.failed ? {text:previous.text,answer:question} :
+    const followup=question&&!previous.interpretation.failed&&!previous.interpretation.dismissed&&!previous.interpretation.draft ? {text:previous.text,answer:question} :
       !previous&&last?.clarify ? last : null;
     // 追问会回滚整句，原话中的明确条件（如预算）尚未进入 current。
     const clarify=followup ?
@@ -472,15 +494,25 @@
     KeyMindSound.stop();
     render();scrollLatest();
     let interpretation;
+    const probe=KeyMindFlow.probe(text);
     try{
       const response=await fetch('/api/intent',{
         method:'POST',headers:{'Content-Type':'application/json','X-KeyMind-Mode':'deepseek'},
-        body:JSON.stringify({text,current,clarify,spoken,context,hasSelected:!!selected,comparing:lastValue||comparing}),credentials:'omit',redirect:'error',
+        body:JSON.stringify({text:probe?.text||text,current,clarify:probe?'':clarify,spoken,context,hasSelected:!!selected,comparing:lastValue||comparing}),credentials:'omit',redirect:'error',
         signal:AbortSignal.any([job.controller.signal,AbortSignal.timeout(15000)])
       });
       if(!response.ok)throw Error();
-      interpretation=KeyMindGuide.verify(text,await response.json());
+      interpretation=KeyMindFlow.verifyWired(text,KeyMindGuide.verify(text,await response.json()));
       if(!interpretation?.question&&!Array.isArray(interpretation?.actions))throw Error();
+      if(probe){
+        interpretation=KeyMindFlow.probeResult(probe,interpretation,current,mark.revision);
+        if(interpretation.draft){
+          // 单次开麦可能先收到预算再收到疑词。保存同一轮已经核实的增量，避免追问回滚时丢失。
+          const delta=Object.fromEntries(Object.entries(current).filter(([k,v])=>v!==state.base[k]));
+          interpretation.draft.patch={...delta,...interpretation.draft.patch};
+          interpretation.question=describeDraft(interpretation.draft);
+        }
+      }
       if(interpretation.question){
         interpretation.question=interpretation.question.replace(/\b(numpad|wireless|layout|quiet|preferences)\b/gi,
           key=>({numpad:'数字区',wireless:'无线',layout:'配列',quiet:'静音轴',preferences:'排序偏好'})[key.toLowerCase()]);
@@ -510,6 +542,21 @@
     if(segment.final)audition=command;
     const clean=segment.text.replace(/[。，！!\s]/g,'');
     if(device.assistant&&segment.final&&(spoken||freeText)){
+      const draft=pendingDraft;
+      pendingDraft=null;
+      let confirmation=KeyMindFlow.confirmDraft(segment.text,draft,snapshot().revision,spoken);
+      if(confirmation?.actions&&spoken&&segment.mark?.prompt!==draft){
+        confirmation={question:'刚才的预览还没显示，筛选没变。请看一下再确认。',draft};
+      }
+      if(confirmation?.actions&&performance.now()>draft.expires){
+        confirmation={question:'这次预览已过期，原来的筛选没变。',dismissed:true};
+      }
+      if(confirmation){
+        state.segment(round,{...segment,interpretation:confirmation});
+        if(confirmation.actions){batch=0;comparing=false;lastValue=false;}
+        refreshLive(segment.text);
+        return;
+      }
       const finish=spoken&&['结束语音','停止录音','结束录音','关麦','说完了'].includes(clean);
       const add=['加','加上','加一下'].includes(clean);
       const named=(inline||continuous)&&namedChoice(segment.text,products);
@@ -558,8 +605,13 @@
     const entries=state.entries;
     const kind=KeyMindFlow.intent(entries.at(-1))||(chosen?'select':'');
     const combined=kind==='lookup'&&!!interpretation?.actions?.length;
-    const stage=KeyMindFlow.stage(kind,combined);
+    const stage=interpretation?.draft?'预览 · 等你确认':interpretation?.dismissed?'筛选未变':KeyMindFlow.stage(kind,combined);
     const submitted=state.finish(round);
+    if(interpretation?.draft){
+      pendingDraft=interpretation.draft;
+      pendingDraft.expires??=performance.now()+120000;
+      if(!inline)pendingDraft.revision=state.revision;
+    }
     if(inline&&(submitted||operation)){
       KeyMindStore.update({...operation,criteria:submitted?state.current:null,selected});
       // 手选可能填入第一格空位。历史、下轮指代和录音复盘均以实际槽位为准。
@@ -570,6 +622,7 @@
     if(chosen)selected=chosen;
     beforeVoice=null;
     phase='idle';lastText=query;warning=fact||named||soundReply||commandReply?'':issue||'';
+    if(interpretation?.draft){commandReply=interpretation.question;warning='';}
     if(!submitted&&!warning&&!ask&&!choice&&!fact&&!named&&!soundReply&&!commandReply) warning=query?'当前条件没有变化。':'没有听到有效要求，可以再试一次。';
     if(choice&&!ask&&!chosen)warning='请说出当前候选中的具体型号。';
     if(query){
@@ -582,7 +635,7 @@
         inline&&submitted&&afterCount!==state.matches.length?'在当前搜索结果中，有 '+afterCount+' 款符合要求。':
           describe(state.matches,chips(state.current)));
       dialogue.push({text:query,answer,summary,kind,stage,showPair:!!commandReply&&!['lookup','explain','recall','fact'].includes(kind),
-        clarify:!!interpretation?.question&&!interpretation.failed});
+        clarify:!!interpretation?.question&&!interpretation.failed&&!interpretation.draft&&!interpretation.dismissed});
       remember();
       if(journal&&recordingEnabled()&&conversationId){
         // 先确认问答，再关联本地片段。存储异常不影响页面操作或继续录音。
@@ -615,6 +668,15 @@
     $('text').value=text;render();$('text').focus();scrollLatest();
   }
   let lastSpeechId=-1;
+  // 一段识别失败不能撤销前面已经定稿、正在理解的那一句。
+  async function speechFailed(key,message){
+    if(key!==token)return;
+    if(continuous){
+      phase='stopping';render();
+      await speechQueue;
+    }
+    if(key===token)toText(message);
+  }
   function listenSegment(seg,key,round){
     if(!device.assistant)return receive(round,seg,true);
     // 同一段录音中的选款、指代和加对比必须按顺序执行，不能被后一句覆盖。
@@ -641,7 +703,7 @@
         const round=state.round, key=token;
         phase='stopping';render();
         try { await recorder.finish();await speechQueue; }
-        catch(e){if(key===token)toText(e.message);return;}
+        catch(e){await speechFailed(key,e.message);return;}
         if(key!==token)return;
         if(limit===true){
           toText(state.text?'本轮录音已到时，文字已保留。请核对后发送，或下次使用连续语音。':'录音已到时，没听清你的要求。可以重新说或直接打字。');
@@ -663,8 +725,10 @@
     speechQueue=Promise.resolve();
     controller=new AbortController();render();
     try{
+      const previews=continuous&&device.assistant&&$(inline?'storePreview':'assistantPreview').checked;
       const capture=await KeyMindSpeech.start({
         signal:controller.signal,
+        onPreview:previews?text=>{if(key===token)KeyMindStore.preview(text);}:undefined,
         onClip:journal?.onClip,continuous,onLimit:()=>{if(key===token)microphone(true);},
         onResult:seg=>{if(key===token)listenSegment(seg,key,round);},
         onLevel:n=>{
@@ -673,7 +737,7 @@
           if(inline)KeyMindStore.level(n);
           $('mic').style.scale=String(1+Math.min(.1,n*.13));
         },
-        onError:message=>{if(key===token)toText(message);}
+        onError:message=>speechFailed(key,message)
       });
       if(key!==token){capture.cancel();return;}
       recorder=capture;phase='live';render();
@@ -919,6 +983,7 @@
     done(ids);
   }
   function fresh(){
+    pendingDraft=null;
     invalidate();stopSource();
     KeyMindSound.stop();audition=null;soundReply='';
     KeyMindShelf.reset();
@@ -945,6 +1010,7 @@
   });
   window.KeyMindChat={
     journal:openJournal,
+    dismiss(){pendingDraft=null;},
     ask(text){
       if(!prepareInline())return;
       const round=begin('quick');

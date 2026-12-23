@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:,">
-  <title>KeyMind 1.4 · 听懂再选</title>
+  <title>KeyMind 1.4.1 · 听懂再选</title>
   <link rel="stylesheet" href="store.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="store-extra.css">
@@ -48,6 +48,10 @@
         <span class="section-name">导购助手</span>
         <button id="newChat"><i data-i="plus"></i>新对话</button>
         <button id="journal" hidden>录音诊断</button>
+        <label class="preview-option" id="assistantPreviewOption" hidden>
+          <input type="checkbox" id="assistantPreview" autocomplete="off" aria-describedby="assistantPreviewCost">
+          边说边看<span>额外计费</span>
+        </label>
         <button id="conversations"><i data-i="clock"></i>对话历史</button>
         <button id="history"><i data-i="clock"></i>选购记录<span id="historyCount"></span></button>
         <button id="compare"><i data-i="compare"></i>手选对比 <b id="pickCount">0/2</b></button>
@@ -92,6 +96,10 @@
     <div class="composer">
       <div id="palette" class="tones" role="group" aria-label="键盘色系，可多选" hidden></div>
       <div id="samples" aria-label="快捷条件"></div>
+      <div class="preview-line">
+        <span id="assistantPreviewCost">连续语音每个长句最多额外调用 2 次 DeepSeek 语音识别，按用量计费。</span>
+        <div class="preview-draft" role="status" hidden><strong>转写草稿</strong><span id="assistantDraft"></span></div>
+      </div>
       <section id="reply" class="guide-answer" aria-live="polite" hidden>
         <strong>KeyMind</strong><small id="thinking"></small>
         <div id="answerText" class="conclusion"></div><div class="guidance" id="feedback"></div>
@@ -114,7 +122,7 @@
             <textarea id="text" rows="1" maxlength="250" placeholder="继续补充要求，或问一个选购问题"></textarea>
             <button class="primary" id="send" aria-label="发送"><i data-i="send"></i></button>
           </form>
-          <button id="handsFree" hidden>连续语音</button>
+          <button id="handsFree" aria-describedby="privacy" hidden>连续语音</button>
           <button id="play"><i data-i="play"></i>播放示例</button>
           <button id="type"><i data-i="keyboard"></i>改用打字</button>
         </div>

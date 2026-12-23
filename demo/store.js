@@ -65,18 +65,54 @@ reply.innerHTML=`
  <strong>KeyMind</strong><div class="conclusion"></div><div class="guidance"></div>
  <details hidden><summary>解释与依据</summary><div></div></details>`;
 const dock=document.createElement('form');
-dock.className='guide-dock';dock.hidden=true;
+dock.className='guide-dock';
 dock.innerHTML=`
- <input aria-label="问 KeyMind" maxlength="250" placeholder="问参数、比价格，或说说你的要求">
- <button class="primary" type="submit">发送</button>
- <button type="button" id="talk" aria-describedby="storePrivacy">连续语音</button>
- <button type="button" id="endAsk" hidden>取消</button>
+ <div class="dock-input">
+  <input aria-label="问 KeyMind" maxlength="250" placeholder="问参数、比价格，或说说你的要求">
+  <button class="primary" type="submit">发送</button>
+  <button type="button" id="talk" aria-describedby="storePrivacy">连续语音</button>
+  <button type="button" id="endAsk" hidden>取消</button>
+ </div>
  <div class="dock-meta"><small id="storePrivacy"></small><button type="button" class="journal">录音诊断</button></div>`;
+// 偏好只在当前文档内同步。开关独立于提问表单，草稿不进入提交、选款或消息记录。
+const controls=document.createElement('div');
+controls.className='guide-controls';controls.hidden=true;
+controls.innerHTML=`
+ <label class="preview-option">
+  <input type="checkbox" id="storePreview" autocomplete="off" aria-describedby="storePreviewCost">
+  边说边看<span>额外计费</span>
+ </label>`;
+controls.prepend(dock);
 const anchor=document.createElement('div');
 anchor.className='guide-anchor';
-anchor.append(reply,dock);
+anchor.innerHTML=`<div class="preview-line">
+ <span id="storePreviewCost"></span>
+ <div class="preview-draft" role="status" hidden><strong>转写草稿</strong><span id="storeDraft"></span></div>
+</div>`;
+anchor.querySelector('#storePreviewCost').textContent=$('assistantPreviewCost').textContent;
+anchor.append(reply,controls);
+const storePreview=controls.querySelector('#storePreview');
+const assistantPreview=$('assistantPreview');
+const storeDraft=anchor.querySelector('#storeDraft');
+const assistantDraft=$('assistantDraft');
+function preview(text=''){
+ const current=host.hidden?assistantDraft:storeDraft;
+ for(const draft of [storeDraft,assistantDraft]){
+  const value=draft===current&&storePreview.checked?text:'';
+  draft.textContent=value;
+  draft.parentElement.hidden=!value;
+  if(value)draft.scrollLeft=draft.scrollWidth;
+ }
+}
+for(const toggle of [storePreview,assistantPreview]){
+ toggle.checked=false;
+ toggle.onchange=()=>{
+  storePreview.checked=assistantPreview.checked=toggle.checked;
+  preview();
+ };
+}
 const input=dock.querySelector('input');
-reply.querySelector('.dismiss').onclick=()=>{reply.hidden=true;};
+reply.querySelector('.dismiss').onclick=()=>{window.KeyMindChat?.dismiss();reply.hidden=true;};
 dock.onsubmit=e=>{e.preventDefault();if(input.value.trim()){window.KeyMindChat.ask(input.value.trim());input.value='';}};
 dock.querySelector('#talk').onclick=()=>window.KeyMindChat.talk();
 dock.querySelector('#endAsk').onclick=()=>window.KeyMindChat.stop();
@@ -314,13 +350,16 @@ function matchItem(v,query){
  const content=norm([v.id,v.name,v.desc,v.tag,v.colorFamily,...v.spec].join(' '));
  return query.trim().split(/\s+/).every(word=>content.includes(norm(word)));
 }
+function searchProducts({cat,criteria,filter,query}){
+ const base=cat===0?KeyMindEngine.rank(data[0],criteria):data[cat].filter(filters[cat][filter]);
+ return query?base.filter(v=>matchItem(v,query)):base;
+}
 const pageSize=9;
 function renderResults(){
  viewRevision++;
  reply.hidden=true;
  const labels=state.cat===0?activeConditions(state.criteria):[];
- const base=state.cat===0?KeyMindEngine.rank(data[0],state.criteria):data[state.cat].filter(filters[state.cat][state.filter]);
- const list=state.query?base.filter(v=>matchItem(v,state.query)):base;
+ const list=searchProducts(state);
  state.total=list.length;
  const clear='<button class="link" data-act="reset">清除筛选</button>';
  const maxPage=Math.max(0,Math.ceil(list.length/pageSize)-1);
@@ -569,7 +608,10 @@ function applyPicks(picks,swap){
 }
 // 浏览页面和独立助手使用同一个会话控制器。只在明确发出操作后同步界面。
 window.KeyMindStore={
- note,
+ note,preview,
+ previewMatches(criteria){
+  return searchProducts({cat:0,criteria,query:state.cat===0?state.query:''});
+ },
  level(n){
   if(!input.disabled)return;
   const spoken=n>.045;
@@ -586,7 +628,8 @@ window.KeyMindStore={
  },
  enable(mic,recordingEnabled=false){
   recording=recordingEnabled;
-  dock.hidden=false;dock.querySelector('#talk').hidden=!mic;
+  controls.hidden=false;dock.querySelector('#talk').hidden=!mic;
+  storePreview.parentElement.hidden=!mic;
   dock.querySelector('small').textContent=privacyLabel(false,false);
   host.classList.add('guided');
  },
@@ -603,6 +646,7 @@ window.KeyMindStore={
   dock.querySelector('#talk').textContent=live?'结束语音':'连续语音';
   dock.querySelector('#endAsk').hidden=!live&&!busy;
   dock.querySelector('.journal').disabled=live||busy||temporary;
+  storePreview.disabled=live||busy;
   dock.querySelector('small').textContent=privacyLabel(live,temporary);
   input.placeholder=live?'正在聆听…':'问参数、比价格，或说说你的要求';
   if(!live)dock.classList.remove('hearing');

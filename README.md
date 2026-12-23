@@ -1,5 +1,7 @@
 # KeyMind · 机械键盘与配件实验室
 
+**1.4.1「听懂再选」桌面实验候选**　[语音实验总表](docs/experiments/03-语音实验总表与开源调度复核.md) · [逐环节时间](docs/technical/22-长句预览与疑词确认.md) · [复测与回退](demo/NEXT.md)。仅用托管 DeepSeek。换说法、数字与插话仍有失败，未作最终选型或公开发布。
+
 [学习看板](learn/README.md)　·　[产品任务](docs/TASKS.md)　·　[建站实操](docs/建站实操.md)　·　[变更记录](CHANGELOG.md)
 
 **桌面试用版 1.4 · 听懂再选**　[启动 DeepSeek 导购](demo/README.md#deepseek-云端导购) · [版本与回退](demo/NEXT.md) · [实验与限制](demo/deepseek-check.md)。在商品页直接查术语、改条件、选款和对比。已提交录音默认在本浏览器保留 7 天，可回听、关闭或删除。见[主流程验证](docs/technical/20-主界面导购与录音诊断.md)。单独打开静态 HTML 不会启动 DeepSeek。公开站点未更新。

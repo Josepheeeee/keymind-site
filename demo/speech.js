@@ -173,28 +173,130 @@ if (typeof registerProcessor === 'function') {
       return {append, emit, clear};
     }
 
-    async function capture(mode, { onResult, onClip, onLevel, onError, onLimit, continuous, signal }) {
+    class SpeechError extends Error {
+      constructor(reason) {
+        super(reason ? '语音识别未完成，'+reason+'。请核对文字或改用打字。' : failed);
+      }
+    }
+    async function post(mode, action, session, seq, pcm, signal) {
+      const headers = { 'Content-Type': 'application/octet-stream', 'X-KeyMind-Mode': mode };
+      if (session) headers['X-KeyMind-Session'] = session;
+      if (action === 'audio' || action === 'finish') headers['X-KeyMind-Sequence'] = String(seq);
+      const cancel = action === 'cancel';
+      try {
+        const res = await fetch(service + action, {
+          method: 'POST', headers, body: pcm || new ArrayBuffer(0), cache: 'no-store', credentials: 'omit',
+          keepalive: cancel, redirect: 'error',
+          signal: cancel ? AbortSignal.timeout(2000) : AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+        });
+        if (!res.ok) throw new SpeechError({
+          409:'音频片段次序不一致', 410:'本次录音会话已过期', 429:'识别服务繁忙',
+          502:'识别服务未能返回有效文字', 504:'识别服务响应超时',
+        }[res.status]);
+        return await res.json();
+      } catch (error) {
+        if (error instanceof SpeechError) throw error;
+        if (error.name === 'TimeoutError') throw new SpeechError('等待识别服务超时');
+        if (error.name === 'TypeError') throw new SpeechError('无法连接本机语音服务');
+        throw new SpeechError();
+      }
+    }
+
+    // DeepSeek 接收完整音频。每次预览使用独立短会话，只有主路能定稿或写入录音。
+    function prefixPreview(onPreview) {
+      const frames = [];
+      // 单位为 100 ms。时间窗内还须有足量有声块，超过窗口不补发。
+      const gates = [{start:28,end:30,minVoice:16}, {start:65,end:70,minVoice:34}];
+      let active, expiry, visible = false, attempt = 0, voiced = 0, quiet = 0;
+      let received = 0, cutoff = 0;
+      function show(text) {
+        visible = !!text;
+        try { Promise.resolve(onPreview(text)).catch(() => {}); } catch { /* 不阻塞主路 */ }
+      }
+      function clear() {
+        clearTimeout(expiry);
+        const job = active;
+        active = null;
+        if (job) {
+          job.controller.abort();
+          if (job.session) post('deepseek','cancel',job.session).catch(() => {});
+        }
+        if (visible || job) show('');
+      }
+      function reset() {
+        clear();
+        frames.length = voiced = attempt = 0;
+      }
+      async function preview(prefix) {
+        if (active) clear();
+        const job = active = {controller:new AbortController()};
+        const send = (action, seq, pcm) => post('deepseek',action,job.session,seq,pcm,job.controller.signal);
+        clearTimeout(expiry);
+        expiry = setTimeout(() => {
+          if (active === job) { attempt = gates.length; clear(); }
+        }, 3500);
+        try {
+          job.session = (await send('open')).session;
+          if (!job.session) throw new SpeechError();
+          if (active !== job) return post('deepseek','cancel',job.session).catch(() => {});
+          for (const [i, block] of prefix.entries()) {
+            const end = i === prefix.length - 1;
+            const {results} = await send(end?'finish':'audio',i,block);
+            if (active !== job) return;
+            if (!end) {
+              // 服务端切段规则可能已变。遇到提前断句，不再发送后续块。
+              if (results.length) throw new SpeechError();
+              continue;
+            }
+            const text = results[0]?.text;
+            if (results.length !== 1 || !results[0].final || typeof text !== 'string' || !text.trim())
+              throw new SpeechError();
+            active = null;
+            clearTimeout(expiry);
+            expiry = setTimeout(clear, 4500);
+            show(text.trim());
+          }
+        } catch {
+          if (active === job) { attempt = gates.length; clear(); }
+        }
+      }
+      function sample(speaking) {
+        // 采音先于串行上传。停顿后立即使未返回的预览失效，不等主路云端返回。
+        received++;
+        if (speaking) quiet = 0;
+        else if (++quiet === 7) { cutoff = received; reset(); }
+        return received;
+      }
+      function append(index, pcm, speaking) {
+        // 只取主路已按顺序接收的块，定稿或轮换时由主路精确重置。
+        if (index <= cutoff || attempt >= gates.length || (!speaking && !frames.length)) return;
+        frames.push(pcm);
+        if (speaking) voiced++;
+        const gate = gates[attempt];
+        if (speaking && frames.length >= gate.start && voiced >= gate.minVoice) {
+          attempt++;
+          preview(frames.slice());
+        } else if (frames.length === gate.end) attempt++;
+        if (attempt === gates.length) frames.length = 0;
+      }
+      return {sample, append, reset};
+    }
+
+    async function capture(mode, { onResult, onClip, onPreview, onLevel, onError, onLimit, continuous, signal }) {
       let stream, context, source, worklet, session, timer, flushTimer, finishing, settle;
       let closed = false, stopped = false, seq = 0, pending = 0, segmentBase = 0, nextId = 0, queue = Promise.resolve();
       const controller = new AbortController();
       const clips = mode === 'deepseek' && onClip ? clipBuffer(onClip) : null;
-      async function request(action, pcm = new ArrayBuffer(0)) {
-        const headers = { 'Content-Type': 'application/octet-stream', 'X-KeyMind-Mode': mode };
-        if (session) headers['X-KeyMind-Session'] = session;
-        if (action === 'audio' || action === 'finish') headers['X-KeyMind-Sequence'] = String(seq++);
-        const cancel = action === 'cancel';
-        const res = await fetch(service + action, {
-          method: 'POST', headers, body: pcm, cache: 'no-store', credentials: 'omit',
-          keepalive: cancel, redirect: 'error',
-          signal: cancel ? AbortSignal.timeout(2000) :
-            AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
-        });
-        if (!res.ok) throw new Error(failed);
-        return res.json();
+      const preview = mode === 'deepseek' && continuous && typeof onPreview === 'function' ? prefixPreview(onPreview) : null;
+      function request(action, pcm) {
+        const index = action === 'audio' || action === 'finish' ? seq++ : undefined;
+        return post(mode,action,session,index,pcm,controller.signal);
       }
+      function fail(error) { close(error instanceof SpeechError ? error : new SpeechError()); }
       function stopAudio() {
         if (stopped) return;
         stopped = true;
+        preview?.reset();
         clearTimeout(timer);
         clearTimeout(flushTimer);
         stream?.getTracks().forEach(track => track.stop());
@@ -222,7 +324,8 @@ if (typeof registerProcessor === 'function') {
         finishing = new Promise((resolve, reject) => {
           settle = error => error ? reject(error) : resolve();
           clearTimeout(timer);
-          flushTimer = setTimeout(() => close(new Error(failed)), 2000);
+          preview?.reset();
+          flushTimer = setTimeout(() => close(new SpeechError('等待麦克风尾音超时')), 2000);
           worklet.port.postMessage('finish');
         });
         return finishing;
@@ -237,19 +340,24 @@ if (typeof registerProcessor === 'function') {
       }
       function received({ data: { pcm, final } }) {
         if (closed || stopped) return;
+        let speaking = false, index;
         if (final) stopAudio();
         else {
           const samples = new Int16Array(pcm);
           let energy = 0;
           for (const x of samples) energy += x * x;
-          onLevel(Math.min(1, Math.sqrt(energy / samples.length) / 4500));
+          const rms = Math.sqrt(energy / samples.length);
+          onLevel(Math.min(1, rms / 4500));
+          speaking = rms >= 160;
+          index = preview?.sample(speaking);
         }
-        if (++pending > 180) return close(new Error('识别积压过多，已停录，请改用打字。'));
+        if (++pending > 180) return close(new SpeechError('识别积压过多，已停录'));
         // 同一录音严格按采音顺序处理，尾段完成前 finish 不返回。
         queue = queue.then(async () => {
           if (closed) return;
           // 连续模式只轮换服务端的音频会话，浏览器仍采集，切换期间的音频留在有序队列中。
           if(continuous && seq>=800 && !final){
+            preview?.reset();
             const tail=await request('finish');
             if(closed)return;
             deliver(tail.results);
@@ -264,9 +372,13 @@ if (typeof registerProcessor === 'function') {
           pending--;
           if (closed) return;
           clips?.append(pcm);
+          if (preview && !stopped && !finishing) {
+            if (results.some(row=>row.final)) preview.reset();
+            else preview.append(index,pcm,speaking);
+          }
           deliver(results);
           if (final) close(null);
-        }).catch(() => close(new Error(failed)));
+        }).catch(fail);
       }
       signal?.addEventListener('abort', cancel, { once: true });
       window.addEventListener('pagehide', cancel, { once: true });
@@ -288,7 +400,7 @@ if (typeof registerProcessor === 'function') {
         queue = request('open').then(info=>{
           session=info.session;
           if(closed)request('cancel').catch(()=>{});
-        }).catch(()=>close(new Error(failed)));
+        }).catch(fail);
         source = context.createMediaStreamSource(stream);
         worklet = new AudioWorkletNode(context, 'keymind-pcm');
         worklet.port.onmessage = received;
@@ -308,11 +420,11 @@ if (typeof registerProcessor === 'function') {
       }
     }
 
-    async function start({ onResult, onClip, onLevel = () => {}, onError = () => {}, onLimit, continuous=false, signal }) {
+    async function start({ onResult, onClip, onPreview, onLevel = () => {}, onError = () => {}, onLimit, continuous=false, signal }) {
       const { mode } = selection || await info();
       if (signal?.aborted) throw abortError();
       if (mode === 'unavailable') throw new Error(unavailable.label);
-      const handlers = { onResult, onClip, onLevel, onError, onLimit, continuous, signal };
+      const handlers = { onResult, onClip, onPreview, onLevel, onError, onLimit, continuous, signal };
       return mode === 'browser' ? browserInput(handlers) : capture(mode, handlers);
     }
     window.KeyMindSpeech = Object.freeze({ info, start });
