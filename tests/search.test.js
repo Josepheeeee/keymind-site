@@ -4,8 +4,10 @@ const catalog = require("../public/catalog.js");
 const search = require("../public/search.js");
 
 const defaults = { budget: "500", wireless: true, preferQuiet: true };
+// T01–T05 回放 PRD 中的六款教学样本。
+const baseline = catalog.filter(item => /^K0[1-6]$/.test(item.id));
 function ids(options = {}) {
-  return search(catalog, { ...defaults, ...options }).rows.map(item => item.id);
+  return search(baseline, { ...defaults, ...options }).rows.map(item => item.id);
 }
 
 test("商品数据完整，编号唯一", () => {
@@ -34,8 +36,27 @@ test("T04 关闭偏好只改变顺序", () => {
 });
 test("T05 拒绝非法预算", () => {
   for (const budget of ["", "0", "012", "abc", "-1", "2.2", "100000", "2e3"]) {
-    const result = search(catalog, { budget });
+    const result = search(baseline, { budget });
     assert.ok(result.error);
     assert.deepEqual(result.rows, []);
   }
+});
+
+test("模拟目录包含 100 款可检索键盘，名称唯一，配色有效", () => {
+  const { rows } = search(catalog, { budget: "99999" });
+  assert.equal(rows.length, 100);
+  assert.equal(new Set(rows.map(item => item.name)).size, 100);
+  for (const item of rows) assert.match(item.color, /^#[0-9a-f]{6}$/i);
+});
+
+test("全量目录按预算、无线和数字区过滤，静音优先保留未知项", () => {
+  const { rows } = search(catalog, defaults);
+  assert.ok(rows.length > 4);
+  assert.ok(rows.every(item => item.price <= 500 && item.wireless));
+  assert.ok(rows.some(item => item.id === "K04" && item.quiet === null));
+  const firstOther = rows.findIndex(item => item.quiet !== true);
+  assert.ok(firstOther > 0 && rows.slice(firstOther).every(item => item.quiet !== true));
+  const withPad = search(catalog, { ...defaults, numpad: true });
+  assert.deepEqual(withPad.rows, rows.filter(item => item.numpad));
+  assert.deepEqual(search(catalog, { ...defaults, budget: "300", numpad: true }).rows, []);
 });
