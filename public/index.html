@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>KeyMind · 键盘选购实验室</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="search.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header><strong><i aria-hidden="true">K</i> KeyMind</strong><span>键盘选购实验室　/　教学版 0.1</span></header>
+  <main>
+    <h1>挑一把顺手的键盘<span>.</span></h1>
+    <p>先选必须满足的条件，再按偏好排序。价格与规格均为模拟数据。</p>
+    <form id="filters">
+      <label class="amount">预算上限（元）<input name="budget" value="500" inputmode="numeric" autocomplete="off"></label>
+      <fieldset><legend>必须满足</legend>
+        <label><input type="checkbox" name="wireless" checked> 支持无线</label>
+        <label><input type="checkbox" name="numpad"> 带数字区</label>
+      </fieldset>
+      <fieldset><legend>排序偏好</legend>
+        <label><input type="checkbox" name="preferQuiet" checked> 静音轴优先</label>
+      </fieldset>
+      <button type="reset">恢复默认</button>
+    </form>
+    <div class="bar"><h2 id="status" role="status"></h2><button id="compare" disabled>对比 0 / 2</button></div>
+    <div id="results"></div>
+    <footer>静音标签只代表样例轴体类别，整机声音未经实测。键盘图案为配色示意。</footer>
+  </main>
+  <dialog aria-labelledby="title"><h2 id="title">两款键盘对比</h2><table></table><form method="dialog"><button>返回选购</button></form></dialog>
+</body>
+</html>

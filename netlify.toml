@@ -1,0 +1,3 @@
+[build]
+  command = "node --test tests/search.test.js"
+  publish = "public"
