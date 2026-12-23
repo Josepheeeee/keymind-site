@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:,">
+  <title>KeyMind · 键盘与配件知识库</title>
+  <link rel="stylesheet" href="store.css">
+  <link rel="stylesheet" href="library.css">
+  <link rel="stylesheet" href="store-extra.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="chat.css">
+  <link rel="stylesheet" href="shelf.css">
+  <link rel="stylesheet" href="audition.css">
+  <script defer src="../public/catalog.js"></script>
+  <script defer src="directory.js"></script>
+  <script defer src="knowledge.js"></script>
+  <script defer src="library.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="session.js"></script>
+  <script defer src="rank-worker.js"></script>
+  <script defer src="live-search.js"></script>
+  <script defer src="speech.js"></script>
+  <script defer src="art.js"></script>
+  <script defer src="parts.js"></script>
+  <script defer src="key-sound.js"></script>
+  <script defer src="audition.js"></script>
+  <script defer src="store.js"></script>
+  <script defer src="shelf.js"></script>
+  <script defer src="voice-control.js"></script>
+  <script defer src="chat-history.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div id="store"><noscript>请开启 JavaScript 后查看商品与知识库。</noscript></div>
+  <div id="assistant" hidden>
+    <header>
+      <nav class="wrap" aria-label="导购工具">
+        <button id="backStore"><i data-i="arrow"></i><span>返回总览</span></button>
+        <div class="brand"><svg viewBox="0 0 36 36" width="30" height="30" aria-hidden="true"><rect width="36" height="36" fill="#006d5b" rx="10"/><path fill="#fff" d="M8 8h5v20H8zm8 7 7-7h6L19 18l10 10h-6l-7-7z"/><path fill="#98ecc9" d="M16 8h4l-4 4z"/></svg>KeyMind</div>
+        <span class="section-name">导购助手</span>
+        <button id="newChat"><i data-i="plus"></i>新对话</button>
+        <button id="conversations"><i data-i="clock"></i>对话历史</button>
+        <button id="history"><i data-i="clock"></i>选购记录<span id="historyCount"></span></button>
+        <button id="compare"><i data-i="compare"></i>手选对比 <b id="pickCount">0/2</b></button>
+        <button id="help" aria-label="试用指南"><i data-i="help"></i></button>
+      </nav>
+    </header>
+    <main id="thread">
+      <div class="conversation">
+        <section id="welcome">
+          <div class="agent-mark"><i data-i="spark"></i></div>
+          <h1>你想找一把什么样的键盘？</h1>
+          <p>告诉我用途和预算。我会边听边筛，也可以帮你查选购知识。</p>
+          <div class="starters">
+            <button data-ask="五百元以内，必须无线，安静和便宜都要"><i data-i="keyboard"></i>办公室用，安静又实惠</button>
+            <button data-ask="需要数字区，预算四百五十元以内"><i data-i="compare"></i>经常录数字，预算 450 元</button>
+            <button data-ask="触发力和触底力有什么区别？"><i data-i="help"></i>触发力和触底力有什么区别？</button>
+          </div>
+        </section>
+        <div id="messages" role="log" aria-label="已完成的对话"></div>
+        <section id="latest">
+          <div id="utterance" class="me"></div>
+          <div class="agent-line"><span class="agent-mark"><i data-i="spark"></i></span><b>KeyMind</b><span id="thinking"></span></div>
+          <div id="reply" aria-live="polite"><div id="feedback" hidden></div><div id="answerText"></div></div>
+          <section class="desk" aria-labelledby="title">
+            <div class="top flex">
+              <div class="heading"><h2 id="title">键盘候选</h2><span class="count" id="count" aria-live="polite"></span></div>
+              <button id="reset"><i data-i="refresh"></i>重置筛选</button>
+            </div>
+            <div id="filters" aria-label="当前条件"></div>
+            <div id="searchStatus" role="status" hidden></div>
+            <div id="cards"></div>
+            <div class="note" id="note"></div>
+            <div id="carry"><span id="carryNote"></span><button id="more">查看全部候选</button><button id="applyPair">将这两款加入对比</button></div>
+          </section>
+        </section>
+      </div>
+    </main>
+    <aside id="liveShelf" aria-label="当前符合要求的键盘" hidden>
+      <div class="live-head"><h2>实时筛选</h2><b id="liveTotal"></b></div>
+      <div id="liveSummary" role="status"></div>
+      <div id="liveList"></div>
+    </aside>
+    <div class="composer">
+      <div id="palette" class="tones" role="group" aria-label="键盘色系，可多选" hidden></div>
+      <div id="samples" aria-label="快捷条件"></div>
+      <section class="voice panel">
+        <div class="actions" id="turnActions" hidden>
+          <button id="undo"><i data-i="undo"></i>撤销上一步</button>
+          <button id="cancel">取消本轮</button>
+        </div>
+        <div class="input-line">
+          <div id="speechArea">
+            <button id="mic" aria-label="点击说话" aria-describedby="mode"><i data-i="mic"></i></button>
+            <button id="speak">点击说话</button>
+            <div class="wave" id="leftWave"></div><div class="wave" id="rightWave"></div>
+            <div id="said" aria-live="polite"></div>
+          </div>
+          <form id="typing" hidden>
+            <label for="text">输入你的选购要求</label>
+            <textarea id="text" rows="1" maxlength="250" placeholder="继续补充要求，或问一个选购问题"></textarea>
+            <button class="primary" id="send" aria-label="发送"><i data-i="send"></i></button>
+          </form>
+          <button id="handsFree" hidden>连续语音</button>
+          <button id="play"><i data-i="play"></i>播放示例</button>
+          <button id="type"><i data-i="keyboard"></i>改用打字</button>
+        </div>
+      </section>
+      <div class="footline"><span class="status" id="dot"></span><span id="state">语音助手</span><span id="mode"></span><span>内部体验 · 虚构商品</span></div>
+      <div id="privacy"></div>
+    </div>
+    <dialog id="dialog"><div class="flex"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-i="close"></i></button></div><div id="dialogBody"></div></dialog>
+    <div id="toast" role="status" hidden></div>
+  </div>
+</body>
+</html>

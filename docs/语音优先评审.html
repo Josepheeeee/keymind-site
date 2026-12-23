@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'">
+<title>KeyMind · 语音选购评审</title>
+<link rel="stylesheet" href="drafts/voice-review.css">
+<script defer src="drafts/keyboard-art.js"></script>
+<script defer src="drafts/voice-preview.js"></script>
+<script defer src="drafts/voice-review.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#123e36"/><path d="M8 11v10m5-15v20m6-17v14m5-10v6" stroke="#c6f58d" stroke-width="3" stroke-linecap="round"/></svg>KeyMind</div>
+    <h1>键盘选购助手</h1><span class="tag">离线评审 · 模拟语音</span>
+  </header>
+  <div class="workspace">
+    <section class="voice">
+      <div class="line top"><span id="status"></span><button id="type"><svg width="20" height="17" viewBox="0 0 24 17" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="1" y="1" width="22" height="15" rx="3"/><path d="M4 5h2m2 0h2m2 0h2m2 0h3M4 8h2m2 0h2m2 0h2m2 0h3M7 12h10"/></svg>改用打字</button></div>
+      <div id="speaking">
+        <div class="sound">
+          <div class="wave" aria-hidden="true"></div>
+          <button id="mic" aria-describedby="micLabel">
+            <svg width="40" height="40" viewBox="0 0 40 40" stroke="currentColor" fill="none" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><rect x="14" y="4" width="12" height="22" rx="6"/><path d="M9 19a11 11 0 0 0 22 0M20 30v6M15 36h10"/></svg>
+          </button>
+          <div class="wave" aria-hidden="true"></div>
+        </div>
+        <button id="micLabel"></button>
+        <p id="quote" aria-live="polite"></p>
+      </div>
+      <form id="typing" hidden>
+        <label for="text">编辑筛选条件</label>
+        <input id="text" autocomplete="off" placeholder="450 元以内，必须无线" maxlength="80">
+        <p>可输入“取消无线”“预算不限”或“最好无线”。</p>
+        <button id="send">发送</button>
+      </form>
+      <div class="line bottom"><span id="summary"></span><button id="cancel">取消本轮</button></div>
+    </section>
+    <section class="candidates">
+      <div class="line"><h2 id="resultsTitle">候选预览</h2><span id="count" aria-live="polite"></span></div>
+      <div class="line filters">
+        <div id="chips"></div>
+        <button id="undo">↶ 撤销上一步</button>
+      </div>
+      <p id="hint" role="status"></p>
+      <ul id="list"></ul>
+      <div class="line compare"><strong>手选对比</strong><div id="picks"></div><span id="pickCount"></span></div>
+    </section>
+  </div>
+  <section class="examples">
+    <div class="line"><h2>模拟说话</h2><button id="reset">恢复默认筛选</button></div>
+    <div id="phrases" aria-label="点一句模拟一次语音输入">
+      <button>五百…</button><button>500 元以内</button><button>必须无线</button><button>改到 450 元以内</button><button>取消无线要求</button><button>取消预算</button>
+    </div>
+  </section>
+  <footer>虚构样本与配列示意 · 不启动麦克风，不联网，不保存记录</footer>
+</main>
+</body>
+</html>
