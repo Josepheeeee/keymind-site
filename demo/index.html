@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:,">
-  <title>KeyMind · 键盘与配件知识库</title>
+  <title>KeyMind 1.3 · 随问随选</title>
   <link rel="stylesheet" href="store.css">
   <link rel="stylesheet" href="library.css">
   <link rel="stylesheet" href="store-extra.css">
@@ -27,6 +27,8 @@
   <script defer src="parts.js"></script>
   <script defer src="key-sound.js"></script>
   <script defer src="audition.js"></script>
+  <link rel="stylesheet" href="guide.css">
+  <script defer src="guide.js"></script>
   <script defer src="store.js"></script>
   <script defer src="shelf.js"></script>
   <script defer src="voice-control.js"></script>
@@ -63,8 +65,7 @@
         <div id="messages" role="log" aria-label="已完成的对话"></div>
         <section id="latest">
           <div id="utterance" class="me"></div>
-          <div class="agent-line"><span class="agent-mark"><i data-i="spark"></i></span><b>KeyMind</b><span id="thinking"></span></div>
-          <div id="reply" aria-live="polite"><div id="feedback" hidden></div><div id="answerText"></div></div>
+
           <section class="desk" aria-labelledby="title">
             <div class="top flex">
               <div class="heading"><h2 id="title">键盘候选</h2><span class="count" id="count" aria-live="polite"></span></div>
@@ -87,6 +88,11 @@
     <div class="composer">
       <div id="palette" class="tones" role="group" aria-label="键盘色系，可多选" hidden></div>
       <div id="samples" aria-label="快捷条件"></div>
+      <section id="reply" class="guide-answer" aria-live="polite" hidden>
+        <strong>KeyMind</strong><small id="thinking"></small>
+        <div id="answerText" class="conclusion"></div><div class="guidance" id="feedback"></div>
+        <details hidden><summary>解释与依据</summary><div></div></details>
+      </section>
       <section class="voice panel">
         <div class="actions" id="turnActions" hidden>
           <button id="undo"><i data-i="undo"></i>撤销上一步</button>

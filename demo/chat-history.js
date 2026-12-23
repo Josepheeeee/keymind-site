@@ -10,6 +10,7 @@
       for(const key of keys){
         try{
           const row=JSON.parse(localStorage.getItem(key));
+          if(!available&&cache.has(row?.id)&&cache.get(row.id).updated>=row.updated)continue;
           if(!row||key!==prefix+row.id||!Number.isFinite(row.updated)||!Array.isArray(row.messages)||
             !row.messages.every(m=>typeof m.text==='string'&&typeof m.summary==='string'))continue;
           if(Date.now()-row.updated>lifetime){localStorage.removeItem(key);continue;}
@@ -23,7 +24,7 @@
   function save(id,messages,criteria,picks,selected){
     id=id||crypto.randomUUID();
     const row={id,updated:Date.now(),criteria,picks:[...picks],selected,
-      messages:messages.map(({text,answer,summary,clarify})=>({text,answer,summary,clarify}))};
+      messages:messages.map(({text,answer,summary,clarify,showPair})=>({text,answer,summary,clarify,showPair}))};
     cache.set(id,row);
     try{localStorage.setItem(prefix+id,JSON.stringify(row));}
     catch{available=false;}
@@ -52,5 +53,6 @@
     }
     return c;
   }
+  list();
   root.KeyMindHistory={list,save,remove,conditions,get available(){return available;}};
 })(globalThis);

@@ -34,7 +34,7 @@ class AudioTests(unittest.TestCase):
 
     def test_pause_and_tail(self):
         clips = []
-        voice = Utterance(remote=lambda pcm: clips.append(pcm) or '语音')
+        voice = Utterance(remote=lambda pcm: clips.append(pcm) or '语音', pause_blocks=4)
         for block in [SILENCE] * 8 + [TONE] * 3 + [SILENCE] * 3:
             self.assertEqual(voice.accept(block), [])
         self.assertEqual(voice.accept(SILENCE), [{'id': 0, 'text': '语音', 'final': True}])
@@ -42,6 +42,14 @@ class AudioTests(unittest.TestCase):
         voice.accept(TONE)
         self.assertEqual(voice.accept(TONE[:400], True)[0]['id'], 1)
         self.assertEqual(len(clips[1]), BLOCK + 400)
+
+    def test_pause_in_middle_of_command(self):
+        clips = []
+        voice = Utterance(remote=lambda pcm: clips.append(pcm) or '我想买左边那把')
+        for block in [TONE]*2 + [SILENCE]*5 + [TONE]*3 + [SILENCE]*6:
+            self.assertEqual(voice.accept(block), [])
+        self.assertEqual(voice.accept(SILENCE)[0]['text'], '我想买左边那把')
+        self.assertEqual(len(clips), 1)
 
     def test_silence_and_invalid_size(self):
         voice = Utterance(remote=lambda _: self.fail('静音不应发送'))

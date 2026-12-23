@@ -2,7 +2,7 @@
 
 [学习看板](learn/README.md)　·　[产品任务](docs/TASKS.md)　·　[建站实操](docs/建站实操.md)　·　[变更记录](CHANGELOG.md)
 
-新版 [产品需求](docs/PRD.md) 面向电脑网页。用户可让 AI 从整个品类挑选商品，在回复里直接看双列对比，也可以在键盘、键帽、轴体总览手动选款。当前只有内部交互草稿，公开站点代码仍为 v0.1 静态教学站。
+**桌面试用版 1.3 · 随问随选**　[启动 DeepSeek 导购](demo/README.md#deepseek-云端导购) · [版本与回退](demo/NEXT.md) · [实验与限制](demo/deepseek-check.md)。在商品页直接查术语、改条件、选款和对比。单独打开静态 HTML 不会启动 DeepSeek。公开站点未更新。
 
 ## 你想解决什么问题？
 

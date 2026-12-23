@@ -2,9 +2,20 @@
 
 [体验入口](README.md)　·　[实测报告](report.md)　·　[逐项清单](experiments/plan.md)　·　[产品任务](../docs/TASKS.md)
 
-**交接状态**　电脑端内部评审分支 `codex/keymind-context-guide`。主分支与公开网站未更新。**下一步是补证据和复核实验报告，选型与修复排在后面。** 不要用本次开发集通过率直接定方案。
+**交接状态**　电脑端内部评审分支 `codex/keymind-context-guide`。主分支与公开网站未更新。当前版本为 1.3「随问随选」，1.2 快照为 4b8d7e7。回退时在独立仓库执行 `git worktree add --detach ../keymind-v1.2 4b8d7e7`。 不要用本次开发集通过率直接定方案。
 
 **后续更新**　[DeepSeek 云端导购](README.md#deepseek-云端导购)已接入并完成真实接口小样验证。下方的付费请求与实验状态为 Demo 1.1 历史基线，新记录见[本次复测](deepseek-check.md)。
+
+## 版本记录
+
+| 版本 | 基线与改动 | 证据 |
+|---|---|---|
+| 设计稿 7ecd9e3 | 原设计分支，包含 main 3bf77ac | 保留原文档与学习看板 |
+| 目录 6115982 | public、tests 的千款目录、配色与分页 | 检索回归 |
+| 1.2 连续选购 4b8d7e7 | demo 下的 DeepSeek 服务、语音会话、手选、颜色、未选购对话保存，docs 中的技术设计与实验 | 合成语音可连续加入，单说“加”可能追问 |
+| 1.3 随问随选 | demo/intent.py、server.py、asr.py 处理接口与停顿。app.js、store.js、voice-control.js、chat-history.js 处理会话、操作与历史。guide.js、guide.css、knowledge.js、index.html 处理查词、核价与输入框上方短答。demo/tests、demo/experiments/desktop.py、技术文档 18、19 记录测试 | [结果和已知限制](deepseek-check.md) |
+
+用 `git log --oneline -- demo docs` 找到具体提交。用 `git diff --name-status 4b8d7e7 HEAD` 核查 1.3 的全部文件。不要在含未提交内容的目录做硬重置。
 
 ## 1　把整份项目带到另一台电脑
 
@@ -19,9 +30,7 @@ git log -1 --oneline
 | 入口 | 条件和预期 |
 |---|---|
 | `demo/index.html` | 双击打开。无需 Python 或密钥，可试商品、知识卡、对比、文字、脚本回放和模拟键音。保留相邻的 `public/catalog.js`。 |
-| `demo/start-windows.cmd` | Windows 64 位、Python 3.12 和新版 Chrome。首次联网下载独立环境与校验过的模型，打开 [127.0.0.1:8765](http://127.0.0.1:8765/)，确认「本机识别」再允许麦克风。关闭时按 Ctrl+C。 |
-| 手动准备 | 见[启动说明](README.md)。端口冲突加 `--port 8766`。模型下载受限可用 `--archive` 指向完整的固定版本压缩包。依赖已缓存时可离线。 |
-| 原教学站 | `public/index.html` 仍可单独使用。演示目录不属于公开站点的发布内容。 |
+| 云端语音与问答 | Mac 双击 start-deepseek.command，或使用 Python 3.12 运行 `python -B demo/server.py --mode deepseek --port 8766`。密钥只在终端输入。见[启动说明](README.md)。 |
 
 不要复制旧电脑的虚拟环境、用户数据或密钥。浏览器内存中的对话与手选不会随 Git 搬迁。若要复看五款旧版，在仓库根目录执行 `git worktree add --detach ../keymind-demo-1 e8ed776`。
 

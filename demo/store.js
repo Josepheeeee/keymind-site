@@ -15,7 +15,7 @@ const data=[KeyMindCatalog,
  {name:'琥珀轴',wash:'#faecd6',price:2.4,tag:'短行程',desc:'线性 · 42 gf · 3.4 mm',force:42,act:1.4,travel:3.4,curve:[[0,30],[1.4,42],[3.4,60]],spec:['线性','42 gf','1.4 mm','3.4 mm','60 gf','三脚','¥24 / 10 颗','暂未核实']}
  ]
 ];
-const fields=[['配列','轴体','独立数字区','宽 × 深','连接方式','热插拔','键帽','配色','整机声级'],['风格与配色','键帽高度','材质','字符工艺','套件内容','空格键规格','包含键盘','键位覆盖'],['手感','触发压力','触发行程','总行程','触底压力','针脚','包装价','录音配置']];
+const fields=[['配列','轴体','独立数字区','宽 × 深','连接方式','热插拔','键帽','配色','整机声级 dB'],['风格与配色','键帽高度','材质','字符工艺','套件内容','空格键规格','包含键盘','键位覆盖'],['手感','触发压力','触发行程','总行程','触底压力','针脚','包装价','录音配置']];
 'use strict';
 const $=id=>document.getElementById(id);
 const icons={
@@ -56,6 +56,28 @@ host.insertAdjacentHTML('afterbegin', `
 <div id="notice" hidden role="status"></div>
 <dialog id="detail" aria-labelledby="detailTitle"></dialog>
 `);
+const reply=document.createElement('section');
+reply.className='guide-answer';reply.id='storeAnswer';reply.hidden=true;
+reply.setAttribute('aria-live','polite');
+reply.innerHTML='<strong>KeyMind</strong><div class="conclusion"></div><div class="guidance"></div><details hidden><summary>解释与依据</summary><div></div></details>';
+const dock=document.createElement('form');
+dock.className='guide-dock';dock.hidden=true;
+dock.innerHTML='<input aria-label="问 KeyMind" maxlength="250" placeholder="问参数、比价格，或说说你的要求"><button class="primary" type="submit">发送</button><button type="button" id="talk">连续语音</button><button type="button" id="endAsk" hidden>取消</button><small></small>';
+const anchor=document.createElement('div');
+anchor.className='guide-anchor';
+anchor.append(reply,dock);
+const input=dock.querySelector('input');
+dock.onsubmit=e=>{e.preventDefault();if(input.value.trim()){window.KeyMindChat.ask(input.value.trim());input.value='';}};
+dock.querySelector('#talk').onclick=()=>window.KeyMindChat.talk();
+dock.querySelector('#endAsk').onclick=()=>window.KeyMindChat.stop();
+function mountDock(){
+ const parent=state.detail===null?host:$('detail');
+ if(anchor.parentElement!==parent)parent.append(anchor);
+}
+let activeCriteria=null, selectedId=null, viewRevision=0;
+function term(v,i,text=v.spec[i]){
+ return '<span tabindex="0" data-model="'+v.name+'" data-field="'+fields[state.cat][i]+'" data-term="'+(state.cat===0&&i===8?'dB':v.spec[i])+'">'+text+'</span>';
+}
 const state = {
  cat:0, selectedCat:null, slots:[null,null], only:false, closed:new Set(),
  view:'list', page:0, article:'', detail:null, listY:0, query:'', filter:'全部', colors:null, specs:false, returnTo:null
@@ -78,7 +100,7 @@ function sound(item){
  const product=state.cat===2?{id:'S'+key(item),name:item.name,switchName:item.spec[0]+'轴'}:item;
  return KeyMindAudition.button(product);
 }
-function price(item){return '<div class="price"><em>¥</em>'+item.price+(state.cat===2?'<small> / 颗</small>':'')+'</div>'}
+function price(item){return '<div class="price"><small>示例价 </small><em>¥</em>'+item.price+(state.cat===2?'<small> / 颗</small>':'')+'</div>'}
 function chart(p=pair()){
  const x=n=>48+123*n,y=n=>174-n*2.05;
  let svg='<svg viewBox="0 0 568 216" role="img" aria-label="轴体下压曲线示意，横轴行程毫米，纵轴压力克力"><text x="3" y="35">gf</text>';
@@ -114,8 +136,8 @@ function groupDesign(p=pair(),context=state){
  const both=fn=>p.map(fn).join('');
  function swatch(v){
   const palette=paletteFor(v);
-  const desc=cat===1?v.spec[0]:cat===0?v.tag+' · '+v.spec[1]:v.tag+' · '+v.spec[5];
-  return '<div class="shade">'+(palette?colors({spec:[desc],swatches:palette}):'')+'<span>'+desc+'</span></div>';
+  const desc=cat===1?v.spec[0]:cat===0?v.tag+' · '+term(v,1):v.tag+' · '+v.spec[5];
+  return '<div class="shade">'+(palette?colors({spec:[v.tag],swatches:palette}):'')+'<span>'+desc+'</span></div>';
  }
  const header='<div class="spread modelLine">'+both((v,n)=>'<button data-replace="'+n+'" aria-haspopup="dialog" aria-label="替换'+(n?'右':'左')+'侧商品，当前'+v.name+'">'+v.name+icon('arrow')+'</button>')+'</div>';
  const hero='<div class="spread heroPair">'+both(v=>picture(v))+both(swatch)+both(v=>price(v))+
@@ -130,7 +152,7 @@ function groupDesign(p=pair(),context=state){
    for(const id of indices){
     const vals=p.map(v=>v.spec[id]);
     if(context.only&&vals[0]===vals[1]&&!vals.some(v=>v.includes('核实')))continue;
-    content+='<div class="spread specPair"><h3>'+fields[cat][id]+'</h3>'+vals.map(val=>'<p>'+val+'</p>').join('')+'</div>';
+    content+='<div class="spread specPair"><h3>'+fields[cat][id]+'</h3>'+vals.map((val,n)=>'<p>'+term(p[n],id)+'</p>').join('')+'</div>';
    }
    if(!content)return '';
    return '<details class="groupBlock" data-group="'+i+'" '+(context.closed.has(cat+'-'+i)?'':'open')+'><summary>'+title+icon('arrow',23)+'</summary>'+content+'</details>';
@@ -185,11 +207,11 @@ function addButton(v){
 }
 function itemCard(v){
  const id=key(v);
- const lines=compactFields[state.cat].map(i=>'<div><span>'+fields[state.cat][i]+'</span><b>'+v.spec[i]+'</b></div>').join('');
+ const lines=compactFields[state.cat].map(i=>'<div><span>'+fields[state.cat][i]+'</span><b>'+term(v,i)+'</b></div>').join('');
  const extra=state.cat===1?'<span class="tag">'+v.spec[4]+'</span>':sound(v);
- return '<article class="item">'+
+ return '<article class="item" data-model-id="'+(v.id||'')+'" data-selected="'+(v.id===selectedId)+'">'+
   '<button aria-haspopup="dialog" data-open="'+id+'" class="openItem" aria-label="查看'+v.name+'详情">'+picture(v)+'</button>'+colorDots(v)+
-  '<h2>'+v.name+'</h2><p>'+(v.id?v.id+' · ':'')+v.desc+'</p>'+price(v)+extra+
+  '<h2>'+v.name+'</h2><p>'+(v.id?term(v,0)+' · '+term(v,1):v.desc)+'</p>'+price(v)+extra+
   (state.specs?'<div class="itemSpecs">'+lines+'</div>':'')+
   '<div class="cardActions">'+addButton(v)+'<button class="link" aria-haspopup="dialog" data-open="'+id+'">查看详情 ›</button></div></article>';
 }
@@ -197,8 +219,8 @@ function detailMarkup(id){
  const v=data[state.cat][id];
  const title='<span>'+cats[state.cat]+'详情</span><button class="x" data-act="back" aria-label="关闭详情">'+icon('close',18)+'</button>';
  const photo='<div class="detailImage" style="--wash:'+v.wash+'">'+picture(v)+'</div>';
- const facts=detailFields[state.cat].map(i=>'<div><dt>'+fields[state.cat][i]+'</dt><dd>'+v.spec[i]+'</dd></div>').join('');
- const summary=[v.id+' · '+v.spec[1],v.spec[0]+' · 套件',v.tag+' · '+v.spec[5]][state.cat];
+ const facts=detailFields[state.cat].map(i=>'<div><dt>'+fields[state.cat][i]+'</dt><dd>'+term(v,i)+'</dd></div>').join('');
+ const summary=[state.cat===0?term(v,1):'',v.spec[0]+' · 套件',v.tag+' · '+v.spec[5]][state.cat];
  const soundLine=state.cat===1?'<div class="detailSound"><strong>套件范围</strong><span>仅含键帽，不含键盘</span></div>':
   '<div class="detailSound"><div><strong>'+(state.cat===0?'整机键音':'轴体键音')+'</strong><small>模拟键音 · 非同款实录</small></div>'+sound(v)+'</div>';
  return '<div class="closeDetail">'+title+'</div><div class="detailLayout">'+photo+
@@ -234,18 +256,23 @@ function matchItem(v,query){
 }
 const pageSize=9;
 function renderResults(){
- const list=data[state.cat].filter(v=>(!state.colors||state.colors.includes(v.colorFamily))&&filters[state.cat][state.filter](v)&&matchItem(v,state.query));
+ viewRevision++;
+ reply.hidden=true;
+ const base=activeCriteria&&state.cat===0?KeyMindEngine.rank(data[0],activeCriteria):data[state.cat];
+ const list=base.filter(v=>(!state.colors||state.colors.includes(v.colorFamily))&&filters[state.cat][state.filter](v)&&matchItem(v,state.query));
  const clear='<button class="link" data-act="reset">清除筛选</button>';
  const maxPage=Math.max(0,Math.ceil(list.length/pageSize)-1);
  state.page=Math.min(state.page,maxPage);
  const pager=maxPage?'<div class="page-row"><button data-step="-1" '+(!state.page?'disabled':'')+'>上一页</button><span>'+(state.page+1)+' / '+(maxPage+1)+'</span><button id="moreItems" data-step="1" '+(state.page===maxPage?'disabled':'')+'>下一页</button></div>':'';
- let markup=KeyMindLibrary.matches(state.query)+'<div class="resultsLine" role="status">共 '+list.length+' 款'+(list.length&&(state.colors||state.query||state.filter!=='全部')?clear:'')+pager+'</div><div class="overview">';
+ let markup=KeyMindLibrary.matches(state.query)+'<div class="resultsLine" role="status">共 '+list.length+' 款'+(list.length&&(activeCriteria||state.colors||state.query||state.filter!=='全部')?clear:'')+pager+'</div><div class="overview">';
  markup+=list.slice(state.page*pageSize,(state.page+1)*pageSize).map(itemCard).join('');
  if(!list.length)markup+='<section class="zero"><h2>没有符合条件的'+cats[state.cat]+'</h2><p>试试其他关键词或筛选条件，已选商品会保留。</p>'+clear+'</section>';
  $('results').innerHTML=markup+'</div>'+shelf();
 }
 
 function render(){
+ viewRevision++;
+ reply.hidden=true;
  const compare=state.view==='compare'&&count()===2;
  const open=state.detail!==null;
  host.classList.toggle('grouped',compare);
@@ -264,6 +291,7 @@ function render(){
   $('detail').innerHTML='<div class="detailWrap">'+detailMarkup(state.detail)+'</div>';
   if(!$('detail').open){$('detail').showModal();$('detail').scrollTop=0}
  }else if($('detail').open){$('detail').close();$('detail').replaceChildren()}
+ mountDock();
 }
 function setRoute(){
  if(state.view==='library'){history.replaceState(null,'','#library');return}
@@ -272,7 +300,7 @@ function setRoute(){
  history.replaceState(null,'',hash);
 }
 function readRoute(){
- const hash=location.hash;
+ activeCriteria=null;const hash=location.hash;
  if(hash==='#library'){state.view='library';render();return}
  const parts=hash.match(/^#D-([012])(?:-(list|pair)(?:-(drawer|\d{1,4}))?(?:-(\d{1,4}))?)?$/);
  state.cat=parts?Number(parts[1]):0;
@@ -301,7 +329,7 @@ function switchCategory(cat){
  state.page=0;
  if(cat!==state.cat){
   if(state.colors||state.filter!=='全部'||state.query)note('已清除上个品类的筛选与搜索');
-  state.cat=cat;state.filter='全部';state.colors=null;state.query='';
+  activeCriteria=null;state.cat=cat;state.filter='全部';state.colors=null;state.query='';
  }
  state.view='list';state.detail=null;state.returnTo=null;state.listY=0;
 }
@@ -314,6 +342,7 @@ document.addEventListener('input',e=>{
 host.addEventListener('click',e=>{
  const button=e.target.closest('button');if(!button||button.disabled)return;
  const d=button.dataset;
+ if(dock.contains(button))return;
  if(!button.hasAttribute('data-listen'))KeyMindSound.stop();
  let scroll=null, focus=null;
  if(d.library!==undefined){
@@ -324,6 +353,7 @@ host.addEventListener('click',e=>{
   switchCategory(Number(d.cat));scroll=0;
  }else if(d.color!==undefined){
   state.colors=KeyMindColors.toggle(state.colors,d.color);
+  if(activeCriteria)activeCriteria={...activeCriteria,colors:state.colors};
   state.page=0;state.detail=null;
   for(const option of host.querySelectorAll('[data-color]')){
    const color=option.dataset.color;
@@ -356,7 +386,7 @@ host.addEventListener('click',e=>{
  }else if(d.act==='cancel'){$('picker').close();return}
  else if(d.remove!==undefined){state.slots[Number(d.remove)]=null;if(!count())clearSelection()}
  else if(d.act==='clear')clearSelection();
- else if(d.act==='reset'){state.page=0;state.filter='全部';state.colors=null;state.query='';state.detail=null}
+ else if(d.act==='reset'){activeCriteria=null;state.page=0;state.filter='全部';state.colors=null;state.query='';state.detail=null}
  else if(d.chat!==undefined||(d.act==='guide'&&(state.cat===0||state.view==='library'))){
   openKeyboardGuide();return;
  }
@@ -385,7 +415,7 @@ host.addEventListener('click',e=>{
  }else if(d.act==='overview'){
   state.view='list';
   if(state.returnTo){
-   const r=state.returnTo;state.cat=r.cat;state.filter=r.filter;state.query=r.query;state.view=r.view||'list';state.page=r.page||0;scroll=r.y;state.returnTo=null;
+   const r=state.returnTo;state.cat=r.cat;state.colors=r.colors;state.filter=r.filter;state.query=r.query;state.view=r.view||'list';state.page=r.page||0;scroll=r.y;state.returnTo=null;
   }else scroll=0;
  }else return;
  render();setRoute();
@@ -405,7 +435,7 @@ function openKeyboardGuide(){
  const prior=pair().map(v=>v?.name||null);
  const picks=pair().map(v=>v?.id||null);
  window.KeyMindChat.open({
-   direct, prior, picks, tab, colors:!direct&&state.cat===0&&state.view==='list'?state.colors:null,
+   direct, prior, picks, tab, criteria:!direct&&state.cat===0&&state.view==='list'?KeyMindStore.snapshot().criteria:null,
    done(ids){
      if(ids){
        const slots=ids.map(id=>data[0].findIndex(v=>v.id===id));
@@ -422,6 +452,65 @@ function openKeyboardGuide(){
    }
  });
 }
+// 浏览页面和独立助手使用同一个会话控制器。只在明确发出操作后同步界面。
+window.KeyMindStore={
+ snapshot(){
+  const picks=state.selectedCat===0?pair().filter(Boolean).map(v=>v.id):[];
+  let ids=[];
+  if(state.cat===0&&state.view!=='library'){
+   if(state.detail!==null)ids=[data[0][state.detail].id];
+   else if(state.view==='compare')ids=picks;
+   else {
+    const cards=[...host.querySelectorAll('.item[data-model-id]')];
+    const first=cards.find(c=>c.getBoundingClientRect().bottom>60);
+    if(first&&first.getBoundingClientRect().top<innerHeight-72){
+     const row=cards.filter(c=>c.offsetTop===first.offsetTop);
+     ids=[row[0].dataset.modelId];
+     if(row.length>1)ids.push(row.at(-1).dataset.modelId);
+    }
+   }
+  }
+  const filter={'带数字区':{numpad:true},'无数字区':{numpad:false},'静音轴':{quiet:true},'无线':{wireless:'must'}};
+  const criteria={...KeyMindEngine.initial(),...activeCriteria,colors:state.colors,...filter[state.filter]};
+  return {ids,picks,criteria,revision:viewRevision,other:state.selectedCat>0,compare:state.view==='compare'};
+ },
+ enable(mic){
+  dock.hidden=false;dock.querySelector('#talk').hidden=!mic;
+  dock.querySelector('small').textContent='DeepSeek 云端 · 按用量计费 · 对话在本机保留 90 天';
+  host.classList.add('guided');
+ },
+ status({text,notice,live,busy,temporary,transcript}){
+  KeyMindGuide.show(reply,text,notice);
+  dock.querySelector('#talk').textContent=live?'结束语音':'连续语音';
+  dock.querySelector('#endAsk').hidden=!live&&!busy;
+  dock.querySelector('small').textContent=(live?'正在聆听 · 说“结束语音”可停止':'DeepSeek 云端 · 文字和分段语音按用量计费')+(temporary?' · 临时对话':' · 本机保存 90 天');
+  input.placeholder=live?transcript||'正在聆听…':'问参数、比价格，或说说你的要求';
+  input.disabled=live||busy;dock.querySelector('[type=submit]').disabled=live||busy;
+ },
+ update({criteria,picks,selected,command}){
+  selectedId=selected;
+  if(criteria){
+   activeCriteria=criteria;state.filter='全部';state.colors=criteria.colors;state.cat=0;state.query='';
+   state.view='list';state.page=0;state.detail=null;
+  }
+  if(picks){
+   state.slots=[null,null];
+   picks.forEach((id,i)=>{state.slots[i]=data[0].findIndex(v=>v.id===id);});
+   state.selectedCat=picks.length?0:null;
+   if(state.view==='compare'&&picks.length<2)state.view='list';
+  }
+  if(command==='compare'||command==='swap'){state.view='compare';state.cat=0;state.detail=null;}
+  if(command==='back'||command==='next'){state.view='list';state.cat=0;state.detail=null;}
+  if(command==='next')state.page=$('moreItems')&&!$('moreItems').disabled?state.page+1:0;
+  if(command==='select'&&!picks&&!criteria){
+   for(const el of host.querySelectorAll('[data-model-id]'))el.dataset.selected=el.dataset.modelId===selected?'true':'false';
+   return;
+  }
+  if(!criteria&&!picks&&!command)return;
+  render();setRoute();
+  if(criteria||['compare','back','next'].includes(command))window.scrollTo(0,0);
+ }
+};
 window.addEventListener('hashchange',()=>{window.KeyMindChat?.close();readRoute()});
 readRoute();
 

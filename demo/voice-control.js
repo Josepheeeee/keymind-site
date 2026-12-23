@@ -12,12 +12,12 @@
     const ids=target==='both'?pair:id?[id]:[];
     if(!ids.length)return {notice:'还没确定是哪款。请说“左边”或“右边”，也可以先说预算。'};
     if(target==='both'&&pair.length!==2)return {notice:'目前没有两款可供操作。'};
-    if(command==='select'&&id)return {selected:id,notice:'已选中'+label(id)+'。可以说“把它加入对比”。'};
+    if(command==='select'&&id)return {selected:id,notice:'已选中'+label(id)+(picks.includes(id)?'，已在对比栏。':'。可以说“把它加入对比”。')};
     if(command==='add'){
       const next=[...new Set([...picks,...ids])];
       if(next.length>2)return {notice:'对比栏已满。请先说“对比一下”，再指定移除哪款。'};
       const change=next.length===picks.length?'已在对比栏。':'已加入对比。';
-      return {picks:next,selected:id||selected,notice:names(ids)+change+(next.length===2?'可以说“对比一下”。':'还可以再加一款。')};
+      return {picks:next,selected:id||selected,notice:names(ids)+' '+change+(next.length===2?'可以说“对比一下”。':'还可以再加一款。')};
     }
     if(command==='remove'){
       const next=picks.filter(key=>!ids.includes(key));

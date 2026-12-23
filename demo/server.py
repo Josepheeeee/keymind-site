@@ -19,7 +19,7 @@ else:
     from asr import BLOCK, Utterance, Zipformer, deepseek_transcribe
 
 ROOT = Path(__file__).resolve().parent
-FILES = {'index.html', 'style.css', 'app.js', 'voice-control.js', 'chat-history.js', 'art.js', 'engine.js', 'session.js', 'speech.js',
+FILES = {'index.html', 'style.css', 'app.js', 'voice-control.js', 'guide.js', 'guide.css', 'chat-history.js', 'art.js', 'engine.js', 'session.js', 'speech.js',
          'directory.js', 'parts.js', 'store.css', 'store-extra.css', 'chat.css', 'store.js', 'rank-worker.js', 'live-search.js',
          'knowledge.js', 'key-sound.js', 'audition.js', 'audition.css', 'shelf.js', 'shelf.css', 'library.js', 'library.css', 'public/catalog.js'}
 MIME = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css'}
@@ -188,6 +188,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--pause-ms', type=int, choices=(400, 700), default=700)
+    parser.add_argument('--no-lookup', action='store_true', help='关闭云端知识路由，保留本地知识卡')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--mode', choices=LABELS)
     parser.add_argument('--model-dir', help='本地 Zipformer 14M int8 模型目录')
@@ -211,8 +213,8 @@ def main():
             key = getpass.getpass('DeepSeek API 密钥（本次运行有效，不回显） ').strip()
         if not key:
             parser.error('请选择已配置 DeepSeek 语音服务的进程或明确改用其他模式')
-        factory = lambda: Utterance(remote=lambda pcm: deepseek_transcribe(pcm, key))
-        assistant = lambda payload: intent.complete(payload, key)
+        factory = lambda: Utterance(remote=lambda pcm: deepseek_transcribe(pcm, key), pause_blocks=args.pause_ms//100)
+        assistant = lambda payload: intent.complete(payload, key, lookup=not args.no_lookup)
     with DemoServer(args.port, args.mode, factory, assistant) as server:
         if assistant:
             print('DeepSeek Flash 已启用，筛选文字、当前条件和分段语音将发至官方接口，按量计费。')

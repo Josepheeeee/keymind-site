@@ -1,0 +1,49 @@
+/* 回答在滚动区之外，正文与状态提示分栏呈现。 */
+:is(#store,#assistant) .guide-answer {
+  box-sizing:border-box; max-height:20dvh; overflow:auto;
+  background:#edf8f3; border-radius:12px;
+  color:#173931; padding:8px 13px;
+  font-size:14px; line-height:1.5; overflow-wrap:anywhere;
+}
+:is(#store,#assistant) .guide-answer strong {font-size:13px; color:#006d5b; margin-right:10px}
+:is(#store,#assistant) .guide-answer .conclusion {font-weight:500;display:inline}
+:is(#store,#assistant) .guidance {color:#82481a;font-size:14px}
+:is(#store,#assistant) .guidance:empty {display:none}
+:is(#store,#assistant) .guide-answer details {margin-top:1px;font-size:13px;white-space:pre-line}
+:is(#store,#assistant) .guide-answer summary {cursor:pointer;color:#006d5b}
+:is(#store,#assistant) [data-term] {cursor:help;text-decoration:underline dotted #94aaa6;text-underline-offset:4px}
+:is(#store,#assistant) [data-term]:is(:focus,:hover) {background:#d7f3e8;color:#175344}
+
+#store.guided main {padding-bottom:195px}
+#store.guided .shelf {bottom:156px}
+#store .guide-anchor {
+  position:fixed;bottom:12px;left:calc(50% + var(--rail)/2);
+  transform:translateX(-50%);z-index:7;width:min(800px,calc(96% - var(--rail)));
+}
+#store .guide-anchor .guide-answer {margin-bottom:6px;box-shadow:0 2px 10px #17393114}
+#store .guide-dock {
+  display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;
+  background:#fff;border:1px solid #a4cfc1;box-shadow:0 6px 28px #17393124;
+  padding:8px 16px;border-radius:20px;width:100%;
+}
+#store .guide-dock input {flex:1;min-width:0;border:0;padding:5px 8px;font-size:14px;border-radius:10px}
+#store .guide-dock small {width:100%;font-size:11px;color:#566d65;padding-left:8px}
+#store #talk {font-weight:600;color:#006d5b}
+#store #endAsk {color:#ad4924}
+#store #detail .guide-anchor {position:sticky;left:0;bottom:0;transform:none;margin:auto;width:100%}
+#store .item[data-selected=true] {border-radius:18px;outline:2px solid #138568}
+#store .item[data-selected=true] h2::after {content:' 已选中';font-size:13px;color:#006d5b}
+#store.guided .modelLine {top:0}
+
+
+#assistant #reply {white-space:normal;margin:0 0 6px;font-size:14px;line-height:1.5}
+#assistant #reply #feedback {margin:2px 0;padding:0;font-size:13px}
+#assistant #reply #thinking {display:none}
+#store #detail .guide-dock {width:100%;border-radius:15px}
+#store .guide-dock input:disabled {color:#24423b;background:white}
+#store .guide-dock input:disabled::placeholder {color:#24423b;opacity:1}
+:is(#store,#assistant) .guide-answer summary {font-size:12px}
+#store .guide-dock #talk {font-size:14px}
+#store .guide-dock small {display:block}
+#store .guide-dock input:focus {outline:2px solid #b3ddcf}
+#assistant .guide-answer .conclusion {font-size:14px}

@@ -23,6 +23,32 @@ class IntentTests(unittest.TestCase):
         self.assertEqual(intent.interpret({'max': 399.99}, {})['actions'], [{'maxFen': 39999}])
         self.assertIn('question', intent.interpret({'max': 300}, {'minFen': 50000}))
 
+    def test_controls_and_color(self):
+        for cmd, target in [('select', 'left'), ('add', 'selected'), ('remove', 'both')]:
+            value = {'command': cmd, 'target': target}
+            self.assertEqual(intent.interpret(value, {}), {**value, 'actions': []})
+        self.assertEqual(intent.interpret({'command': 'compare'}, {})['actions'], [])
+        colors = {'colors': ['白色', '蓝色']}
+        self.assertEqual(intent.interpret(colors, {})['actions'], [colors])
+        payload = intent.request_data({'current': colors, 'text': '加', 'hasSelected': True})
+        self.assertTrue(payload['已选中商品'])
+        self.assertEqual(payload['当前条件']['colors'], colors['colors'])
+        for bad in [{'command': 'add'}, {'command': 'select', 'target': 'K01'},
+                    {'command': 'remove', 'target': 'right', 'max': 200},
+                    {'command': 'compare', 'target': 'left'}, {'command': 'buy'},
+                    {'colors': ['银色']}, {'colors': ['白色', '白色']}, {'colors': []}]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                intent.interpret(bad, {})
+
+    def test_lookup_and_explicit_filter(self):
+        lookup = {'command': 'lookup', 'topic': 'level'}
+        self.assertEqual(intent.interpret(lookup, {}), {**lookup, 'actions': []})
+        self.assertEqual(intent.interpret({**lookup, 'max': 450}, {})['actions'], [{'maxFen': 45000}])
+        for bad in [{**lookup, 'topic': 'arbitrary'}, {**lookup, 'target': 'left'},
+                    {**lookup, 'buy': True}, {'command': 'value', 'use': 'buy'}]:
+            with self.assertRaises(ValueError):
+                intent.interpret(bad, {})
+
     def test_no_unchecked_actions(self):
         for invalid in [{}, {'choose': 'K01'}, {'max': True}, {'min': -1}, {'max': 10.001},
                         {'wireless': '蓝牙'}, {'quiet': 1}, {'layout': '80%'}, {'numpad': 'false'},
