@@ -48,14 +48,41 @@ function createCard(item) {
   return card;
 }
 
+const pageSize = 20;
+const pager = document.querySelector("#pager");
+const page = document.querySelector("#page");
+const previous = document.querySelector("#previous");
+const next = document.querySelector("#next");
+let matches = [];
+
+function showPage(index) {
+  page.selectedIndex = index;
+  previous.disabled = index === 0;
+  next.disabled = index + 1 >= page.options.length;
+  const start = index * pageSize;
+  results.replaceChildren(...matches.slice(start, start + pageSize).map(createCard));
+  updateSelection();
+}
+
+function changePage(index) {
+  showPage(index);
+  document.querySelector(".bar").scrollIntoView({ block: "start" });
+}
+previous.onclick = () => changePage(page.selectedIndex - 1);
+next.onclick = () => changePage(page.selectedIndex + 1);
+page.onchange = () => changePage(page.selectedIndex);
+
 function render() {
   const options = Object.fromEntries(new FormData(filters));
   const { error, rows } = searchKeyboards(catalog, options);
   selected.clear();
   document.querySelector("#status").textContent = error || "符合条件的键盘 · " + rows.length + " 款";
-  results.replaceChildren(...rows.map(createCard));
+  matches = rows;
+  const count = Math.ceil(rows.length / pageSize);
+  pager.hidden = count < 2;
+  page.replaceChildren(...Array.from({ length: count }, (_, i) => text("option", "第 " + (i + 1) + " / " + count + " 页")));
+  showPage(0);
   if (!rows.length && !error) results.append(text("p", "没有符合条件的键盘。试试提高预算，或取消一项必须满足的条件。"));
-  updateSelection();
 }
 
 compare.onclick = () => {

@@ -25,6 +25,9 @@ button:enabled:hover { background: #2f665b; color: white }
 .bar { margin: 28px 0 14px; gap: 8px }
 h2 { font-size: 19px; margin: 0 }
 #compare { white-space: nowrap }
+#pager:not([hidden]) { display: flex; justify-content: center; gap: 10px; padding: 8px 0 12px; position: sticky; top: 0; background: #f6f5f0; z-index: 1 }
+#page { border: 1px solid #bfc7c6; border-radius: 8px; color: inherit; padding: 0 6px; font: 14px system-ui }
+#pager button { padding: 10px 12px }
 #results { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px }
 article { overflow: hidden }
 article:has(:checked) { outline: 2px solid #1c6455 }
@@ -51,6 +54,7 @@ th,td { padding: 9px 3px; border-bottom: 1px solid #e3e4e3 }
   fieldset { grid-column: 1/-1 }
   button[type=reset] { grid-row: 1; grid-column: 2 }
   #results { grid-template-columns: 1fr }
+  .info strong { float: none; display: block }
   h2 { font-size: 16px }
   table { font-size: 13px }
   dialog { padding: 14px }
