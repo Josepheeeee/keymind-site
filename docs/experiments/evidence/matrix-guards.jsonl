@@ -1,0 +1,14 @@
+{"candidate": false, "task": "改价", "timing": "after", "onset": 4, "final": 4, "count": 241, "passed": true, "reply": "有 241 款符合要求。最高 450 元、必须无线。"}
+{"candidate": false, "task": "改价", "timing": "overlap", "onset": 2, "final": 4, "count": 310, "passed": false, "reply": "页面已经变化，原来的要求没有应用。请再说一次。"}
+{"candidate": false, "task": "改价", "timing": "manual", "onset": 4, "final": 5, "count": 25, "passed": true, "reply": "页面已经变化，原来的要求没有应用。请再说一次。"}
+{"candidate": false, "task": "取消无线", "timing": "after", "onset": 4, "final": 4, "count": 620, "passed": true, "reply": "已取消无线要求，其他条件保留。现在还可以看 310 款有线键盘，例如 紫藤 98。"}
+{"candidate": false, "task": "取消无线", "timing": "overlap", "onset": 2, "final": 4, "count": 310, "passed": false, "reply": "页面已经变化，原来的要求没有应用。请再说一次。"}
+{"candidate": false, "task": "取消无线", "timing": "manual", "onset": 4, "final": 5, "count": 25, "passed": true, "reply": "页面已经变化，原来的要求没有应用。请再说一次。"}
+{"candidate": false, "task": "换位", "passed": true, "selected": "K03", "picks": ["K02", "K01"], "reply": "商品位置变了。你要的是 暮蓝 98 还是 雾白 75？"}
+{"candidate": true, "task": "改价", "timing": "after", "onset": 4, "final": 4, "count": 241, "passed": true, "reply": "有 241 款符合要求。最高 450 元、必须无线。"}
+{"candidate": true, "task": "改价", "timing": "overlap", "onset": 2, "final": 4, "count": 241, "passed": true, "reply": "有 241 款符合要求。最高 450 元、必须无线。"}
+{"candidate": true, "task": "改价", "timing": "manual", "onset": 4, "final": 5, "count": 25, "passed": true, "reply": "页面已经变化，原来的要求没有应用。请再说一次。"}
+{"candidate": true, "task": "取消无线", "timing": "after", "onset": 4, "final": 4, "count": 620, "passed": true, "reply": "已取消无线要求，其他条件保留。现在还可以看 310 款有线键盘，例如 紫藤 98。"}
+{"candidate": true, "task": "取消无线", "timing": "overlap", "onset": 2, "final": 4, "count": 620, "passed": true, "reply": "已取消无线要求，其他条件保留。现在还可以看 310 款有线键盘，例如 紫藤 98。"}
+{"candidate": true, "task": "取消无线", "timing": "manual", "onset": 4, "final": 5, "count": 25, "passed": true, "reply": "页面已经变化，原来的要求没有应用。请再说一次。"}
+{"candidate": true, "task": "换位", "passed": true, "selected": "K03", "picks": ["K02", "K01"], "reply": "商品位置变了。你要的是 暮蓝 98 还是 雾白 75？"}
