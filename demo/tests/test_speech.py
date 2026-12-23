@@ -37,7 +37,7 @@ class AudioTests(unittest.TestCase):
         voice = Utterance(remote=lambda pcm: clips.append(pcm) or '语音', pause_blocks=4)
         for block in [SILENCE] * 8 + [TONE] * 3 + [SILENCE] * 3:
             self.assertEqual(voice.accept(block), [])
-        self.assertEqual(voice.accept(SILENCE), [{'id': 0, 'text': '语音', 'final': True}])
+        self.assertEqual(voice.accept(SILENCE), [{'id': 0, 'text': '语音', 'final': True, 'audioBytes': 9 * BLOCK}])
         self.assertEqual(len(clips[0]), 9 * BLOCK)
         voice.accept(TONE)
         self.assertEqual(voice.accept(TONE[:400], True)[0]['id'], 1)
@@ -128,7 +128,7 @@ class HTTPTests(unittest.TestCase):
         self.post('audio', token, 0, TONE, expected=409)
         self.post('audio', token, 1, bytes(11), expected=400)
         end = self.post('finish', token, 1)
-        self.assertEqual(end['results'], [{'id': 0, 'text': '五百元', 'final': True}])
+        self.assertEqual(end['results'], [{'id': 0, 'text': '五百元', 'final': True, 'audioBytes': BLOCK}])
         self.post('finish', token, 1, expected=410)
         token = self.post('open')['session']
         self.post('cancel', token)

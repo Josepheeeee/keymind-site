@@ -1,4 +1,4 @@
-// 每个会话独立保存，不把录音、未提交转写和整张商品表写进浏览器。
+// 每个会话独立保存，此处只保留已提交文字和选购状态，录音由独立模块按更短期限管理。
 (function(root){
   const prefix='keymind.dialogue.v1.';
   const lifetime=90*86400000;
@@ -24,7 +24,7 @@
   function save(id,messages,criteria,picks,selected){
     id=id||crypto.randomUUID();
     const row={id,updated:Date.now(),criteria,picks:[...picks],selected,
-      messages:messages.map(({text,answer,summary,clarify,showPair})=>({text,answer,summary,clarify,showPair}))};
+      messages:messages.map(({text,answer,summary,clarify,showPair,kind})=>({text,answer,summary,clarify,showPair,kind}))};
     cache.set(id,row);
     try{localStorage.setItem(prefix+id,JSON.stringify(row));}
     catch{available=false;}

@@ -2,7 +2,7 @@
 
 [体验入口](README.md)　·　[实测报告](report.md)　·　[逐项清单](experiments/plan.md)　·　[产品任务](../docs/TASKS.md)
 
-**交接状态**　电脑端内部评审分支 `codex/keymind-context-guide`。主分支与公开网站未更新。当前版本为 1.3「随问随选」，1.2 快照为 4b8d7e7。回退时在独立仓库执行 `git worktree add --detach ../keymind-v1.2 4b8d7e7`。 不要用本次开发集通过率直接定方案。
+**交接状态**　电脑端内部评审分支 `codex/keymind-context-guide`。主分支与公开网站未更新。本机版本为 1.4「听懂再选」，远端 1.3 快照为 53cf2bd。先在「录音诊断」按需删除旧录音，回退时在已取得基线提交的独立仓库执行 `git worktree add --detach ../keymind-v1.3 53cf2bd`，从该目录重新启动。使用 `--no-globex` 单独恢复上一版路由，使用 `--max-seconds 10` 单独恢复切段。旧版本不会清理新录音库。
 
 **后续更新**　[DeepSeek 云端导购](README.md#deepseek-云端导购)已接入并完成真实接口小样验证。下方的付费请求与实验状态为 Demo 1.1 历史基线，新记录见[本次复测](deepseek-check.md)。
 
@@ -13,9 +13,10 @@
 | 设计稿 7ecd9e3 | 原设计分支，包含 main 3bf77ac | 保留原文档与学习看板 |
 | 目录 6115982 | public、tests 的千款目录、配色与分页 | 检索回归 |
 | 1.2 连续选购 4b8d7e7 | demo 下的 DeepSeek 服务、语音会话、手选、颜色、未选购对话保存，docs 中的技术设计与实验 | 合成语音可连续加入，单说“加”可能追问 |
-| 1.3 随问随选 | demo/intent.py、server.py、asr.py 处理接口与停顿。app.js、store.js、voice-control.js、chat-history.js 处理会话、操作与历史。guide.js、guide.css、knowledge.js、index.html 处理查词、核价与输入框上方短答。demo/tests、demo/experiments/desktop.py、技术文档 18、19 记录测试 | [结果和已知限制](deepseek-check.md) |
+| 1.3 随问随选 53cf2bd | demo/intent.py、server.py、asr.py 处理接口与停顿。app.js、store.js、voice-control.js、chat-history.js 处理会话、操作与历史。guide.js、guide.css、knowledge.js、index.html 处理查词、核价与输入框上方短答。demo/tests、demo/experiments/desktop.py、技术文档 18、19 记录测试 | [结果和已知限制](deepseek-check.md) |
+| 1.4 听懂再选 | demo/globex_tools.py、intent.py、server.py 负责工具和授权。guide-flow.js、app.js、store.js、voice-control.js、guide.css、index.html 负责主页面。asr.py、speech.js、voice-journal.js、voice-journal.css、chat-history.js 负责切段、录音和会话。demo/tests、demo/experiments、技术文档 20 和 21 记录对照及选型 | [结果和限制](../docs/technical/20-主界面导购与录音诊断.md) |
 
-用 `git log --oneline -- demo docs` 找到具体提交。用 `git diff --name-status 4b8d7e7 HEAD` 核查 1.3 的全部文件。不要在含未提交内容的目录做硬重置。
+用 `git log --oneline -- demo docs` 找到具体提交。用 `git diff --name-status 53cf2bd HEAD` 核查 1.4 的全部文件。不要在含未提交内容的目录做硬重置。
 
 ## 1　把整份项目带到另一台电脑
 
@@ -32,16 +33,20 @@ git log -1 --oneline
 | `demo/index.html` | 双击打开。无需 Python 或密钥，可试商品、知识卡、对比、文字、脚本回放和模拟键音。保留相邻的 `public/catalog.js`。 |
 | 云端语音与问答 | Mac 双击 start-deepseek.command，或使用 Python 3.12 运行 `python -B demo/server.py --mode deepseek --port 8766`。密钥只在终端输入。见[启动说明](README.md)。 |
 
-不要复制旧电脑的虚拟环境、用户数据或密钥。浏览器内存中的对话与手选不会随 Git 搬迁。若要复看五款旧版，在仓库根目录执行 `git worktree add --detach ../keymind-demo-1 e8ed776`。
+不要复制旧电脑的虚拟环境、用户数据或密钥。浏览器里的对话、录音与手选不会随 Git 搬迁。GitHub 下载的是已推送版本，用 git log 核对版本。
 
 ## 2　五分钟自检
+
+1.4 先在总览核对 DeepSeek 云端提示。问数字区含义应保持筛选，500 元内无线 310 款，追加数字区 102 款。说“选右边”“加”“左边也加上”“对比一下”“结束语音”。停录后打开「录音诊断」确认片段、转写和答案。使用共用电脑时请先核对是否需要关闭保存。
+
+下方为早期版本的额外回归用例。
 
 1. 查 K100 和 K1000，分别应出现极夜 104 和霜华·银灰 104。搜 PBT 查看知识卡。手选两款，进入对比再进入助手，确认顺序不变。
 2. 播放示例，观察 620 → 310 → 241 → 513，取消无线时 450 元上限保留，右卡回到 K05。试听左侧、右侧并停止。示例是文字回放，真实语音需要单独点麦克风。
 3. 说「五百元以内。必须无线。改到四百五十元以内。取消无线要求。」观察每一步，先不点击「说完了」。等待中应显示当前条件和检索状态。最后说「听听左边这款」「换右边听听」「停止试听」。
 4. 以上若失败，先记设备、音频模式、原条件、预期和实际编号，附脱敏的失败编号。实验脚本与原始结果见[本轮报告](report.md)。
 
-## 3　优先看这些疑难项
+## 3　1.1 历史疑难项，后续验证见 20 号报告
 
 | 编号 | 已有证据 | 下次要补的对照或判断 |
 |---|---|---|
@@ -56,7 +61,7 @@ git log -1 --oneline
 
 ## 4　费用与评审
 
-- [ ] 已授权按实际使用量对账。本机未配置 `DEEPSEEK_API_KEY`，不要复用聊天里暴露的旧密钥。轮换后只在服务端或不回显的交互输入框中使用。未发付费请求，云端用量和费用比较尚无数据。
+- [ ] 已授权按实际使用量对账。1.4 已发付费请求，单独对照的 Token 见 20 号报告，尚未核对完整账单。密钥只在服务端或不回显的交互输入框中使用，曾暴露的密钥应及时轮换。
 - [ ] 先运行 `python -B docs/technical/examples/02-deepseek.py` 检查离线契约。配置好以后，`--live flash` 只跑一条固定文本。`--live asr` 需要在合成样本目录用脚本绝对路径运行，只接受校验通过的 Huihui0.wav。模型实际标识、输入、缓存、输出、ASR 时长和前后账单分别核对，失败不自动重试。
 - [ ] 按 [02](../docs/technical/02-技术选型与决策.md) 做 D0、D1、D2 与 A/B/C 配对。使用相同的商品快照、判分窗口和提示词。单次探测不能当作对照组结果。
 - [ ] 收齐授权真人样本后按说话人隔离。标清每次改价、移除、撤销的音频终点，测到正确候选绘制。另测外放回声、噪声、弱网、临时模式和主动选定。报告中不得提交录音。

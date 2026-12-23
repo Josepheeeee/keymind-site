@@ -9,6 +9,17 @@
   let conversationId=null, temporary=false, savedRows=[];
   let comparing=false, batch=0, commandReply='', continuous=false, speechQueue=Promise.resolve(), beforeVoice=null;
   let inline=false, operation=null, lastValue=false, voiceMark=null;
+  let journal=null, beforeTurn;
+  function turnState(){
+    const view=inline?KeyMindStore.snapshot():null;
+    return {count:view?.total??state.matches.length,conditions:JSON.stringify([chips(view?.criteria??state.current),view?.query]),
+      operation:JSON.stringify([selected,state.picks,comparing,view?.page??batch])};
+  }
+  const recordingEnabled=()=>!!(device.mode==='deepseek'&&!temporary&&KeyMindHistory.available&&window.KeyMindJournal?.enabled());
+  function openJournal(){
+    if(phase!=='idle'||temporary)return;
+    KeyMindJournal.open({conversationId,temporary});
+  }
   function snapshot(){
     const context=KeyMindGuide.context();
     if(inline)return {...KeyMindStore.snapshot(),context};
@@ -18,7 +29,7 @@
   function syncStore(){
     const view=KeyMindStore.snapshot();
     state.set(view.criteria);state.base=state.current;
-    state.picks=view.picks;comparing=view.compare;
+    state.picks=view.picks;comparing=view.compare;selected=get(view.selected)?view.selected:null;
   }
   function remember(){
     if(!temporary&&dialogue.length){
@@ -137,6 +148,7 @@
   const modes={idle:'语音助手',starting:'等待授权',live:'正在聆听',stopping:'核对尾句',playing:'模拟回放',paused:'回放已暂停',editing:'文字输入'};
   const price=fen=>Number((fen/100).toFixed(2)).toString();
   const toast=text=>{
+    if(inline){KeyMindStore.note(text);return;}
     clearTimeout(toastTimer);
     $('toast').textContent=text;
     $('toast').hidden=false;
@@ -290,7 +302,12 @@
     const typing=phase==='editing', idle=phase==='idle', playing=phase==='playing';
     $('state').textContent=continuous&&phase==='live'?'连续聆听中 · 说“结束语音”可停止':modes[phase];
     $('handsFree').hidden=!idle||!device.assistant||device.mode==='unavailable';
+    $('journal').hidden=!window.KeyMindJournal||device.mode!=='deepseek'||temporary;
+    $('journal').disabled=!idle;
     $('privacy').textContent=temporary?'本次不留记录':KeyMindHistory.available?'对话保存在当前浏览器 90 天，可在「对话历史」中删除或开启临时对话。':'浏览器存储不可用，记录只保留到刷新。';
+    if(!temporary&&device.mode==='deepseek'){
+      $('privacy').textContent+=recordingEnabled()?' 已发送的录音在此浏览器保留 7 天，可在「录音诊断」关闭或删除。':' 本机录音保存已关闭。';
+    }
     $('toneToggle').textContent=state.current.colors?.length?'颜色 · '+state.current.colors.length:'选颜色';
     for(const b of $('palette').querySelectorAll('button')){
       b.setAttribute('aria-pressed',b.dataset.color?!!state.current.colors?.includes(b.dataset.color):!state.current.colors);
@@ -311,9 +328,13 @@
     $('said').textContent=state.active?(state.text||'说出预算、连接方式或偏好…'):'说说你的预算、使用场景，或问个问题…';
     if(inline){
       const live=continuous&&phase!=='idle';
-      const notice=warning||state.question||(understanding?'正在理解你的要求…':'');
+      const notice=warning||state.question||'';
       const text=commandReply||soundReply||dialogue.at(-1)?.summary||'';
-      KeyMindStore.status({transcript:live?(state.text||dialogue.at(-1)?.text):'',text:text===notice?'':text,notice,live,busy:!!understanding||phase==='stopping',temporary});
+      const last=dialogue.at(-1);
+      const stage=understanding?'正在理解':phase==='starting'?'正在启动麦克风':phase==='stopping'?'正在处理尾句':
+        commandReply&&state.active?KeyMindFlow.stage(KeyMindFlow.intent(state.entries.at(-1))):last?.stage||'';
+      KeyMindStore.status({stage,transcript:state.text||last?.text||'',text:text===notice?'':text,notice,live,
+        busy:!!understanding||phase==='stopping',temporary,recordingEnabled:recordingEnabled()});
       return;
     }
     renderResults();
@@ -325,7 +346,7 @@
   }
   function cancel(notify=true){
     if(beforeVoice){state.picks=beforeVoice.picks;selected=beforeVoice.selected;comparing=beforeVoice.comparing;batch=beforeVoice.batch;}
-    beforeVoice=null;commandReply='';
+    beforeVoice=null;commandReply='';journal=null;
     KeyMindSound.stop();audition=null;soundReply='';
     invalidate();stopSource();state.cancel();phase='idle';warning='';moved=null;
     $('text').value='';
@@ -339,6 +360,7 @@
     startIds=displayed().map(p=>p.id);
     lastColumns=startIds;
     phase=kind;
+    beforeTurn=turnState();
     return state.begin();
   }
   // 明确型号仍需命中目录，模型只能提出位置指代。
@@ -355,48 +377,68 @@
       /^(?:就选|选定|选|我要|我选)(?:左边?|右边?|第一|第二)(?:这款|那款|款|个)?$/.test(clean) ||
       namedChoice(text,products);
   }
-  function operate(action,mark){
-    const {command,target}=action, pair=mark.ids;
+  function operate(action,mark,text='',namedId=null){
+    const {command,target}=action, pair=KeyMindFlow.positions(mark,target,text);
     const now=snapshot();
     if(command==='finish'){
       if(recorder)stopSource();
       commandReply='语音已结束。';return;
     }
-    const changed=KeyMindGuide.changed(pair,now.ids,target,id=>get(id).name);
-    if((mark.revision!==now.revision&&!(command==='lookup'&&action.actions.length&&!inline))||changed&&['select','remove','add','value','explain'].includes(command)){
+    const current=KeyMindFlow.positions(now,target,text);
+    const changed=KeyMindGuide.changed(pair,current,target,id=>get(id).name);
+    if((mark.revision!==now.revision&&!(command==='lookup'&&action.actions.length&&!inline))||changed&&['select','remove','add','value','explain','fact'].includes(command)){
       commandReply=changed||'页面已经变化，请重新确认你指的商品。';return;
+    }
+    if(command==='fact'){
+      commandReply=KeyMindFlow.productFact((target==='this'&&mark.visibleIds||pair).map(get),
+        target,action.topic,get(selected),mark.context);
+      return;
+    }
+    if(command==='recall'){
+      commandReply=KeyMindFlow.recall(action.topic,{tags:chips(state.current),comparing,
+        selected:get(selected)?.name,picks:state.picks.map(id=>get(id).name)});
+      return;
     }
     if(command==='lookup'){
       const card=KeyMindKnowledge.cards.find(c=>c.id===action.topic);
-      const count=action.actions?.length?'筛选后有 '+state.matches.length+' 款。':'';
-      commandReply=count+(card?[card.summary,card.body,'资料来源 · '+card.source].join('\n'):'没有找到可靠的解释。');
-      if(count){batch=0;comparing=false;}
+      commandReply=card?[card.summary,card.body,'资料来源 · '+card.source].join('\n'):'没有找到可靠的解释。';
+      if(action.actions?.length){batch=0;comparing=false;}
       return;
     }
     if(command==='explain'){
       commandReply=KeyMindGuide.explain(mark.context,KeyMindKnowledge);return;
     }
+    if(mark.visibleIds?.length>2&&(target==='both'||(['value','compare'].includes(command)&&state.picks.length<2))){
+      commandReply='这里有好几款。你想比哪两把？可以先把它们加入对比。';return;
+    }
     if(command==='value'||command==='compare'&&state.picks.length<2){
-      commandReply=KeyMindGuide.compare(pair.map(get),action.use);
-      lastValue=pair.length===2;return;
+      const ids=state.picks.length===2&&(!pair.length||mark.visibleIds?.length>2)?state.picks:pair;
+      commandReply=KeyMindGuide.compare(ids.map(get),action.use);
+      lastValue=ids.length===2;return;
     }
     if(inline&&mark.other&&['add','remove','clear','compare','swap'].includes(command)){
       commandReply='对比栏里还有配件。请先确认是否清空原来的选择。';return;
     }
     if(command==='cancel'){cancel();return;}
     if(command==='reset'){
-      state.patch(KeyMindEngine.initial());batch=0;comparing=false;commandReply='已清空筛选条件。';return;
+      operation={command};state.patch(KeyMindEngine.initial());batch=0;comparing=false;commandReply='已清空筛选条件。';return;
     }
     if(command==='undo'){
       commandReply=state.undo()?'已撤销上一步。':'还没有可以撤销的条件。';return;
     }
     if(command==='next'){
+      if(inline){
+        if(now.pages<=1){commandReply='没有更多符合条件的键盘。';return;}
+        operation={command};
+        commandReply=now.page+1===now.pages?'已经看完，回到第一页。':'已换到第 '+(now.page+2)+' 页，筛选条件保持不变。';
+        return;
+      }
       comparing=false;operation={command};
       batch=batch+2<state.matches.length?batch+2:0;
       commandReply=state.matches.length<=2?'没有更多符合条件的键盘。':batch?'换了一批，筛选条件保持不变。':'已经看完，回到第一组。';
       return;
     }
-    const result=KeyMindControl.apply({pair,picks:state.picks,selected,comparing},action,id=>get(id).name);
+    const result=KeyMindControl.apply({pair,picks:state.picks,selected,comparing,namedId},action,id=>get(id).name);
     if(result.picks)state.picks=result.picks;
     if(result.selected)selected=result.selected;
     if(result.comparing!==undefined)comparing=result.comparing;
@@ -423,6 +465,7 @@
       '上次用户要求尚未生效，请将两次输入合并后一次性提取所有条件。原话：'+followup.text.slice(0,760)+'。助手问：'+followup.answer : '';
     stopUnderstanding();
     const mark=segment.mark||snapshot();
+    const context=KeyMindFlow.context(mark,state.picks,selected,KeyMindFlow.intent(previous)||last?.kind);
     const job=understanding={id,text,current,controller:new AbortController(),finish:prior?.finish};
     state.segment(round,{id,text,interpretation:{actions:[]}});
     if($('dialog').open&&['all','detail','clarify'].includes(dialogView))$('dialog').close();
@@ -432,7 +475,7 @@
     try{
       const response=await fetch('/api/intent',{
         method:'POST',headers:{'Content-Type':'application/json','X-KeyMind-Mode':'deepseek'},
-        body:JSON.stringify({text,current,clarify,hasSelected:!!selected,comparing:lastValue||comparing}),credentials:'omit',redirect:'error',
+        body:JSON.stringify({text,current,clarify,spoken,context,hasSelected:!!selected,comparing:lastValue||comparing}),credentials:'omit',redirect:'error',
         signal:AbortSignal.any([job.controller.signal,AbortSignal.timeout(15000)])
       });
       if(!response.ok)throw Error();
@@ -451,7 +494,7 @@
       interpretation={question:'页面已经变化，原来的要求没有应用。请再说一次。',failed:true};
     state.segment(round,{id,text,final:true,interpretation});
     if(interpretation.command){
-      operate(interpretation,mark);
+      operate(interpretation,mark,text);
       if(!state.active)return;
       if(interpretation.command==='finish'&&spoken){commit(round);return;}
     }else if(interpretation.actions?.length){batch=0;comparing=false;lastValue=false;}
@@ -469,15 +512,17 @@
     if(device.assistant&&segment.final&&(spoken||freeText)){
       const finish=spoken&&['结束语音','停止录音','结束录音','关麦','说完了'].includes(clean);
       const add=['加','加上','加一下'].includes(clean);
-      if(finish||add){
-        const interpretation=finish?{command:'finish'}:{command:'add',target:'selected'};
+      const named=(inline||continuous)&&namedChoice(segment.text,products);
+      if(finish||add||named){
+        const interpretation=finish?{command:'finish'}:named?{command:'select',target:'named'}:{command:'add',target:'selected'};
         state.segment(round,{...segment,interpretation});
-        operate(interpretation,segment.mark||snapshot());
+        operate(interpretation,segment.mark||snapshot(),segment.text,named?.id);
         if(finish)commit(round);else refreshLive(segment.text);
         return;
       }
     }
-    const knowledge=command?null:KeyMindKnowledge.answer(segment.text);
+    const knowledge=command?null:device.assistant&&(spoken||freeText)?
+      KeyMindFlow.localCard(segment.text,KeyMindKnowledge):KeyMindKnowledge.answer(segment.text);
     if(device.assistant&&(spoken||freeText)&&segment.final&&!command&&!knowledge&&
       (inline||spoken||!localCommand(segment.text))){
       return understand(round,segment,spoken);
@@ -510,9 +555,16 @@
       else chosen=now;
     } else if(choice&&list.some(p=>p.id===choice))chosen=choice;
     if(ask||!chosen)state.choice=null;
+    const entries=state.entries;
+    const kind=KeyMindFlow.intent(entries.at(-1))||(chosen?'select':'');
+    const combined=kind==='lookup'&&!!interpretation?.actions?.length;
+    const stage=KeyMindFlow.stage(kind,combined);
     const submitted=state.finish(round);
     if(inline&&(submitted||operation)){
       KeyMindStore.update({...operation,criteria:submitted?state.current:null,selected});
+      // 手选可能填入第一格空位。历史、下轮指代和录音复盘均以实际槽位为准。
+      const view=KeyMindStore.snapshot();
+      state.picks=view.picks;selected=view.selected;comparing=view.compare;
       operation=null;
     }
     if(chosen)selected=chosen;
@@ -523,11 +575,26 @@
     if(query){
       const pair=displayed();
       if(submitted)state.history.at(-1).shown=pair.map(p=>p.id);
+      const afterCount=inline?KeyMindStore.snapshot().total:state.matches.length;
+      if(combined&&submitted)commandReply='筛选后有 '+afterCount+' 款。'+commandReply;
       const answer=commandReply||soundReply||(fact?[fact.summary,fact.body,'资料来源 · '+fact.source].join('\n'):warning);
-      const summary=answer||(chosen?'已选中'+get(chosen).name+'。':describe(state.matches,chips(state.current)));
-      dialogue.push({text:query,answer,summary,showPair:!!commandReply&&!['lookup','explain'].includes(interpretation?.command),clarify:!!interpretation?.question&&!interpretation.failed});
+      const summary=answer||(chosen?'已选中'+get(chosen).name+'。':
+        inline&&submitted&&afterCount!==state.matches.length?'在当前搜索结果中，有 '+afterCount+' 款符合要求。':
+          describe(state.matches,chips(state.current)));
+      dialogue.push({text:query,answer,summary,kind,stage,showPair:!!commandReply&&!['lookup','explain','recall','fact'].includes(kind),
+        clarify:!!interpretation?.question&&!interpretation.failed});
       remember();
+      if(journal&&recordingEnabled()&&conversationId){
+        // 先确认问答，再关联本地片段。存储异常不影响页面操作或继续录音。
+        const after=turnState();
+        const detail={conversationId,entries,summary,stage,beforeCount:beforeTurn.count,afterCount,round:dialogue.length,
+          conditionsChanged:beforeTurn.conditions!==after.conditions,operationApplied:beforeTurn.operation!==after.operation,
+          page:inline?'store':'assistant'};
+        const journalForTurn=journal;
+        Promise.resolve().then(()=>journalForTurn.commit(detail)).catch(()=>toast('录音未能保存，本轮操作已完成。'));
+      }
     }
+    if(!continuous)journal=null;
     render();scrollLatest();
     if(inline)return;
     if(ask)showDialog('clarify',ask);
@@ -538,7 +605,7 @@
     // 手动改过的标签或撤销过的动作优先，后续文字只补充当前条件。
     const supplement=state.active && state.entries.some(e=>e.change||e.skip.size||e.back);
     const text=supplement?understanding?.text||'':state.active?state.text:'';
-    invalidate();stopSource();
+    invalidate();stopSource();journal=null;
     if(inline){
       state.cancel();phase='idle';warning=message;render();return;
     }
@@ -557,7 +624,7 @@
     speechQueue=speechQueue.then(async()=>{
       if(key!==token||!state.active)return;
       const r=state.round;
-      if(inline&&continuous)syncStore();
+      if(inline&&continuous){syncStore();beforeTurn=turnState();}
       await receive(r,{...seg,mark},true);
       if(key!==token||!continuous||!state.active)return;
       const stopping=phase==='stopping';
@@ -582,7 +649,7 @@
         }
         const silent=continuous&&!state.text;
         recorder=null;controller=null;token++;continuous=false;
-        if(silent){state.cancel();beforeVoice=null;phase='idle';render();return;}
+        if(silent){journal=null;state.cancel();beforeVoice=null;phase='idle';render();return;}
         commit(round);
       }else if(['playing','paused'].includes(phase)){
         stopSource();commit(state.round);
@@ -590,6 +657,7 @@
       return;
     }
     lastSpeechId=-1;
+    journal=recordingEnabled()?KeyMindJournal.begin({temporary,onError:message=>toast(message)}):null;
     const round=begin('starting'), key=++token;
     beforeVoice={picks:[...state.picks],selected,comparing,batch};
     speechQueue=Promise.resolve();
@@ -597,11 +665,12 @@
     try{
       const capture=await KeyMindSpeech.start({
         signal:controller.signal,
-        continuous,onLimit:()=>{if(key===token)microphone(true);},
+        onClip:journal?.onClip,continuous,onLimit:()=>{if(key===token)microphone(true);},
         onResult:seg=>{if(key===token)listenSegment(seg,key,round);},
         onLevel:n=>{
           if(key!==token)return;
           if(n>.045&&!voiceMark)voiceMark=snapshot();
+          if(inline)KeyMindStore.level(n);
           $('mic').style.scale=String(1+Math.min(.1,n*.13));
         },
         onError:message=>{if(key===token)toText(message);}
@@ -684,7 +753,7 @@
           '<button data-resume="'+i+'">查看并继续</button><button data-delete="'+i+'">删除</button></div>').join('')||'<p>暂无对话。只要有问答，没选商品也会保存。</p>');
     }else if(view==='delete'){
       title='删除这条对话？';
-      body='<p>将删除本机保存的这条对话及其筛选条件，无法恢复。手选商品不会改变。</p>'+
+      body='<p>将删除本机保存的这条对话、关联录音及筛选条件，无法恢复。手选商品不会改变。</p>'+
         '<button class="primary" data-erase="'+ids[0]+'">确认删除</button> <button data-keep>取消</button>';
     }else if(view==='history'){
       title='选购记录';
@@ -750,6 +819,9 @@
       const row=savedRows[Number(d.erase)];
       if(!KeyMindHistory.remove(row.id)){toast('当前浏览器禁止删除，请检查存储权限。');return;}
       if(conversationId===row.id){fresh();render();}
+      if(window.KeyMindJournal)KeyMindJournal.remove(row.id).then(ok=>{
+        if(!ok)toast('对话已删除，但录音未清除。请打开录音诊断重试。');
+      });
       priorHistory=priorHistory.filter(h=>h.conversationId!==row.id);
       showDialog('conversations');return;
     }
@@ -841,7 +913,8 @@
     invalidate();stopSource();state.cancel();
     if($('dialog').open)$('dialog').close();
     $('text').value='';phase='idle';agent.hidden=true;$('store').hidden=false;
-    if(device.assistant)KeyMindStore.status({text:'',notice:'',live:false,busy:false,temporary});
+    if(device.assistant)KeyMindStore.status({text:'',notice:'',live:false,busy:false,temporary,recordingEnabled:recordingEnabled()});
+    journal=null;
     const done=entry.done;entry=null;
     done(ids);
   }
@@ -850,7 +923,7 @@
     KeyMindSound.stop();audition=null;soundReply='';
     KeyMindShelf.reset();
     if(!temporary)priorHistory.push(...state.history);
-    lastValue=false;operation=null;
+    lastValue=false;operation=null;journal=null;
     beforeVoice=null;commandReply='';batch=0;comparing=false;conversationId=null;
     $('palette').hidden=true;$('toneToggle').setAttribute('aria-expanded','false');
     state=new KeyMindSession(products);state.picks=entry.picks.filter(Boolean);
@@ -865,7 +938,13 @@
     }
     syncStore();return true;
   }
+  $('journal').onclick=openJournal;
+  window.addEventListener('keymind-journal-change',()=>{
+    if(device.assistant)KeyMindStore.enable(device.mode!=='unavailable',recordingEnabled());
+    render();
+  });
   window.KeyMindChat={
+    journal:openJournal,
     ask(text){
       if(!prepareInline())return;
       const round=begin('quick');
@@ -880,7 +959,7 @@
     open(info){
       if(inline){
         cancel(false);
-        KeyMindStore.status({text:'',notice:'',live:false,busy:false,temporary});
+        KeyMindStore.status({text:'',notice:'',live:false,busy:false,temporary,recordingEnabled:recordingEnabled()});
       }
       inline=false;entry=info;fresh();
       if(entry.criteria&&!temporary)state.patch(entry.criteria);
@@ -898,7 +977,10 @@
   render();
   KeyMindSpeech.info().then(info=>{
     device={...info,ready:true};
-    if(device.assistant)KeyMindStore.enable(device.mode!=='unavailable');
+    if(device.assistant){
+      KeyMindStore.enable(device.mode!=='unavailable',recordingEnabled());
+      window.KeyMindJournal?.prune().catch(()=>{});
+    }
     render();
   });
 })();

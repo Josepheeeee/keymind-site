@@ -14,26 +14,59 @@
 :is(#store,#assistant) [data-term] {cursor:help;text-decoration:underline dotted #94aaa6;text-underline-offset:4px}
 :is(#store,#assistant) [data-term]:is(:focus,:hover) {background:#d7f3e8;color:#175344}
 
-#store.guided main {padding-bottom:195px}
-#store.guided .shelf {bottom:156px}
+#store.guided main {padding-block:20px calc(var(--guide-height,150px) + 40px)}
+#store.guided .shelf {bottom:calc(var(--guide-height,150px) + 20px);padding-block:8px}
+#store.guided .filterRow {margin:14px 0 10px}
+#store.guided .item .art {height:clamp(105px,15dvh,160px)}
+#store.guided .item h2 {margin:5px 0 2px}
+#store.guided .item .price {margin:6px 0}
+#store.guided .cardActions {margin-top:10px}
+#store .resultsLine {flex-wrap:wrap;gap:7px 14px}
+#store .applied {display:flex;gap:4px;flex-wrap:wrap}
+#store .applied button {display:inline-flex;align-items:center;padding:5px 10px;background:#edf8f3;border-radius:18px;font-size:13px;color:#075c4d}
+#store .applied button:hover {background:#ddf3ea}
 #store .guide-anchor {
   position:fixed;bottom:12px;left:calc(50% + var(--rail)/2);
   transform:translateX(-50%);z-index:7;width:min(800px,calc(96% - var(--rail)));
 }
-#store .guide-anchor .guide-answer {margin-bottom:6px;box-shadow:0 2px 10px #17393114}
+#store .guide-anchor .guide-answer {margin-bottom:6px;box-shadow:0 2px 10px #17393114;max-height:25dvh}
+#store .guide-answer .dismiss {float:right;margin:0 0 0 8px;width:22px;height:22px;border-radius:50%;color:#51726b}
+#store .guide-answer .dismiss:hover {background:#d6eee4;color:#006d5b}
+#store .guide-answer .progress {display:flex;align-items:center;gap:10px;font-size:13px;color:#38564e}
+#store .guide-answer .heard {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#store .guide-answer .stage {flex:none;color:#006d5b;font-weight:600}
+#store .guide-answer .stage:empty,#store .guide-answer .heard:empty {display:none}
 #store .guide-dock {
   display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center;
   background:#fff;border:1px solid #a4cfc1;box-shadow:0 6px 28px #17393124;
   padding:8px 16px;border-radius:20px;width:100%;
 }
 #store .guide-dock input {flex:1;min-width:0;border:0;padding:5px 8px;font-size:14px;border-radius:10px}
-#store .guide-dock small {width:100%;font-size:11px;color:#566d65;padding-left:8px}
+#store .guide-dock .dock-meta {display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding-left:8px}
+#store .guide-dock small {font-size:12px;color:#566d65}
+#store .guide-dock .journal {font-size:13px;flex:none;color:#006d5b}
 #store #talk {font-weight:600;color:#006d5b}
+#store .guide-dock.hearing #talk {box-shadow:inset 0 -3px #1a977d}
 #store #endAsk {color:#ad4924}
 #store #detail .guide-anchor {position:sticky;left:0;bottom:0;transform:none;margin:auto;width:100%}
-#store .item[data-selected=true] {border-radius:18px;outline:2px solid #138568}
-#store .item[data-selected=true] h2::after {content:' 已选中';font-size:13px;color:#006d5b}
+#store .item[data-selected=true],#store .modelLine button[data-selected=true] {border-radius:18px;outline:2px solid #138568}
+#store .item[data-selected=true] h2::after,#store .detailTitle[data-selected=true]::after,#store .modelLine [data-selected=true]::after {content:'已选中';font-size:13px;color:#006d5b;margin-left:6px;white-space:nowrap}
+#store .modelLine [data-selected=true] svg {order:1;margin-left:auto}
 #store.guided .modelLine {top:0}
+@media(max-height:850px){
+  #store.guided .review {min-height:32px;padding-block:6px}
+  #store.guided main {padding-top:12px}
+  #store.guided .catalogTitle h1 {font-size:32px}
+  #store.guided .filterRow {margin-block:8px}
+  #store.guided .catalogTitle .search {padding-block:8px}
+  #store.guided .tones {margin-bottom:6px}
+  #store.guided .resultsLine {margin-top:6px}
+  #store.guided .item h2 {font-size:22px}
+  #store.guided .item .price {display:inline-block;vertical-align:middle;margin:4px 10px 4px 0}
+  #store.guided .item .audio {vertical-align:middle}
+  #store.guided .item .cardActions {margin-top:4px}
+  #store.guided .cardActions .primary {min-height:34px;padding:7px 14px}
+}
 
 
 #assistant #reply {white-space:normal;margin:0 0 6px;font-size:14px;line-height:1.5}

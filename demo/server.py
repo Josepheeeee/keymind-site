@@ -19,7 +19,7 @@ else:
     from asr import BLOCK, Utterance, Zipformer, deepseek_transcribe
 
 ROOT = Path(__file__).resolve().parent
-FILES = {'index.html', 'style.css', 'app.js', 'voice-control.js', 'guide.js', 'guide.css', 'chat-history.js', 'art.js', 'engine.js', 'session.js', 'speech.js',
+FILES = {'voice-journal.js', 'voice-journal.css', 'guide-flow.js', 'index.html', 'style.css', 'app.js', 'voice-control.js', 'guide.js', 'guide.css', 'chat-history.js', 'art.js', 'engine.js', 'session.js', 'speech.js',
          'directory.js', 'parts.js', 'store.css', 'store-extra.css', 'chat.css', 'store.js', 'rank-worker.js', 'live-search.js',
          'knowledge.js', 'key-sound.js', 'audition.js', 'audition.css', 'shelf.js', 'shelf.css', 'library.js', 'library.css', 'public/catalog.js'}
 MIME = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css'}
@@ -42,7 +42,8 @@ class DemoServer(ThreadingHTTPServer):
     # 首屏同时请求脚本、样式和语音模式，留出并发连接队列。
     request_queue_size = 32
 
-    def __init__(self, port, mode, factory=None, assistant=None):
+    def __init__(self, port, mode, factory=None, assistant=None, *, globex=True):
+        self.globex = bool(globex and assistant)
         self.assistant = assistant
         self.slots = threading.BoundedSemaphore(3)
         self.mode = mode
@@ -94,7 +95,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(403)
         path = self.path.partition('?')[0]
         if path == '/api/speech/info':
-            return self.respond(200, {'mode': self.server.mode, 'label': LABELS[self.server.mode],
+            return self.respond(200, {'mode': self.server.mode, 'label': LABELS[self.server.mode], 'globex': self.server.globex,
                                       'assistant': intent.MODEL if self.server.assistant else None})
         name = 'index.html' if path == '/' else path[1:]
         if not path.startswith('/') or name not in FILES:
@@ -113,13 +114,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(400)
         try:
             data = json.loads(self.rfile.read(int(length)))
+            if not self.server.globex and isinstance(data, dict):
+                data.pop('context', None)
             payload = intent.request_data(data)
         except (ValueError, RecursionError):
             return self.respond(400)
         if not self.server.slots.acquire(blocking=False):
             return self.respond(429)
         try:
-            answer = intent.interpret(self.server.assistant(payload), data['current'])
+            answer = intent.interpret(self.server.assistant(payload), data['current'], payload=payload)
         except (OSError, http.client.HTTPException, ValueError, TypeError, KeyError, IndexError, RuntimeError):
             return self.respond(502)
         finally:
@@ -188,6 +191,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--no-globex', action='store_true', help='关闭上下文工具路由，回到 1.3 的条件提取')
+    parser.add_argument('--max-seconds', type=int, choices=(10, 15), default=15)
     parser.add_argument('--pause-ms', type=int, choices=(400, 700), default=700)
     parser.add_argument('--no-lookup', action='store_true', help='关闭云端知识路由，保留本地知识卡')
     parser.add_argument('--port', type=int, default=8765)
@@ -213,9 +218,10 @@ def main():
             key = getpass.getpass('DeepSeek API 密钥（本次运行有效，不回显） ').strip()
         if not key:
             parser.error('请选择已配置 DeepSeek 语音服务的进程或明确改用其他模式')
-        factory = lambda: Utterance(remote=lambda pcm: deepseek_transcribe(pcm, key), pause_blocks=args.pause_ms//100)
-        assistant = lambda payload: intent.complete(payload, key, lookup=not args.no_lookup)
-    with DemoServer(args.port, args.mode, factory, assistant) as server:
+        factory = lambda: Utterance(remote=lambda pcm: deepseek_transcribe(pcm, key), pause_blocks=args.pause_ms//100,
+                                   max_seconds=args.max_seconds)
+        assistant = lambda payload: intent.complete(payload, key, lookup=not args.no_lookup, globex=not args.no_globex)
+    with DemoServer(args.port, args.mode, factory, assistant, globex=not (args.no_globex or args.no_lookup)) as server:
         if assistant:
             print('DeepSeek Flash 已启用，筛选文字、当前条件和分段语音将发至官方接口，按量计费。')
         print(f'KeyMind Demo  http://127.0.0.1:{server.server_port}/  {LABELS[args.mode]}', flush=True)

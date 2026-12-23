@@ -137,10 +137,47 @@ if (typeof registerProcessor === 'function') {
       return { finish, cancel };
     }
 
-    async function capture(mode, { onResult, onLevel, onError, onLimit, continuous, signal }) {
+    // 服务端只发送末尾一段 PCM16，已经裁掉的前导静音不进入回放。
+    // 此缓存跟随有序上传队列，不能用正在采集的最新帧代替已经上传的帧。
+    function clipBuffer(onClip) {
+      const chunks = [];
+      let size = 0, last = -1;
+      function clear() { chunks.length = size = 0; }
+      function append(pcm) {
+        if (!pcm.byteLength) return;
+        chunks.push(pcm);
+        size += pcm.byteLength;
+        // 对应 Utterance 的 15 秒上限，额外保留一个可能跨边界的块。
+        while (size - chunks[0].byteLength >= 480000) size -= chunks.shift().byteLength;
+      }
+      function emit({final, text, audioBytes}, id) {
+        if (!final || !Number.isSafeInteger(id) || id <= last) return;
+        last = id;
+        try {
+          if (!Number.isSafeInteger(audioBytes) || audioBytes <= 0 || audioBytes % 2 ||
+              audioBytes > size || audioBytes > 480000) return;
+          const header = new DataView(new ArrayBuffer(44));
+          for (const [offset, label] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]) {
+            for (let i=0; i<label.length; i++) header.setUint8(offset+i, label.charCodeAt(i));
+          }
+          for (const [offset, value] of [[4,36+audioBytes],[16,16],[24,16000],[28,32000],[40,audioBytes]])
+            header.setUint32(offset, value, true);
+          for (const [offset, value] of [[20,1],[22,1],[32,2],[34,16]]) header.setUint16(offset, value, true);
+          const tail = new Blob(chunks).slice(size - audioBytes);
+          const blob = new Blob([header, tail], {type:'audio/wav'});
+          // 本机存储和回放失败不影响识别，也不能让存储背压延迟下一条指令。
+          Promise.resolve(onClip({id, text, blob, durationMs:audioBytes/32})).catch(() => {});
+        } catch { /* 继续传递识别结果 */ }
+        finally { clear(); }
+      }
+      return {append, emit, clear};
+    }
+
+    async function capture(mode, { onResult, onClip, onLevel, onError, onLimit, continuous, signal }) {
       let stream, context, source, worklet, session, timer, flushTimer, finishing, settle;
       let closed = false, stopped = false, seq = 0, pending = 0, segmentBase = 0, nextId = 0, queue = Promise.resolve();
       const controller = new AbortController();
+      const clips = mode === 'deepseek' && onClip ? clipBuffer(onClip) : null;
       async function request(action, pcm = new ArrayBuffer(0)) {
         const headers = { 'Content-Type': 'application/octet-stream', 'X-KeyMind-Mode': mode };
         if (session) headers['X-KeyMind-Session'] = session;
@@ -172,6 +209,7 @@ if (typeof registerProcessor === 'function') {
         signal?.removeEventListener('abort', cancel);
         window.removeEventListener('pagehide', cancel);
         stopAudio();
+        clips?.clear();
         controller.abort();
         if (error && session) request('cancel').catch(() => {});
         if (settle) settle(error);
@@ -193,6 +231,7 @@ if (typeof registerProcessor === 'function') {
         for(const segment of results){
           const id=segmentBase+segment.id;
           nextId=Math.max(nextId,id+1);
+          clips?.emit(segment,id);
           onResult({...segment,id});
         }
       }
@@ -214,6 +253,7 @@ if (typeof registerProcessor === 'function') {
             const tail=await request('finish');
             if(closed)return;
             deliver(tail.results);
+            clips?.clear();
             session=null;
             seq=0;
             segmentBase=nextId;
@@ -223,6 +263,7 @@ if (typeof registerProcessor === 'function') {
           const { results } = await request(final ? 'finish' : 'audio', pcm);
           pending--;
           if (closed) return;
+          clips?.append(pcm);
           deliver(results);
           if (final) close(null);
         }).catch(() => close(new Error(failed)));
@@ -267,11 +308,11 @@ if (typeof registerProcessor === 'function') {
       }
     }
 
-    async function start({ onResult, onLevel = () => {}, onError = () => {}, onLimit, continuous=false, signal }) {
+    async function start({ onResult, onClip, onLevel = () => {}, onError = () => {}, onLimit, continuous=false, signal }) {
       const { mode } = selection || await info();
       if (signal?.aborted) throw abortError();
       if (mode === 'unavailable') throw new Error(unavailable.label);
-      const handlers = { onResult, onLevel, onError, onLimit, continuous, signal };
+      const handlers = { onResult, onClip, onLevel, onError, onLimit, continuous, signal };
       return mode === 'browser' ? browserInput(handlers) : capture(mode, handlers);
     }
     window.KeyMindSpeech = Object.freeze({ info, start });

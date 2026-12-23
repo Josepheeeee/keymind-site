@@ -11,7 +11,7 @@ from demo.server import DemoServer
 
 def assistant(payload):
     text = payload['本次输入']
-    if text == '选刚才那边':
+    if text == '选刚才右边那把':
         threading.Event().wait(.45)
         return {'command': 'select', 'target': 'right'}
     return {
@@ -70,7 +70,7 @@ def check(browser, url, width):
     load()
     ask('这个是什么意思', '参数')
     with page.expect_request('**/api/intent'):
-        ui('.guide-dock input').fill('选刚才那边')
+        ui('.guide-dock input').fill('选刚才右边那把')
         ui('.guide-dock input').press('Enter')
     ui('#endAsk').click()
     page.wait_for_timeout(500)
@@ -104,7 +104,7 @@ def check(browser, url, width):
     ask('我平时很少输数字呢', '没必要')
     ask('我想要右边这款', '已选中暮蓝')
     with page.expect_request('**/api/intent'):
-        ui('.guide-dock input').fill('选刚才那边')
+        ui('.guide-dock input').fill('选刚才右边那把')
         ui('.guide-dock input').press('Enter')
     ui('[data-act=swap]').click()
     expect(ui('#storeAnswer')).to_contain_text('商品位置变了')

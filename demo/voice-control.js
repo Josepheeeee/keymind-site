@@ -1,6 +1,6 @@
 // 只操作当前可见的商品编号。模型只能指定位置，不能提供商品事实或任意操作。
 (function(root){
-  function apply({pair,picks,selected,comparing=false},{command,target},label=id=>id){
+  function apply({pair,picks,selected,comparing=false,namedId},{command,target},label=id=>id){
     const names=items=>items.map(label).join('、');
     const two=picks.length===2;
     const needTwo={notice:'对比栏还差'+(2-picks.length)+'款。可以说“加左边的”或“两款都加入”。'};
@@ -8,7 +8,8 @@
     if(command==='back')return {comparing:false,notice:'已回到筛选结果。'};
     if(command==='swap')return two?{comparing:true,picks:[...picks].reverse(),notice:'已交换左右两款。'}:needTwo;
     if(command==='clear')return {picks:[],comparing:false,notice:'已清空对比栏。'};
-    const id=target==='selected'?selected:target==='left'?pair[0]:target==='right'?pair[1]:null;
+    const id=target==='selected'?selected:target==='left'?pair[0]:target==='right'?pair[1]:
+      target==='named'&&command==='select'&&pair.includes(namedId)?namedId:null;
     const ids=target==='both'?pair:id?[id]:[];
     if(!ids.length)return {notice:'还没确定是哪款。请说“左边”或“右边”，也可以先说预算。'};
     if(target==='both'&&pair.length!==2)return {notice:'目前没有两款可供操作。'};

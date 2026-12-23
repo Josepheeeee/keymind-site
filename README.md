@@ -2,7 +2,7 @@
 
 [学习看板](learn/README.md)　·　[产品任务](docs/TASKS.md)　·　[建站实操](docs/建站实操.md)　·　[变更记录](CHANGELOG.md)
 
-**桌面试用版 1.3 · 随问随选**　[启动 DeepSeek 导购](demo/README.md#deepseek-云端导购) · [版本与回退](demo/NEXT.md) · [实验与限制](demo/deepseek-check.md)。在商品页直接查术语、改条件、选款和对比。单独打开静态 HTML 不会启动 DeepSeek。公开站点未更新。
+**桌面试用版 1.4 · 听懂再选**　[启动 DeepSeek 导购](demo/README.md#deepseek-云端导购) · [版本与回退](demo/NEXT.md) · [实验与限制](demo/deepseek-check.md)。在商品页直接查术语、改条件、选款和对比。已提交录音默认在本浏览器保留 7 天，可回听、关闭或删除。见[主流程验证](docs/technical/20-主界面导购与录音诊断.md)。单独打开静态 HTML 不会启动 DeepSeek。公开站点未更新。
 
 ## 你想解决什么问题？
 

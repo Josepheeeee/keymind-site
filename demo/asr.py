@@ -141,13 +141,14 @@ class OnlineDecoder:
 
 class Utterance:
     """本地模式实时递推。外部路径按停顿发送独立短句，不上传纯静音。"""
-    def __init__(self, model=None, remote=None, pause_blocks=7):
+    def __init__(self, model=None, remote=None, pause_blocks=7, max_seconds=15):
         if (model is None) == (remote is None):
             raise ValueError('须选择唯一识别路径')
         self.model = model
         self.local = None
         self.remote = remote
         self.pause_blocks = pause_blocks
+        self.max_audio_bytes = max_seconds * RATE * 2
         self.previous = ''
         self.audio = bytearray()
         self.trailing = self.voiced = self.segment = 0
@@ -188,7 +189,7 @@ class Utterance:
         if not self.voiced:
             del self.audio[:-2 * BLOCK]  # 保留起音前的 200 ms
         # 短暂停顿结束一份 WAV，不等于正式提交这一轮。
-        if not final and self.trailing < self.pause_blocks * BLOCK and len(self.audio) < 100 * BLOCK:
+        if not final and self.trailing < self.pause_blocks * BLOCK and len(self.audio) < self.max_audio_bytes:
             return []
         audio, voiced = self.audio, self.voiced
         self.audio = bytearray()
@@ -199,4 +200,4 @@ class Utterance:
         if not text:
             raise RuntimeError('语音片段未能确认，请核对已识别文字')
         self.segment += 1
-        return [{'id': self.segment - 1, 'text': text, 'final': True}]
+        return [{'id': self.segment - 1, 'text': text, 'final': True, 'audioBytes': len(audio)}]
