@@ -8,7 +8,7 @@ import {
 } from "react";
 import { api, id, features as getFeatures } from "../services/api";
 import { stream } from "../services/agui";
-import { restore, fresh, persist, forget } from "./persistence";
+import { restore, fresh, persist, persistScroll, forget } from "./persistence";
 import type {
   Task,
   Item,
@@ -198,17 +198,16 @@ function useWorkspace() {
       .then((features) => setCatalog({ features }))
       .catch(() => warn("导购暂不可用"));
     history.scrollRestoration = "manual";
+    const canSaveScroll = () =>
+      latestMode.current === "normal" &&
+      !mic.current &&
+      !initialScroll.current &&
+      current.current.y !== scrollY;
     function save() {
-      if (
-        latestMode.current === "normal" &&
-        !mic.current &&
-        !initialScroll.current &&
-        current.current.y !== scrollY
-      )
-        update({ y: scrollY }, false);
+      if (canSaveScroll()) update({ y: scrollY }, false);
     }
     function leave() {
-      save();
+      if (canSaveScroll()) persistScroll(latestMode.current, scrollY);
       mic.current?.stop();
       scheduler.interrupt();
       if (latestMode.current === "temporary") {

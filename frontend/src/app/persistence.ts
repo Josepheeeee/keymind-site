@@ -31,6 +31,17 @@ export function restore() {
 export function persist(mode: Mode, task: Task) {
   if (mode === "normal") localStorage.setItem(key, JSON.stringify(task));
 }
+export function persistScroll(mode: Mode, y: number) {
+  if (mode !== "normal") return;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (saved && typeof saved === "object" && saved.y !== y) {
+      localStorage.setItem(key, JSON.stringify({ ...saved, y }));
+    }
+  } catch {}
+}
 export function forget() {
   localStorage.removeItem(key);
 }
