@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 按 STAR 法则与开源开发者阅读视角重构并美化 [README](README.md)，新增交互范式对比图（[interaction-comparison.svg](docs/assets/interaction-comparison.svg)）、实时语音双工调度流程图（[voice-duplex-flow.svg](docs/assets/voice-duplex-flow.svg)）及 Obsidian Signal 前端实机截图，突出“降低机械键盘入行门槛”与“实时语音边说边筛 + 嵌入式双专家 + 事实对比”交互创新。
+
 - 新增 [08 · 部署运维与 CI/CD 设计](docs/technical/08-部署运维与CICD设计.md) 与 GitHub Actions 工作流 [.github/workflows/ci.yml](.github/workflows/ci.yml)，覆盖前端格式与构建、Node/Python 离线回归、双宽度浏览器回归及手动真模型冒烟；同步重构 [上线与维护](docs/上线与维护.md) 为 v2 运维手册，并更新 [README](README.md) 与 [技术设计与架构](docs/技术设计与架构.md) 目录索引（仅配置与文档落地，尚未在远端 GitHub 触发运行或公网部署）。
 
 - 工作台标明模拟或正式目录，详情、手选对比和导购卡片支持同版实物图、轴体压力曲线和站内录音。可调音量、申请补录或在播放失败后提交反馈并重试，手选和声级保持不变。
