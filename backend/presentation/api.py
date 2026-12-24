@@ -1,0 +1,259 @@
+import asyncio
+import json
+import time
+from collections import deque
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+
+from backend.domain.catalog import Category, SearchCriteria
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class Meta(Strict):
+    requestId: str = Field(min_length=1, max_length=96)
+    mode: Literal["normal", "temporary"] = "normal"
+    criteriaRevision: int = Field(default=0, ge=0)
+    viewActionRevision: int = Field(default=0, ge=0)
+
+    def envelope(self):
+        return self.model_dump(
+            include={"requestId", "mode", "criteriaRevision", "viewActionRevision"}
+        )
+
+
+class Browse(Meta):
+    category: Category
+    criteria: SearchCriteria = SearchCriteria()
+    page: int = Field(default=1, ge=1)
+
+
+class Preview(Browse):
+    voiceTraceId: str | None = Field(default=None, max_length=32)
+    transcript: str = Field(default="", max_length=800)
+    locked: list[str] = Field(default=[], max_length=16)
+
+
+class Versions(Meta):
+    versionIds: list[str] = Field(min_length=1, max_length=3)
+    compare: bool = False
+    criteria: SearchCriteria = SearchCriteria()
+
+
+class Page(Strict):
+    category: Category
+    criteria: SearchCriteria = SearchCriteria()
+    visibleIds: list[str] = Field(default=[], max_length=2)
+    handpickedIds: list[str] = Field(default=[], max_length=2)
+    locked: list[str] = Field(default=[], max_length=16)
+    focus: str = Field(default="", max_length=48)
+
+
+class Cancel(Meta):
+    sessionId: str = Field(min_length=8, max_length=96)
+    reason: str = Field(max_length=64)
+
+
+class Turn(Meta):
+    voiceTraceId: str | None = Field(default=None, max_length=32)
+    sessionId: str = Field(min_length=8, max_length=96)
+    turnId: str = Field(min_length=1, max_length=96)
+    message: str = Field(min_length=1, max_length=800)
+    pageSnapshot: Page
+    cursor: int = Field(default=0, ge=0)
+
+
+class Feedback(Meta):
+    submissionId: str = Field(min_length=1, max_length=96)
+    versionId: str
+    kind: Literal["missing", "playback", "correction"]
+    detail: str = Field(max_length=500)
+
+
+def create(
+    catalog, orch, speech, preview, feedback, dist, traces=None, *, media_folder=None
+):
+    app = FastAPI()
+    visits = deque()
+    media = {
+        url
+        for v in catalog.by_id.values()
+        for url in (v.photo, v.recording, v.curve)
+        if url
+    }
+    passages = (
+        {(c["sourceId"], c["passageId"]): c for c in orch.knowledge.cards}
+        if orch
+        else {}
+    )
+
+    def valid_origin(req):
+        return req.headers.get("origin") in (
+            None,
+            "http://" + req.headers.get("host", ""),
+            "https://" + req.headers.get("host", ""),
+        )
+
+    @app.middleware("http")
+    async def check(request: Request, call_next):
+        if request.method == "POST":
+            if (
+                not valid_origin(request)
+                or request.headers.get("content-type", "").split(";")[0]
+                != "application/json"
+            ):
+                return JSONResponse({}, 403)
+            now = time.monotonic()
+            while visits and visits[0] < now - 60:
+                visits.popleft()
+            if len(visits) >= 480:
+                return JSONResponse({}, 429)
+            visits.append(now)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(ValueError)
+    async def invalid(request, exc):
+        return JSONResponse({"detail": str(exc)}, 422)
+
+    @app.get("/api/v1/features")
+    def features():
+        return dict(
+            simulatedCatalog=media_folder is None
+            or any(v.simulated for v in catalog.by_id.values()),
+            catalogRevision=catalog.revision,
+            agent=bool(orch),
+            voice=bool(speech),
+            voiceMode=speech.provider.mode if speech else None,
+            voiceModel=speech.provider.model if speech else None,
+            voiceLog=bool(traces),
+        )
+
+    @app.api_route("/api/v1/media/{revision}/{name:path}", methods=["GET", "HEAD"])
+    def get_media(revision: str, name: str):
+        from backend.infrastructure.store import media_file
+
+        if (
+            not media_folder
+            or revision != catalog.revision
+            or f"/api/v1/media/{revision}/{name}" not in media
+        ):
+            raise HTTPException(404)
+        try:
+            path = media_file(media_folder, name)
+        except (OSError, ValueError):
+            raise HTTPException(404)
+        return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})
+
+    @app.get("/api/v1/knowledge/reference")
+    def reference(sourceId: str, passageId: str):
+        from backend.application.guard import sanitize_tool_output
+
+        card = passages.get((sourceId, passageId))
+        if not card or not orch.knowledge.valid(card):
+            raise HTTPException(404)
+        return sanitize_tool_output({k: card[k] for k in ("summary", "claimIds")})
+
+    @app.post("/api/v1/catalog/browse")
+    def browse(r: Browse):
+        return r.envelope() | catalog.browse(r.category, r.criteria, r.page)
+
+    @app.post("/api/v1/catalog/preview")
+    def fast(r: Preview):
+        c, hint = preview(r.transcript, r.criteria, r.category, r.locked)
+        from dataclasses import asdict
+
+        result = (
+            r.envelope()
+            | catalog.recommend(r.category, c)
+            | dict(criteria=asdict(c), hint=hint)
+        )
+        if traces and (trace := traces.lookup(r)):
+            trace.preview(r, result)
+        return result
+
+    @app.post("/api/v1/catalog/versions")
+    def versions(r: Versions):
+        if (
+            len(set(r.versionIds)) != len(r.versionIds)
+            or r.compare
+            and len(r.versionIds) != 2
+        ):
+            raise ValueError("编号错误")
+        return r.envelope() | catalog.get_versions(r.versionIds, r.criteria)
+
+    @app.post("/api/v1/feedback")
+    def report(r: Feedback):
+        if r.mode == "temporary" or r.versionId not in catalog.by_id:
+            raise HTTPException(403)
+        return r.envelope() | feedback(r.submissionId, r.versionId, r.kind, r.detail)
+
+    @app.post("/api/v1/voice/ticket")
+    async def ticket(r: Meta):
+        if not speech:
+            raise HTTPException(503)
+        return r.envelope() | speech.ticket(r.mode)
+
+    @app.websocket("/api/v1/voice/stream")
+    async def stream(ws: WebSocket):
+        if not speech or not valid_origin(ws):
+            return await ws.close(1008)
+        try:
+            await speech.stream(ws)
+        except Exception:
+            if ws.client_state.name == "CONNECTED":
+                await ws.close(1011)
+
+    @app.post("/api/v1/ag-ui/runs/{turn}/cancel")
+    async def cancel(turn: str, r: Cancel):
+        if orch:
+            orch.cancel(r, turn)
+        return r.envelope() | {"status": "ok"}
+
+    @app.post("/api/v1/ag-ui/run")
+    async def submit(r: Turn):
+        if not orch:
+            raise HTTPException(503)
+        run = orch.start(r)
+        if run.request is r and traces and (trace := traces.lookup(r)):
+            run.task.add_done_callback(lambda _: trace.completed(run))
+
+        async def events():
+            pos = r.cursor
+            while True:
+                run.signal.clear()
+                while pos < len(run.events) and not run.guard.cancelled:
+                    event = run.events[pos]
+                    if event.get("name") == "evidence.refs" and not all(
+                        orch.knowledge.valid(c) for c in event["value"]["refs"]
+                    ):
+                        event = {
+                            "type": "CUSTOM",
+                            "name": "evidence.refs",
+                            "value": {"refs": []},
+                        }
+                    pos += 1
+                    yield f"id: {pos}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
+                if run.finished:
+                    break
+                try:
+                    await asyncio.wait_for(run.signal.wait(), 10)
+                except TimeoutError:
+                    yield ": ping\n\n"
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"X-Accel-Buffering": "no"},
+        )
+
+    if dist.is_dir():
+        app.mount("/", StaticFiles(directory=dist, html=True))
+    return app

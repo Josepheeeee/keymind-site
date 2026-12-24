@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>边说边筛 · KeyMind 交互演示</title>
+<style>
+:root{--ink:#173731;--green:#006c56;--muted:#526c65;--line:#d9e4df;--lime:#c9f493}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f7f3;color:var(--ink);font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1024px,92%);margin:clamp(18px,4vh,46px) auto}
+header,.row,.actions,.fields{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:16px;color:var(--muted);font-size:13px}
+header strong{font-size:23px;letter-spacing:-1px;color:var(--ink)}
+h1,h2,p{margin:0}h1,h2{font-size:19px;line-height:1.4}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;background:none;padding:9px 15px;font-weight:600}
+button:hover:not(:disabled){filter:brightness(.91)}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #eaa437;outline-offset:3px}
+.voice{padding:clamp(18px,3vw,32px);background:#143c36;color:white;border-radius:22px}
+.voice .row{color:#d1eee1}.voice h1{color:white}
+#status{font-size:14px;color:var(--lime)}
+#transcript{font-size:clamp(22px,3.3vw,34px);line-height:1.35;font-weight:600;margin:20px 0}
+.actions{justify-content:flex-start;gap:10px;flex-wrap:wrap}
+#play{background:var(--lime);color:#153b31}
+#next{background:#2b554d}
+#cancel{padding-inline:8px}
+.wave{display:flex;align-items:center;gap:4px;height:32px;margin-left:auto}
+.wave i{height:var(--h);width:4px;background:var(--lime);border-radius:5px}
+.running .wave i{animation:speak .55s ease-in-out infinite alternate;animation-delay:var(--d)}
+@keyframes speak{to{transform:scaleY(.25)}}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:24px}
+nav button{text-align:left;border-radius:0;font-size:14px;border-top:3px solid #558179;color:#c3dcd5;font-weight:400;padding:9px 0 0}
+nav b{margin-right:8px;font-size:12px}
+nav button.past{border-color:#a1ceaf}
+nav button[aria-current=step]{border-color:var(--lime);color:var(--lime);font-weight:700}
+.grid{display:grid;grid-template-columns: .93fr 1.2fr;gap:16px;margin:16px 0}
+section:not(.voice){background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(17px,2.5vw,26px)}
+.sub,footer,.fields label{color:var(--muted);font-size:13px}
+.sub{margin-top:8px}
+#clear{color:var(--green);font-size:14px;padding:0}
+.fields{margin-top:20px}.fields label{flex:1;min-width:0}
+input[type=number]{display:block;width:100%;margin-top:5px;border:1px solid #b0c8bf;border-radius:9px;padding:7px 10px;font-size:18px}
+.slider{height:34px;margin:12px 0;position:relative;display:grid;align-items:center}
+.slider::before{content:"";position:absolute;inset:15px 10px;border-radius:6px;background:linear-gradient(to right,var(--line) var(--lo),var(--green) var(--lo) var(--hi),var(--line) var(--hi))}
+input[type=range]{position:absolute;width:100%;height:26px;appearance:none;margin:0;pointer-events:none;background:transparent}
+input[type=range]::-webkit-slider-thumb{appearance:none;pointer-events:auto;cursor:grab;width:20px;height:20px;border:3px solid var(--green);border-radius:50%;background:#fff}
+input[type=range]::-moz-range-thumb{pointer-events:auto;cursor:grab;width:14px;height:14px;border:3px solid var(--green);border-radius:50%;background:#fff}
+input[type=range]:focus{z-index:2}
+#condition{font-weight:600;color:var(--green)}
+#hint{min-height:3.1em}.error{color:#a13327}
+#count{color:var(--green);font-size:14px;font-weight:600}
+#results{list-style:none;padding:0;margin:12px 0 0}
+#results li{display:grid;grid-template-columns:42px 1fr auto auto;align-items:center;gap:12px;border-top:1px solid #e5ede8;padding:10px 0}
+#results li:last-child{padding-bottom:0}
+#results b{display:grid;place-items:center;background:var(--tint);width:37px;height:33px;border:1px solid #183f351c;box-shadow:0 3px 0 #183f3529;border-radius:8px;font-size:17px}
+#results span{color:var(--muted);font-size:14px}
+#results strong{min-width:65px;text-align:right}
+#results .empty{display:block;padding-top:25px}
+footer{text-align:center}
+@media(max-width:720px){
+ .grid{grid-template-columns:1fr;gap:10px;margin:10px 0}
+ nav button{text-align:center;font-size:12px}nav b{display:block;margin:0}
+ .wave{display:none}.actions{gap:7px}.actions button{font-size:14px;padding-inline:9px}
+ #transcript{min-height:2.7em;margin:14px 0}.fields{margin-top:10px}.slider{margin:6px 0}#hint{min-height:0}
+ #results li{gap:6px;grid-template-columns:38px 1fr auto auto}
+}
+@media(prefers-reduced-motion:reduce){.running .wave i{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <header><strong>KeyMind</strong><span>交互评审　/　T64 · T65</span></header>
+  <section class="voice">
+    <div class="row"><h1>边说边筛</h1><span id="status" role="status">等待演示</span></div>
+    <p id="transcript" aria-live="polite">试着说出预算，再临时改个主意。</p>
+    <div class="actions">
+      <button id="play">模拟说话</button><button id="next">下一片段</button><button id="cancel" disabled>取消</button>
+      <span class="wave" aria-hidden="true"></span>
+    </div>
+    <nav aria-label="手动走查模拟转写片段">
+      <button data-step="1"><b>01</b>五百…</button>
+      <button data-step="2"><b>02</b>500 以内</button>
+      <button data-step="3"><b>03</b>还要无线</button>
+      <button data-step="4"><b>04</b>改为 450</button>
+      <button data-step="5"><b>05</b>说完了</button>
+    </nav>
+  </section>
+  <div class="grid">
+    <section>
+      <div class="row"><h2>官方参考价（元）</h2><button id="clear">清除价格</button></div>
+      <p class="sub">演示按整元调节，不含运费。新说出的明确预算可再次改价。</p>
+      <div class="fields">
+        <label>最低价<input id="minPrice" type="number" min="0" placeholder="不限" aria-describedby="hint"></label>
+        <label>最高价<input id="maxPrice" type="number" min="0" placeholder="不限" aria-describedby="hint"></label>
+      </div>
+      <div class="slider">
+        <input id="minRange" type="range" aria-label="拖动最低价" min="0" max="600">
+        <input id="maxRange" type="range" aria-label="拖动最高价" min="0" max="600">
+      </div>
+      <p id="condition"></p><p id="hint" role="status" class="sub"></p>
+    </section>
+    <section aria-labelledby="heading">
+      <div class="row"><h2 id="heading">全部键盘</h2><span id="count" aria-live="polite"></span></div>
+      <p class="sub" id="explain"></p>
+      <ul id="results"></ul>
+    </section>
+  </div>
+  <footer>离线脚本演示 · 数据均为虚构 · 不开启麦克风、不录音、不联网、不保存记录</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const prices = [$('minPrice'), $('maxPrice')], sliders = [$('minRange'), $('maxRange')];
+const products = [['甲',459,36,'#d8efe2'],['乙',479,37,'#e6e4fa'],['丙',299,45,'#ffe7bc'],['丁',529,34,'#dce9fa']];
+const speech = ['试着说出预算，再临时改个主意。','五百……','500 元以内。','500 元以内，还要无线。','500 元以内，还要无线。改成 450 元以内。'];
+const steps = document.querySelectorAll('[data-step]');
+document.querySelector('.wave').innerHTML = [9,16,29,18,34,12,21,14,26,9,17,31,12,23,8].map((h,i) =>
+  '<i style="--h:'+h+'px;--d:-'+(i%5)*.14+'s"></i>').join('');
+let step=0, range=[null,null], manual=false, timer, before=null;
+const preview = () => step>0 && step<5;
+function render(){
+  const [lo,hi]=range, wireless=step>=3;
+  const limit=Math.max(600,lo,hi);
+  const ends=[lo??0,hi??limit];
+  sliders.forEach((el,i)=>{
+    el.max=limit;
+    el.value=ends[i];
+    el.setAttribute('aria-valuetext',range[i]===null?'不限':range[i]+' 元');
+    el.parentNode.style.setProperty(i?'--hi':'--lo',100*ends[i]/limit+'%');
+    prices[i].value=range[i]??'';
+  });
+  const label=lo===null?(hi===null?'价格不限':'≤ '+hi+' 元'):(hi===null?'≥ '+lo+' 元':lo+'–'+hi+' 元');
+  $('condition').textContent=label+'　·　'+(wireless?'必须无线':'连接不限');
+  $('hint').className='sub';
+  $('hint').textContent=manual?'已手动接管价格，旧转写不会覆盖你的修改。':
+    step===1?'还没说清是上限还是区间，暂不筛选。':'区间包含两端。可用 Tab 切换滑块、方向键微调。';
+  $('status').textContent=preview()?'模拟识别中 · '+step+'/4':step===5?'已提交 1 次':'等待演示';
+  $('transcript').textContent=speech[Math.min(4,step)];
+  $('play').textContent=step?'重新演示':'模拟说话';
+  $('cancel').disabled=!preview();
+  $('next').textContent=step===4?'说完了':'下一片段';
+  steps.forEach((b,i)=>{
+    b.setAttribute('aria-current',i+1===step?'step':'false');
+    b.classList.toggle('past',i+1<step);
+  });
+  const hits=products.filter(([,p])=>(lo===null||p>=lo)&&(hi===null||p<=hi));
+  $('heading').textContent=preview()?'候选预览':step===5?'正式结果':manual?'手动筛选':'全部键盘';
+  $('count').textContent=hits.length+' / 4 款';
+  $('explain').textContent=step===3?'四款都支持无线，加入条件后数量不变。':
+    step===4&&!manual?'语音还没结束，预算改口后已更新预览。':
+    step===5?'本轮只提交一次，转写片段不单独提交。':'四款都支持无线，声级数据按相同测量条件模拟。';
+  $('results').innerHTML=hits.map(([name,price,db,tint])=>
+    '<li data-id="'+name+'"><b style="--tint:'+tint+'">'+name+'</b><span>无线</span><span>'+db+' dBA</span><strong>¥ '+price+'</strong></li>'
+  ).join('')||'<li class="empty">没有符合条件的键盘。请调整价格范围。</li>';
+}
+function pause(){
+  clearTimeout(timer);
+  document.body.classList.remove('running');
+}
+function show(n,auto=false){
+  pause();
+  if(!preview()) before={step,range,manual};
+  // “五百……”还没有说明价格用途。保留进入演示前的条件，直至新的预算明确。
+  if(n===1&&auto) manual=false;
+  if(n===4 && step<4) manual=false;
+  if(!manual) range=n===1 ? before.range : [null,n<4?500:450];
+  step=n;
+  render();
+  if(auto&&preview()){
+    document.body.classList.add('running');
+    timer=setTimeout(()=>show(n+1,true),2000);
+  }
+}
+$('play').onclick=()=>show(1,true);
+$('next').onclick=()=>show(step%5+1);
+steps.forEach(b=>b.onclick=()=>show(Number(b.dataset.step)));
+$('cancel').onclick=()=>{
+  pause();
+  ({step,range,manual}=before);
+  render();
+  $('play').focus();
+};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&preview()) $('cancel').click()});
+function adjust(values){
+  if(prices.some(el=>!el.validity.valid)||values[0]!==null&&values[1]!==null&&values[0]>values[1]){
+    pause();
+    $('hint').className='sub error';
+    $('hint').textContent='请输入非负整数，最低价不能高于最高价。保留上次有效结果。';
+    return;
+  }
+  manual=true;
+  range=values;
+  render();
+}
+prices.forEach(el=>el.oninput=()=>adjust(prices.map(p=>p.value===''?null:p.valueAsNumber)));
+sliders.forEach((el,i)=>el.oninput=()=>{
+  const values=range.slice();
+  values[i]=i?Math.max(+el.value,range[0]??0):Math.min(+el.value,range[1]??Infinity);
+  prices.forEach(p=>p.value='');
+  adjust(values);
+});
+$('clear').onclick=()=>{
+  prices.forEach(p=>p.value='');
+  adjust([null,null]);
+};
+render();
+</script>
+</body>
+</html>

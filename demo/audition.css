@@ -1,0 +1,12 @@
+@scope (#assistant) {
+  .product .subtitle{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+  .audio{border-radius:16px;padding:4px 9px;background:#ebf6f1;color:#006d5b;font-size:12px;gap:4px;white-space:nowrap}
+  .audio svg{width:15px;height:15px}
+  .audio:hover:not(:disabled){background:#dcf2e8}
+  #cards .product[data-enter]{animation:reveal .2s ease-out}
+  @keyframes reveal {from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+#assistant .audio[aria-pressed=true],#store .audio[aria-pressed=true]{background:#006d5b;color:#fff}
+[data-listen][aria-pressed=true] svg{animation:keypulse .36s ease-in-out infinite alternate}
+@keyframes keypulse{from{transform:scaleY(.5)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){[data-listen][aria-pressed=true] svg,#assistant #cards .product[data-enter]{animation:none}}

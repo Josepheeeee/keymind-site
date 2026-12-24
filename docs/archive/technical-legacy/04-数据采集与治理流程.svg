@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="909" viewBox="0 0 1080 909" lang="zh-CN" role="img" aria-labelledby="title desc">
+  <title id="title">KeyMind 数据采集与治理流程</title>
+  <desc id="desc">维护人员冻结三类商品清单，人工取证或通过授权接口采集，按具体版本去重、核价、核验证据。核验或全量验收失败时隔离复核，暂停首发。全部通过并另行授权后才发布只读快照。读取时检查有效期和独立的撤销记录，回退也一样。用户说五百元以内、改到四百五十元、取消预算，只更新查询条件，每次重查同品类，不触发采集。</desc>
+  <defs>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#123e36}
+      .heading{font-size:36px;font-weight:700}
+      .label{font-size:26px;font-weight:700}
+      .caption{font-size:22px;fill:#395851}
+      .small{font-size:20px;fill:#50665f}
+      .white{fill:#fff}
+      .mint{fill:#e2f5eb}
+      .green{fill:#096749}
+      .brown{fill:#88491b}
+      .blue{fill:#28538d}
+      .icon,.arrow,.failed,.query{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:3}
+      .arrow{stroke:#35665a;marker-end:url(#head)}
+      .failed{stroke:#ae6027;marker-end:url(#warn)}
+      .query{stroke:#406a9f;marker-end:url(#read)}
+    </style>
+    <marker id="head" orient="auto" markerUnits="userSpaceOnUse" refX="13" refY="8" markerWidth="16" markerHeight="16">
+      <path d="M4 2l9 6-9 6" stroke="#35665a" class="icon"/>
+    </marker>
+    <marker id="warn" orient="auto" markerUnits="userSpaceOnUse" refX="13" refY="8" markerWidth="16" markerHeight="16">
+      <path d="M4 2l9 6-9 6" stroke="#ae6027" class="icon"/>
+    </marker>
+    <marker id="read" orient="auto" markerUnits="userSpaceOnUse" refX="13" refY="8" markerWidth="16" markerHeight="16">
+      <path d="M4 2l9 6-9 6" stroke="#406a9f" class="icon"/>
+    </marker>
+  </defs>
+  <rect width="1080" height="909" rx="24" fill="#fbfaf5"/>
+  <text x="36" y="61" class="heading">商品资料先核验，选购时只读</text>
+  <text x="1044" y="57" class="small" text-anchor="end">KeyMind　/　04　数据采集与治理</text>
+
+  <!-- 待审区与已发布目录隔离。 -->
+  <rect x="36" y="98" width="544" height="546" rx="22" fill="#e3f4e9"/>
+  <g class="icon" stroke="#096749" transform="translate(79 144)">
+    <rect x="-8" y="-17" width="16" height="8" rx="3"/>
+    <path d="M-9 -13h-3q-3 0-3 3v24q0 3 3 3h24q3 0 3-3v-24q0-3-3-3H9M-7 2l5 5 9-10"/>
+  </g>
+  <text x="113" y="154" class="label green">资料维护</text>
+  <text x="548" y="153" text-anchor="end" class="caption">先写入待审区</text>
+  <path d="M65 178H549" stroke="#b5d5c3" stroke-width="2"/>
+  <path d="M80 224V576" stroke="#70a78d" stroke-width="3"/>
+  <g fill="#fff" stroke="#198260" stroke-width="3">
+    <circle cx="80" cy="222" r="8"/>
+    <circle cx="80" cy="310" r="8"/>
+    <circle cx="80" cy="398" r="8"/>
+    <circle cx="80" cy="486" r="8"/>
+    <circle cx="80" cy="574" r="8" fill="#198260"/>
+  </g>
+  <text x="113" y="231" class="label">冻结三类商品清单</text>
+  <text x="113" y="265" class="caption">逐项列明键盘、键帽、轴体的版本和字段</text>
+  <text x="113" y="319" class="label">人工取证或通过授权接口采集</text>
+  <text x="113" y="353" class="caption">保留原始来源、采集批次和核验时间</text>
+  <text x="113" y="407" class="label">按版本去重、核价、核验证据</text>
+  <text x="113" y="441" class="caption">同版官网标价优先，修订保留旧记录</text>
+  <text x="113" y="495" class="label">按冻结清单全量验收</text>
+  <text x="113" y="529" class="caption">逐版复查必填字段、授权和站内实播</text>
+  <text x="113" y="583" class="label">全部通过后，另行授权发布</text>
+  <text x="113" y="617" class="caption">切换目录并保留可回退版本</text>
+
+  <!-- 两处失败均阻断首发，补正后重新核验。 -->
+  <path d="M528 398H653" class="failed"/>
+  <path d="M528 486H605Q620 486 620 471V398" class="icon" stroke="#ae6027"/>
+  <circle cx="620" cy="398" r="5" fill="#ae6027"/>
+  <rect x="664" y="98" width="380" height="334" rx="22" fill="#fcf0de"/>
+  <g class="icon" stroke="#9e551f" transform="translate(707 144)">
+    <path d="M-3 -14q3-5 6 0l14 24q3 5-3 5h-28q-6 0-3-5Z M0 -5v7M0 8v1"/>
+  </g>
+  <text x="740" y="154" class="label brown">任一项不通过</text>
+  <path d="M694 178H1014" stroke="#e7ceab" stroke-width="2"/>
+  <text x="695" y="222" class="label brown">暂停首发，隔离问题记录</text>
+  <text x="695" y="266" class="caption">错版、缺价或证据不全时，</text>
+  <text x="695" y="299" class="caption">记录原因，交由人工复核。</text>
+  <text x="695" y="349" class="caption">补正后重新核验，再按原清单</text>
+  <text x="695" y="382" class="caption">全量验收，不删项放行。</text>
+
+  <!-- 只有授权发布能切换活动目录。撤销状态独立于历史快照。 -->
+  <path d="M528 574H653" class="arrow"/>
+  <rect x="664" y="463" width="380" height="181" rx="22" fill="#123e36"/>
+  <g class="icon" stroke="#c6f58d" transform="translate(707 507)">
+    <ellipse cy="-11" rx="16" ry="6"/>
+    <path d="M-16 -11v22c0 8 32 8 32 0v-22M-16 0c0 8 32 8 32 0"/>
+  </g>
+  <text x="741" y="517" class="label white">已发布的只读快照</text>
+  <text x="695" y="564" class="caption mint">读取时核对有效期和撤销记录。</text>
+  <text x="695" y="601" class="caption mint">回退后仍禁用失效报价和证据。</text>
+
+  <!-- 语音只改变查询条件，不连向待审区和外部来源。 -->
+  <rect x="36" y="702" width="1008" height="172" rx="22" fill="#eaf1fb"/>
+  <g class="icon" stroke="#28538d" transform="translate(80 748)">
+    <path d="M-15 -3v6m6-12V9m6-23v28m6-21V7m6-18v22m6-14v6"/>
+  </g>
+  <text x="113" y="757" class="label blue">语音选购</text>
+  <text x="252" y="756" class="caption">只改查询条件，不触发采集</text>
+  <text x="72" y="831" class="caption">“500 元以内”</text>
+  <path d="M234 823H279" class="query"/>
+  <text x="302" y="831" class="caption">“改到 450 元”</text>
+  <path d="M465 823H510" class="query"/>
+  <text x="536" y="831" class="caption">“取消预算”</text>
+  <path d="M685 823H748" class="query"/>
+  <rect x="762" y="734" width="251" height="111" rx="16" fill="#fff" stroke="#a6bbda" stroke-width="2"/>
+  <text x="888" y="783" text-anchor="middle" class="label blue">重查整个品类</text>
+  <text x="888" y="819" text-anchor="middle" class="small">每次条件变化即查询</text>
+  <path d="M888 723V655" class="query"/>
+</svg>

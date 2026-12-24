@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1100" viewBox="0 0 1100 1100" lang="zh-CN" role="img" aria-labelledby="title desc">
+  <title id="title">KeyMind 语音预览与提交时序</title>
+  <desc id="desc">上一轮已确认必须无线。本轮设定五百元以内，预览请求 Q1 尚未返回。改到四百五十元，Q2 返回丙。取消无线要求，仍保留四百五十元，Q3 返回丙和戊。此时 Q1 的成功或错误均被丢弃。点说完了，收齐转写后按最新目录复核，同一提交编号只回复一次。如果取消本轮，恢复必须无线且预算不限，不产生新消息。</desc>
+  <defs>
+    <style>
+      text{font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;fill:#123e36}
+      .heading{font-size:36px;font-weight:700}
+      .label{font-size:26px;font-weight:700}
+      .caption{font-size:22px;fill:#395851}
+      .small{font-size:20px;fill:#50665f}
+      .api{font:600 21px Consolas,"Courier New",monospace}
+      .white{fill:#fff}
+      .green{fill:#096749}
+      .brown{fill:#88491b}
+      .blue{fill:#28538d}
+      .icon,.send,.reply,.late{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:3}
+      .send{stroke:#35665a;marker-end:url(#head)}
+      .reply{stroke:#406a9f;stroke-dasharray:8 8;marker-end:url(#read)}
+      .late{stroke:#ae6027;stroke-dasharray:8 8}
+      .lifeline{stroke:#a3baaf;stroke-width:2;stroke-dasharray:6 7}
+    </style>
+    <marker id="head" orient="auto" markerUnits="userSpaceOnUse" refX="13" refY="8" markerWidth="16" markerHeight="16">
+      <path d="M4 2l9 6-9 6" stroke="#35665a" class="icon"/>
+    </marker>
+    <marker id="read" orient="auto" markerUnits="userSpaceOnUse" refX="13" refY="8" markerWidth="16" markerHeight="16">
+      <path d="M4 2l9 6-9 6" stroke="#406a9f" class="icon"/>
+    </marker>
+  </defs>
+  <rect width="1100" height="1100" rx="24" fill="#fbfaf5"/>
+  <text x="36" y="61" class="heading">三次预览请求，至多一次正式回复</text>
+  <text x="1064" y="57" text-anchor="end" class="small">KeyMind　/　05　语音接口时序</text>
+  <text x="36" y="111" class="caption">本轮起点　上轮已确认必须无线，预算不限</text>
+  <text x="1064" y="110" text-anchor="end" class="api green">POST /api/v1/selection/preview</text>
+
+  <!-- 时间向下。左侧是用户动作和可见结果，右侧是请求与响应。 -->
+  <rect x="36" y="143" width="164" height="63" rx="16" fill="#123e36"/>
+  <g class="icon" stroke="#c6f58d" transform="translate(73 175)">
+    <path d="M-14 -3v6m7-12V9m7-23v28m7-21V7m7-11v8"/>
+  </g>
+  <text x="105" y="184" class="label white">用户</text>
+  <rect x="354" y="143" width="232" height="63" rx="16" fill="#e3f4e9"/>
+  <text x="470" y="184" text-anchor="middle" class="label green">页面条件草稿</text>
+  <rect x="864" y="143" width="200" height="63" rx="16" fill="#eaf1fb"/>
+  <text x="964" y="184" text-anchor="middle" class="label blue">只读预览服务</text>
+  <path d="M118 206V669M470 206V669M964 206V669" class="lifeline"/>
+
+  <g text-anchor="middle">
+    <text x="294" y="252" class="caption">“500 元以内”</text>
+    <path d="M119 269H461" class="send"/>
+    <text x="717" y="252" class="caption">Q1　r1　≤ 500 元，必须无线</text>
+    <path d="M471 269H955" class="send"/>
+    <text x="717" y="302" class="small brown">Q1 尚未返回，继续接收新条件</text>
+
+    <text x="294" y="350" class="caption">“改到 450 元”</text>
+    <path d="M119 367H461" class="send"/>
+    <text x="717" y="350" class="caption">Q2　r2　≤ 450 元，必须无线</text>
+    <path d="M471 367H955" class="send"/>
+    <text x="717" y="415" class="caption blue">Q2 返回丙，符合当前修订 r2</text>
+    <path d="M963 432H479" class="reply"/>
+    <rect x="160" y="388" width="268" height="52" rx="14" fill="#eaf1fb"/>
+    <text x="294" y="422" class="caption blue">预览只剩丙</text>
+
+    <text x="294" y="490" class="caption">“取消无线要求”</text>
+    <path d="M119 507H461" class="send"/>
+    <text x="717" y="490" class="caption">Q3　r3　≤ 450 元，连接不限</text>
+    <path d="M471 507H955" class="send"/>
+    <text x="717" y="555" class="caption blue">Q3 返回丙、戊，符合当前修订 r3</text>
+    <path d="M963 572H479" class="reply"/>
+    <rect x="160" y="528" width="268" height="52" rx="14" fill="#eaf1fb"/>
+    <text x="294" y="562" class="caption blue">仅有线的戊回到预览</text>
+
+    <text x="717" y="629" class="caption brown">Q1 迟到，r1 已失效，成功或报错都丢弃</text>
+    <path d="M963 646H503" class="late"/>
+    <path d="M479 637l18 18m-18 0 18-18" class="icon" stroke="#ae6027"/>
+    <rect x="160" y="602" width="268" height="52" rx="14" fill="#fcf0de"/>
+    <text x="294" y="636" class="caption brown">仍显示丙、戊</text>
+  </g>
+
+  <!-- 只选其一。正式回复不直接沿用预览，取消也不提交。 -->
+  <path d="M36 695H394M706 695H1064" stroke="#c4d5cb" stroke-width="2"/>
+  <text x="550" y="704" text-anchor="middle" class="label">本轮如何结束</text>
+  <rect x="36" y="737" width="500" height="219" rx="22" fill="#e3f4e9"/>
+  <g transform="translate(76 779)" stroke="#096749" class="icon">
+    <circle r="15"/><path d="M-7 0l5 5 9-10"/>
+  </g>
+  <text x="105" y="788" class="label green">说完了</text>
+  <text x="506" y="787" text-anchor="end" class="small green">提交本轮</text>
+  <text x="65" y="830" class="caption">停录，收齐尾段并核对最终条件</text>
+  <text x="65" y="863" class="api green">POST /api/v1/assistant/turns</text>
+  <text x="65" y="897" class="caption">按最新目录复核候选和报价</text>
+  <text x="65" y="931" class="caption">重试沿用同一提交编号，只回复一次</text>
+  <rect x="564" y="737" width="500" height="219" rx="22" fill="#eaf1fb"/>
+  <g transform="translate(604 779)" stroke="#28538d" class="icon">
+    <path d="M-15 -15v12h12M-15 -3a16 16 0 1 1 1 12"/>
+  </g>
+  <text x="633" y="788" class="label blue">取消本轮</text>
+  <text x="1034" y="787" text-anchor="end" class="small blue">零条新消息</text>
+  <text x="593" y="830" class="caption">停录，丢弃尾段和未完成的预览</text>
+  <text x="593" y="863" class="caption">恢复上轮的“必须无线”，预算不限</text>
+  <text x="593" y="897" class="caption">候选回到甲、乙、丙、丁</text>
+  <text x="593" y="931" class="caption">不调用提交接口，保留手选和历史</text>
+
+  <text x="36" y="1008" class="caption">若在 r3 后只撤销一步，恢复“必须无线”，仍限 450 元以内，预览只剩丙。</text>
+  <text x="36" y="1058" class="small">虚构键盘（元）　无线　甲 459　乙 479　丙 299　丁 529　　　仅有线　戊 399</text>
+</svg>

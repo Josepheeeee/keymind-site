@@ -1,0 +1,29 @@
+{
+  "description":"纯手算样本，用于检查计分器。时间与用量均为虚构数字，不能用于选型。",
+  "cases":[
+    {"id":"demo-edit","earlyEligible":true,"speechEndMs":3000,"endMs":4500,
+     "steps":[
+       {"id":"s1","kind":"first","atMs":500,"state":"无线≤500","total":3,"ids":["甲","乙","丙"]},
+       {"id":"s2","kind":"price","atMs":1500,"state":"无线≤450","total":1,"ids":["丙"]},
+       {"id":"s3","kind":"remove","atMs":2500,"state":"≤450","total":2,"ids":["丙","戊"]}
+     ],
+     "commits":1,"acceptedColumns":[["丙","戊"],["戊","丙"]]}
+  ],
+  "arms":[
+    {"name":"synthetic-ok","runs":[
+      {"id":"demo-edit","paints":[
+        {"step":"s1","atMs":700,"state":"无线≤500","total":3,"ids":["甲","乙","丙"],"pricesCorrect":true},
+        {"step":"s2","atMs":1920,"state":"无线≤450","total":1,"ids":["丙"],"pricesCorrect":true},
+        {"step":"s3","atMs":2820,"state":"≤450","total":2,"ids":["丙","戊"],"pricesCorrect":true}
+      ],"commits":1,"columns":["丙","戊"],"violations":[],
+       "calls":[{"hit":10,"miss":35,"out":5},{"hit":20,"miss":20,"out":10}]}
+    ]},
+    {"name":"synthetic-late","runs":[
+      {"id":"demo-edit","paints":[
+        {"step":"s1","atMs":690,"state":"无线≤500","total":3,"ids":["甲","乙","丙"],"pricesCorrect":true},
+        {"step":"s3","atMs":2650,"state":"≤450","total":2,"ids":["丙","戊"],"pricesCorrect":true}
+      ],"commits":1,"columns":["丙","戊"],"violations":[],
+       "calls":[{"hit":0,"miss":50,"out":8},null]}
+    ]}
+  ]
+}

@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="846" viewBox="0 0 1120 846" role="img" aria-labelledby="title desc">
+<title id="title">KeyMind 三组语音筛选调用链</title>
+<desc id="desc">A 将短句交给 DeepSeek 转写。B 和 C 共用开源流式转写。A 和 B 将稳定新语义送入 Flash，C 仅在规则无法明确解析时请求 Flash。三组共用条件草稿和查询。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5 0 10Z" fill="#526f69"/></marker></defs>
+<g font-family="Microsoft YaHei, PingFang SC, sans-serif">
+<rect x="0" y="0" width="1120" height="846" rx="16" fill="#fafaf5" stroke="none"/>
+<text x="36" y="55" text-anchor="start" font-size="34" fill="#113e35" font-weight="700">边说边筛，模型在哪一步参与？</text>
+<text x="1084" y="52" text-anchor="end" font-size="21" fill="#516963" font-weight="500">KeyMind   /   02   ·   待测方案</text>
+<rect x="36" y="84" width="1048" height="70" rx="16" fill="#123e36" stroke="none"/>
+<text x="560" y="128" text-anchor="middle" font-size="23" fill="#efffdd" font-weight="500">主动打开麦克风   →   连续说话   “500 元以内，还要无线……改到 450，取消无线要求”</text>
+<path d="M204 154v29" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="36" y="188" width="336" height="378" rx="16" fill="#fbeedd" stroke="none"/>
+<text x="204" y="231" text-anchor="middle" font-size="24" fill="#985021" font-weight="700">A   全用 DeepSeek</text>
+<rect x="53" y="254" width="302" height="99" rx="16" fill="white" stroke="none"/>
+<text x="204" y="293" text-anchor="middle" font-size="24" fill="#985021" font-weight="700">DeepSeek ASR</text>
+<text x="204" y="330" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">切成短句，逐段上传后返回</text>
+<path d="M204 353v44" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="217" y="382" text-anchor="start" font-size="17" fill="#985021" font-weight="400">稳定新片段</text>
+<rect x="53" y="403" width="302" height="142" rx="16" fill="white" stroke="none"/>
+<text x="204" y="441" text-anchor="middle" font-size="23" fill="#985021" font-weight="700">DeepSeek Flash</text>
+<text x="204" y="482" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">每个有效新片段请求一次</text>
+<text x="204" y="517" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">提取新增、修改或移除</text>
+<path d="M204 566v29" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M560 154v29" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="392" y="188" width="336" height="378" rx="16" fill="#e6effa" stroke="none"/>
+<text x="560" y="231" text-anchor="middle" font-size="24" fill="#215998" font-weight="700">B   流式转写＋逐项理解</text>
+<rect x="409" y="254" width="302" height="99" rx="16" fill="white" stroke="none"/>
+<text x="560" y="293" text-anchor="middle" font-size="24" fill="#215998" font-weight="700">开源流式 ASR</text>
+<text x="560" y="330" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">边听边转写，允许修订</text>
+<path d="M560 353v44" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="573" y="382" text-anchor="start" font-size="17" fill="#215998" font-weight="400">稳定新片段</text>
+<rect x="409" y="403" width="302" height="142" rx="16" fill="white" stroke="none"/>
+<text x="560" y="441" text-anchor="middle" font-size="23" fill="#215998" font-weight="700">DeepSeek Flash</text>
+<text x="560" y="482" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">每个有效新片段请求一次</text>
+<text x="560" y="517" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">提取新增、修改或移除</text>
+<path d="M560 566v29" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<path d="M916 154v29" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="748" y="188" width="336" height="378" rx="16" fill="#e2f4e8" stroke="none"/>
+<text x="916" y="231" text-anchor="middle" font-size="24" fill="#086949" font-weight="700">C   流式转写＋规则分流</text>
+<rect x="765" y="254" width="302" height="99" rx="16" fill="white" stroke="none"/>
+<text x="916" y="293" text-anchor="middle" font-size="24" fill="#086949" font-weight="700">开源流式 ASR</text>
+<text x="916" y="330" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">边听边转写，允许修订</text>
+<path d="M916 353v44" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<text x="929" y="382" text-anchor="start" font-size="17" fill="#086949" font-weight="400">稳定新片段</text>
+<rect x="765" y="403" width="302" height="142" rx="16" fill="white" stroke="none"/>
+<text x="916" y="441" text-anchor="middle" font-size="23" fill="#086949" font-weight="700">先判断规则能否解析</text>
+<text x="916" y="482" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">明确  →  直接生成修改</text>
+<text x="916" y="517" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">复杂  →  请求 Flash</text>
+<path d="M916 566v29" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="36" y="600" width="1048" height="86" rx="16" fill="#e1ede7" stroke="none"/>
+<text x="560" y="635" text-anchor="middle" font-size="24" fill="#153e37" font-weight="700">校验修改   →   更新同一份条件草稿   →   重查当前品类   →   只展示最新预览</text>
+<text x="560" y="669" text-anchor="middle" font-size="20" fill="#153e37" font-weight="400">取消无线后，450 元上限仍生效。手动点 × 直接更新草稿，旧转写和旧结果不能恢复已删条件。</text>
+<path d="M560 686v25" stroke="#526f69" stroke-width="2.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="36" y="716" width="1048" height="60" rx="16" fill="#123e36" stroke="none"/>
+<text x="560" y="755" text-anchor="middle" font-size="23" fill="#efffdd" font-weight="600">说完后复核并提交至多一次     ·     取消本轮则恢复原条件，不发消息</text>
+<text x="560" y="816" text-anchor="middle" font-size="21" fill="#405e55" font-weight="400">A 与 B 比转写速度和准确率，B 与 C 比改口、删除能否更快且正确地生效。</text>
+</g></svg>

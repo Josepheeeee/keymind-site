@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeyMind · 对话选购评审</title>
+<script src="../../public/catalog.js"></script>
+<script src="../../public/search.js"></script>
+<script src="键音播放器.js"></script>
+<style>
+:root{--ink:#222337;--muted:#626574;--bg:#f6f6fb;--violet:#5141b0;--tint:#edeafc;--edge:#dfdfeb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer;border:1px solid var(--edge);background:#fff;border-radius:10px;padding:7px 13px}
+button:hover:not(:disabled){border-color:var(--violet);color:var(--violet)}
+button:disabled{opacity:.53;cursor:default}
+:focus-visible{outline:3px solid #9689ff;outline-offset:2px}
+header{background:#fff;border-bottom:1px solid var(--edge)}
+nav,.row,.options,form,nav strong,.tagline,.controls{display:flex;align-items:center;gap:9px}
+nav{max-width:1060px;padding:14px 22px;margin:auto;flex-wrap:wrap}
+nav strong{font-size:21px;letter-spacing:-.65px;margin-right:auto}
+.logo{border-radius:10px;padding:7px;display:grid;place-items:center;background:var(--violet);color:#fff;box-shadow:0 3px 0 #352882}
+nav label,nav button,select,.options button,small,.controls{font-size:13px}
+nav label,small,.tagline,footer{color:var(--muted)}
+nav select{margin-left:6px}
+main{max-width:884px;margin:auto;padding:24px 22px 0}
+.tagline{font-size:12px;font-weight:600;letter-spacing:1px}
+.tagline:before{content:"";background:#e1ac3d;width:8px;height:8px;border-radius:50%}
+h1{font-size:clamp(25px,3.2vw,34px);line-height:1.25;letter-spacing:-.7px;margin:13px 0}
+p{margin:6px 0}
+.intro{color:var(--muted);margin-bottom:20px}
+#log{display:grid;gap:14px;overflow-wrap:anywhere}
+#log:empty{display:none}
+.me{justify-self:end;max-width:91%;background:var(--violet);color:white;padding:11px 16px;border-radius:19px 19px 4px 19px;white-space:pre-wrap}
+.bot{display:flex;gap:10px;align-items:flex-start}
+.bot:before{content:"K";color:var(--violet);display:grid;place-items:center;flex:0 0 29px;height:29px;background:#e4dffd;font-size:16px;font-weight:800;border-radius:9px}
+.bot div{padding:2px 0}
+
+#log{min-width:0;grid-template-columns:minmax(0,1fr)}
+#log .me{scroll-margin-top:12px}
+#log .bot{align-items:baseline}
+#log .bot div{font-weight:550;line-height:1.75}
+#conditions,.options{display:flex;flex-wrap:wrap;gap:7px}
+#conditions:empty{display:none}
+#conditions{margin-top:12px}
+#conditions span{color:#43378c;background:var(--tint);border-radius:7px;padding:4px 10px;font-size:13px}
+#prompt{font-weight:600;margin:16px 0 7px}
+.options button{border-radius:30px}
+.primary,button.primary:hover:not(:disabled){background:var(--violet);border-color:var(--violet);color:white}
+#dock{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 12%);padding:18px 0 9px}
+form{background:white;border-radius:17px;border:1px solid #cbc7e8;padding:8px 9px 8px 17px;box-shadow:0 4px 18px #4542780b}
+form input{flex:1;min-width:0;border:0;outline:0;padding:6px 0;font-size:16px}
+form:focus-within{border-color:var(--violet);outline:3px solid #ded9fa}
+form input:focus-visible{outline:0}
+footer{text-align:center;font-size:12px;margin-top:6px}
+summary{cursor:pointer}
+.steps{display:flex;align-items:baseline;padding:0;list-style:none;color:var(--muted);font-size:13px;flex-wrap:wrap;gap:7px 12px;margin:0}
+.steps li{display:flex;gap:6px;align-items:center}
+.steps li:before{content:"✓";background:#dbefe8;color:#146b54;display:inline-grid;place-items:center;border-radius:50%;font-size:11px;width:17px;height:17px;font-weight:bold}
+.steps li+li:before{margin-left:3px}
+.reply{min-width:0}
+.reply .steps{margin:0 0 11px}
+.facts{font-size:13px;color:var(--muted);margin:0 0 12px}
+.history{color:var(--muted);font-size:13px;border-left:2px solid #d5cefa;padding-left:11px}
+.history summary{color:#51488c;padding:3px 0}
+.history[open] .reply{margin-top:10px}
+.sheet{background:white;border:1px solid var(--edge);border-radius:17px;box-shadow:0 3px 10px #24235905;overflow:hidden}
+.topline{display:flex;align-items:center;flex-wrap:wrap;padding:10px 16px;gap:9px;border-bottom:1px solid var(--edge)}
+.topline h2{font-size:16px;margin:0 auto 0 0}
+.topline button,.topline select{color:var(--violet);font-size:13px;padding:5px 9px}
+.topline button[aria-pressed=true]{background:var(--tint);border-color:#c9c3eb}
+table{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed;color:var(--ink)}
+th,td{padding:7px 8px;border-right:1px solid #eeedf4;vertical-align:middle;text-align:center}
+th:first-child{width:112px;color:var(--muted);text-align:left;font-weight:500;padding-left:17px}
+tr>*:last-child{border-right:0}
+tr+tr{border-top:1px solid #eeedf4}
+.different{background:#f8f7fe}
+td.price{font-size:18px;letter-spacing:-.25px;font-weight:700;color:#4635aa}
+td.price span{font-size:12px;margin-left:5px;font-weight:500;color:var(--muted)}
+.art{display:grid;place-items:center;background:color-mix(in srgb,var(--tone) 17%,white);margin:0 auto 7px;border-radius:9px;padding:12px 0}
+.kb{display:grid;width:68%;max-width:134px;grid-template-columns:repeat(12,1fr);gap:2px;transform:rotate(-5deg);padding:5px;background:var(--tone);border-radius:6px;box-shadow:0 3px #24233945,0 6px 8px #24233922}
+.kb i{aspect-ratio:1;background:#fffefa;box-shadow:inset 0 -1px #2223;border-radius:2px}
+.kb i:nth-child(12n),.kb i:nth-child(12n+1){background:#434252}
+.kb i:first-child{background:#f5a34d}
+.kb i:nth-last-child(4){grid-column:span 6;aspect-ratio:auto}
+.name{font-size:16px;font-weight:650;display:block}
+.model small{font-size:11px;font-weight:400;display:block}
+.caveat{padding:9px 16px;background:#fff8eb;color:#77511d;font-size:13px;margin:0}
+.source{padding:9px 16px;color:var(--muted);font-size:12px}
+.source p{margin:7px 0 0}
+[hidden]{display:none!important}
+@media(max-width:650px){
+  nav,main{padding:13px 12px 0}nav{padding-bottom:11px;gap:7px}
+  nav strong{font-size:18px}nav label{order:3;margin-right:auto}
+  .steps{gap:4px 7px;font-size:12px}.steps li{gap:4px}.steps li+li:before{margin-left:0}
+  .name{font-size:13px}th:first-child{width:57px;padding-left:6px}
+  .topline{padding:9px;gap:6px}.topline h2{font-size:14px}
+  .topline button,.topline select{padding:5px 6px;font-size:12px}
+  table{font-size:12px}th,td{padding:7px 2px}
+  td.price{font-size:16px}td.price span{display:block;margin:0;font-size:11px}
+  .kb{width:88%;gap:1px;padding:3px}.art{padding:8px 0}
+  .source,.caveat{font-size:12px;padding:8px 10px}
+  #dock{position:static}
+  .topline select{max-width:43%}
+  footer{font-size:11px}
+  .history{padding-left:5px}
+}
+#ranker{margin:12px 0;padding:16px;background:white;border:1px solid var(--edge);border-radius:18px}
+#ranker h2{font-size:18px;margin:0 0 4px}
+#ranker .rules{color:var(--muted);font-size:13px;margin-bottom:12px}
+#ranker ol{list-style:none;display:grid;gap:7px;padding:0;margin:0 0 14px}
+.rankcard{position:relative;display:flex;align-items:center;gap:9px;background:#fafafe;padding:8px 12px;border:1px solid var(--edge);border-radius:12px;user-select:none}
+.rankcard:first-child{background:#f2f0ff;border-color:#c5bdeb}
+.rankcard.dragging{z-index:2;background:white;border-color:#7563c4;box-shadow:0 7px 24px #39316326}
+.rankcard .handle{flex:1;display:flex;align-items:center;min-height:44px;gap:12px;cursor:grab;touch-action:none}
+.handle:before{content:"⠿";color:#7566a7;font-size:21px}
+.handle b{color:var(--violet);font:600 14px system-ui}
+.handle small{display:block;font-size:12px}
+.rankcard button{padding:5px;width:38px;height:38px;font-size:18px}
+.rank-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.rank-actions button{padding:8px 14px;font-size:14px}
+#rankFeedback{font-size:13px;color:var(--violet)}
+@media(max-width:480px){
+  #ranker{padding:11px}.rankcard{padding:6px;gap:4px}.rankcard .handle{gap:5px;font-size:14px}
+  .rankcard button{width:34px;height:38px}.handle small{font-size:11px}
+  .rank-actions button{font-size:13px;padding:8px 9px}
+}
+.soundExample{border-radius:16px;background:#fff;border:1px solid var(--edge);padding:15px}
+.soundExample p{font-size:13px;color:var(--muted)}
+.soundExample .watch{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.soundExample a{font-size:14px;color:var(--violet)}
+.soundExample .listen{color:#fff;background:var(--violet)}
+.player iframe{width:100%;display:block;border:0;aspect-ratio:16/9;min-height:190px;border-radius:12px;background:#121222}
+</style>
+</head>
+<body>
+<header><nav>
+<strong><span class="logo"><svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1" y="2" width="20" height="14" rx="3"/><path d="M4 6h2m2 0h2m2 0h2m2 0h2M4 9h2m2 0h2m2 0h2m2 0h2M6 12h10"/></svg></span>KeyMind</strong>
+<label>首轮策略<select id="mode"><option value="cards">拖动优先级</option><option value="show">自动判断</option><option value="guide">按声音需求引导</option><option value="ask">先问一句</option><option value="confirm">先确认条件</option></select></label>
+<button id="restart">重新开始</button>
+</nav></header>
+<main>
+<div class="tagline">交互评审　/　模拟商品与价格</div>
+<section id="intro">
+<h1>你想在哪儿用这把键盘？</h1>
+<p class="intro">不熟悉轴体和配列也没关系。说说你的预算、使用场景，或者最在意的事。</p>
+</section>
+<div id="log" role="log" aria-live="polite"></div>
+<section id="output" aria-live="polite">
+<div id="conditions"></div>
+<section id="ranker" hidden aria-label="调整本次选购优先级"></section>
+<div id="prompt"></div>
+<div id="options" class="options"></div>
+</section>
+<div id="dock">
+<form id="talk"><input id="input" required maxlength="180" autocomplete="off" aria-label="输入选购要求" placeholder="例如，500 元内，办公室用，怕吵"><button class="primary" type="submit">发送 ↑</button></form>
+<footer>离线规则演示 · 可识别预算、无线、数字区与静音偏好 · 未接入大模型</footer>
+</div>
+</main>
+<script>
+"use strict";
+// 独立评审页只模拟对话状态，商品与排序始终读取教学站原有模块。
+const el = id => document.getElementById(id);
+const make = (tag, content = "", css = "") => {
+  const node = document.createElement(tag);
+  node.textContent = content;
+  if (css) node.className = css;
+  return node;
+};
+const demo = "500 元以内，办公室用，怕吵到同事";
+let conditions, pending, first, previous, lastQuery, shown, askedNumpad;
+let pendingSwitch;
+function speak(role, msg) {
+  const line = make("div", "", role);
+  line.append(make("div", msg));
+  el("log").append(line);
+}
+function choices(title, values) {
+  el("prompt").textContent = title;
+  el("options").replaceChildren(...values.map(text => {
+    const btn = make("button", text);
+    btn.onclick = () => submit(text);
+    return btn;
+  }));
+}
+// 拖动只修改草稿。确认或跳过后才提交，硬条件不进入队列。
+const priorities={
+  quiet:["不打扰同事","关注整机打字声"],
+  tone:["音色合心意","先听实际打字音"],
+  looks:["外观合心意","先看配色和实拍"],
+  price:["预算内更便宜","优先少花钱"]
+};
+const orderLabel=ids=>ids.map(id=>priorities[id][0]).join(" → ");
+function priorityEditor(){
+  const c=conditions;
+  const ids=c.order ? [...c.order] : Object.keys(priorities);
+  if(!c.order && (c.cheap || !c.quiet))ids.unshift(ids.splice(ids.indexOf("price"),1)[0]);
+  if(!c.order && c.sound==="自己听着舒服")ids.unshift(ids.splice(ids.indexOf("tone"),1)[0]);
+  const panel=el("ranker");
+  panel.hidden=false;
+  panel.replaceChildren();
+  el("conditions").replaceChildren();
+  el("prompt").textContent="";
+  el("options").replaceChildren();
+  const fixed=["预算 ≤ ¥"+c.budget,c.wireless&&"必须无线",c.numpad&&"必须带数字区"].filter(Boolean);
+  panel.append(make("h2","你最在意什么？"),make("div","必须满足 · "+fixed.join(" · "),"rules"),
+    make("div","把最重要的拖到上面，或点 ↑ ↓ 调整。这是建议顺序，确认后生效。","rules"));
+  const list=make("ol");
+  const feedback=make("div","","rules");
+  feedback.id="rankFeedback";
+  feedback.setAttribute("role","status");
+  const actions=make("div","","rank-actions");
+  panel.append(list,feedback,actions);
+  const move=(a,b)=>{
+    if(b<0 || b>=ids.length || a===b)return;
+    ids.splice(b,0,ids.splice(a,1)[0]);
+    render();
+    feedback.textContent=priorities[ids[b]][0]+"排在第 "+(b+1)+" 位";
+  };
+  function render(){
+    list.replaceChildren();
+    ids.forEach((id,i)=>{
+      const [label,note]=priorities[id];
+      const row=make("li","","rankcard");
+      row.dataset.key=id;
+      const grip=make("div","","handle");
+      const description=make("div");
+      description.append(make("strong",label),make("small",note));
+      grip.append(make("b",String(i+1)),description);
+      row.append(grip);
+      for(const d of [-1,1]){
+        const button=make("button",d<0?"↑":"↓");
+        button.setAttribute("aria-label",(d<0?"上移":"下移")+label);
+        button.disabled=i+d<0 || i+d>=ids.length;
+        button.onclick=()=>{
+          move(i,i+d);
+          const buttons=list.children[i+d].querySelectorAll("button");
+          const next=buttons[d<0?0:1];
+          (next.disabled ? buttons[d<0?1:0] : next).focus({preventScroll:true});
+        };
+        row.append(button);
+      }
+      grip.onpointerdown=e=>{
+        if(!e.isPrimary || e.button!==0)return;
+        e.preventDefault();
+        grip.setPointerCapture(e.pointerId);
+        const rows=[...list.children];
+        const centers=rows.map(n=>{const r=n.getBoundingClientRect();return r.y+r.height/2;});
+        const start=e.clientY;
+        let target=i;
+        row.classList.add("dragging");
+        grip.onpointermove=evt=>{
+          if(evt.pointerId!==e.pointerId)return;
+          const dy=evt.clientY-start;
+          const y=centers[i]+dy;
+          target=centers.reduce((best,v,j)=>Math.abs(v-y)<Math.abs(centers[best]-y)?j:best,i);
+          rows.forEach((n,j)=>{
+            const shift=(j>i&&j<=target)?-1:(j<i&&j>=target)?1:0;
+            n.style.transform="translateY("+(j===i?dy:centers[j+shift]-centers[j])+"px)";
+          });
+        };
+        const finish=commit=>{
+          grip.onpointermove=grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=null;
+          if(commit && target!==i)move(i,target);else render();
+        };
+        grip.onpointerup=()=>finish(true);
+        grip.onpointercancel=grip.onlostpointercapture=()=>finish(false);
+      };
+      list.append(row);
+    });
+  }
+  render();
+  const apply=make("button","按此顺序对比","primary");
+  const skip=make("button",first?"先看候选":"取消调整");
+  apply.onclick=()=>{
+    panel.hidden=true;
+    const next={...c,order:[...ids],quiet:true,cheap:ids.indexOf("price")<ids.indexOf("quiet")};
+    speak("me",orderLabel(ids));
+    if(!first && next.cheap && !c.cheap && c.quiet && askAboutSwitch(next)){
+      el("prompt").scrollIntoView({block:"center"});return;
+    }
+    if(!first && JSON.stringify(c)!==JSON.stringify(next))previous=c;
+    conditions=next;
+    showResults("");
+    el("log").querySelector(":scope > .reply")?.scrollIntoView({block:"start"});
+  };
+  skip.onclick=()=>{
+    panel.hidden=true;
+    if(first){speak("me","先看候选");showResults("");}else offerNextSteps();
+  };
+  actions.append(apply,skip);
+  requestAnimationFrame(()=>panel.scrollIntoView({block:"center"}));
+}
+function restart() {
+  el("ranker").hidden=true;
+  conditions = { budget: null, wireless: false, numpad: false, quiet: false, cheap: false, office: false };
+  pending = false;
+  askedNumpad = false;
+  first = true;
+  pendingSwitch = null;
+  previous = null;
+  lastQuery = null;
+  shown = [];
+  ["log","conditions"].forEach(id => el(id).replaceChildren());
+  el("input").value = "";
+  el("intro").hidden = false;
+  choices("点一句试试，或直接输入", [demo, "400 元以内，必须无线", "办公室用，不知道怎么选", "▶ 试听 K98M（B 站）"]);
+  window.scrollTo(0,0);
+}
+function displayConditions() {
+  const c = conditions;
+  if(!first || !el("ranker").hidden){el("conditions").replaceChildren();return;}
+  const tags = [c.budget ? "预算 ≤ ¥" + c.budget : "预算未定", c.office && "办公",
+    c.wireless ? "必须无线" : "连接不限", c.numpad ? "必须带数字区" : "数字区不限",
+    c.quiet && "偏好静音轴", c.cheap && "低价优先"];
+  el("conditions").replaceChildren(...tags.filter(Boolean).map(t => make("span", t)));
+}
+// 每轮独立创建一张只属于本轮的对比表。回看历史不会改变当前条件。
+function drawBoard(item) {
+  const art = make("div","","art");
+  art.style.setProperty("--tone",item.color);
+  const kb = make("div","","kb");
+  kb.setAttribute("aria-hidden","true");
+  for(let k=0;k<43;k++) kb.append(make("i"));
+  art.append(kb);
+  return art;
+}
+
+function comparison(items,order=conditions.order) {
+  const box = make("section","","sheet");
+  const bar = make("div","","topline");
+  const table = make("table");
+  table.setAttribute("aria-label","本轮键盘规格与价格对比");
+  const toggle = make("button","只看差异");
+  const pair = make("select");
+  pair.setAttribute("aria-label","选择要比较的两款");
+  let differences = false;
+  let visible = items;
+  const title = make("h2");
+  bar.append(title);
+  if(items.length === 3) {
+    const groups = [items,[items[0],items[1]],[items[0],items[2]],[items[1],items[2]]];
+    groups.forEach((group,i)=>{
+      const label = i===0 ? "全部三款" : group.map(k=>k.name).join(" / ");
+      pair.add(new Option(label,String(i)));
+    });
+    pair.onchange=()=>{ visible=groups[Number(pair.value)]; renderTable(); };
+    bar.append(pair);
+  }
+  if(items.length>1) bar.append(toggle);
+  const source = make("details","","source");
+  source.append(make("summary","查看样本依据"));
+  const note = make("p","","caveat");
+  toggle.onclick=()=>{differences=!differences;renderTable()};
+  function renderTable(){
+    title.textContent=visible.length===1 ? "唯一匹配" : visible.length+" 款对比";
+    toggle.setAttribute("aria-pressed",String(differences));
+    toggle.textContent=differences ? "全部参数" : "只看差异";
+    table.replaceChildren();
+    const head=table.createTHead().insertRow();
+    head.append(make("th","样本"));
+    for(const k of visible){
+      const cell=make("th","","model");
+      cell.scope="col";
+      cell.dataset.id=k.id;
+      cell.append(drawBoard(k),make("span",k.name,"name"),make("small",k.id));
+      head.append(cell);
+    }
+    const body=table.createTBody();
+    const lowest=Math.min(...visible.map(k=>k.price));
+    const fields=[
+      ["样例价",k=>k.price],["轴体",k=>k.switchName],["连接",k=>k.wireless?"支持无线":"仅有线"],
+      ["数字区",k=>k.numpad?"有":"无"],["配列",k=>k.layout],
+      ["试听",()=>"暂无录音"],["整机声级",()=>"未测"]
+    ];
+    if(order){
+      const section={"样例价":"price","轴体":"quiet","整机声级":"quiet","试听":"tone","配列":"looks"};
+      const index=key=>section[key]?order.indexOf(section[key]):order.length;
+      fields.sort((a,b)=>index(a[0])-index(b[0]));
+    }
+    for(const [key,read] of fields){
+      const values=visible.map(read);
+      const diff=new Set(values).size>1;
+      if(differences && !diff) continue;
+      const row=body.insertRow();
+      if(diff) row.className="different";
+      const th=make("th",key);
+      th.scope="row";
+      row.append(th);
+      for (const v of values) {
+        if(key!=="样例价"){row.append(make("td",v));continue;}
+        const cell=make("td","¥"+v,"price");
+        if(diff)cell.append(make("span",v===lowest?"最低":"+¥"+(v-lowest)));
+        row.append(cell);
+      }
+    }
+    note.textContent="仅有轴体资料，整机声音未知。"+(visible.some(k=>k.quiet===null)?visible.filter(k=>k.quiet===null).map(k=>k.name).join("、")+" 的静音属性也未核实。":"");
+    source.querySelectorAll("p").forEach(p=>p.remove());
+    for(const k of visible) source.append(make("p",k.id+" · "+k.name+" / "+k.switchName+" / ¥"+k.price));
+    source.append(make("p","数据来自本地 catalog.js，均为虚构商品。无商家报价、核验日期或整机实测，配色图仅作示意。"));
+  }
+  box.append(bar,table,note,source);
+  renderTable();
+  return box;
+}
+
+function archiveResult() {
+  const last=el("log").querySelector(":scope > .reply");
+  if(!last)return;
+  const past=make("details","","history");
+  past.append(make("summary",last.dataset.summary));
+  last.replaceWith(past);
+  past.append(last);
+}
+
+function explainChange(before, after, old, next) {
+  if(!before.length || !after.length) return "";
+  const top=after[0], was=before[0], diff=was.price-top.price;
+  const text=[];
+  if(!old.wireless && next.wireless) {
+    const removed=before.filter(k=>!k.wireless).map(k=>k.name);
+    if(removed.length)text.push(removed.join("、")+"仅有线，已移出。");
+  }
+  if(next.cheap && !old.cheap && old.budget===next.budget)text.push("预算仍是 "+next.budget+" 元，改按低价优先。");
+  if(was.id!==top.id && diff>0){
+    text.push("从"+was.name+" 换到"+top.name+"，可以省 "+diff+" 元。");
+    if(was.quiet && top.quiet===false)text.push("要注意，轴体从静音轴换成了普通轴。");
+  } else if(was.id===top.id && next.cheap && !old.cheap) {
+    text.push("当前条件下，没有比"+top.name+"更低价的样本。");
+  }
+  return text.join("");
+}
+
+function showResults(lead) {
+  const c=conditions;
+  const bySwitch=c.quiet && !c.cheap && c.sound!=="自己听着舒服";
+  const r=searchKeyboards(catalog,{...c,preferQuiet:bySwitch});
+  if(r.error) {speak("bot",r.error);return;}
+  const old=shown;
+  shown = r.rows.slice(0,3);
+  const change=explainChange(old,shown,lastQuery,c);
+  lastQuery={...c};
+  first=false;
+  pending=false;
+  archiveResult();
+  const rank=c.cheap?"低价优先":bySwitch?"静音轴优先":"价格升序";
+  const facts=["预算 ≤ ¥"+c.budget,c.office && "办公",c.wireless?"必须无线":"连接不限",
+    c.numpad?"必须带数字区":"数字区不限",c.sound || (c.quiet&&"偏好静音轴")].filter(Boolean).join(" · ");
+  const steps=make("ol","","steps");
+  steps.setAttribute("aria-label","已执行的操作");
+  const reply=make("section","","reply");
+  reply.dataset.summary="回看 · "+c.budget+" 元内 · "+(c.wireless?"必须无线 · ":"")+rank+" · "+shown.length+" 款";
+  if(c.order){
+    reply.append(make("p","本轮优先级 · "+orderLabel(c.order),"facts"));
+    reply.append(make("p","样本只有配色示意，暂无同版实拍、键音或分贝实测。优先展示你在意的参数。商品顺序暂按"+(bySwitch?"静音轴标记、价格":"价格")+"计算。","caveat"));
+  }
+  const budgetCount=searchKeyboards(catalog,{budget:c.budget}).rows.length;
+  const rules=[c.wireless&&"无线",c.numpad&&"数字区"].filter(Boolean);
+  steps.append(make("li","读取 "+catalog.length+" 款样本"),make("li","预算内 "+budgetCount+" 款"));
+  if(rules.length)steps.append(make("li",rules.join("和")+"筛选后 "+r.rows.length+" 款"));
+  if(shown.length)steps.append(make("li",rank+" · 展示 "+shown.length+" 款"));
+  let message;
+  if(c.sound && shown.length){
+    const why=c.sound==="不确定"?"暂未指定声音偏好。":("你更在意「"+c.sound+"」。");
+    const hint=c.sound==="自己听着舒服"?"样本没有同版录音，暂时无法比较音色。":"样本缺少同版整机实测，不能按分贝排名。";
+    reply.append(make("p",why+hint,"caveat"));
+  }
+  if(!shown.length) {
+    const alternatives = c.wireless && searchKeyboards(catalog,{...c,wireless:false}).rows.length;
+    const reason = alternatives ? "若接受有线，有 "+alternatives+" 款在预算内。" : "你可以调整条件，我会保留其余要求。";
+    message="这组条件下没有匹配的样本。"+reason;
+  } else {
+    const best=shown[0];
+    const silent=shown.filter(k=>k.quiet).length;
+    message=change || (shown.length===1 ? "只有"+best.name+"符合条件，样例价 "+best.price+" 元。" :
+      "先看"+best.name+"，"+best.price+" 元，"+(best.wireless?"支持无线":"仅支持有线")+"。"+
+      (c.quiet ? "这批候选中"+(silent?"有 "+silent+" 款标注静音轴。":"没有标注静音轴的款式。"):""));
+  }
+  speak("bot",lead+message);
+  reply.append(steps,make("p",facts,"facts"));
+  if(shown.length)reply.append(comparison(shown));
+  el("log").append(reply);
+  offerNextSteps();
+}
+
+function offerNextSteps(){
+  const c=conditions;
+  const opts=[];
+  const ask = !askedNumpad && shown.some(x=>x.numpad) && shown.some(x=>!x.numpad) && !c.numpad;
+  if(!shown.length){
+    if(c.wireless)opts.push("有线也行");
+    if(c.numpad)opts.push("数字区不限");
+    if(c.budget<500)opts.push("改成 500 元以内");
+  }
+  if(ask) {askedNumpad=true;opts.push("必须带数字区","数字区不限");}
+  if(shown.length){
+    if(!c.cheap && shown.length>1)opts.push("再便宜一点");
+    opts.push("调整优先级","▶ 试听 K98M（B 站）");
+    if(c.cheap && c.quiet)opts.push("恢复静音优先");
+    opts.push(c.wireless ? "有线也行" : "必须无线");
+    if(c.numpad)opts.push("数字区不限");
+  }
+  if(previous)opts.push("撤销上次修改");
+  const question=ask?"经常要用键盘右侧的数字区吗？":"继续补充条件，或直接输入新预算";
+  choices(shown.length?question:"想放宽哪项条件？",opts);
+}
+function soundExample(openNow){
+  const pane=make("section","","soundExample");
+  pane.append(make("strong","实物参考 · 罗技 K98M 大理石轴"),
+    make("p","这是单独的真实视频示例，不属于上方演示商品。配色与录音条件未核实，整机声级（dBA）未知。请听第 2 段，第 3 段已换轴。"));
+  el("log").append(pane);
+  const play=videoReference(pane,{source:"https://www.bilibili.com/video/BV1a14UeDEZk/?p=2"});
+  if(play && openNow)play.click();
+  pane.scrollIntoView({block:"center"});
+}
+function submit(msg) {
+  msg=msg.trim();
+  if(!msg) return;
+  el("input").value="";
+  for(const btn of document.querySelectorAll('.watch button[aria-expanded="true"]'))btn.click();
+  if(msg.includes("试听") || /听听|播放键音/.test(msg)){
+    speak("me",msg);
+    el("intro").hidden=true;
+    soundExample(msg==="▶ 试听 K98M（B 站）");
+    return;
+  }
+  el("intro").hidden=true;
+  el("ranker").hidden=true;
+  speak("me",msg);
+  const start=el("log").lastElementChild;
+  respond(msg);
+  displayConditions();
+  if(el("ranker").hidden)requestAnimationFrame(()=>start.scrollIntoView({block:"start",behavior:"instant"}));
+}
+// 只预览可能的换款，确认前不改变当前表格、预算和撤销记录。
+function askAboutSwitch(c){
+  const preferred=searchKeyboards(catalog,{...c,preferQuiet:true}).rows[0];
+  const cheaper=searchKeyboards(catalog,{...c,preferQuiet:false}).rows[0];
+  if(!preferred?.quiet || cheaper.quiet!==false || cheaper.price>=preferred.price)return false;
+  pendingSwitch={...c};
+  speak("bot",cheaper.name+"（"+cheaper.price+" 元）比"+preferred.name+"（"+preferred.price+" 元）便宜 "+
+    (preferred.price-cheaper.price)+" 元，但用的是普通轴。两款都没有整机噪声实测。能接受普通轴吗？");
+  choices("当前排序未变",["接受普通轴，低价优先","保留静音轴优先"]);
+  return true;
+}
+
+function answerSwitch(msg){
+  const answer=msg.replace(/[，。！、,.!？?\s]/g,"");
+  const no=/^(不接受普通轴|不接受|不能接受|不能接受普通轴|不行|不要|不用了|不可以|算了|否|取消|保留静音轴优先|还是静音轴|保留静音优先|不要普通轴)$/;
+  const yes=/^(接受普通轴低价优先|接受普通轴|能接受普通轴|可以接受普通轴|普通轴也行|普通轴可以|可以接受|能接受|接受|可以|行|能|好|好的|同意|是)$/;
+  if(!no.test(answer) && !yes.test(answer))return false;
+  const next=pendingSwitch;
+  pendingSwitch=null;
+  if(no.test(answer)){
+    speak("bot","保留静音轴优先，原来的条件和对比不变。");
+    offerNextSteps();
+    return true;
+  }
+  previous=conditions;
+  conditions=next;
+  showResults("");
+  return true;
+}
+
+function respond(msg) {
+  if(msg==="调整优先级" && conditions.budget){pendingSwitch=null; priorityEditor();return;}
+  if(pendingSwitch){
+    if(answerSwitch(msg))return;
+    if(/不确定|不太清楚|不知道|再想想|没想好|先看推荐|随便|都行/.test(msg) && !/\d|必须无线|有线也行|数字区/.test(msg)){
+      speak("bot","先保留原来的对比。决定后可以选是否接受普通轴，也可以改预算。");
+      return;
+    }
+  }
+  if(msg==="撤销上次修改" && previous){
+    pendingSwitch=null;
+    conditions=previous;
+    previous=null;
+    showResults("已恢复上一组条件。");
+    return;
+  }
+  if(!first && /^(直接)?(对比|比较)(一下|看看)?$/.test(msg) && shown.length && el("log").querySelector(":scope > .reply .sheet")){
+    archiveResult();
+    speak("bot","沿用上一轮的商品，未重新筛选。");
+    const reply=make("section","","reply");
+    reply.dataset.summary="回看 · 沿用上轮的 "+shown.length+" 款";
+    reply.append(comparison(shown));
+    el("log").append(reply);
+    return;
+  }
+  const c={...conditions};
+  if ((msg.match(/\d+/g)||[]).length>1 && !/\d+\.\d/.test(msg)) {
+    speak("bot","这句话有多个数字，预算上限按多少元？原有条件暂时不变。");
+    return;
+  }
+  const amount=msg.match(/(?:^|[^\d.\-])(\d{1,5})(?=\s*(?:元|块|以内|以下|左右|$|[,，。]))/);
+  if(/-\d|\d+\.\d|\d{6}|[0-9]+\s*%/.test(msg) || (amount && !/^[1-9]\d*$/.test(amount[1]))){
+    speak("bot","演示只支持 1～99999 的整数预算、无线、数字区和静音偏好。请单独输入金额，例如 400 元。");
+    return;
+  }
+  const ambiguous = /最好.{0,3}无线|尽量无线|优先无线|无线优先|不要无线|只要有线/.test(msg);
+  if(amount)c.budget=Number(amount[1]);
+  const known = /不打扰|打扰同事|自己听着舒服|音色|两者都在意|先看候选|办公室|办公|怕吵|安静|静音|无线|有线也行|有线也可以|连接不限|数字区|小键盘|便宜|低价|不确定|先看推荐|确认条件/.test(msg);
+  if(!amount && !known){
+    if(pendingSwitch){speak("bot","我先保留原来的顺序。你可以选是否接受普通轴，或另提新条件。");return;}
+    speak("bot","这个说法演示暂时还听不懂。试试“预算 400 元”“必须无线”或“有线也行”。");
+    return;
+  }
+  if(/办公/.test(msg)) c.office=true;
+  if(/不打扰|打扰同事/.test(msg)) c.sound="不打扰同事";
+  if(/自己听着舒服|音色/.test(msg)) c.sound="自己听着舒服";
+  if(/两者都在意/.test(msg)) c.sound="两者都在意";
+  if(/不确定，先看候选/.test(msg) || (first && c.quiet && msg==="不确定"))c.sound="不确定";
+  if(c.sound && c.sound!=="不确定")c.quiet=true;
+  if(/怕吵|安静|静音/.test(msg)) c.quiet=true;
+  if(/不考虑静音|静音不限/.test(msg)) c.quiet=false;
+  if(/有线也行|有线也可以|连接不限|不需要无线|无线不限/.test(msg)) c.wireless=false;
+  else if(!ambiguous && /无线/.test(msg)) c.wireless=true;
+  if(/数字区|小键盘|不确定|先看推荐/.test(msg)) askedNumpad=true;
+  if(/数字区不限|不需要数字区|不需要小键盘/.test(msg)) c.numpad=false;
+  else if(/数字区|小键盘/.test(msg)) c.numpad=true;
+  if(/便宜|低价/.test(msg))c.cheap=true;
+  if(msg==="恢复静音优先")c.cheap=false;
+  if(c.order && c.cheap!==conditions.cheap){
+    const key=c.cheap?"price":"quiet";
+    c.order=[key,...c.order.filter(id=>id!==key)];
+  }
+  if(pendingSwitch && JSON.stringify(c)===JSON.stringify(conditions) && !ambiguous){
+    speak("bot","原表保留。你可以先对比，再决定是否接受普通轴。");
+    return;
+  }
+  pendingSwitch=null;
+  if(!first && !ambiguous && c.cheap && !conditions.cheap && c.quiet && c.sound!=="自己听着舒服"){
+    if(askAboutSwitch(c))return;
+    if(JSON.stringify({...c,cheap:false})===JSON.stringify(conditions) && shown.length &&
+        searchKeyboards(catalog,{...c,preferQuiet:false}).rows[0]?.price===shown[0].price){
+      speak("bot","当前条件下，没有比"+shown[0].name+" 更低价的样本。保留原来的顺序。");
+      return;
+    }
+  }
+  if(!first && JSON.stringify(c)!==JSON.stringify(conditions)) previous=conditions;
+  conditions=c;
+  if(ambiguous){
+    archiveResult();
+    speak("bot","演示支持“必须无线”和“有线也行”。其他条件已经保留，请确认是否必须无线。");
+    choices("连接方式怎么选？",["必须无线","有线也行"]);
+    return;
+  }
+  if(!c.budget) {
+    pending=true;
+    speak("bot","你希望最多花多少钱？我会保留已经说过的条件。");
+    choices("选一个上限，或者输入金额",["300 元以内","400 元以内","500 元以内"]);
+    return;
+  }
+  if(first && el("mode").value==="cards"){priorityEditor();return;}
+  if(first && el("mode").value==="guide" && c.quiet && !c.sound){
+    speak("bot","你说怕吵，最在意的是哪一点？整机实测能帮助判断响度，试听更适合了解音色。");
+    choices("选择本次最重要的需求",["不打扰同事","自己听着舒服","两者都在意","不确定，先看候选"]);
+    return;
+  }
+  if(first && !pending && !askedNumpad && el("mode").value==="ask" && !c.numpad){
+    pending=true;
+    askedNumpad=true;
+    speak("bot","你经常用右侧的数字键录入表格吗？如果不确定，我会保留两种选择。");
+    choices("选一项继续",["必须带数字区","数字区不限","不确定，先看推荐"]);
+    return;
+  }
+  if(first && !pending && el("mode").value==="confirm"){
+    pending=true;
+    speak("bot","我整理了下方条件。确认后再找，或直接发一句修改要求。");
+    choices("条件合适吗？",["确认条件","必须无线","改成 400 元以内"]);
+    return;
+  }
+  showResults("");
+}
+el("talk").onsubmit=event=>{event.preventDefault();submit(el("input").value)};
+el("restart").onclick=restart;
+el("mode").onchange=restart;
+restart();
+</script>
+</body>
+</html>

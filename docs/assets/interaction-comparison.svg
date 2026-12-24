@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-labelledby="title desc" lang="zh-CN">
+<title id="title">KeyMind 交互范式对比</title>
+<desc id="desc">对比传统电商勾选表单、通用 LLM 聊天框与 KeyMind 语音优先工作台在降低门槛与防幻觉上的交互差异。</desc>
+<defs>
+  <style>
+    text { font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif; fill: #eef0f5; }
+    .mono { font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #ff5a1f; }
+    .h1 { font-size: 24px; font-weight: 700; fill: #eef0f5; }
+    .badge { font-size: 11.5px; font-weight: 700; }
+    .col-title { font-size: 19px; font-weight: 700; }
+    .row-text { font-size: 14px; font-weight: 600; fill: #e3e7ef; }
+    .row-sub { font-size: 12.5px; fill: #9ca1ae; }
+    .verdict { font-size: 13.5px; font-weight: 700; }
+  </style>
+  <linearGradient id="km-glow" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0%" stop-color="#251612"/>
+    <stop offset="100%" stop-color="#15171c"/>
+  </linearGradient>
+</defs>
+
+<rect width="1120" height="430" rx="18" fill="#0b0c0f" stroke="#262a33" stroke-width="1.5"/>
+
+<!-- Header -->
+<text x="34" y="38" class="eyebrow mono">INTERACTION SHIFT  /  WHY KEYMIND</text>
+<text x="34" y="72" class="h1">交互范式对比：降低机械键盘选品门槛</text>
+
+<!-- Col 1: Traditional -->
+<g transform="translate(34, 98)">
+  <rect width="334" height="298" rx="14" fill="#15171c" stroke="#2a2f3a" stroke-width="1.5"/>
+  <rect x="20" y="18" width="116" height="24" rx="6" fill="#20242d"/>
+  <text x="78" y="34" text-anchor="middle" class="badge mono" fill="#9ca1ae">传统筛选表单</text>
+  <text x="20" y="68" class="col-title">人去适应复杂参数</text>
+
+  <!-- Mini icon: checklist / form -->
+  <g transform="translate(264, 20)" opacity="0.75">
+    <rect width="48" height="42" rx="6" fill="#101217" stroke="#3c4252"/>
+    <rect x="8" y="10" width="8" height="8" rx="2" stroke="#687082" fill="none"/>
+    <line x1="21" y1="14" x2="40" y2="14" stroke="#687082" stroke-width="2" stroke-linecap="round"/>
+    <rect x="8" y="24" width="8" height="8" rx="2" stroke="#687082" fill="none"/>
+    <line x1="21" y1="28" x2="36" y2="28" stroke="#687082" stroke-width="2" stroke-linecap="round"/>
+  </g>
+
+  <line x1="20" y1="86" x2="314" y2="86" stroke="#262a33"/>
+
+  <rect x="20" y="102" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="128" class="row-text">① 门槛高：<tspan class="row-sub">轴体 / 配列高度 / 铝坨坨与键帽</tspan></text>
+
+  <rect x="20" y="152" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="178" class="row-text">② 流程碎：<tspan class="row-sub">勾表翻页，改条件重来</tspan></text>
+
+  <rect x="20" y="202" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="228" class="row-text">③ 跳转多：<tspan class="row-sub">报价杂，外链找试听</tspan></text>
+
+  <rect x="20" y="254" width="294" height="30" rx="8" fill="#2c1719" stroke="#5c282b"/>
+  <text x="167" y="274" text-anchor="middle" class="verdict" fill="#ff857d">✕ 上手门槛高 · 比价累</text>
+</g>
+
+<!-- Col 2: Generic LLM -->
+<g transform="translate(393, 98)">
+  <rect width="334" height="298" rx="14" fill="#15171c" stroke="#363026" stroke-width="1.5"/>
+  <rect x="20" y="18" width="124" height="24" rx="6" fill="#2a2319"/>
+  <text x="82" y="34" text-anchor="middle" class="badge mono" fill="#ffb95f">通用 LLM 聊天框</text>
+  <text x="20" y="68" class="col-title">黑盒问答脱离页面</text>
+
+  <!-- Mini icon: chat bubble with ! -->
+  <g transform="translate(264, 20)" opacity="0.85">
+    <rect width="48" height="36" rx="8" fill="#101217" stroke="#5e4624"/>
+    <path d="M12 36 L12 43 L22 36" fill="#101217" stroke="#5e4624"/>
+    <text x="24" y="24" text-anchor="middle" font-size="18" font-weight="700" fill="#ffb95f">!</text>
+  </g>
+
+  <line x1="20" y1="86" x2="314" y2="86" stroke="#262a33"/>
+
+  <rect x="20" y="102" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="128" class="row-text">① 易幻觉：<tspan class="row-sub">型号、价格与声级易编造</tspan></text>
+
+  <rect x="20" y="152" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="178" class="row-text">② 相割裂：<tspan class="row-sub">聊完还要回列表找款对比</tspan></text>
+
+  <rect x="20" y="202" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="228" class="row-text">③ 易覆盖：<tspan class="row-sub">改口打断难，旧响应串台</tspan></text>
+
+  <rect x="20" y="254" width="294" height="30" rx="8" fill="#2c2214" stroke="#5e4624"/>
+  <text x="167" y="274" text-anchor="middle" class="verdict" fill="#ffcb80">⚠ 敢聊不敢信 · 难决策</text>
+</g>
+
+<!-- Col 3: KeyMind -->
+<g transform="translate(752, 98)">
+  <rect width="334" height="298" rx="14" fill="url(#km-glow)" stroke="#ff5a1f" stroke-width="2"/>
+  <rect x="20" y="18" width="144" height="24" rx="6" fill="#3a1c12" stroke="#ff5a1f" stroke-opacity="0.5"/>
+  <text x="92" y="34" text-anchor="middle" class="badge mono" fill="#ff7340">KeyMind 工作台</text>
+  <text x="20" y="68" class="col-title">界面实时响应人话</text>
+
+  <!-- Mini icon: voice waveform -->
+  <g transform="translate(264, 20)">
+    <rect width="48" height="42" rx="8" fill="#2c160f" stroke="#ff5a1f"/>
+    <rect x="10" y="18" width="4" height="10" rx="2" fill="#ff5a1f"/>
+    <rect x="17" y="12" width="4" height="20" rx="2" fill="#ff7340"/>
+    <rect x="24" y="8" width="4" height="26" rx="2" fill="#ff5a1f"/>
+    <rect x="31" y="14" width="4" height="16" rx="2" fill="#ff7340"/>
+    <rect x="38" y="19" width="4" height="8" rx="2" fill="#ff5a1f"/>
+  </g>
+
+  <line x1="20" y1="86" x2="314" y2="86" stroke="#3c2620"/>
+
+  <rect x="20" y="102" width="294" height="42" rx="9" fill="#141317" stroke="#4d2b20"/>
+  <text x="34" y="128" class="row-text">① 边说边筛：<tspan class="row-sub">字幕 · 标签 · 候选三联动</tspan></text>
+
+  <rect x="20" y="152" width="294" height="42" rx="9" fill="#141317" stroke="#4d2b20"/>
+  <text x="34" y="178" class="row-text">② 零幻觉：<tspan class="row-sub">官网核价 + 术语带出处科普</tspan></text>
+
+  <rect x="20" y="202" width="294" height="42" rx="9" fill="#141317" stroke="#4d2b20"/>
+  <text x="34" y="228" class="row-text">③ 事实对比：<tspan class="row-sub">D 版双列 + 站内互斥试听</tspan></text>
+
+  <rect x="20" y="254" width="294" height="30" rx="8" fill="#3a1c12" stroke="#ff5a1f"/>
+  <text x="167" y="274" text-anchor="middle" class="verdict" fill="#ff9e78">✓ 零门槛看清差异再拍板</text>
+</g>
+</svg>

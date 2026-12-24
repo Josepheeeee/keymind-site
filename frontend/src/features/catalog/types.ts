@@ -1,0 +1,86 @@
+export const cats = { keyboard: "键盘", keycap: "键帽", switch: "轴体" };
+export type Category = keyof typeof cats;
+export type Criteria = {
+  minFen?: number | null;
+  maxFen?: number | null;
+  requiredQty?: number;
+  wireless?: "must" | "wired_only" | null;
+  numpad?: boolean | null;
+  layout?: string | null;
+  quiet?: boolean | null;
+  colors?: string[];
+  material?: string | null;
+  preference?: "quiet" | "price" | null;
+  equalPriorityGroups?: string[][];
+};
+export type Item = {
+  versionId: string;
+  name: string;
+  category: Category;
+  color: string;
+  subtotalFen: number | null;
+  priceFen: number | null;
+  units: number;
+  packSize: number;
+  source: string;
+  reason?: string;
+  dba?: number | null;
+  condition?: string;
+  recording?: string;
+  photo?: string;
+  curve?: string;
+  configuration?: string;
+  coverage?: string;
+  simulated?: boolean;
+  verifiedAt?: string;
+  [key: string]: unknown;
+};
+export type Result = {
+  tradeoff?: string;
+  items: Item[];
+  total: number;
+  criteria: Criteria;
+  checked: number;
+  alternative?: Item;
+  difference: { priceFen: number | null; dba: number | null };
+  excluded: Record<string, number>;
+};
+export type Message = {
+  clarify?: string;
+  text: string;
+  result?: Result;
+  refs?: { summary: string; sourceId: string; passageId: string }[];
+};
+export type Task = {
+  category: Category;
+  c: Criteria;
+  page: number;
+  picks: string[];
+  chosen?: string;
+  history: Message[];
+  keep: boolean;
+  at: number;
+  y: number;
+  sessionId: string;
+  compare: boolean;
+};
+
+export type FeatureFlags = {
+  simulatedCatalog?: boolean;
+  catalogRevision?: string;
+  agent: boolean;
+  voice: boolean;
+  voiceMode: "local" | "cloud" | null;
+  voiceModel: string | null;
+  voiceLog: boolean;
+};
+export type Proposal = Result & {
+  confirm: {
+    old: string;
+    new: string;
+    difference: Result["difference"];
+    newQuiet: boolean;
+  };
+};
+export type FeedbackKind = "missing" | "playback" | "correction";
+export type Mode = "normal" | "temporary";

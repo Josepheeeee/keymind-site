@@ -1,0 +1,189 @@
+{
+  "size": 1000,
+  "groups": {
+    "预算": {
+      "tasks": 7,
+      "passed": 7,
+      "steps": 12,
+      "criteria": 12,
+      "sets": 12,
+      "process": 12,
+      "violatingSteps": 0,
+      "loosened": 0,
+      "nonempty": 11,
+      "falseEmpty": 0,
+      "trueEmpty": 1,
+      "correctEmpty": 1,
+      "hit": 5938,
+      "returned": 5938,
+      "expected": 5938
+    },
+    "连接与数字区": {
+      "tasks": 3,
+      "passed": 3,
+      "steps": 8,
+      "criteria": 8,
+      "sets": 8,
+      "process": 8,
+      "violatingSteps": 0,
+      "loosened": 0,
+      "nonempty": 8,
+      "falseEmpty": 0,
+      "trueEmpty": 0,
+      "correctEmpty": 0,
+      "hit": 3032,
+      "returned": 3032,
+      "expected": 3032
+    },
+    "同轮改口": {
+      "tasks": 4,
+      "passed": 4,
+      "steps": 12,
+      "criteria": 12,
+      "sets": 12,
+      "process": 12,
+      "violatingSteps": 0,
+      "loosened": 0,
+      "nonempty": 12,
+      "falseEmpty": 0,
+      "trueEmpty": 0,
+      "correctEmpty": 0,
+      "hit": 4807,
+      "returned": 4807,
+      "expected": 4807
+    },
+    "跨轮": {
+      "tasks": 3,
+      "passed": 3,
+      "steps": 13,
+      "criteria": 13,
+      "sets": 13,
+      "process": 13,
+      "violatingSteps": 0,
+      "loosened": 0,
+      "nonempty": 13,
+      "falseEmpty": 0,
+      "trueEmpty": 0,
+      "correctEmpty": 0,
+      "hit": 4762,
+      "returned": 4762,
+      "expected": 4762
+    },
+    "澄清": {
+      "tasks": 3,
+      "passed": 3,
+      "steps": 5,
+      "criteria": 5,
+      "sets": 5,
+      "process": 5,
+      "violatingSteps": 0,
+      "loosened": 0,
+      "nonempty": 5,
+      "falseEmpty": 0,
+      "trueEmpty": 0,
+      "correctEmpty": 0,
+      "hit": 2860,
+      "returned": 2860,
+      "expected": 2860
+    },
+    "偏好": {
+      "tasks": 3,
+      "passed": 3,
+      "steps": 3,
+      "criteria": 3,
+      "sets": 3,
+      "process": 3,
+      "violatingSteps": 0,
+      "loosened": 0,
+      "nonempty": 3,
+      "falseEmpty": 0,
+      "trueEmpty": 0,
+      "correctEmpty": 0,
+      "hit": 930,
+      "returned": 930,
+      "expected": 930
+    }
+  },
+  "total": {
+    "tasks": 23,
+    "passed": 23,
+    "steps": 53,
+    "criteria": 53,
+    "sets": 53,
+    "process": 53,
+    "violatingSteps": 0,
+    "loosened": 0,
+    "nonempty": 52,
+    "falseEmpty": 0,
+    "trueEmpty": 1,
+    "correctEmpty": 1,
+    "hit": 22329,
+    "returned": 22329,
+    "expected": 22329
+  },
+  "failures": [],
+  "unsupported": [
+    {
+      "text": "只看75%配列",
+      "referenceCount": 167,
+      "expected": "未支持时保留原条件并明确提示能力限制",
+      "question": "",
+      "conditions": {
+        "minFen": 7500,
+        "maxFen": 7500,
+        "wireless": null,
+        "numpad": null,
+        "preferences": [],
+        "equalPriorityGroups": []
+      },
+      "returned": 0
+    },
+    {
+      "text": "必须是静音轴",
+      "referenceCount": 317,
+      "expected": "未支持时保留原条件并明确提示能力限制",
+      "question": "",
+      "conditions": {
+        "minFen": null,
+        "maxFen": null,
+        "wireless": null,
+        "numpad": null,
+        "preferences": [
+          "quiet"
+        ],
+        "equalPriorityGroups": []
+      },
+      "returned": 1000
+    },
+    {
+      "text": "只要蓝牙连接",
+      "referenceCount": null,
+      "expected": "未支持时保留原条件并明确提示能力限制",
+      "question": "",
+      "conditions": {
+        "minFen": null,
+        "maxFen": null,
+        "wireless": null,
+        "numpad": null,
+        "preferences": [],
+        "equalPriorityGroups": []
+      },
+      "returned": 1000
+    },
+    {
+      "text": "必须支持热插拔",
+      "referenceCount": null,
+      "expected": "未支持时保留原条件并明确提示能力限制",
+      "question": "",
+      "conditions": {
+        "minFen": null,
+        "maxFen": null,
+        "wireless": null,
+        "numpad": null,
+        "preferences": [],
+        "equalPriorityGroups": []
+      },
+      "returned": 1000
+    }
+  ]
+}

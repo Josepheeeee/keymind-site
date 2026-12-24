@@ -1,0 +1,162 @@
+/* 候选和对话各自滚动，语音栏保留在对话下方。 */
+@scope (#assistant) {
+  :scope {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "banner" "thread" "composer";
+  }
+  :scope > header { grid-area: banner }
+  #thread { grid-area: thread }
+  .composer { grid-area: composer }
+  :scope:has(> #liveShelf:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 22vw, 336px);
+    grid-template-areas: "banner banner" "thread shelf" "composer shelf";
+  }
+  #liveShelf {
+    grid-area: shelf;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    min-height: 0;
+    min-width: 0;
+    padding: 22px 0 0;
+    gap: 6px;
+    border-left: 1px solid var(--line);
+    background: #f6f9f7;
+  }
+  .live-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 19px;
+  }
+  .live-head h2 { font-size: 17px; font-weight: 650 }
+  #liveTotal {
+    padding: 3px 10px;
+    border-radius: 20px;
+    color: var(--green);
+    background: #dfefe8;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  #liveSummary { padding: 0 19px 7px; color: var(--muted); font-size: 13px }
+  #liveList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #c2d6cd transparent;
+    padding: 2px 14px 18px;
+  }
+  .live-item {
+    flex: none;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    background: #fff;
+    border: 1px solid #dfe8e3;
+    border-radius: 15px;
+    box-shadow: 0 2px 4px #163b2a04;
+  }
+  .live-item:hover { border-color: #a8cfc1 }
+  .live-item:has([aria-pressed="true"]) { border-color: #4da88d }
+  .live-item [data-detail] {
+    display: grid;
+    grid-template-columns: 43% minmax(0, 1fr);
+    text-align: left;
+    gap: 10px;
+    padding: 12px 6px 12px 9px;
+    border-radius: inherit;
+    outline-offset: -3px;
+  }
+  .live-item .keyboard-image { display: block; width: 100%; height: auto; object-fit: contain }
+  .live-item [data-detail] > span {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2px 6px;
+    line-height: 1.45;
+  }
+  .live-item strong, .live-item small { grid-column: 1 / -1 }
+  .live-item strong { font-size: 14px; font-weight: 650 }
+  .live-item small { color: var(--muted); font-size: 12px }
+  .live-item b { color: var(--ink); font-size: 14px; font-weight: 650 }
+  .live-item em {
+    justify-self: start;
+    padding: 1px 5px;
+    border-radius: 6px;
+    background: var(--soft);
+    color: var(--green);
+    font-size: 11px;
+    font-style: normal;
+    white-space: nowrap;
+  }
+  .live-item [data-pick] {
+    height: 29px;
+    width: 29px;
+    margin-right: 10px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    font-size: 18px;
+    line-height: 1;
+    color: var(--green);
+  }
+  .live-item [data-pick]:hover { background: var(--soft) }
+  .live-item [data-pick][aria-pressed="true"] { color: white; border-color: var(--green); background: var(--green) }
+  #nextLive {
+    flex: none;
+    color: var(--green);
+    font-size: 14px;
+    font-weight: 550;
+    padding: 11px 16px;
+    border-radius: 12px;
+  }
+  #nextLive:hover { background: #e5f1ea }
+
+  /* 窄窗口把候选放到导航栏下。检索数字固定在左侧，只有商品横向滚动。 */
+  @media (width < 1200px) {
+    :scope:has(> #liveShelf:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      grid-template-areas: "banner" "shelf" "thread" "composer";
+    }
+    #liveShelf {
+      grid-template-columns: 172px minmax(0, 1fr);
+      grid-template-rows: auto auto;
+      padding: 7px 0 4px 18px;
+      border-left: none;
+      border-bottom: 1px solid var(--line);
+    }
+    .live-head { padding: 0; align-self: end }
+    .live-head h2 { font-size: 15px }
+    #liveSummary { padding: 0; font-size: 12px }
+    #liveList {
+      grid-area: 1 / 2 / 3 / 3;
+      flex-direction: row;
+      overflow: auto hidden;
+      padding: 2px 14px 5px;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: 14px;
+    }
+    .live-item { width: 258px; scroll-snap-align: start }
+    .live-item [data-detail] { padding-block: 7px }
+    #nextLive { white-space: nowrap; scroll-snap-align: end }
+  }
+  @media (width < 1200px) and (height <= 820px) {
+    :scope:has(> #liveShelf:not([hidden])) {
+      .conversation { padding-block: 8px }
+      .me { padding-block: 6px; margin-bottom: 6px }
+      .desk { row-gap: 7px; margin-top: 8px }
+      #cards .art { height: 110px; padding-block: 12px 4px }
+      #cards .details { padding-block: 8px 10px }
+      #samples { margin-bottom: 8px }
+      .voice { padding-block: 9px }
+      .footline { padding-block: 6px }
+    }
+  }
+}

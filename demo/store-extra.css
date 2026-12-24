@@ -1,0 +1,33 @@
+[hidden]{display:none!important}
+@scope (#store) {
+  .tools-title{margin-top:34px;padding-top:20px;border-top:1px solid var(--line)}
+  .store-tools{display:grid;gap:6px}
+  .store-tools button{border-radius:11px;padding:14px;gap:13px;font-size:16px;justify-content:flex-start}
+  .store-tools button[aria-pressed=true],.store-tools button:hover{background:var(--tint);color:var(--green)}
+  .shell>aside{position:sticky;top:0;height:100vh}
+  .resultsLine{display:flex;align-items:center;gap:15px;justify-content:flex-start}
+  .page-row{margin-left:auto;display:flex;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
+  .page-row button{padding:5px 12px;background:#f4f7f6;color:#1a5147;border-radius:7px;font-size:13px}
+  .picker-query{width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:12px}
+  .option .code{color:var(--green);text-align:center;font-weight:600}
+  .shelf{position:sticky;bottom:16px;z-index:5;background:white;box-shadow:0 6px 26px #17282620}
+  .art .keyboard-image{display:block;object-fit:contain}
+  .art :is(svg,.keyboard-image){height:100%;width:98%}
+  .heroPair .art .keyboard-image{height:99%;width:96%}
+  .item .art{height:clamp(140px,12vw,205px)}
+  .item .art :is(svg,.keyboard-image){height:92%;width:96%}
+  @media(prefers-reduced-motion:no-preference){
+    .item .art .keyboard-image{transition:transform .2s}
+    .openItem:hover .art .keyboard-image{transform:translateY(-4px)}
+  }
+  .item h2{font-weight:650}
+  .catalogTitle .search{min-width:245px}
+  @media(max-width:1020px){.catalogTitle .search{min-width:200px}.store-tools button{font-size:14px;padding:12px 8px}}
+}
+
+:is(#store,#assistant) .tones{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+:is(#store,#assistant) .tones button{font:inherit;font-size:13px;line-height:20px;color:#495856;background:white;border:1px solid #dfe6e3;border-radius:20px;display:inline-flex;align-items:center;gap:6px;padding:5px 10px}
+:is(#store,#assistant) .tones button i{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 1px #17282621}
+:is(#store,#assistant) .tones button:hover{border-color:#88bcae}
+:is(#store,#assistant) .tones button[aria-pressed=true]{background:#e6f6ee;color:#075c4d;border-color:#4e9683;font-weight:600}
+#store .tones{margin:0 0 12px}

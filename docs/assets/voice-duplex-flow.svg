@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="340" viewBox="0 0 1120 340" role="img" aria-labelledby="title desc" lang="zh-CN">
+<title id="title">KeyMind 实时语音边说边筛与防覆盖调度</title>
+<desc id="desc">展示从流式语音识别、双修订号隔离、三联动实时预览到口令定稿进入 MainAgent 的精简交互流程。</desc>
+<defs>
+  <style>
+    text { font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif; fill: #eef0f5; }
+    .mono { font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #ff5a1f; }
+    .h1 { font-size: 24px; font-weight: 700; }
+    .step { font-size: 11px; font-weight: 700; fill: #ff7340; letter-spacing: 0.8px; }
+    .title { font-size: 16.5px; font-weight: 700; }
+    .line { font-size: 13px; fill: #9ca1ae; }
+    .chip { font-size: 12px; font-weight: 600; fill: #ffb95f; }
+    .pill { font-size: 12.5px; font-weight: 600; fill: #eef0f5; }
+    .arrow { fill: none; stroke: #ff5a1f; stroke-width: 2.2; marker-end: url(#arr); }
+  </style>
+  <marker id="arr" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto" markerUnits="userSpaceOnUse">
+    <path fill="#ff5a1f" d="M0 0L8 4 0 8Z"/>
+  </marker>
+</defs>
+
+<rect width="1120" height="340" rx="18" fill="#0b0c0f" stroke="#262a33" stroke-width="1.5"/>
+
+<text x="34" y="38" class="eyebrow mono">SKYDIVE DUPLEX  /  VOICE-TO-CHIP</text>
+<text x="34" y="70" class="h1">语音「边说边筛」：随时改口、手动锁定不覆盖</text>
+
+<!-- Step 1 -->
+<g transform="translate(34, 98)">
+  <rect width="236" height="148" rx="12" fill="#15171c" stroke="#2a2f3a" stroke-width="1.5"/>
+  <text x="18" y="26" class="step mono">01 · 流式拾音</text>
+  <text x="18" y="54" class="title">边说边转写</text>
+  <text x="18" y="80" class="line">本地 Zipformer / 百炼云端</text>
+  <text x="18" y="100" class="line">WS 实时推送增量字幕</text>
+  <rect x="18" y="114" width="200" height="22" rx="6" fill="#1f232c"/>
+  <text x="118" y="129" text-anchor="middle" class="chip mono">“500以内…改450”</text>
+</g>
+
+<path class="arrow" d="M273 172h26"/>
+
+<!-- Step 2 -->
+<g transform="translate(302, 98)">
+  <rect width="244" height="148" rx="12" fill="#15171c" stroke="#ff5a1f" stroke-width="1.6"/>
+  <text x="18" y="26" class="step mono">02 · 防覆盖护栏</text>
+  <text x="18" y="54" class="title">双修订号 + 手动锁</text>
+  <text x="18" y="80" class="line">criteria / viewAction 分离</text>
+  <text x="18" y="100" class="line">晚到或冲突旧响应直接丢弃</text>
+  <rect x="18" y="114" width="208" height="22" rx="6" fill="#321911" stroke="#ff5a1f" stroke-opacity="0.45"/>
+  <text x="122" y="129" text-anchor="middle" class="chip mono">手动改 410 → 锁定不覆写</text>
+</g>
+
+<path class="arrow" d="M549 172h26"/>
+
+<!-- Step 3 -->
+<g transform="translate(578, 98)">
+  <rect width="244" height="148" rx="12" fill="#15171c" stroke="#2a2f3a" stroke-width="1.5"/>
+  <text x="18" y="26" class="step mono">03 · 三联动预览</text>
+  <text x="18" y="54" class="title">字幕 · 标签 · 候选</text>
+  <text x="18" y="80" class="line">说话中途即时刷新命中数</text>
+  <text x="18" y="100" class="line">只读预览，绝不改手选/历史</text>
+  <rect x="18" y="114" width="208" height="22" rx="6" fill="#1f232c"/>
+  <text x="122" y="129" text-anchor="middle" class="chip mono">半句犹豫词不误触发检索</text>
+</g>
+
+<path class="arrow" d="M825 172h26"/>
+
+<!-- Step 4 -->
+<g transform="translate(854, 98)">
+  <rect width="232" height="148" rx="12" fill="#1e1513" stroke="#ff5a1f" stroke-width="1.8"/>
+  <text x="18" y="26" class="step mono">04 · 口令定稿</text>
+  <text x="18" y="54" class="title">提交 MainAgent</text>
+  <text x="18" y="80" class="line">识别「说完了 / 就这些」</text>
+  <text x="18" y="100" class="line">剥离口令停录，单次核验</text>
+  <rect x="18" y="114" width="196" height="22" rx="6" fill="#3a1c12" stroke="#ff5a1f"/>
+  <text x="116" y="129" text-anchor="middle" class="chip mono">仅口令 / 取消 → 不提交</text>
+</g>
+
+<!-- Bottom compact controls -->
+<g transform="translate(34, 270)">
+  <rect width="250" height="36" rx="8" fill="#15171c" stroke="#262a33"/>
+  <text x="125" y="23" text-anchor="middle" class="pill">↩ 撤销一步：回退上条语音约束</text>
+
+  <rect x="268" y="0" width="250" height="36" rx="8" fill="#15171c" stroke="#262a33"/>
+  <text x="393" y="23" text-anchor="middle" class="pill">⌨ 转文字编辑：切输入框微调</text>
+
+  <rect x="536" y="0" width="256" height="36" rx="8" fill="#15171c" stroke="#262a33"/>
+  <text x="664" y="23" text-anchor="middle" class="pill">✕ 取消本轮：恢复开麦前状态</text>
+
+  <rect x="810" y="0" width="242" height="36" rx="8" fill="#15171c" stroke="#262a33"/>
+  <text x="931" y="23" text-anchor="middle" class="pill">🛡 临时模式：纯内存零留存</text>
+</g>
+</svg>

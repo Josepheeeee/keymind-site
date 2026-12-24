@@ -4,8 +4,10 @@ const catalog = require("../public/catalog.js");
 const search = require("../public/search.js");
 
 const defaults = { budget: "500", wireless: true, preferQuiet: true };
+// T01–T05 回放 PRD 中的六款教学样本。
+const baseline = catalog.filter(item => /^K0[1-6]$/.test(item.id));
 function ids(options = {}) {
-  return search(catalog, { ...defaults, ...options }).rows.map(item => item.id);
+  return search(baseline, { ...defaults, ...options }).rows.map(item => item.id);
 }
 
 test("商品数据完整，编号唯一", () => {
@@ -34,8 +36,44 @@ test("T04 关闭偏好只改变顺序", () => {
 });
 test("T05 拒绝非法预算", () => {
   for (const budget of ["", "0", "012", "abc", "-1", "2.2", "100000", "2e3"]) {
-    const result = search(catalog, { budget });
+    const result = search(baseline, { budget });
     assert.ok(result.error);
     assert.deepEqual(result.rows, []);
   }
+});
+
+test("模拟目录包含 1000 款可检索键盘，名称唯一，配色有效", () => {
+  const { rows } = search(catalog, { budget: "99999" });
+  assert.equal(rows.length, 1000);
+  assert.equal(new Set(rows.map(item => item.name)).size, 1000);
+  for (const item of rows) assert.match(item.color, /^#[0-9a-f]{6}$/i);
+});
+
+test("全量目录按预算、无线和数字区过滤，静音优先保留未知项", () => {
+  const { rows } = search(catalog, defaults);
+  assert.equal(search(catalog, { budget: "500" }).rows.length, 620);
+  assert.equal(rows.length, 310);
+  assert.ok(rows.every(item => item.price <= 500 && item.wireless));
+  assert.ok(rows.some(item => item.id === "K04" && item.quiet === null));
+  const firstOther = rows.findIndex(item => item.quiet !== true);
+  assert.ok(firstOther > 0 && rows.slice(firstOther).every(item => item.quiet !== true));
+  const withPad = search(catalog, { ...defaults, numpad: true });
+  assert.deepEqual(withPad.rows, rows.filter(item => item.numpad));
+  assert.deepEqual(search(catalog, { ...defaults, budget: "300", numpad: true }).rows, []);
+});
+
+test("只在最后一条命中时，改变目录顺序也能找到 K1000", () => {
+  const items = catalog.map(item => ({ ...item, wireless: item.id === "K1000" }));
+  assert.equal(items.at(-1).id, "K1000");
+  for (const list of [items, items.toReversed()]) {
+    const { rows } = search(list, { budget: "99999", wireless: true });
+    assert.deepEqual(rows.map(item => item.id), ["K1000"]);
+  }
+});
+
+test("所有模拟键盘按配色名归类，保留色值和编号", () => {
+  const names = new Set(['白色','黑色','灰色','蓝色','绿色','紫色','粉色','红色','橙色','金色','棕色']);
+  assert.deepEqual(new Set(catalog.map(item => item.colorFamily)), names);
+  const byId = id => catalog.find(item => item.id === id).colorFamily;
+  assert.deepEqual(['K01','K02','K05','K06','K1000'].map(byId), ['白色','蓝色','紫色','黑色','灰色']);
 });

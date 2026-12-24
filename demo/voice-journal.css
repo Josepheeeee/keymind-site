@@ -1,0 +1,45 @@
+body:has(#voiceJournal[open]) { overflow:hidden }
+#voiceJournal {
+  width:min(620px,94vw); max-width:94vw; max-height:91dvh; box-sizing:border-box;
+  padding:22px 26px; border:0; border-radius:20px; color:#172826; background:#fff;
+  box-shadow:0 32px 110px #142b2930; font:14px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+#voiceJournal::backdrop { background:#0d282958; backdrop-filter:blur(4px) }
+#voiceJournal * { box-sizing:border-box; min-width:0 }
+#voiceJournal [hidden] { display:none }
+#voiceJournal :is(button,input,select) { font:inherit; color:inherit; background:white }
+#voiceJournal :is(button,input,select):focus-visible { outline:3px solid #64bba6; outline-offset:2px }
+#voiceJournal :is(button,select,input:not([type=checkbox])) {
+  border:1px solid #ccdad6; border-radius:9px; padding:7px 10px; min-height:38px;
+}
+#voiceJournal button { color:#006d5b; cursor:pointer; font-weight:600 }
+#voiceJournal button:hover { background:#e3f5ee }
+#voiceJournal .journal-save { color:white; background:#006d5b; border-color:#006d5b }
+#voiceJournal .journal-save:hover { background:#025144 }
+#voiceJournal :is(.journal-head,.journal-check,.journal-delete) { display:flex; align-items:end; gap:9px; flex-wrap:wrap }
+#voiceJournal .journal-head { align-items:center; justify-content:space-between }
+#voiceJournal h2 { font-size:21px; margin:0 }
+#voiceJournal p { margin:6px 0; font-size:13px; color:#566c66; overflow-wrap:anywhere }
+#voiceJournal label { display:grid; gap:4px; font-size:14px; font-weight:550 }
+#voiceJournal .journal-setting {
+  display:flex; align-items:center; margin-top:14px; padding:10px; gap:9px;
+  background:#e5f5ee; color:#005b4d; border-radius:10px;
+}
+#journalEnabled { width:18px; height:18px; margin:0; accent-color:#006d5b }
+#voiceJournal #journalStatus { color:#006d5b; font-weight:600 }
+#voiceJournal .journal-pickers { display:grid; grid-template-columns:1.35fr 1fr; gap:10px; margin-top:12px }
+#voiceJournal .journal-play { margin:12px 0; padding:12px; border-radius:10px; background:#f3f7f6 }
+#voiceJournal audio { display:block; width:100%; height:40px; margin:9px 0 10px }
+#voiceJournal .journal-play p { display:grid; grid-template-columns:6em 1fr; margin:4px 0 }
+#voiceJournal .journal-play span { color:#172826; font-size:14px; max-height:7em; overflow:auto; white-space:pre-line }
+#voiceJournal form { display:grid; gap:8px }
+#voiceJournal .journal-check label { flex:1 0 125px }
+#voiceJournal .journal-delete { border-top:1px solid #dfe6e3; padding-top:10px; margin-top:10px }
+#voiceJournal .journal-delete button { border-color:transparent; color:#923e32; font-size:13px; padding:5px }
+#voiceJournal .journal-delete button:hover { background:#fff0ed }
+@media (max-width:560px) {
+  #voiceJournal { padding:16px }
+  #voiceJournal .journal-pickers { grid-template-columns:1fr }
+  #voiceJournal .journal-play p { grid-template-columns:1fr }
+}

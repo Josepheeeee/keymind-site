@@ -1,0 +1,972 @@
+[
+  {
+    "browser": "159.0.8154.113",
+    "model": "deepseek-flash",
+    "data": {
+      "pause": [
+        21
+      ],
+      "long": [
+        120
+      ],
+      "two": [
+        13,
+        8
+      ],
+      "quiet": [],
+      "short": [
+        2
+      ],
+      "color": [
+        "白色\n共 97 款\n清除筛选\n上一页\n1 / 11\n下一页",
+        "白色 / 蓝色\n共 200 款\n清除筛选\n上一页\n1 / 23\n下一页",
+        "共 1000 款\n上一页\n1 / 112\n下一页"
+      ],
+      "ordinal": {
+        "selected": "K02",
+        "ids": [
+          "K01",
+          "K03"
+        ],
+        "picks": [],
+        "total": 1000,
+        "answer": "你说“选第二款”\n选定商品\nKeyMind已选中暮蓝 98。可以说“把它加入对比”。",
+        "y": 741.109375,
+        "after": 741.109375,
+        "height": 56.5,
+        "gap": 19.9375,
+        "scroll": 728
+      },
+      "focus": {
+        "selected": null,
+        "ids": [
+          "K01"
+        ],
+        "picks": [],
+        "total": 1000,
+        "answer": "你说“这个是什么意思”\n解释当前参数\nKeyMind雾白 75 的轴体是静音线性轴。 按下去比较顺，静音结构能减轻撞击声。没有整机实测，没法保证办公室里听不到。\n解释与依据"
+      },
+      "race": {
+        "selected": "K01",
+        "ids": [
+          "K02",
+          "K01"
+        ],
+        "picks": [
+          "K02",
+          "K01"
+        ],
+        "total": 0,
+        "before": "K01",
+        "original": [
+          "K01",
+          "K02"
+        ],
+        "answer": "你说“选刚才右边那把”\n选定商品\nKeyMind商品位置变了。你要的是 暮蓝 98 还是 雾白 75？"
+      },
+      "value": {
+        "selected": null,
+        "ids": [
+          "K01",
+          "K02"
+        ],
+        "picks": [
+          "K01",
+          "K02"
+        ],
+        "total": 0,
+        "answer": "你说“这两把多花一百值吗”\n核对差价\nKeyMind暮蓝 98 比 雾白 75 贵 100 元。只有 暮蓝 98 带独立数字区。经常录数字才值得为这个功能加钱。\n解释与依据"
+      },
+      "history": {
+        "count": "1000 款",
+        "cards": [
+          "K01",
+          "K05"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": null,
+          "wireless": null,
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind PBT 和 ABS 是两类常用的键帽塑料。材质描述键帽用什么做，字符工艺描述字是怎么做上去的。\n解释与依据",
+        "state": "语音助手",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 56,
+        "visible": true
+      },
+      "limit": {
+        "draft": "一百以内",
+        "notice": "本轮录音已到时，文字已保留。请核对后发送，或下次使用连续语音。",
+        "visible": true,
+        "count": "0 款",
+        "unchanged": true
+      },
+      "private": true,
+      "library": {
+        "selected": null,
+        "ids": [],
+        "picks": [],
+        "total": 0,
+        "answer": "你说“这个是什么意思”\n解释当前参数\nKeyMind无线键盘可以不用数据线传输按键输入，常见方式有蓝牙和 2.4G 接收器。\n解释与依据"
+      },
+      "unclear": {
+        "selected": null,
+        "ids": [
+          "K01",
+          "K03"
+        ],
+        "picks": [],
+        "total": 1000,
+        "answer": "你说“这个是什么意思”\n解释当前参数\nKeyMind你想了解哪个参数？可以直接说名称，或先点一下参数。"
+      },
+      "mixedBase": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "mixed": {
+        "count": "241 款",
+        "cards": [
+          "K01",
+          "K03"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 45000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind 筛选后有 241 款。dB 就是分贝。看键盘噪声时，同样条件下测得的数值越低，通常越安静。dBA 还考虑了人耳对不同频率的敏感程度。\n解释与依据",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 77,
+        "visible": true,
+        "text": "改到四百五，顺便解释一下dB",
+        "delta": 1
+      },
+      "base": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "db": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind dB 就是分贝。看键盘噪声时，同样条件下测得的数值越低，通常越安静。dBA 还考虑了人耳对不同频率的敏感程度。\n解释与依据",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 56,
+        "visible": true,
+        "text": "这个DB是什么意思",
+        "delta": 1
+      },
+      "fact": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 3,
+        "answer": "KeyMind 暮蓝 98 有独立数字区。\n解释与依据",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 56,
+        "visible": true,
+        "text": "右边那把有数字区吗",
+        "delta": 1
+      },
+      "budget": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 4,
+        "answer": "KeyMind 你现在的预算是最高 500 元。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "我刚才的预算是多少",
+        "delta": 1
+      },
+      "start": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "pad": {
+        "count": "102 款",
+        "cards": [
+          "K02",
+          "K15"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": true,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind 有 102 款符合要求。最高 500 元、必须无线、带数字区。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "我还要带数字区的",
+        "delta": 1
+      },
+      "white": {
+        "count": "10 款",
+        "cards": [
+          "K28",
+          "K225"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": true,
+          "quiet": null,
+          "layout": null,
+          "colors": [
+            "白色"
+          ],
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 3,
+        "answer": "KeyMind 有 10 款符合要求。最高 500 元、必须无线、带数字区、白色。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "还要白色",
+        "delta": 1
+      },
+      "pair": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "left": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": "K01",
+        "selected": "K01",
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind 已选中雾白 75。可以说“把它加入对比”。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "帮我选左边的",
+        "delta": 1
+      },
+      "add": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": "K01",
+        "selected": "K01",
+        "picks": [
+          "K01"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 3,
+        "answer": "KeyMind 雾白 75 已加入对比。还可以再加一款。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "1/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "加",
+        "delta": 1
+      },
+      "repeat": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": "K01",
+        "selected": "K01",
+        "picks": [
+          "K01"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 3,
+        "answer": "KeyMind 雾白 75 已加入对比。还可以再加一款。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "1/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true
+      },
+      "both": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": "K02",
+        "selected": "K02",
+        "picks": [
+          "K01",
+          "K02"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 4,
+        "answer": "KeyMind 暮蓝 98 已加入对比。可以说“对比一下”。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "2/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "右边那把也加上",
+        "delta": 1
+      },
+      "compare": {
+        "count": "2 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": "K02",
+        "selected": "K02",
+        "picks": [
+          "K01",
+          "K02"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 5,
+        "answer": "KeyMind 暮蓝 98 比 雾白 75 贵 100 元。只有 暮蓝 98 带独立数字区。经常录数字才值得为这个功能加钱。\n解释与依据",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "2/2",
+        "gap": 6,
+        "height": 56,
+        "visible": true,
+        "text": "对比一下",
+        "delta": 1
+      },
+      "again": {
+        "count": "2 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": "K01",
+        "selected": "K01",
+        "picks": [
+          "K01",
+          "K02"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 6,
+        "answer": "KeyMind 已选中雾白 75，已在对比栏。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "2/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "帮我选左边的",
+        "delta": 1
+      },
+      "swap": {
+        "count": "2 款",
+        "cards": [
+          "K02",
+          "K01"
+        ],
+        "highlight": "K01",
+        "selected": "K01",
+        "picks": [
+          "K02",
+          "K01"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 7,
+        "answer": "KeyMind 暮蓝 98 比 雾白 75 贵 100 元。只有 暮蓝 98 带独立数字区。经常录数字才值得为这个功能加钱。\n解释与依据",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "2/2",
+        "gap": 6,
+        "height": 56,
+        "visible": true,
+        "text": "换个位置",
+        "delta": 1
+      },
+      "buy": {
+        "count": "2 款",
+        "cards": [
+          "K02",
+          "K01"
+        ],
+        "highlight": "K02",
+        "selected": "K02",
+        "picks": [
+          "K02",
+          "K01"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 8,
+        "answer": "KeyMind 已选中暮蓝 98，已在对比栏。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "2/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "我想买左边的",
+        "delta": 1
+      },
+      "stop": {
+        "count": "2 款",
+        "cards": [
+          "K02",
+          "K01"
+        ],
+        "highlight": "K02",
+        "selected": "K02",
+        "picks": [
+          "K02",
+          "K01"
+        ],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 9,
+        "answer": "KeyMind 语音已结束。",
+        "state": "语音助手",
+        "badge": "2/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "结束语音",
+        "delta": 1
+      },
+      "rightBase": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "right": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": "K02",
+        "selected": "K02",
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind 已选中暮蓝 98。可以说“把它加入对比”。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "我要右边这把",
+        "delta": 1
+      },
+      "guideBase": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "method": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind 我先保留原来的选择。你想了解商品，还是要调整对比？",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "我怎么把这把加入对比？",
+        "delta": 1
+      },
+      "negBase": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "neg": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind 我没听准你的意思。想了解参数，还是要调整筛选？",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "我没说要加右边那款",
+        "delta": 1
+      },
+      "howBase": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 1,
+        "answer": "KeyMind 有 310 款符合要求。最高 500 元、必须无线。",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "预算五百，想要无线的",
+        "delta": 1
+      },
+      "how": {
+        "count": "310 款",
+        "cards": [
+          "K01",
+          "K02"
+        ],
+        "highlight": null,
+        "selected": null,
+        "picks": [],
+        "criteria": {
+          "minFen": null,
+          "maxFen": 50000,
+          "wireless": "must",
+          "numpad": null,
+          "quiet": null,
+          "layout": null,
+          "colors": null,
+          "preferences": [],
+          "equalPriorityGroups": []
+        },
+        "turns": 2,
+        "answer": "KeyMind 我先保留原来的选择。你想了解商品，还是要调整对比？",
+        "state": "连续聆听中 · 说“结束语音”可停止",
+        "badge": "0/2",
+        "gap": 6,
+        "height": 37,
+        "visible": true,
+        "text": "怎么把这把放到对比里",
+        "delta": 1
+      }
+    },
+    "ref": "工作区-d03015e089",
+    "source": "d03015e0890615c470e75a44a34c922e7f1005221fbd6d91bfdb6a877c0b035b",
+    "catalog": "c7929d5196ead8efc862c615037f873cd8992b918a5f936b2687a746401e9aad",
+    "suite": "d2d98f82eaf88f55422ab9c3bceef7ee8b27e64a76344e00089a1c5dd9356056",
+    "mode": "desktop-1440x900-offline-v1"
+  }
+]
