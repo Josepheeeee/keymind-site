@@ -1,0 +1,667 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useReducer,
+  useRef,
+  type ReactNode,
+} from "react";
+import { api, id, features as getFeatures } from "../services/api";
+import { stream } from "../services/agui";
+import { restore, fresh, persist, forget } from "./persistence";
+import type {
+  Task,
+  Item,
+  Category,
+  Criteria,
+  Result,
+  Message,
+  FeatureFlags,
+  Mode,
+  Proposal,
+  FeedbackKind,
+} from "../features/catalog/types";
+import { valid } from "../features/catalog/formatters";
+import { Skydive, SpeechAdapter } from "../voice";
+
+type ViewUI = {
+  agent: boolean;
+  detail?: Item;
+  side?: number;
+  invalid: boolean;
+  toast: string;
+  input: string;
+  dialog?: {
+    title: string;
+    danger?: boolean;
+    ids?: string[];
+    accept: () => void;
+  };
+  feedback?: { versionId: string; kind: FeedbackKind };
+};
+type VoiceDraft = {
+  preview?: Result;
+  draft?: Criteria;
+  final: string;
+  partial: string;
+  level: number;
+  onset: boolean;
+  locked: string[];
+  pulse: string[];
+  finishing: boolean;
+};
+type AgentRun = { step: string; proposal?: Proposal };
+const idleVoice: VoiceDraft = {
+  final: "",
+  partial: "",
+  level: 0,
+  onset: false,
+  locked: [],
+  pulse: [],
+  finishing: false,
+};
+const idleView: ViewUI = { agent: false, invalid: false, toast: "", input: "" };
+const idleAgent: AgentRun = { step: "" };
+function merge<State>(state: State, patch: Partial<State>) {
+  return { ...state, ...patch };
+}
+
+function useWorkspace() {
+  const [task, setTask] = useReducer(
+    (_: Task, next: Task) => next,
+    undefined,
+    restore,
+  );
+  const [mode, setMode] = useReducer((_: Mode, next: Mode) => next, "normal");
+  const [view, display] = useReducer(merge<ViewUI>, idleView);
+  const [voice, setVoice] = useReducer(merge<VoiceDraft>, idleVoice);
+  const [agent, setAgent] = useReducer(merge<AgentRun>, idleAgent);
+  const [catalog, setCatalog] = useReducer(
+    merge<{
+      list?: Result;
+      pair?: Result;
+      reload: number;
+      features: FeatureFlags;
+    }>,
+    {
+      reload: 0,
+      features: {
+        agent: false,
+        voice: false,
+        voiceModel: null,
+        voiceMode: null,
+        voiceLog: false,
+      },
+    },
+  );
+  const { features, reload } = catalog;
+  const current = useRef(task),
+    latestMode = useRef<Mode>(mode),
+    initialScroll = useRef(task.y);
+  const run = useRef<{ turn: string; abort: AbortController } | null>(null);
+  const mic = useRef<SpeechAdapter | null>(null),
+    clock = useRef<Skydive | null>(null);
+  const meta = () => ({
+    mode: latestMode.current,
+    requestId: id(),
+    ...clock.current!.revisions(),
+  });
+  const post = api(meta);
+  const warn = (toast: string) => display({ toast });
+  const retry = () => setCatalog({ reload: reload + 1 });
+  function update(patch: Partial<Task>, active = true) {
+    const next = {
+      ...current.current,
+      ...patch,
+      ...(active ? { at: Date.now() } : {}),
+    };
+    current.current = next;
+    setTask(next);
+    try {
+      persist(latestMode.current, next);
+    } catch {
+      warn("本机保存失败，请清理存储空间。");
+    }
+  }
+  function cancel() {
+    const active = run.current;
+    if (!active) return;
+    run.current = null;
+    active.abort.abort();
+    setAgent({ step: "" });
+    void post("ag-ui/runs/" + active.turn + "/cancel", {
+      sessionId: current.current.sessionId,
+      reason: "interrupt",
+    }).catch(() => {});
+  }
+  if (!clock.current) {
+    const scheduler = new Skydive({
+      cancel,
+      warn,
+      level: (level, onset) => setVoice({ level, onset }),
+      subtitle: () => {
+        const pending = mic.current?.pendingSegment;
+        setVoice({
+          final: Array.from(scheduler.segments)
+            .filter(([segment]) => segment !== pending)
+            .map(([, text]) => text)
+            .join("，"),
+          partial: pending == null ? "" : scheduler.segments.get(pending) || "",
+          finishing: !!mic.current?.commanded,
+        });
+      },
+      preview: (transcript, criteria, locked, signal) =>
+        post(
+          "catalog/preview",
+          {
+            category: current.current.category,
+            criteria,
+            transcript,
+            locked,
+            voiceTraceId: mic.current?.traceId,
+          },
+          signal,
+        ),
+      paint: (result) => {
+        const previous = scheduler.previous.at(-1) ?? scheduler.base;
+        const pulse = Object.keys(result.criteria ?? {}).filter(
+          (key) =>
+            !scheduler.locked.has(key) &&
+            JSON.stringify(previous[key as keyof Criteria]) !==
+              JSON.stringify(result.criteria[key as keyof Criteria]),
+        );
+        setVoice({
+          draft: result.criteria ?? scheduler.active,
+          locked: [...scheduler.locked],
+          pulse,
+        });
+        setVoice({ preview: result });
+        warn("");
+      },
+    });
+    scheduler.criteriaRevision = scheduler.viewActionRevision = Date.now();
+    clock.current = scheduler;
+  }
+  const scheduler = clock.current;
+  const criteria = voice.draft ?? task.c;
+  const listening = !!voice.draft;
+  const temporary = mode === "temporary";
+
+  function exitTemporary() {
+    void post("ag-ui/runs/exit/cancel", {
+      sessionId: current.current.sessionId,
+      reason: "exit",
+    }).catch(() => {});
+  }
+  useEffect(() => {
+    getFeatures()
+      .then((features) => setCatalog({ features }))
+      .catch(() => warn("导购暂不可用"));
+    history.scrollRestoration = "manual";
+    function save() {
+      if (
+        latestMode.current === "normal" &&
+        !mic.current &&
+        !initialScroll.current &&
+        current.current.y !== scrollY
+      )
+        update({ y: scrollY }, false);
+    }
+    function leave() {
+      save();
+      mic.current?.stop();
+      scheduler.interrupt();
+      if (latestMode.current === "temporary") {
+        exitTemporary();
+        reset(fresh());
+      }
+    }
+    window.addEventListener("scroll", save);
+    window.addEventListener("pagehide", leave);
+    return () => {
+      window.removeEventListener("scroll", save);
+      window.removeEventListener("pagehide", leave);
+    };
+  }, []);
+  useEffect(() => {
+    if (view.invalid || listening) return;
+    const controller = new AbortController();
+    const revision = scheduler.criteriaRevision;
+    post(
+      "catalog/browse",
+      { category: task.category, criteria: task.c, page: task.page },
+      controller.signal,
+    )
+      .then((result) => {
+        if (
+          !controller.signal.aborted &&
+          revision === scheduler.criteriaRevision &&
+          !mic.current
+        )
+          setCatalog({ list: result });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) warn("目录暂不可用，请重试。");
+      });
+    return () => controller.abort();
+  }, [task.c, task.page, task.category, view.invalid, listening, reload, mode]);
+  useEffect(() => {
+    if (!task.picks.length) {
+      setCatalog({ pair: undefined });
+      return;
+    }
+    const controller = new AbortController();
+    post(
+      "catalog/versions",
+      {
+        versionIds: task.picks,
+        criteria: task.c,
+        compare: task.picks.length === 2,
+      },
+      controller.signal,
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) setCatalog({ pair: result });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) warn("版本读取失败，请重试。");
+      });
+    return () => controller.abort();
+  }, [task.picks, task.c, reload, mode]);
+  useEffect(() => {
+    if (!initialScroll.current || !(task.compare ? catalog.pair : catalog.list))
+      return;
+    const handle = requestAnimationFrame(() => {
+      scrollTo(0, initialScroll.current);
+      initialScroll.current = 0;
+    });
+    return () => cancelAnimationFrame(handle);
+  }, [catalog.list, catalog.pair, task.compare]);
+
+  function manual(changes: Criteria) {
+    const next = { ...criteria, ...changes };
+    scheduler.interrupt();
+    setAgent({ proposal: undefined });
+    display({ invalid: !valid(next), toast: "" });
+    if (!valid(next)) return;
+    if (listening) {
+      setVoice({
+        draft: scheduler.manual(changes),
+        locked: [...scheduler.locked],
+        pulse: [],
+      });
+      void scheduler.refresh();
+    } else {
+      scheduler.criteriaRevision++;
+      update({ c: next, page: 1 });
+    }
+  }
+  function undo() {
+    const draft = scheduler.undo();
+    if (draft) {
+      setVoice({ draft, locked: [...scheduler.locked], pulse: [] });
+      void scheduler.refresh();
+    }
+  }
+  function endVoice() {
+    mic.current?.stop();
+    mic.current = null;
+    setVoice({ ...idleVoice, preview: undefined, draft: undefined });
+    scheduler.rollback();
+    display({ invalid: false, detail: undefined, toast: "" });
+  }
+  function changePicks(picks: string[], compare = false) {
+    scheduler.viewChange();
+    setAgent({ proposal: undefined });
+    setCatalog({ pair: undefined });
+    update({ picks, compare });
+    display({ side: undefined, detail: undefined });
+  }
+  function pick(item: Item) {
+    const ids = [...task.picks];
+    if (ids.includes(item.versionId))
+      ids.splice(ids.indexOf(item.versionId), 1);
+    else if (view.side != null) ids[view.side] = item.versionId;
+    else if (ids.length < 2) ids.push(item.versionId);
+    else return;
+    changePicks(ids, view.side != null && ids.length === 2);
+    if (view.side != null) scrollTo(0, 0);
+  }
+  function choose(item: Item) {
+    update({ chosen: item.versionId });
+    warn("已选定 " + item.name + " · " + item.versionId);
+  }
+  function writePicks(ids: string[]) {
+    display({
+      dialog: {
+        title: "将这组版本写入手选对比？",
+        ids,
+        accept: () => changePicks(ids),
+      },
+    });
+  }
+  function record(message: Message) {
+    update({ history: [...current.current.history, message] });
+  }
+  function apply(result: Result) {
+    scheduler.criteriaRevision++;
+    update({ c: result.criteria, page: 1 });
+    display({ invalid: false });
+    record({
+      text:
+        result.checked == null
+          ? "已核对指定版本"
+          : "已核查 " +
+            result.checked +
+            " 款，符合 " +
+            result.total +
+            " 款。" +
+            Object.entries(result.excluded ?? {})
+              .map(([reason, count]) => reason + " " + count)
+              .join(" · "),
+      result,
+    });
+  }
+  function send(
+    message = view.input,
+    spoken = false,
+    voiceTraceId?: string,
+    focus = "",
+  ) {
+    if (!message.trim()) return;
+    if (mic.current) endVoice();
+    display({ agent: true, detail: undefined, toast: "", input: message });
+    if (message.length > 800) return warn("请将输入缩短到 800 字以内。");
+    cancel();
+    setAgent({ proposal: undefined });
+    if (!features.agent) return warn("尚未配置模型，仍可手动筛选和对比。");
+    const snapshot = current.current;
+    const turn = id(),
+      abort = new AbortController();
+    run.current = { turn, abort };
+    setAgent({ step: "正在理解需求…" });
+    display({ input: "" });
+    const visibleIds = snapshot.compare
+      ? snapshot.picks
+      : snapshot.history
+          .findLast((entry) => entry.result)
+          ?.result?.items.map((item) => item.versionId) || [];
+    const locked = spoken ? [...scheduler.locked] : [];
+    const body = {
+      ...meta(),
+      turnId: turn,
+      sessionId: snapshot.sessionId,
+      message,
+      voiceTraceId,
+      pageSnapshot: {
+        category: snapshot.category,
+        criteria: { ...snapshot.c, ...scheduler.lockedValues(locked) },
+        locked,
+        handpickedIds: snapshot.picks,
+        visibleIds,
+        focus,
+      },
+    };
+    record({ text: "你 · " + message });
+    const active = () =>
+      run.current?.turn === turn &&
+      !abort.signal.aborted &&
+      body.viewActionRevision === scheduler.viewActionRevision;
+    stream(
+      body,
+      abort.signal,
+      active,
+      (step) => setAgent({ step }),
+      (name, value) => {
+        if (
+          name === "ui.patch" &&
+          body.criteriaRevision === scheduler.criteriaRevision
+        )
+          apply(value);
+        if (name === "ui.propose") {
+          if (value.confirm) setAgent({ proposal: value });
+          else if (
+            value.action === "select" &&
+            visibleIds.includes(value.versionId) &&
+            message.split(/[^A-Za-z0-9_-]/).includes(value.versionId) &&
+            /选定|就选/.test(message)
+          )
+            update({ chosen: value.versionId });
+          else if (value.action === "replace")
+            writePicks(
+              [...new Set<string>([value.versionId, ...snapshot.picks])].slice(
+                0,
+                2,
+              ),
+            );
+          else warn("请点选具体版本确认。");
+        }
+        if (name === "evidence.refs")
+          record({
+            text: value.refs.length
+              ? features.simulatedCatalog === false
+                ? "站内资料 · 已审核"
+                : "站内资料 · 模拟词卡"
+              : "库内暂无可靠依据。",
+            refs: value.refs,
+          });
+        if (name === "text.delta") record({ text: value });
+        if (name === "clarify")
+          record({
+            text:
+              value === "budget"
+                ? "预算是多少？"
+                : value === "endpoint"
+                  ? "要改上限还是下限？"
+                  : "请确认具体版本。",
+            clarify: value,
+          });
+      },
+      warn,
+      () => {
+        if (active()) {
+          run.current = null;
+          setAgent({ step: "" });
+        }
+      },
+    );
+  }
+  async function review(result: Result, index?: number) {
+    const ids = result.items.map((item, position) =>
+      position === index ? result.alternative!.versionId : item.versionId,
+    );
+    const session = task.sessionId,
+      revision = scheduler.criteriaRevision,
+      viewRevision = scheduler.viewActionRevision;
+    const relevant = () =>
+      current.current.sessionId === session &&
+      scheduler.criteriaRevision === revision &&
+      scheduler.viewActionRevision === viewRevision;
+    try {
+      const checked = await post("catalog/versions", {
+        criteria: result.criteria,
+        versionIds: ids,
+        compare: ids.length === 2,
+      });
+      if (!relevant()) return;
+      record({
+        text: index == null ? "当前复核" : "对话内换款 · 手选保持不变",
+        result: {
+          ...checked,
+          criteria: result.criteria,
+          alternative: index == null ? undefined : result.items[index],
+        },
+      });
+    } catch {
+      if (relevant()) warn("版本读取失败，请重试。");
+    }
+  }
+  async function start() {
+    scheduler.begin(task.c);
+    display({ agent: false, detail: undefined, toast: "", invalid: false });
+    setAgent({ proposal: undefined });
+    setVoice({ ...idleVoice, draft: task.c });
+    const adapter = (mic.current = new SpeechAdapter());
+    const fail = () => {
+      if (mic.current !== adapter) return;
+      toText();
+      warn("语音暂不可用，请改用文字。");
+    };
+    try {
+      const auth = await post("voice/ticket", {});
+      if (mic.current !== adapter) return;
+      await adapter.open(
+        auth,
+        scheduler,
+        () => {
+          if (mic.current !== adapter) return;
+          const text = scheduler.transcript(),
+            safe = scheduler.positionSafe();
+          endVoice();
+          if (!safe)
+            return warn(
+              "左右位置已变化，请确认具体版本 " +
+                current.current.picks.join(" / "),
+            );
+          if (!text) {
+            if (!adapter.commanded) warn("没有收到清晰的语音，请重试。");
+            return;
+          }
+          send(text, true, adapter.traceId);
+        },
+        fail,
+      );
+    } catch {
+      fail();
+    }
+  }
+  function toText() {
+    const input = scheduler.transcript();
+    endVoice();
+    display({ input, agent: true });
+  }
+  function finish() {
+    setVoice({ finishing: true });
+    mic.current?.stop(true);
+  }
+  function reset(next: Task) {
+    cancel();
+    endVoice();
+    if (
+      current.current.picks.length ||
+      current.current.category !== next.category ||
+      next.picks.length
+    )
+      scheduler.viewChange();
+    current.current = next;
+    initialScroll.current = next.y;
+    setTask(next);
+    setCatalog({ list: undefined, pair: undefined });
+    setAgent({ ...idleAgent, proposal: undefined });
+    display({
+      ...idleView,
+      detail: undefined,
+      side: undefined,
+      dialog: undefined,
+      feedback: undefined,
+    });
+    scrollTo(0, 0);
+  }
+  function switchMode() {
+    if (temporary) exitTemporary();
+    latestMode.current = temporary ? "normal" : "temporary";
+    setMode(latestMode.current);
+    reset(temporary ? restore() : fresh());
+  }
+  function switchCategory(category: Category) {
+    if (task.category === category) return;
+    const accept = () => {
+      if (temporary) exitTemporary();
+      reset({ ...fresh(), category, keep: task.keep });
+      update({});
+    };
+    if (task.picks.length)
+      display({
+        dialog: { title: "切换品类将清空手选对比，继续吗？", accept },
+      });
+    else accept();
+  }
+  function removeHistory() {
+    display({
+      dialog: {
+        title: "删除本机任务和对话？",
+        danger: true,
+        accept: () => {
+          try {
+            forget();
+            reset(fresh());
+          } catch {
+            warn("删除失败，请检查浏览器存储权限。");
+          }
+        },
+      },
+    });
+  }
+  function defaults() {
+    endVoice();
+    if (task.picks.length) changePicks([]);
+    setAgent({ proposal: undefined });
+    update({ c: {}, page: 1 });
+    scrollTo(0, 0);
+  }
+  return {
+    taskDomain: {
+      task,
+      temporary,
+      criteria,
+      update,
+      manual,
+      pick,
+      choose,
+      changePicks,
+      writePicks,
+      defaults,
+      switchMode,
+      switchCategory,
+      removeHistory,
+      ...catalog,
+      list: voice.preview ?? catalog.list,
+    },
+    viewDomain: { view, display, warn, post, retry },
+    voiceDomain: { voice, listening, start, finish, toText, undo, endVoice },
+    agentDomain: {
+      agent,
+      send,
+      cancel,
+      review,
+      ask: (term: string) => send("解释一下 " + term, false, undefined, term),
+      resolve: (accept: boolean) => {
+        if (accept && agent.proposal) apply(agent.proposal);
+        setAgent({ proposal: undefined });
+      },
+    },
+  };
+}
+
+type Workspace = ReturnType<typeof useWorkspace>;
+function domain<Key extends keyof Workspace>() {
+  const Context = createContext<Workspace[Key] | null>(null);
+  return [Context, () => useContext(Context)!] as const;
+}
+const [TaskContext, useTask] = domain<"taskDomain">();
+const [VoiceContext, useVoice] = domain<"voiceDomain">();
+const [ViewContext, useView] = domain<"viewDomain">();
+const [AgentContext, useAgent] = domain<"agentDomain">();
+export { useTask, useVoice, useView, useAgent };
+export function AppContext({ children }: { children: ReactNode }) {
+  const { taskDomain, viewDomain, voiceDomain, agentDomain } = useWorkspace();
+  return (
+    <TaskContext value={taskDomain}>
+      <ViewContext value={viewDomain}>
+        <VoiceContext value={voiceDomain}>
+          <AgentContext value={agentDomain}>{children}</AgentContext>
+        </VoiceContext>
+      </ViewContext>
+    </TaskContext>
+  );
+}

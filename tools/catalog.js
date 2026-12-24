@@ -94,7 +94,7 @@ function readCatalog(db) {
 function renderView(rows) {
   const template = fs.readFileSync(path.join(__dirname, "catalog-view.html"), "utf8");
   const safe = JSON.stringify(rows).replaceAll("<", "\\u003c");
-  const player = fs.readFileSync(path.join(__dirname, "../docs/键音播放器.js"), "utf8");
+  const player = fs.readFileSync(path.join(__dirname, "../docs/archive/键音播放器.js"), "utf8");
   return template.replace("/*__VIDEO_REFERENCE__*/", () => player)
     .replace("__CATALOG_JSON__", () => safe);
 }

@@ -1,0 +1,318 @@
+import type { Criteria, Result } from "./features/catalog/types";
+type Frame = {
+  segmentId: number;
+  revision: number;
+  text: string;
+  isFinal: boolean;
+};
+type Revisions = { criteriaRevision: number; viewActionRevision: number };
+type Hooks = {
+  level?: (level: number, onset: boolean) => void;
+  cancel: () => void;
+  preview: (
+    text: string,
+    base: Criteria,
+    locked: string[],
+    signal: AbortSignal,
+    rev: Revisions,
+  ) => Promise<Result & { hint?: string }>;
+  paint: (result: Result) => void;
+  subtitle: (text: string) => void;
+  warn: (text: string) => void;
+};
+function fieldValue(criteria: Criteria, key: string) {
+  return (
+    criteria[key as keyof Criteria] ??
+    (key === "requiredQty"
+      ? 1
+      : ["colors", "equalPriorityGroups"].includes(key)
+        ? []
+        : null)
+  );
+}
+function changedFields(previous: Criteria, next: Criteria) {
+  const keys = new Set([...Object.keys(previous), ...Object.keys(next)]);
+  return [...keys].filter(
+    (key) =>
+      JSON.stringify(fieldValue(previous, key)) !==
+      JSON.stringify(fieldValue(next, key)),
+  );
+}
+export class Skydive {
+  criteriaRevision = 0;
+  viewActionRevision = 0;
+  base: Criteria = {};
+  active: Criteria = {};
+  locked = new Set<string>();
+  segments = new Map<number, string>();
+  previous: Criteria[] = [];
+  startView = 0;
+  last = -1;
+  timer?: ReturnType<typeof setTimeout>;
+  controller?: AbortController;
+  hooks: Hooks;
+  generation = 0;
+  constructor(hooks: Hooks) {
+    this.hooks = hooks;
+  }
+  revisions() {
+    return {
+      criteriaRevision: this.criteriaRevision,
+      viewActionRevision: this.viewActionRevision,
+    };
+  }
+  begin(criteria: Criteria) {
+    this.interrupt();
+    this.base = criteria;
+    this.active = criteria;
+    this.startView = this.viewActionRevision;
+    this.locked.clear();
+    this.segments.clear();
+    this.previous = [];
+    this.last = -1;
+  }
+  interrupt() {
+    this.generation++;
+    clearTimeout(this.timer);
+    this.controller?.abort();
+    this.hooks.cancel();
+  }
+  viewChange() {
+    this.viewActionRevision++;
+    this.interrupt();
+  }
+  manual(changes: Criteria) {
+    this.interrupt();
+    this.previous.push(this.active);
+    this.active = { ...this.active, ...changes };
+    Object.keys(changes).forEach((key) => this.locked.add(key));
+    this.criteriaRevision++;
+    return this.active;
+  }
+  undo() {
+    const prev = this.previous.pop();
+    if (!prev) return;
+    this.interrupt();
+    for (const key of changedFields(prev, this.active)) this.locked.add(key);
+    this.active = prev;
+    this.criteriaRevision++;
+    return prev;
+  }
+  transcript() {
+    return Array.from(this.segments.values()).join("，");
+  }
+  frame(frame: Frame) {
+    if (frame.revision <= this.last) return;
+    this.last = frame.revision;
+    if (this.segments.get(frame.segmentId) === frame.text && !frame.isFinal)
+      return;
+    this.segments.set(frame.segmentId, frame.text);
+    this.hooks.subtitle(this.transcript());
+    this.interrupt();
+    if (/先等等|等一下|(?:不对|别)$/.test(frame.text)) return;
+    this.timer = setTimeout(() => void this.refresh(), frame.isFinal ? 0 : 160);
+  }
+  lockedValues(keys: string[]) {
+    return Object.fromEntries(
+      keys.map((key) => [key, fieldValue(this.active, key)]),
+    );
+  }
+  async refresh() {
+    this.interrupt();
+    const token = this.generation;
+    const revision = this.criteriaRevision;
+    this.controller = new AbortController();
+    try {
+      const locked = this.lockedValues([...this.locked]);
+      const result = await this.hooks.preview(
+        this.transcript(),
+        { ...this.base, ...locked },
+        [...this.locked],
+        this.controller.signal,
+        this.revisions(),
+      );
+      if (token !== this.generation || revision !== this.criteriaRevision)
+        return;
+      if (result.hint) {
+        this.hooks.warn(result.hint);
+        return;
+      }
+      if (
+        result.criteria &&
+        changedFields(result.criteria, this.active).length > 0
+      ) {
+        this.previous.push(this.active);
+        this.active = result.criteria;
+        this.criteriaRevision++;
+      }
+      this.hooks.paint(result);
+      return result;
+    } catch {
+      if (token === this.generation) this.hooks.warn("预览未完成，请重试。");
+    }
+  }
+  positionSafe() {
+    return (
+      this.startView === this.viewActionRevision ||
+      !/[左右](边|侧|款|面)?/.test(this.transcript())
+    );
+  }
+  rollback() {
+    this.interrupt();
+    this.criteriaRevision++;
+    return this.base;
+  }
+}
+
+// 仅接受完整尾句。疑问、引用、否定以及中间假设不触发提交。
+export function finishCommand(text: string) {
+  const match =
+    /(?:说\s*完\s*了|结\s*束\s*语\s*音|就\s*这\s*些)[\s，。！!,.]*$/u.exec(
+      text,
+    );
+  if (!match) return;
+  const prefix = text.slice(0, match.index).replace(/[\s，。！!,.、]+$/u, "");
+  if (
+    /(?:不|别|不要|不是|没有|还没|没|不能|能否|是否|如果|比如|口令是|怎么|为什么|还没说|不想|别再|请勿|禁止|不用|别急着|不需要)$/.test(
+      prefix,
+    )
+  )
+    return;
+  return prefix.replace(
+    /(?:^|[，。！!,.、])\s*(?:我|我已经|我都|已经|好的|好了|嗯|啊)$/u,
+    "",
+  );
+}
+
+export class SpeechAdapter {
+  traceId?: string;
+  finishing = false;
+  commanded = false;
+  pendingSegment?: number;
+  accept(msg: Frame & { type: string }, scheduler: Skydive, done: () => void) {
+    if (this.closed) return;
+    if (msg.type === "finished") {
+      if (!this.finishing) return;
+      if (this.pendingSegment !== undefined)
+        scheduler.segments.delete(this.pendingSegment);
+      this.closed = true;
+      this.release();
+      done();
+      return;
+    }
+    if (this.commanded || msg.revision <= scheduler.last) return;
+    this.pendingSegment = msg.isFinal ? undefined : msg.segmentId;
+    const prefix = msg.isFinal ? finishCommand(msg.text) : undefined;
+    if (prefix === undefined) {
+      if (msg.isFinal && !msg.text.trim()) {
+        scheduler.last = msg.revision;
+        scheduler.segments.delete(msg.segmentId);
+        scheduler.interrupt();
+        scheduler.hooks.subtitle(scheduler.transcript());
+      } else scheduler.frame(msg);
+      return;
+    }
+    this.commanded = true;
+    scheduler.last = msg.revision;
+    scheduler.segments.delete(msg.segmentId);
+    if (prefix) scheduler.segments.set(msg.segmentId, prefix);
+    if (
+      !/[\p{L}\p{N}]/u.test(
+        scheduler.transcript().replace(/[嗯啊呃哦呀吧]/g, ""),
+      )
+    )
+      scheduler.segments.clear();
+    scheduler.hooks.subtitle(scheduler.transcript());
+    scheduler.interrupt();
+    this.stop(true);
+  }
+  socket?: WebSocket;
+  stream?: MediaStream;
+  ctx?: AudioContext;
+  closed = false;
+  release() {
+    this.stream?.getTracks().forEach((track) => track.stop());
+    if (this.ctx && this.ctx.state !== "closed") void this.ctx.close();
+  }
+  stop(finish = false) {
+    if (this.closed || (finish && this.finishing)) return;
+    this.finishing = finish;
+    this.release();
+    if (this.socket?.readyState === 1)
+      this.socket.send(finish ? "finish" : "cancel");
+    if (!finish) {
+      this.closed = true;
+      this.socket?.close();
+    }
+  }
+  async open(
+    auth: object,
+    scheduler: Skydive,
+    done: () => void,
+    fail: () => void,
+  ) {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (this.closed || this.finishing) {
+      stream.getTracks().forEach((track) => track.stop());
+      if (!this.closed) fail();
+      return;
+    }
+    this.stream = stream;
+    const ctx = (this.ctx = new AudioContext({ sampleRate: 16000 }));
+    if (ctx.state === "suspended") await ctx.resume();
+    await ctx.audioWorklet.addModule("/pcm.js");
+    if (this.closed) return;
+    if (this.finishing) return fail();
+    const socket = (this.socket = new WebSocket(
+      (location.protocol === "https:" ? "wss://" : "ws://") +
+        location.host +
+        "/api/v1/voice/stream",
+    ));
+    socket.onopen = () => {
+      if (this.finishing) return fail();
+      socket.send(JSON.stringify(auth));
+    };
+    socket.onclose = () => {
+      if (!this.closed) {
+        this.stop();
+        fail();
+      }
+    };
+    socket.onmessage = async (event) => {
+      if (this.closed) return;
+      const msg = JSON.parse(event.data);
+      if (msg.type === "ready") {
+        if (this.finishing) return;
+        this.traceId = msg.voiceTraceId ?? undefined;
+        if (ctx.state === "suspended") {
+          try {
+            await ctx.resume();
+          } catch {
+            // ignore resume errors if already closed
+          }
+        }
+        if (this.closed || this.finishing || ctx.state === "closed") return;
+        const worklet = new AudioWorkletNode(ctx, "pcm");
+        ctx.createMediaStreamSource(stream).connect(worklet);
+        worklet.connect(ctx.destination);
+        worklet.port.onmessage = (event) => {
+          if (
+            socket.readyState !== 1 ||
+            this.closed ||
+            this.finishing ||
+            ctx.state === "closed"
+          )
+            return;
+          scheduler.hooks.level?.(event.data.level, event.data.onset);
+          if (event.data.onset) scheduler.interrupt();
+          if (socket.bufferedAmount > 128000) {
+            this.stop();
+            fail();
+            return;
+          }
+          socket.send(event.data.pcm.buffer);
+        };
+      } else this.accept(msg, scheduler, done);
+    };
+  }
+}

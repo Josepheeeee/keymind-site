@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import sys
 
-HERE=Path(__file__).resolve().parents[2]/'docs/experiments/evidence'
+HERE=Path(__file__).resolve().parents[2]/'docs/archive/experiments/evidence'
 EMPTY=dict(minFen=None,maxFen=None,wireless=None,numpad=None,quiet=None,layout=None,
            colors=None,preferences=[],equalPriorityGroups=[])
 BUDGET=dict(maxFen=50000,wireless='must')
@@ -93,7 +93,7 @@ def summary(rows):
 
 
 def read(path):
-    return [json.loads(line) for line in Path(path).read_text().splitlines()]
+    return [json.loads(line) for line in Path(path).read_text(encoding='utf-8').splitlines()]
 
 
 def show(rows):
