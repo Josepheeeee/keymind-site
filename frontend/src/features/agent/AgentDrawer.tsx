@@ -1,136 +1,134 @@
-import { useEffect, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useAgent, useTask, useView, useVoice } from "../../app/store";
 import { MessageBubble } from "./MessageBubble";
 import { ProposeCard } from "./ProposeCard";
 
-const quickPrompts = [
-  "500 元以内无线静音 75% 键盘",
-  "适合写代码的安静机械键盘",
-  "对比当前两款的手感与声级",
-];
-
-export function AgentDrawer() {
+function Replies() {
   const {
     agent: { step, proposal },
-    send,
     cancel,
   } = useAgent();
-  const { task, features, list } = useTask();
-  const { view, display } = useView();
-  const { listening, start } = useVoice();
+  const { task } = useTask();
+  const { display } = useView();
+  const [history, setHistory] = useState(false);
   const messages = useRef<HTMLDivElement>(null);
-
+  const start = task.history.findLastIndex((entry) =>
+    entry.text.startsWith("你 · "),
+  );
+  const turn = task.history.slice(start + 1);
+  // 换款后旧组合的讲解与依据留在历史，避免误当成对新组合的说明。
+  const latest = turn.findLastIndex((entry) => !!entry.result);
+  const revised =
+    latest > 0 && turn.slice(0, latest).some((entry) => entry.result);
+  const offset = history ? 0 : start + 1 + (revised ? latest : 0);
+  const shown = task.history.slice(offset);
+  const close = () => display({ agent: false });
   useEffect(() => {
     if (messages.current)
-      messages.current.scrollTop = messages.current.scrollHeight;
-  }, [task.history, proposal, view.agent, step]);
-
-  if (!view.agent || listening) return null;
-
-  const close = () => display({ agent: false });
-
+      messages.current.scrollTop = history ? messages.current.scrollHeight : 0;
+  }, [history, start]);
   return (
-    <section className="float-dialog" role="region" aria-label="智能导购浮窗">
+    <section
+      id="guide-replies"
+      className="float-dialog"
+      role="region"
+      aria-label="智能导购浮窗"
+    >
       <div className="float-dialog-head">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span
-            className={"dialog-orb" + (step ? " is-busy" : "")}
-            aria-hidden
-          />
-          <h3>KeyMind 智能导购</h3>
-          {list && (
-            <span className="float-db-tag font-mono">
-              库内实时命中 {list.total} 款
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {features.voice && (
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          aria-hidden
+        >
+          <path d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 9v6" />
+        </svg>
+        <h3>KeyMind 导购</h3>
+        {!history && latest >= 0 && turn[latest].result?.items.length === 2 && (
+          <small>临时对比</small>
+        )}
+        <div className="reply-tools">
+          {(start > 0 || revised) && (
             <button
               type="button"
-              className="float-head-btn"
-              onClick={() => void start()}
-              title="切换语音筛选"
+              className="history-toggle"
+              aria-pressed={history}
+              onClick={() => setHistory(!history)}
             >
-              ☁ 语音
+              {history ? "本轮" : "历史"}
             </button>
           )}
           <button
             type="button"
-            className="float-head-btn"
+            className="dock-icon"
             onClick={close}
             aria-label="收起对话浮窗"
+            title="收起"
           >
-            收起 ⌄
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden
+            >
+              <path d="M2 9h14" />
+            </svg>
+            <span className="sr-only">收起 ⌄</span>
+          </button>
+          <button
+            type="button"
+            className="dock-icon"
+            onClick={() => {
+              cancel();
+              close();
+            }}
+            aria-label="停止并关闭回复"
+            title="停止并关闭"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 18 18"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              aria-hidden
+            >
+              <path d="M3 3l12 12M15 3 3 15" />
+            </svg>
           </button>
         </div>
       </div>
-
       <div ref={messages} className="float-messages" aria-live="polite">
-        {!features.agent ? (
-          <p className="float-empty">模型未配置，手动筛选和对比仍可用。</p>
-        ) : (
-          !task.history.length && (
-            <div className="float-welcome">
-              <p>
-                直接说出预算、配列、静音或用途，我会同步筛选当前完整商品库并给出对比建议。
-              </p>
-              <div className="float-quick-chips">
-                {quickPrompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    className="quick-chip"
-                    onClick={() => send(prompt)}
-                  >
-                    {prompt}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )
+        {!shown.length && !step && !proposal && (
+          <p className="guide-empty">
+            输入预算、用途，或直接问「第一款和第五款有什么区别？」
+          </p>
         )}
-        {task.history.map((message, index) => (
-          <MessageBubble key={index} message={message} />
+        {shown.map((entry, i) => (
+          <MessageBubble key={offset + i} message={entry} />
         ))}
         <ProposeCard />
       </div>
-
       {step && (
         <div role="status" className="float-status">
-          <span className="status-wave" aria-hidden>
-            <i />
-            <i />
-            <i />
-          </span>
           <span>{step}</span>
-          <button
-            type="button"
-            className="float-head-btn ml-auto"
-            onClick={cancel}
-          >
+          <button type="button" onClick={cancel}>
             停止
           </button>
         </div>
       )}
-
-      <form
-        className="float-input-bar"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
-      >
-        <input
-          className="flex-1"
-          value={view.input}
-          placeholder="输入预算、用途或参数问题，实时联动商品库筛选…"
-          onChange={(event) => display({ input: event.target.value })}
-        />
-        <button className="accent" type="submit">
-          发送 ↵
-        </button>
-      </form>
     </section>
   );
+}
+
+export function AgentDrawer() {
+  const { view } = useView();
+  const { listening } = useVoice();
+  return view.agent && !listening ? <Replies /> : null;
 }

@@ -1,8 +1,12 @@
 import unittest
 from dataclasses import replace
+from pathlib import Path
+
+from fastapi.testclient import TestClient
 
 from backend.application.catalog import CatalogQueryUseCase
 from backend.domain.catalog import OfficialOffer, SearchCriteria, Version
+from backend.presentation.api import create
 
 
 def product(key, price, **kwargs):
@@ -14,6 +18,82 @@ def query(*items):
 
 
 class Rules(unittest.TestCase):
+    def test_browse_query_and_counts(self):
+        catalog = query(
+            replace(product("K01", 40000, wireless=True), name="KeyMind 雾白 75"),
+            replace(product("K02", 30000, wireless=False), name="KeyMind 雾白 75"),
+            replace(product("K03", 35000, wireless=True), name="暮蓝 98"),
+            replace(product("C01", 8000), category="keycap", name="雾白"),
+        )
+        c = SearchCriteria(wireless="must")
+        for text, expected in [
+            ("  k 0 1 ", ["K01"]),
+            ("MIND 雾 白7", ["K01"]),
+            ("蓝98", ["K03"]),
+            ("  ", ["K01", "K03"]),
+            ("K02", []),
+            ("不存在", []),
+        ]:
+            with self.subTest(text=text):
+                r = catalog.browse("keyboard", c, query=text)
+                self.assertEqual([v["versionId"] for v in r["items"]], expected)
+                self.assertEqual((r["catalogSize"], r["checked"]), (3, 3))
+                self.assertEqual(r["total"], len(expected))
+                self.assertEqual(sum(r["excluded"].values()), 3 - r["total"])
+                self.assertEqual(r["status"], "ok" if expected else "empty")
+
+    def test_preview_and_browse_paginate_same_filtered_catalog(self):
+        catalog = query(
+            product("Other", 39000),
+            product("K99", 51000),
+            *(product(f"K{i:02}", 40000) for i in range(1, 14)),
+        )
+        c = SearchCriteria(maxFen=50000)
+
+        def preview(text, criteria, category, locked):
+            self.assertEqual(text, "五百以内")
+            return c, "预算已识别"
+
+        app = create(catalog, None, None, preview, None, Path(__file__))
+        meta = dict(
+            requestId="request",
+            mode="temporary",
+            criteriaRevision=2,
+            viewActionRevision=3,
+        )
+        with TestClient(app) as client:
+            default = client.post(
+                "/api/v1/catalog/preview",
+                json=dict(**meta, category="keyboard", transcript="五百以内"),
+            ).json()
+            self.assertEqual(len(default["items"]), 12)
+            self.assertEqual(default["total"], 14)
+            for route, extra in [
+                ("preview", dict(transcript="五百以内")),
+                ("browse", dict(criteria={"maxFen": 50000})),
+            ]:
+                for page, expected in [(1, range(1, 13)), (2, [13])]:
+                    body = dict(
+                        **meta, **extra, category="keyboard", page=page, query="k"
+                    )
+                    response = client.post(f"/api/v1/catalog/{route}", json=body)
+                    self.assertEqual(response.status_code, 200)
+                    r = response.json()
+                    self.assertEqual({k: r[k] for k in meta}, meta)
+                    self.assertEqual(
+                        (r["catalogSize"], r["checked"], r["total"]), (15, 15, 13)
+                    )
+                    self.assertEqual(
+                        [v["versionId"] for v in r["items"]],
+                        [f"K{i:02}" for i in expected],
+                    )
+                    if route == "preview":
+                        self.assertEqual(r["criteria"]["maxFen"], 50000)
+                        self.assertEqual(r["hint"], "预算已识别")
+        result = catalog.recommend("keyboard", c)
+        self.assertEqual([v["versionId"] for v in result["items"]], ["Other", "K01"])
+        self.assertEqual(result["alternative"]["versionId"], "K02")
+
     def test_official(self):
         site = OfficialOffer("website", 49900)
         store = OfficialOffer("flagship", 47900)

@@ -23,9 +23,9 @@
   <a href="#docs">文档索引</a>
 </p>
 
-<img src="docs/assets/ui-catalog.png" alt="KeyMind Obsidian Signal 主工作台总览" width="960" />
+<img src="docs/assets/pine-catalog.png" alt="KeyMind 商品总览" width="960" />
 
-<sub>▲ KeyMind v2 <b>Obsidian Signal</b> 工作台主界面：左侧分面过滤、千款实时全库总览、悬浮 AI 导购 / 语音入口与底部手选对比托盘同屏协同。</sub>
+<sub>▲ KeyMind v2 本机模拟库。顶部搜索、排序和购物车，底部可语音或键入条件。需要回答时，导购在输入框上方展开。</sub>
 
 </div>
 
@@ -77,12 +77,12 @@ KeyMind 的目标不是再做一个“电商后台”或“套壳客服机器人
 </div>
 
 - **双修订号隔离防覆盖**：`criteriaRevision` 追踪语义条件，`viewActionRevision` 追踪翻页浏览，配合单字段手动锁定标记，彻底解决流式识别中“旧请求晚到覆盖新条件”或“页面刷新反抢麦克风”的问题。
-- **口令定稿与可逆操作**：句尾识别 `说完了` / `结束语音` / `就这些` 时自动剥离口令并提交一次 `MainAgent` 核验；语音预览过程绝不改写手选对比与历史记录，随时可`撤销一步`、`转文字编辑`或`取消本轮`。
+- **口令定稿与可逆操作**：句尾识别 `说完了` / `结束语音` / `就这些` 时自动剥离口令，纯筛选直接确认条件，推荐与问答提交一次 `MainAgent` 核验；语音预览过程绝不改写手选对比与历史记录，随时可`撤销一步`、`转文字编辑`或`取消本轮`。
 
 <div align="center">
-  <img src="docs/assets/ui-voice-hud.png" alt="Skydive 语音 HUD 与手动锁定实时联动效果" width="920" />
+  <img src="docs/assets/pine-wave.png" alt="语音输入的电平与识别高亮" width="920" />
   <br />
-  <sub>▲ 实时语音 HUD 实机效果：识别到“450以内”的同时，手动将最高预算锁定为 <code>410</code>（橙色锁标），旧转写结果不会覆盖手动锁定值，全库实时命中同步刷新为 425 款。</sub>
+  <sub>▲ 模拟转写和电平测试。识别到「500 以内」后高亮预算并刷新列表，模拟库命中 620 款。</sub>
 </div>
 
 ---
@@ -92,9 +92,9 @@ KeyMind 的目标不是再做一个“电商后台”或“套壳客服机器人
 AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区叠加在主舞台上方，支持同一句话同时处理**筛选条件改动 + 术语原理解释**（例如：“*450 以内，为什么调大试听音量分贝没变*”）：
 
 <div align="center">
-  <img src="docs/assets/ui-agent-drawer.png" alt="嵌入式 KeyMind 智能导购浮窗与同轮选品科普效果" width="920" />
+  <img src="docs/assets/pine-agent.png" alt="嵌入式 KeyMind 智能导购浮窗与同轮选品科普效果" width="920" />
   <br />
-  <sub>▲ 嵌入式智能导购浮窗：同轮联动主界面更新 <code>最高 ¥450</code> 筛选标签，给出带参考小计与同条件 dBA 差的对比建议，并附上已审核词卡出处说明。</sub>
+  <sub>▲ 本地模型替身联调。导购浮窗展示两款的参考小计、声级差和知识卡出处。</sub>
 </div>
 
 后端采用 **FastAPI + AgentScope 2.x + AG-UI（POST + SSE 游标续读）** 五层架构，`MainAgent` 通过 `task_dispatch`（`SubAgent as Tool`）并发隔离调度两位专家子智能体，并由会话级 `HarnessToolMiddleware` + `ToolResilienceMiddleware` 统一守门：
@@ -109,14 +109,18 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 
 ---
 
+[商品混合召回尚未实施](docs/technical/10-商品混合召回现状与后续计划.md)，待真实商品数据采集、核验完成后另行评估。
+
 ### 3. 交互创新 ③：D 版事实双列对比 + 站内互斥试听
+
+在模拟库输入「五百以内，必须无线」，再问「第一款和第五款的区别」。[临时对比](docs/assets/pine-pair.png)中可以要求「把左边加入购物车」或「我想听左边的声音」。[本机购物车](docs/assets/pine-cart.png)只记选购清单。模拟键盘图和通用示范音用于交互演示。
 
 把原本分散在多页的参数表收敛成统一的 **D 版事实双列对比矩阵**（详情抽屉、手选对比与导购回复共用一套组件）：
 
 <div align="center">
-  <img src="docs/assets/ui-compare.png" alt="D 版事实双列对比视图" width="920" />
+  <img src="docs/assets/pine-compare.png" alt="D 版事实双列对比视图" width="920" />
   <br />
-  <sub>▲ D 版双列对比：顶部直接展示参考小计差（<code>¥101</code>）与声级是否可比（<code>声级不可比</code>），开启“只看差异”时绝不隐藏未知项或不同测量条件的声级行。</sub>
+  <sub>▲ 手选双列可按左右加购和试听。「只看差异」保留未知项和测量条件不同的声级行。</sub>
 </div>
 
 - **事实透明**：每一列绑定稳定 `versionId`，明确标示核价来源（官网 / 旗舰店）、核价日期与测量条件；轴体同时展示同版压力曲线。
@@ -128,19 +132,24 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 <a id="result"></a>
 ## 📊 R · Result（工程验证与当前边界）
 
-### 已在本机与 CI 落地的验证基线
+### 当前进度
+
+- [新版前端与剩余任务](docs/TASKS.md) · [商品检索索引与缺口](docs/research/2026-12-24/README.md) · [商品混合召回计划](docs/technical/10-商品混合召回现状与后续计划.md)
+- [E18 四模型对照](docs/experiments/E18/README.md)中，Qwen Audio 3.1 命中 54/63 个关键词，术语组 19/19。显式开启百炼时默认采用该模型，断句 300 ms。未指定提供商时使用本地识别。真人端到端 P95 待测。
+
+### 本机验证基线与 CI 入口
 
 | 验证维度 | 覆盖内容 | 校验方式与当前基线 |
 | :--- | :--- | :--- |
 | **前端工程与交互回归** | TypeScript 类型检查、Prettier 格式、Vite 构建、1440px / 390px 双宽度 Chrome 全流程回归（总览/筛选/详情/D 版对比/临时模式/弹窗/模拟语音与试听） | `pnpm --dir frontend run build`<br>`python -m backend.test_browser`（1440 / 390 双宽度通过） |
-| **核心筛选与语音状态机** | 1000 款目录边界筛选、静音优先、未知项隔离、Skydive 一步撤销与改口防覆盖 | `node --test tests/search.test.js frontend/voice.test.mjs`（14/14 通过） |
-| **后端领域、Harness 与发布门禁** | 确定性核价、整包取整、Main/Query/RAG 并发与拒答、Pre/In/Post 护栏、Phase 4 首发核验/只读快照原子切换与跨修订撤销 | `python -m unittest discover -s backend -p "test_*.py"`（31/31 通过，本地 ASR 离线配置） |
-| **真模型与云端冒烟（显式触发）** | DeepSeek Flash 四项模拟目录场景（V03/V05/V06/V07）与百炼 `qwen3-asr-flash-realtime` 流式建连收音 | `backend/smoke_live.py` / `backend/smoke_cloud.py`<br>（详见 [CI/CD 工作流](.github/workflows/ci.yml)） |
+| **核心筛选与语音状态机** | 1000 款目录边界筛选、静音优先、未知项隔离、Skydive 一步撤销与改口防覆盖 | `node --test tests/*.test.js frontend/*.test.mjs`（36/36 通过） |
+| **后端领域、Harness 与发布门禁** | 确定性核价、整包取整、Main/Query/RAG 并发与拒答、Pre/In/Post 护栏、Phase 4 首发核验/只读快照原子切换与跨修订撤销 | `python -m unittest discover -s backend -p "test_*.py"`（35/35 通过，本地 ASR 离线配置） |
+| **真模型与云端冒烟（显式触发）** | DeepSeek Flash 四项模拟目录场景（V03/V05/V06/V07）与百炼流式建连收音（当前默认 `qwen-audio-3.1-asr-flash-streaming`） | `backend/smoke_live.py` / `backend/smoke_cloud.py`<br>（详见 [CI/CD 工作流](.github/workflows/ci.yml)） |
 
 ### ⚠️ 当前阶段边界声明（如实披露）
 
 > - **工程基线已就绪**：v2.0 前后端模块化架构（React 19 + Tailwind CSS v4 + FastAPI + AgentScope 2.x + AG-UI + Skydive 语音调度 + Phase 4 发布门禁 + GitHub Actions 离线 CI）已完成本地开发与离线回归。
-> - **尚未公开上线**：当前默认内置**1000 款模拟键盘与少量样例词卡**供联调与架构验证；**真实首发商品快照、正式审核知识库替换、真人麦克风声学择优及公网发布**仍待最终验收与授权（见 [产品任务](docs/TASKS.md) 与 [上线与维护](docs/上线与维护.md)）。
+> - **尚未公开上线**：当前默认内置**1000 款模拟键盘与少量样例词卡**供联调与架构验证；**真实首发商品快照、正式审核知识库替换、真人多轮改口延迟及公网发布**仍待最终验收与授权（见 [产品任务](docs/TASKS.md) 与 [上线与维护](docs/上线与维护.md)）。
 
 ---
 

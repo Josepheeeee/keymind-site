@@ -1,6 +1,7 @@
 import type { Item } from "./types";
-import { ProductArt, Summary } from "./ProductArt";
-import { money } from "./formatters";
+import { CartButton } from "../compare/ShoppingCart";
+import { ProductArt } from "./ProductArt";
+import { money, groups, label } from "./formatters";
 import { useTask, useView } from "../../app/store";
 import { SoundPlayer } from "../compare/SoundPlayer";
 export function PickButton({ item }: { item: Item }) {
@@ -42,42 +43,51 @@ export function Price({ item }: { item: Item }) {
     </div>
   );
 }
-export function ProductCard({ item }: { item: Item }) {
+export function ProductCard({
+  item,
+  position,
+}: {
+  item: Item;
+  position: number;
+}) {
   const { display } = useView();
-  function trackSpotlight(event: React.MouseEvent<HTMLElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty(
-      "--mx",
-      `${Math.round(event.clientX - rect.left)}px`,
-    );
-    event.currentTarget.style.setProperty(
-      "--my",
-      `${Math.round(event.clientY - rect.top)}px`,
-    );
-  }
+  const specs = Object.keys(groups[item.category])
+    .slice(0, 3)
+    .map((field) => {
+      if (field === "wireless")
+        return item.wireless == null
+          ? "连接未知"
+          : item.wireless
+            ? "无线"
+            : "仅有线";
+      if (field === "packSize") return item.packSize + " 颗/包";
+      if (field === "units") return item.units + " 包";
+      if (field === "quiet" && item.quiet != null)
+        return item.quiet ? "静音轴" : "非静音轴";
+      return label(item[field]);
+    });
   return (
-    <article
-      className="product-card flex flex-col"
-      onMouseMove={trackSpotlight}
-    >
+    <article className="product-card" data-id={item.versionId}>
       <button
         className="picture"
         aria-label={"查看 " + item.versionId}
         onClick={() => display({ detail: item })}
       >
-        <span className="font-mono">{item.versionId}</span>
-        <span className="stage-hint font-mono" aria-hidden>
-          详情 ↗
-        </span>
         <ProductArt item={item} />
+        <span className="plate-index">
+          {String(position).padStart(2, "0")}　/　{item.versionId}
+        </span>
       </button>
-      <h3 className="mt-3">{item.name}</h3>
-      <Summary item={item} />
-      <SoundPlayer item={item} />
-      <div className="bar card-footer">
-        <Price item={item} />
+      <CartButton item={item} />
+      <div className="bar card-title">
+        <h3>{item.name}</h3>
+        <strong>{money(item.subtotalFen)}</strong>
+      </div>
+      <div className="bar card-detail">
+        <small>{specs.join("　/　")}</small>
         <PickButton item={item} />
       </div>
+      {item.category !== "keycap" && <SoundPlayer item={item} />}
     </article>
   );
 }

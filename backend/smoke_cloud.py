@@ -8,7 +8,7 @@ import sys
 import time
 
 from backend.infrastructure.config import load_config
-from backend.infrastructure.dashscope_asr import QWEN, DashScope
+from backend.infrastructure.dashscope_asr import QWEN_STREAMING, DashScope
 from backend.infrastructure.knowledge import Embeddings
 
 
@@ -38,7 +38,7 @@ def main():
             getattr(getattr(exc, "response", None), "status_code", None),
         )
         failed = True
-    asr_model = os.getenv("KEYMIND_ASR_MODEL") or QWEN
+    asr_model = os.getenv("KEYMIND_ASR_MODEL") or QWEN_STREAMING
     try:
         stream = DashScope(
             asr_model, key, os.getenv("KEYMIND_ASR_VOCABULARY_ID")

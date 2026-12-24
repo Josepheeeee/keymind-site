@@ -1,145 +1,201 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTask, useView } from "../../app/store";
 import type { Item } from "../catalog/types";
+import { notifyAudio, releaseAudio, takeAudio } from "./playback";
+import "./sound.css";
+export { playKeyboard } from "./playback";
 
-let current: HTMLAudioElement | null = null;
 export function SoundPlayer({ item }: { item: Item }) {
   const { temporary } = useTask();
   const { display } = useView();
   const audio = useRef<HTMLAudioElement>(null);
+  const player = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const element = audio.current;
+  const recording =
+    item.recording &&
+    URL.canParse(item.recording, location.href) &&
+    new URL(item.recording, location.href).origin === location.origin
+      ? item.recording
+      : undefined;
+  const demo =
+    !recording && item.simulated === true && item.category === "keyboard";
+  const source = recording ?? (demo ? "/demo-typing.wav" : undefined);
+  const { versionId } = item;
+
+  useLayoutEffect(() => {
+    setProgress(0);
+    setPlaying(false);
+    setFailed(false);
+    if (!source) return;
+    // 模拟练习音只供示意，不写入商品资料，也不作为同版录音报错。
+    const element = audio.current ?? new Audio();
+    player.current = element;
+    if (demo) {
+      element.preload = "none";
+      element.src = source;
+    }
+    function onPlay() {
+      if (element.paused) return;
+      notifyAudio(element, versionId, demo);
+      setPlaying(true);
+    }
+    function pause() {
+      notifyAudio(element);
+      setPlaying(false);
+    }
+    function error() {
+      pause();
+      setFailed(true);
+    }
+    function progress() {
+      setProgress(element.currentTime / element.duration || 0);
+    }
+    element.addEventListener("play", onPlay);
+    element.addEventListener("playing", onPlay);
+    element.addEventListener("seeked", onPlay);
+    element.addEventListener("pause", pause);
+    element.addEventListener("waiting", pause);
+    element.addEventListener("ended", pause);
+    element.addEventListener("error", error);
+    element.addEventListener("timeupdate", progress);
     return () => {
-      element?.pause();
-      if (element === current) current = null;
+      element.removeEventListener("play", onPlay);
+      element.removeEventListener("playing", onPlay);
+      element.removeEventListener("seeked", onPlay);
+      element.removeEventListener("pause", pause);
+      element.removeEventListener("waiting", pause);
+      element.removeEventListener("ended", pause);
+      element.removeEventListener("error", error);
+      element.removeEventListener("timeupdate", progress);
+      element.pause();
+      releaseAudio(element);
+      player.current = null;
     };
-  }, [item.recording]);
-  const source = item.recording;
-  if (
-    !source ||
-    !URL.canParse(source, location.href) ||
-    new URL(source, location.href).origin !== location.origin
-  )
-    return (
-      <div>
-        <small className="sound-empty">⊘ 暂无同版录音</small>
-        {item.category && !temporary && (
-          <button
-            className="link"
-            onClick={() =>
-              display({
-                feedback: { versionId: item.versionId, kind: "missing" },
-              })
-            }
-          >
-            申请补录
-          </button>
-        )}
-      </div>
-    );
+  }, [source, versionId, demo]);
+
   function toggle() {
-    const element = audio.current!;
+    const element = player.current;
+    if (!element) return;
     if (!failed && !element.paused) {
       element.pause();
       return;
     }
-    if (current !== element) current?.pause();
-    current = element;
+    takeAudio(element);
     if (failed) {
       element.load();
       setFailed(false);
     }
     element.play().catch((error) => {
-      if (error.name !== "AbortError") setFailed(true);
+      if (error.name !== "AbortError" && player.current === element) {
+        notifyAudio(element);
+        setPlaying(false);
+        setFailed(true);
+      }
     });
   }
-  const bars = [5, 11, 7, 13, 9, 12, 6];
   return (
-    <div className={"sound" + (playing ? " is-playing" : "")}>
-      <audio
-        aria-label={item.versionId + " 同版录音"}
-        ref={audio}
-        preload="none"
-        src={source}
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onError={() => setFailed(true)}
-        onTimeUpdate={({ currentTarget }) =>
-          setProgress(currentTarget.currentTime / currentTarget.duration || 0)
-        }
-      />
-      <div className="flex items-center gap-2">
-        <button className="sound-btn" onClick={toggle}>
-          {failed ? "↺ 重试" : playing ? "❚❚ 暂停" : "▶ 试听"}
-        </button>
-        <span className="sound-bars" aria-hidden>
-          {bars.map((height, index) => (
-            <i
-              key={index}
-              style={
-                {
-                  "--bar-h": `${height}px`,
-                  "--bar-delay": `${index * 85}ms`,
-                } as React.CSSProperties
-              }
-            />
-          ))}
-        </span>
-        <input
-          type="range"
-          aria-label={item.versionId + " 试听进度"}
-          min="0"
-          max="1"
-          step=".001"
-          value={progress}
-          style={
-            {
-              "--km-progress": `${Math.round(progress * 100)}%`,
-            } as React.CSSProperties
-          }
-          onChange={(event) => {
-            const player = audio.current!;
-            if (Number.isFinite(player.duration))
-              player.currentTime = player.duration * event.target.valueAsNumber;
-          }}
+    <div className={"km-sound" + (playing ? " is-playing" : "")}>
+      {recording && (
+        <audio
+          aria-label={versionId + " 同版录音"}
+          ref={audio}
+          preload="none"
+          src={recording}
         />
-      </div>
-      <label className="flex items-center gap-2 text-xs">
-        音量
-        <input
-          aria-label={item.versionId + " 播放音量"}
-          type="range"
-          min="0"
-          max="1"
-          step="0.01"
-          defaultValue="1"
-          onChange={(event) => {
-            audio.current!.volume = event.target.valueAsNumber;
-          }}
-        />
-      </label>
-      {failed && (
-        <p role="alert" className="mt-2">
-          播放异常{" "}
+      )}
+      <div className="km-sound-line">
+        {source && (
           <button
-            disabled={temporary}
-            onClick={() =>
-              display({
-                feedback: { versionId: item.versionId, kind: "playback" },
-              })
-            }
+            className="km-listen-btn"
+            type="button"
+            data-listen={versionId}
+            data-playing={playing}
+            onClick={toggle}
           >
-            反馈资料
+            {failed
+              ? "↺ 重试"
+              : playing
+                ? "❚❚ 暂停"
+                : demo
+                  ? "▷ 模拟试听"
+                  : "▶ 试听"}
           </button>
+        )}
+        {!recording && (
+          <span className="km-no-recording">
+            暂无同版录音
+            {item.category && !temporary && (
+              <button
+                className="link"
+                type="button"
+                onClick={() =>
+                  display({ feedback: { versionId, kind: "missing" } })
+                }
+              >
+                申请补录
+              </button>
+            )}
+          </span>
+        )}
+        {recording && (
+          <input
+            type="range"
+            aria-label={versionId + " 试听进度"}
+            min="0"
+            max="1"
+            step=".001"
+            value={progress}
+            onChange={(event) => {
+              const element = player.current;
+              if (element && Number.isFinite(element.duration))
+                element.currentTime =
+                  element.duration * event.target.valueAsNumber;
+            }}
+          />
+        )}
+      </div>
+      {source && (
+        <label className="km-volume">
+          音量
+          <input
+            aria-label={versionId + " 播放音量"}
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            defaultValue="1"
+            onChange={(event) => {
+              if (player.current)
+                player.current.volume = event.target.valueAsNumber;
+            }}
+          />
+        </label>
+      )}
+      {failed && (
+        <p role="alert">
+          {demo ? "模拟音暂不可用" : "播放异常"}{" "}
+          {!demo && (
+            <button
+              type="button"
+              disabled={temporary}
+              onClick={() =>
+                display({ feedback: { versionId, kind: "playback" } })
+              }
+            >
+              反馈资料
+            </button>
+          )}
         </p>
       )}
-      <small className="sound-note">
-        实测 {item.dba == null ? "未知" : item.dba + " dBA"} ·
-        试听音量仅影响播放
-      </small>
+      {source && (
+        <small className="km-sound-note">
+          {demo
+            ? "通用模拟音 · 不代表商品实录"
+            : `实测 ${item.dba == null ? "未知" : item.dba + " dBA"} · 音量仅影响播放`}
+        </small>
+      )}
     </div>
   );
 }

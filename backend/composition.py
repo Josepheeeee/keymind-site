@@ -66,11 +66,11 @@ def build():
     if os.getenv("KEYMIND_VOICE", "1") != "0":
         try:
             if provider == "dashscope":
-                from backend.infrastructure.dashscope_asr import QWEN, DashScope
+                from backend.infrastructure.dashscope_asr import QWEN_STREAMING, DashScope
 
                 speech = SpeechGateway(
                     DashScope(
-                        os.getenv("KEYMIND_ASR_MODEL") or QWEN,
+                        os.getenv("KEYMIND_ASR_MODEL") or QWEN_STREAMING,
                         os.getenv("DASHSCOPE_API_KEY"),
                         os.getenv("KEYMIND_ASR_VOCABULARY_ID"),
                     ),

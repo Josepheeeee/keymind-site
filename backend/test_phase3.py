@@ -191,6 +191,12 @@ class Phase3(unittest.TestCase):
                 self.assertTrue(self.stream.closed.wait(2))
             self.assertFalse(self.root.exists())
 
+    def test_cloud_default(self):
+        os.environ["KEYMIND_ASR_MODEL"] = ""
+        with TestClient(build()) as client:
+            features = client.get("/api/v1/features").json()
+            self.assertEqual((features["voiceMode"], features["voiceModel"]), ("cloud", QWEN_STREAMING))
+
     def test_other_models(self):
         self.assertIn(QWEN_STREAMING, MODELS)
         for model in MODELS[1:]:
@@ -207,6 +213,8 @@ class Phase3(unittest.TestCase):
             ] + [dict(header=dict(event="task-finished"))]
             stream = DashScope(model, self.secret).open()
             stream.start()
+            params = self.sdk.audio.asr.recognize.call_args.kwargs.get("parameters")
+            self.assertEqual(params, {"max_sentence_silence": 300} if model == QWEN_STREAMING else None)
             stream.send(bytes(3200))
             stream.finish()
             self.assertEqual(list(stream.events()), [("无线", False), ("无线", True)])

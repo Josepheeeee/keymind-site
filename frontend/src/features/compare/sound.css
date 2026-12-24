@@ -1,0 +1,47 @@
+.km-sound {
+  min-width: 0;
+  color: var(--km-text-secondary);
+  font-size: 0.8rem;
+}
+.km-sound-line,
+.km-sound .km-volume {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.km-sound .km-listen-btn,
+.km-no-recording .link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--km-accent-primary);
+  font-weight: 550;
+  font-size: inherit;
+  min-height: 32px;
+}
+.km-no-recording {
+  font-size: 0.75rem;
+}
+.km-no-recording .link {
+  margin-inline-start: 0.4rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.km-sound input[type="range"] {
+  width: auto;
+  flex: 1 1 70px;
+  min-width: 0;
+  max-width: 100%;
+  accent-color: var(--km-accent-primary);
+}
+.km-sound-note {
+  display: block;
+  font-size: 0.75rem;
+}
+.product-card .km-sound:not(.is-playing) .km-sound-line input,
+.product-card .km-sound:not(.is-playing) .km-volume,
+.product-card .km-sound:not(.is-playing) .km-sound-note,
+.product-card .km-listen-btn + .km-no-recording {
+  display: none;
+}

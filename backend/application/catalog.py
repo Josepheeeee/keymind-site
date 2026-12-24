@@ -3,6 +3,10 @@ from collections import Counter
 from backend.domain.catalog import SearchCriteria, difference, rank
 
 
+def _search_key(text):
+    return "".join(text.casefold().split())
+
+
 class CatalogQueryUseCase:
     def __init__(self, revision, versions):
         self.revision = revision
@@ -10,11 +14,19 @@ class CatalogQueryUseCase:
         if not self.by_id or len(self.by_id) != len(versions):
             raise ValueError("目录为空或编号重复")
 
-    def _search(self, category, c, page, formal, excluded=()):
+    def _search(self, category, c, page, formal, excluded=(), *, query=""):
         rows = []
         reasons = Counter()
+        term = _search_key(query)
         for v in self.by_id.values():
             if v.category != category or v.versionId in excluded:
+                continue
+            if (
+                term
+                and term not in _search_key(v.versionId)
+                and term not in _search_key(v.name)
+            ):
+                reasons["名称或编号不符"] += 1
                 continue
             p = v.quote(c.requiredQty)["subtotalFen"]
             reason = v.exclude(c, p, formal)
@@ -38,8 +50,10 @@ class CatalogQueryUseCase:
             difference=difference(items[:2]),
         )
 
-    def browse(self, category, criteria, page=1):
-        return self._search(category, criteria, page, False)
+    def browse(self, category, criteria, page=1, query=""):
+        result = self._search(category, criteria, page, False, query=query)
+        result["catalogSize"] = result["checked"]
+        return result
 
     def recommend(self, category, criteria):
         return self._search(category, criteria, 1, True)

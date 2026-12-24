@@ -1,60 +1,42 @@
 :root {
-  color-scheme: dark;
-
-  /* KeyMind v2 — Obsidian Signal (Anodized Carbon + Industrial Signal Orange, Zero Green) */
-  --km-bg-canvas: #0b0c0f;
-  --km-bg-surface: #15171c;
-  --km-bg-card: #191c23;
-  --km-bg-subtle: #101217;
-  --km-bg-elevated: #20242d;
-  --km-bg-highest: #2b303c;
-
-  --km-text-primary: #eef0f5;
-  --km-text-secondary: #9ca1ae;
-  --km-text-muted: #687082;
-
-  --km-border-default: #262a33;
-  --km-border-strong: #3c4252;
-
-  --km-accent-primary: #ff5a1f;
-  --km-accent-hover: #ff7340;
-  --km-accent-on: #0f1014;
-  --km-accent-soft: rgba(255, 90, 31, 0.14);
-  --km-accent-border: rgba(255, 90, 31, 0.45);
-  --km-accent-glow: rgba(255, 90, 31, 0.28);
-
-  --km-amber: #ffb95f;
-  --km-amber-soft: rgba(255, 185, 95, 0.14);
-
-  --km-voice-active: #ff5a1f;
-  --km-warn-bg: rgba(255, 185, 95, 0.14);
-  --km-warn-text: #ffcb80;
-  --km-danger-bg: rgba(255, 84, 73, 0.14);
-  --km-danger-text: #ff857d;
-
+  color-scheme: light;
+  --km-bg-canvas: #faf9f5;
+  --km-bg-surface: #fffefa;
+  --km-bg-card: #fffefa;
+  --km-bg-subtle: #f1f1e9;
+  --km-bg-elevated: #fffefa;
+  --km-bg-highest: #edf0e7;
+  --km-text-primary: #1d2c1d;
+  --km-text-secondary: #4a5549;
+  --km-text-muted: #60695e;
+  --km-border-default: #d9ded3;
+  --km-border-strong: #798579;
+  --km-accent-primary: #263e2b;
+  --km-accent-hover: #435e43;
+  --km-accent-on: #fff;
+  --km-accent-soft: #e3ebdb;
+  --km-accent-border: #849675;
+  --km-accent-glow: #34543118;
+  --km-voice-active: #356849;
+  --km-warn-bg: #fbefd7;
+  --km-warn-text: #79491b;
+  --km-danger-bg: #f9e6e2;
+  --km-danger-text: #922b1f;
+  --km-font-sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --km-font-display:
-    "Space Grotesk", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --km-font-sans:
-    "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  --km-font-mono:
-    "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
-
-  --km-radius-sm: 6px;
-  --km-radius-md: 10px;
-  --km-radius-lg: 14px;
-
-  --km-shadow: 0 18px 48px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.32);
-  --km-shadow-card:
-    0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 90, 31, 0.22);
+    "Songti SC", "STSong", "Noto Serif CJK SC", "Songti TC", "SimSun", Georgia,
+    serif;
+  --km-font-mono: ui-monospace, Menlo, monospace;
+  --km-radius-sm: 7px;
+  --km-radius-md: 12px;
+  --km-radius-lg: 18px;
+  --km-shadow: 0 12px 45px #27371c22, 0 2px 6px #27371c0d;
   --km-line: 1px solid var(--km-border-default);
-  --km-overlay: rgba(6, 7, 10, 0.72);
-
-  --km-duration-fast: 110ms;
+  --km-overlay: #16251842;
+  --km-duration-fast: 120ms;
   --km-duration: 200ms;
   --km-ease-out: cubic-bezier(0.2, 0, 0, 1);
-  --km-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
-
 @theme inline {
   --color-pine: var(--km-accent-primary);
   --color-voice: var(--km-voice-active);
@@ -63,8 +45,4 @@
   --color-surface: var(--km-bg-surface);
   --font-sans: var(--km-font-sans);
   --font-mono: var(--km-font-mono);
-  --radius-sm: var(--km-radius-sm);
-  --radius-md: var(--km-radius-md);
-  --radius-lg: var(--km-radius-lg);
-  --shadow-md: var(--km-shadow);
 }

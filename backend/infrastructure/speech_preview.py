@@ -20,11 +20,18 @@ def number(match):
 
 
 def preview_transcript(text, base, category, locked=()):
-    text = re.sub("[零一二两三四五六七八九十百千]+", number, text.replace(" ", ""))
+    # 在数字归一化前消除口语插词，防止“一下”变成“1下”。
+    text = text.replace(" ", "").replace("取消一下", "取消")
+    text = re.sub("[零一二两三四五六七八九十百千]+", number, text)
+    # 百炼会把口述区间写成波浪号，把“预算不限”转成“预算无限”。
+    text = text.replace("预算无限", "预算不限").replace("必须无限", "必须无线")
+    text = re.sub(r"(?<=\d)[~～](?=\d)", "到", text)
     edits = {}
     if re.search(r"\d+左右", text):
         return base, "请说明明确的预算区间。"
     for part in re.split("[，,。；]", text):
+        if "是不是" in part and "配列" in part:
+            continue
         if "预算不限" in part or "取消预算" in part:
             edits.update(minFen=None, maxFen=None)
         if re.search("取消(最低|下限)", part):
@@ -37,7 +44,8 @@ def preview_transcript(text, base, category, locked=()):
         ):
             prefix, num, end, suffix = m.groups()
             if suffix == "颗" and category == "switch":
-                edits["requiredQty"] = int(num)
+                if not part[:m.start()].endswith(("每包", "1包")):
+                    edits["requiredQty"] = int(num)
             elif suffix == "%" and category == "keyboard":
                 edits["layout"] = num + "%"
             elif end:
@@ -60,7 +68,7 @@ def preview_transcript(text, base, category, locked=()):
                     if re.search("取消无线|无线不限|去掉无线|不用无线", part)
                     else "must"
                 )
-            if "仅有线" in part or "只要有线" in part:
+            if re.search("仅有线|只要有线|纯有线|不要无线", part):
                 edits["wireless"] = "wired_only"
             if "数字区" in part:
                 edits["numpad"] = (

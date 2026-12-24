@@ -161,3 +161,84 @@ test("V04 同轮连续改口、旧成功与旧错误、手动锁定、换位保�
   pending[4].resolve({});
   await e;
 });
+
+function previewProbe() {
+  const calls = [];
+  const scheduler = new Skydive({
+    cancel() {},
+    warn: () => assert.fail(),
+    subtitle() {},
+    preview: async (text) => {
+      calls.push(text);
+      return { criteria: {} };
+    },
+    paint() {},
+  });
+  scheduler.begin({});
+  let revision = 0;
+  const emit = (text, isFinal = false) =>
+    scheduler.frame({ revision: ++revision, segmentId: 0, text, isFinal });
+  return { scheduler, calls, emit };
+}
+
+test("完整条件在下一次计时器前发起预览，打断使旧帧失效", async () => {
+  const { scheduler, calls, emit } = previewProbe();
+  for (const text of [
+    "500 元以内",
+    "500元以内必须无线",
+    "最高改到450元",
+    "最高改到450元，取消一下无线的要求",
+  ]) {
+    emit(text);
+    await Promise.resolve();
+    assert.equal(calls.at(-1), text);
+  }
+  emit("预算不限");
+  scheduler.interrupt();
+  await Promise.resolve();
+  assert.equal(calls.length, 4);
+});
+
+test("E18 B02 数字和改口残句只出字幕，定稿立即预览", async () => {
+  const { scheduler, calls, emit } = previewProbe();
+  const start = "500元以内必须无线，不对，最高改到";
+  for (const part of [
+    "4",
+    "40",
+    "400",
+    "400，取消",
+    "400，取消无限要求",
+    "四百五，取消一下",
+  ]) {
+    emit(start + part);
+    assert.equal(scheduler.transcript(), start + part);
+    await new Promise((resolve) => setTimeout(resolve, 175));
+  }
+  assert.deepEqual(calls, []);
+  emit(start + "450，取消无线要求。", true);
+  await Promise.resolve();
+  assert.deepEqual(calls, [start + "450，取消无线要求。"]);
+  scheduler.interrupt();
+});
+
+test("句中犹豫不阻断后续完整条件，单独犹豫不发请求", async () => {
+  const { scheduler, calls, emit } = previewProbe();
+  emit("五百……先等等。", true);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.deepEqual(calls, []);
+  emit("400～600，等一下最低不动，最高的改成500", true);
+  await Promise.resolve();
+  assert.equal(calls.length, 1);
+  scheduler.interrupt();
+});
+
+test("云端临时转写的前导零不能清空候选，真实零预算定稿生效", async () => {
+  const { scheduler, calls, emit } = previewProbe();
+  emit("我问00元以内");
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  assert.deepEqual(calls, []);
+  emit("0元以内", true);
+  await Promise.resolve();
+  assert.deepEqual(calls, ["0元以内"]);
+  scheduler.interrupt();
+});

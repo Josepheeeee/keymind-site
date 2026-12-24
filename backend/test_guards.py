@@ -122,6 +122,23 @@ class Protection(unittest.IsolatedAsyncioTestCase):
 
 
 class Voice(unittest.TestCase):
+    def test_streaming_preview(self):
+        for text, category, expected in [
+            ("500元以内必须要无线的，不对，最高改到450元，取消一下无线的要求。",
+             "keyboard", SearchCriteria(maxFen=45000)),
+            ("400～600，等一下最低不动，最高的改成500", "keyboard",
+             SearchCriteria(minFen=40000, maxFen=50000)),
+            ("我500元以内必须无限", "keyboard", SearchCriteria(maxFen=50000, wireless="must")),
+            ("不要无线，纯有线的就行。", "keyboard", SearchCriteria(wireless="wired_only")),
+            ("我要87颗轴体，每包35颗，预算230元。", "switch", SearchCriteria(requiredQty=87, maxFen=23000)),
+            ("TKL配列是不是没有独立数字区？", "keyboard", SearchCriteria()),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(preview_transcript(text, SearchCriteria(), category), (expected, None))
+        base = SearchCriteria(maxFen=50000, wireless="must")
+        self.assertEqual(preview_transcript("预算无限，取消无线要求", base, "keyboard", ["wireless"])[0],
+                         SearchCriteria(wireless="must"))
+
     def test_preview(self):
         base = SearchCriteria()
         for part in ["五百", "先等等", "五百左右"]:
