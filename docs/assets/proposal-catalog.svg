@@ -1,0 +1,769 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 860" width="1440" height="860" role="img" aria-labelledby="title" font-family="PingFang SC, Microsoft YaHei, Arial, sans-serif">
+<title id="title">KeyMind 键盘总览 · 设计提案 · 模拟数据</title>
+<defs><filter id="lift" x="-40%" width="180%" y="-80%" height="260%"><feGaussianBlur stdDeviation="12"/></filter>
+ <linearGradient id="cap" x1="0" y1="0" x2="0" y2="1"><stop stop-color="white" stop-opacity=".32"/><stop offset="1" stop-color="#181e28" stop-opacity=".07"/></linearGradient>
+ <g id="key"><rect width="13" height="13.5" rx="2.3" fill="#000" opacity=".25"/><rect width="13" height="12" rx="2" /><rect width="13" height="12" fill="url(#cap)" rx="2"/><path d="M4 4h2" stroke="#333" opacity=".45"/></g>
+ <g id="brand"><rect width="30" height="30" rx="9" fill="#2255E6"/><path d="M9 8v14M21 8l-7 7 7 7" stroke="white" stroke-width="3" stroke-linecap="round" fill="none"/></g>
+ <g id="mic" stroke="white" stroke-width="1.9" stroke-linecap="round" fill="none"><rect x="-4" y="-11" width="8" height="14" rx="4"/><path d="M-8 -1a8 8 0 0 0 16 0M0 7v4M-4 11h8"/></g>
+<g id="kb0">
+<rect x="0" y="4" width="236" height="102" rx="7" fill="#878E88" stroke="none" />
+<rect x="0" y="0" width="236" height="102" rx="7" fill="#CBCFC3" stroke="#878E88" />
+<rect x="4" y="4" width="228" height="94" rx="4" fill="#878E88" stroke="none" />
+<use xlink:href="#key" fill="#E49449" transform="translate(6.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(20.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(34.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(48.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(62.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(76.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(90.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(104.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(118.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(132.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(146.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(160.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(174.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(188.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(202.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(216.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(6.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(20.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(34.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(48.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(62.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(76.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(90.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(104.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(118.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(132.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(146.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(160.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(174.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(188.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(202.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(216.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(6.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(20.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(34.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(48.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(62.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(76.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(90.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(104.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(118.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(132.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(146.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(160.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(174.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(188.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(202.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(216.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(6.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(34.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(48.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(62.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(76.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(90.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(104.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(118.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(132.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(146.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(160.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(174.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E49449" transform="translate(188.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(216.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(6.5 66) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(34.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(48.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(62.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(76.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(90.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(104.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(118.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(132.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(146.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(160.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(174.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(188.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(202.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(216.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(6.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(20.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(34.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F8F6EE" transform="translate(48.5 81) scale(6.385 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(132.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(146.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(160.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(174.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(188.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(202.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#CBCFC3" transform="translate(216.5 81) scale(1.0 1)"/>
+</g>
+<g id="kb1">
+<rect x="0" y="4" width="292" height="102" rx="7" fill="#263C59" stroke="none" />
+<rect x="0" y="0" width="292" height="102" rx="7" fill="#849DB9" stroke="#263C59" />
+<rect x="4" y="4" width="284" height="94" rx="4" fill="#263C59" stroke="none" />
+<use xlink:href="#key" fill="#4673AA" transform="translate(6.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(20.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(34.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(48.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(62.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(76.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(90.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(104.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(118.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(132.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(146.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(160.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(174.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(188.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(202.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(216.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(230.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(244.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(258.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(272.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(6.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(20.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(34.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(48.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(62.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(76.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(90.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(104.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(118.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(132.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(146.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(160.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(174.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(188.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(202.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(216.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(230.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(244.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(258.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(272.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(6.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(20.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(34.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(48.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(62.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(76.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(90.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(104.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(118.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(132.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(146.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(160.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(174.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(188.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(202.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(216.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(230.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(244.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(258.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(272.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(6.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(34.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(48.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(62.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(76.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(90.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(104.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(118.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(132.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(146.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(160.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(174.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#4673AA" transform="translate(188.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(216.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(230.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(244.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(258.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(272.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(6.5 66) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(34.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(48.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(62.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(76.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(90.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(104.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(118.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(132.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(146.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(160.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(174.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(188.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(202.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(216.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(230.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(244.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(258.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(272.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(6.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(20.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(34.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E0E6EC" transform="translate(48.5 81) scale(6.385 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(132.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(146.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(160.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(174.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(188.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(202.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(216.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(230.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(244.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(258.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#849DB9" transform="translate(272.5 81) scale(1.0 1)"/>
+</g>
+<g id="kb2">
+<rect x="0" y="4" width="236" height="87" rx="7" fill="#9C6249" stroke="none" />
+<rect x="0" y="0" width="236" height="87" rx="7" fill="#DFB295" stroke="#9C6249" />
+<rect x="4" y="4" width="228" height="79" rx="4" fill="#9C6249" stroke="none" />
+<use xlink:href="#key" fill="#B45C3B" transform="translate(6.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(20.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(34.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(48.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(62.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(76.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(90.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(104.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(118.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(132.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(146.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(160.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(174.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(188.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(202.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(216.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(6.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(20.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(34.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(48.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(62.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(76.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(90.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(104.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(118.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(132.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(146.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(160.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(174.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(188.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(202.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(216.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(6.5 36) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(34.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(48.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(62.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(76.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(90.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(104.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(118.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(132.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(146.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(160.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(174.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#B45C3B" transform="translate(188.5 36) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(216.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(6.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(34.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(48.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(62.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(76.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(90.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(104.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(118.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(132.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(146.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(160.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(174.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(188.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(202.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(216.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(6.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(20.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(34.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#FFF1DD" transform="translate(48.5 66) scale(6.385 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(132.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(146.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(160.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(174.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(188.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(202.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DFB295" transform="translate(216.5 66) scale(1.0 1)"/>
+</g>
+<g id="kb3">
+<rect x="0" y="4" width="264" height="102" rx="7" fill="#254D43" stroke="none" />
+<rect x="0" y="0" width="264" height="102" rx="7" fill="#659A89" stroke="#254D43" />
+<rect x="4" y="4" width="256" height="94" rx="4" fill="#254D43" stroke="none" />
+<use xlink:href="#key" fill="#E7B55C" transform="translate(6.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(20.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(34.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(48.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(62.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(76.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(90.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(104.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(118.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(132.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(146.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(160.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(174.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(188.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(202.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(230.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(244.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(6.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(20.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(34.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(48.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(62.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(76.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(90.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(104.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(118.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(132.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(146.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(160.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(174.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(188.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(202.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(230.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(244.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(6.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(20.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(34.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(48.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(62.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(76.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(90.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(104.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(118.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(132.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(146.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(160.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(174.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(188.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(202.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(230.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(244.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(6.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(34.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(48.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(62.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(76.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(90.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(104.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(118.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(132.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(146.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(160.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(174.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E7B55C" transform="translate(188.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(230.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(244.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(6.5 66) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(34.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(48.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(62.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(76.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(90.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(104.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(118.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(132.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(146.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(160.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(174.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(188.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(202.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(230.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(6.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(20.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(34.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#DCE5DB" transform="translate(48.5 81) scale(6.385 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(132.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(146.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(160.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(174.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(188.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(202.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(230.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#659A89" transform="translate(244.5 81) scale(1.0 1)"/>
+</g>
+<g id="kb4">
+<rect x="0" y="4" width="292" height="102" rx="7" fill="#615979" stroke="none" />
+<rect x="0" y="0" width="292" height="102" rx="7" fill="#AD9FBF" stroke="#615979" />
+<rect x="4" y="4" width="284" height="94" rx="4" fill="#615979" stroke="none" />
+<use xlink:href="#key" fill="#8370A5" transform="translate(6.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(20.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(34.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(48.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(62.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(76.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(90.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(104.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(118.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(132.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(146.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(160.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(174.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(188.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(202.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(216.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(230.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(244.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(258.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(272.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(6.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(20.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(34.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(48.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(62.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(76.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(90.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(104.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(118.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(132.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(146.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(160.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(174.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(188.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(202.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(216.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(230.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(244.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(258.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(272.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(6.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(20.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(34.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(48.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(62.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(76.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(90.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(104.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(118.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(132.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(146.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(160.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(174.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(188.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(202.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(216.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(230.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(244.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(258.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(272.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(6.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(34.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(48.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(62.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(76.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(90.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(104.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(118.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(132.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(146.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(160.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(174.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#8370A5" transform="translate(188.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(216.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(230.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(244.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(258.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(272.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(6.5 66) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(34.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(48.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(62.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(76.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(90.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(104.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(118.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(132.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(146.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(160.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(174.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(188.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(202.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(216.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(230.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(244.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(258.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(272.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(6.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(20.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(34.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#F1EAF5" transform="translate(48.5 81) scale(6.385 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(132.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(146.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(160.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(174.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(188.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(202.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(216.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(230.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(244.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(258.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#AD9FBF" transform="translate(272.5 81) scale(1.0 1)"/>
+</g>
+<g id="kb5">
+<rect x="0" y="4" width="292" height="102" rx="7" fill="#1D252E" stroke="none" />
+<rect x="0" y="0" width="292" height="102" rx="7" fill="#384354" stroke="#1D252E" />
+<rect x="4" y="4" width="284" height="94" rx="4" fill="#1D252E" stroke="none" />
+<use xlink:href="#key" fill="#E68A65" transform="translate(6.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(20.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(34.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(48.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(62.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(76.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(90.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(104.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(118.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(132.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(146.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(160.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(174.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(188.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(202.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(216.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(230.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(244.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(258.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(272.5 6) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(6.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(20.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(34.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(48.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(62.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(76.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(90.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(104.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(118.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(132.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(146.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(160.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(174.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(188.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(202.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(216.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(230.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(244.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(258.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(272.5 21) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(6.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(20.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(34.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(48.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(62.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(76.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(90.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(104.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(118.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(132.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(146.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(160.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(174.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(188.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(202.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(216.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(230.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(244.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(258.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(272.5 36) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(6.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(34.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(48.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(62.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(76.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(90.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(104.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(118.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(132.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(146.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(160.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(174.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#E68A65" transform="translate(188.5 51) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(216.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(230.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(244.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(258.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(272.5 51) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(6.5 66) scale(2.077 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(34.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(48.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(62.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(76.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(90.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(104.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(118.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(132.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(146.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(160.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(174.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(188.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(202.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(216.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(230.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(244.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(258.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(272.5 66) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(6.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(20.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(34.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#737D8B" transform="translate(48.5 81) scale(6.385 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(132.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(146.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(160.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(174.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(188.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(202.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(216.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(230.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(244.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(258.5 81) scale(1.0 1)"/>
+<use xlink:href="#key" fill="#384354" transform="translate(272.5 81) scale(1.0 1)"/>
+</g>
+</defs>
+<rect x="0" y="0" width="1440" height="860" rx="0" fill="#F7F7F3" stroke="none" />
+<rect x="0" y="0" width="1440" height="72" rx="0" fill="#FFFFFF" stroke="none" />
+<rect x="0" y="71" width="1440" height="1" rx="0" fill="#E1E4E8" stroke="none" />
+<use xlink:href="#brand" x="40" y="21"/>
+<text x="80" y="43" font-size="21" font-weight="700" fill="#191F29" text-anchor="start">KeyMind</text>
+<text x="180" y="41" font-size="13" font-weight="400" fill="#596579" text-anchor="start">模拟库</text>
+<text x="350" y="52" font-size="16" font-weight="600" fill="#2255E6" text-anchor="middle">键盘</text>
+<text x="440" y="52" font-size="16" font-weight="400" fill="#475467" text-anchor="middle">键帽</text>
+<text x="530" y="52" font-size="16" font-weight="400" fill="#475467" text-anchor="middle">轴体</text>
+<rect x="330" y="67" width="40" height="3" rx="1" fill="#2255E6" stroke="none" />
+<text x="1222" y="43" font-size="14" font-weight="400" fill="#475467" text-anchor="start">临时模式</text>
+<text x="1322" y="43" font-size="14" font-weight="400" fill="#475467" text-anchor="start">本机记录 ﹀</text>
+<rect x="40" y="104" width="240" height="662" rx="16" fill="#FFFFFF" stroke="#E1E4E8" />
+<text x="60" y="141" font-size="18" font-weight="600" fill="#191F29" text-anchor="start">筛选条件</text>
+<text x="260" y="140" font-size="14" font-weight="500" fill="#2255E6" text-anchor="end">恢复默认</text>
+<rect x="60" y="161" width="200" height="1" rx="0" fill="#E1E4E8" stroke="none" />
+<text x="60" y="196" font-size="14" font-weight="600" fill="#191F29" text-anchor="start">参考预算 / 元</text>
+<rect x="60" y="210" width="90" height="44" rx="10" fill="#FFFFFF" stroke="#7B8492" />
+<text x="105.0" y="237.0" font-size="14" font-weight="600" fill="#596579" text-anchor="middle">最低</text>
+<rect x="170" y="210" width="90" height="44" rx="10" fill="#FFFFFF" stroke="#7B8492" />
+<text x="215.0" y="237.0" font-size="14" font-weight="600" fill="#596579" text-anchor="middle">最高</text>
+<text x="155" y="237" font-size="14" font-weight="400" fill="#596579" text-anchor="start">–</text>
+<text x="60" y="298" font-size="14" font-weight="600" fill="#191F29" text-anchor="start">连接方式</text>
+<rect x="60" y="312" width="200" height="44" rx="9" fill="#FFFFFF" stroke="#7B8492" />
+<text x="74" y="340" font-size="15" font-weight="400" fill="#475467" text-anchor="start">不限连接</text>
+<text x="230" y="340" font-size="16" font-weight="400" fill="#475467" text-anchor="start">⌄</text>
+<text x="60" y="402" font-size="14" font-weight="600" fill="#191F29" text-anchor="start">配列</text>
+<rect x="60" y="416" width="200" height="44" rx="9" fill="#FFFFFF" stroke="#7B8492" />
+<text x="74" y="444" font-size="15" font-weight="400" fill="#475467" text-anchor="start">全部配列</text>
+<text x="230" y="444" font-size="16" font-weight="400" fill="#475467" text-anchor="start">⌄</text>
+<rect x="60" y="484" width="18" height="18" rx="4" fill="#FFFFFF" stroke="#7B8492" />
+<text x="91" y="499" font-size="15" font-weight="400" fill="#191F29" text-anchor="start">独立数字区</text>
+<rect x="60" y="531" width="18" height="18" rx="4" fill="#FFFFFF" stroke="#7B8492" />
+<text x="91" y="546" font-size="15" font-weight="400" fill="#191F29" text-anchor="start">静音轴</text>
+<rect x="60" y="577" width="200" height="1" rx="0" fill="#E1E4E8" stroke="none" />
+<text x="60" y="617" font-size="14" font-weight="600" fill="#191F29" text-anchor="start">色系</text>
+<rect x="56" y="636" width="30" height="30" rx="15" fill="#FFF" stroke="#E1E4E8" />
+<rect x="100" y="636" width="30" height="30" rx="15" fill="#282C34" stroke="#E1E4E8" />
+<rect x="144" y="636" width="30" height="30" rx="15" fill="#8B96A3" stroke="#E1E4E8" />
+<rect x="188" y="636" width="30" height="30" rx="15" fill="#7EA1D2" stroke="#E1E4E8" />
+<rect x="232" y="636" width="30" height="30" rx="15" fill="#719682" stroke="#E1E4E8" />
+<rect x="56" y="682" width="30" height="30" rx="15" fill="#AD9FBF" stroke="#E1E4E8" />
+<rect x="100" y="682" width="30" height="30" rx="15" fill="#E8AFBF" stroke="#E1E4E8" />
+<rect x="144" y="682" width="30" height="30" rx="15" fill="#CB6265" stroke="#E1E4E8" />
+<rect x="188" y="682" width="30" height="30" rx="15" fill="#DF9959" stroke="#E1E4E8" />
+<rect x="232" y="682" width="30" height="30" rx="15" fill="#BA9C66" stroke="#E1E4E8" />
+<text x="312" y="136" font-size="28" font-weight="650" fill="#191F29" text-anchor="start">键盘总览</text>
+<text x="454" y="134" font-size="15" font-weight="400" fill="#596579" text-anchor="start">全库  1,000 款</text>
+<rect x="1256" y="100" width="144" height="44" rx="10" fill="#FFFFFF" stroke="#7B8492" />
+<text x="1328.0" y="127.0" font-size="14" font-weight="600" fill="#475467" text-anchor="middle">目录顺序   ⌄</text>
+<g transform="translate(312 168)">
+<rect x="0" y="0" width="352" height="370" rx="16" fill="#FFFFFF" stroke="#E1E4E8" />
+<rect x="10" y="10" width="332" height="180" rx="10" fill="#F1F2F0" stroke="none" />
+<text x="24" y="35" font-size="13" font-weight="500" fill="#596579" text-anchor="start">K01   ·   示意图</text>
+<text x="328" y="35" font-size="13" font-weight="500" fill="#475467" text-anchor="end">详情 ↗</text>
+<rect x="46" y="68" width="260" height="96" rx="10" fill="#29303A" stroke="none" opacity=".20" filter="url(#lift)"/>
+<use xlink:href="#kb0" transform="translate(46 54) scale(1.1)"/>
+<text x="20" y="222" font-size="20" font-weight="600" fill="#191F29" text-anchor="start">雾白 75</text>
+<text x="20" y="248" font-size="14" font-weight="400" fill="#475467" text-anchor="start">75%     /     静音线性轴     /     无线</text>
+<text x="20" y="282" font-size="13" font-weight="400" fill="#596579" text-anchor="start">暂无同版录音</text>
+<text x="332" y="282" font-size="14" font-weight="500" fill="#2255E6" text-anchor="end">申请补录</text>
+<rect x="20" y="298" width="312" height="1" rx="0" fill="#E1E4E8" stroke="none" />
+<text x="20" y="339" font-size="20" font-weight="700" fill="#191F29" text-anchor="start">¥399</text>
+<text x="88" y="338" font-size="13" font-weight="400" fill="#596579" text-anchor="start">参考小计</text>
+<rect x="234" y="312" width="98" height="44" rx="10" fill="#FFFFFF" stroke="#7B8492" />
+<text x="283.0" y="339.0" font-size="14" font-weight="600" fill="#191F29" text-anchor="middle">＋ 对比</text>
+</g>
+<g transform="translate(680 168)">
+<rect x="0" y="0" width="352" height="370" rx="16" fill="#FFFFFF" stroke="#E1E4E8" />
+<rect x="10" y="10" width="332" height="180" rx="10" fill="#EFF2F5" stroke="none" />
+<text x="24" y="35" font-size="13" font-weight="500" fill="#596579" text-anchor="start">K02   ·   示意图</text>
+<text x="328" y="35" font-size="13" font-weight="500" fill="#475467" text-anchor="end">详情 ↗</text>
+<rect x="36" y="74" width="280" height="96" rx="10" fill="#29303A" stroke="none" opacity=".20" filter="url(#lift)"/>
+<use xlink:href="#kb1" transform="translate(36 60) scale(0.96)"/>
+<text x="20" y="222" font-size="20" font-weight="600" fill="#191F29" text-anchor="start">暮蓝 98</text>
+<text x="20" y="248" font-size="14" font-weight="400" fill="#475467" text-anchor="start">98%     /     静音段落轴     /     无线</text>
+<text x="20" y="282" font-size="13" font-weight="400" fill="#596579" text-anchor="start">暂无同版录音</text>
+<text x="332" y="282" font-size="14" font-weight="500" fill="#2255E6" text-anchor="end">申请补录</text>
+<rect x="20" y="298" width="312" height="1" rx="0" fill="#E1E4E8" stroke="none" />
+<text x="20" y="339" font-size="20" font-weight="700" fill="#191F29" text-anchor="start">¥499</text>
+<text x="88" y="338" font-size="13" font-weight="400" fill="#596579" text-anchor="start">参考小计</text>
+<rect x="234" y="312" width="98" height="44" rx="10" fill="#FFFFFF" stroke="#7B8492" />
+<text x="283.0" y="339.0" font-size="14" font-weight="600" fill="#191F29" text-anchor="middle">＋ 对比</text>
+</g>
+<g transform="translate(1048 168)">
+<rect x="0" y="0" width="352" height="370" rx="16" fill="#FFFFFF" stroke="#E1E4E8" />
+<rect x="10" y="10" width="332" height="180" rx="10" fill="#F6F1EC" stroke="none" />
+<text x="24" y="35" font-size="13" font-weight="500" fill="#596579" text-anchor="start">K03   ·   示意图</text>
+<text x="328" y="35" font-size="13" font-weight="500" fill="#475467" text-anchor="end">详情 ↗</text>
+<rect x="52" y="80" width="248" height="82" rx="10" fill="#29303A" stroke="none" opacity=".20" filter="url(#lift)"/>
+<use xlink:href="#kb2" transform="translate(52 66) scale(1.05)"/>
+<text x="20" y="222" font-size="20" font-weight="600" fill="#191F29" text-anchor="start">砂岩 65</text>
+<text x="20" y="248" font-size="14" font-weight="400" fill="#475467" text-anchor="start">65%     /     线性轴     /     无线</text>
+<text x="20" y="282" font-size="13" font-weight="400" fill="#596579" text-anchor="start">暂无同版录音</text>
+<text x="332" y="282" font-size="14" font-weight="500" fill="#2255E6" text-anchor="end">申请补录</text>
+<rect x="20" y="298" width="312" height="1" rx="0" fill="#E1E4E8" stroke="none" />
+<text x="20" y="339" font-size="20" font-weight="700" fill="#191F29" text-anchor="start">¥329</text>
+<text x="88" y="338" font-size="13" font-weight="400" fill="#596579" text-anchor="start">参考小计</text>
+<rect x="234" y="312" width="98" height="44" rx="10" fill="#FFFFFF" stroke="#7B8492" />
+<text x="283.0" y="339.0" font-size="14" font-weight="600" fill="#191F29" text-anchor="middle">＋ 对比</text>
+</g>
+<g transform="translate(312 554)">
+<rect x="0" y="0" width="352" height="370" rx="16" fill="#FFFFFF" stroke="#E1E4E8" />
+<rect x="10" y="10" width="332" height="180" rx="10" fill="#EFF3EF" stroke="none" />
+<text x="24" y="35" font-size="13" font-weight="500" fill="#596579" text-anchor="start">K04   ·   示意图</text>
+<text x="328" y="35" font-size="13" font-weight="500" fill="#475467" text-anchor="end">详情 ↗</text>
+<rect x="41" y="73" width="270" height="96" rx="10" fill="#29303A" stroke="none" opacity=".20" filter="url(#lift)"/>
+<use xlink:href="#kb3" transform="translate(41 59) scale(1.02)"/>
+<text x="20" y="222" font-size="20" font-weight="600" fill="#191F29" text-anchor="start">松林 87</text>
+</g>
+<g transform="translate(680 554)">
+<rect x="0" y="0" width="352" height="370" rx="16" fill="#FFFFFF" stroke="#E1E4E8" />
+<rect x="10" y="10" width="332" height="180" rx="10" fill="#F2F0F5" stroke="none" />
+<text x="24" y="35" font-size="13" font-weight="500" fill="#596579" text-anchor="start">K05   ·   示意图</text>
+<text x="328" y="35" font-size="13" font-weight="500" fill="#475467" text-anchor="end">详情 ↗</text>
+<rect x="36" y="74" width="280" height="96" rx="10" fill="#29303A" stroke="none" opacity=".20" filter="url(#lift)"/>
+<use xlink:href="#kb4" transform="translate(36 60) scale(0.96)"/>
+<text x="20" y="222" font-size="20" font-weight="600" fill="#191F29" text-anchor="start">紫藤 98</text>
+</g>
+<g transform="translate(1048 554)">
+<rect x="0" y="0" width="352" height="370" rx="16" fill="#FFFFFF" stroke="#E1E4E8" />
+<rect x="10" y="10" width="332" height="180" rx="10" fill="#EEF0F1" stroke="none" />
+<text x="24" y="35" font-size="13" font-weight="500" fill="#596579" text-anchor="start">K06   ·   示意图</text>
+<text x="328" y="35" font-size="13" font-weight="500" fill="#475467" text-anchor="end">详情 ↗</text>
+<rect x="36" y="74" width="280" height="96" rx="10" fill="#29303A" stroke="none" opacity=".20" filter="url(#lift)"/>
+<use xlink:href="#kb5" transform="translate(36 60) scale(0.96)"/>
+<text x="20" y="222" font-size="20" font-weight="600" fill="#191F29" text-anchor="start">炭黑 98</text>
+</g>
+<rect x="300" y="758" width="840" height="88" rx="20" fill="#15213A" stroke="none" opacity=".14" filter="url(#lift)"/>
+<rect x="300" y="752" width="840" height="88" rx="20" fill="#FFFFFF" stroke="#E1E4E8" />
+<rect x="320" y="772" width="48" height="48" rx="16" fill="#2255E6" stroke="none" />
+<use xlink:href="#mic" x="344" y="796"/>
+<text x="384" y="792" font-size="16" font-weight="600" fill="#191F29" text-anchor="start">语音筛选</text>
+<text x="384" y="813" font-size="13" font-weight="400" fill="#596579" text-anchor="start">本地 · Zipformer</text>
+<rect x="548" y="774" width="152" height="44" rx="10" fill="#EAF0FF" stroke="none" />
+<text x="624.0" y="801.0" font-size="14" font-weight="600" fill="#2255E6" text-anchor="middle">智能导购对话  ↗</text>
+<rect x="726" y="772" width="1" height="48" rx="0" fill="#E1E4E8" stroke="none" />
+<text x="756" y="802" font-size="16" font-weight="600" fill="#191F29" text-anchor="start">对比   0 / 2</text>
+<text x="870" y="802" font-size="14" font-weight="400" fill="#475467" text-anchor="start">选 2 款对比</text>
+<rect x="992" y="774" width="128" height="44" rx="10" fill="#F1F2F0" stroke="none" />
+<text x="1056.0" y="801.0" font-size="14" font-weight="600" fill="#596579" text-anchor="middle">进入对比  →</text>
+</svg>
