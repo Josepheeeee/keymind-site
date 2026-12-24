@@ -21,11 +21,14 @@ import type {
   Proposal,
   FeedbackKind,
 } from "../features/catalog/types";
-import { valid } from "../features/catalog/formatters";
+import { valid, money } from "../features/catalog/formatters";
+import { isFilter, resolveCommand } from "./commands";
+import { playKeyboard } from "../features/compare/SoundPlayer";
 import { Skydive, SpeechAdapter } from "../voice";
 
 type ViewUI = {
   agent: boolean;
+  cartOpen?: boolean;
   detail?: Item;
   side?: number;
   invalid: boolean;
@@ -76,6 +79,10 @@ function useWorkspace() {
   const [view, display] = useReducer(merge<ViewUI>, idleView);
   const [voice, setVoice] = useReducer(merge<VoiceDraft>, idleVoice);
   const [agent, setAgent] = useReducer(merge<AgentRun>, idleAgent);
+  const [draftList, previewText] = useReducer(
+    (_: Result | undefined, next: Result | undefined) => next,
+    undefined,
+  );
   const [catalog, setCatalog] = useReducer(
     merge<{
       list?: Result;
@@ -94,6 +101,7 @@ function useWorkspace() {
       },
     },
   );
+  const commandNumber = useRef(0);
   const { features, reload } = catalog;
   const current = useRef(task),
     latestMode = useRef<Mode>(mode),
@@ -110,6 +118,18 @@ function useWorkspace() {
   const warn = (toast: string) => display({ toast });
   const retry = () => setCatalog({ reload: reload + 1 });
   function update(patch: Partial<Task>, active = true) {
+    if (
+      patch.page !== undefined ||
+      patch.category !== undefined ||
+      patch.c ||
+      patch.compare !== undefined
+    )
+      commandNumber.current++;
+    if (
+      (patch.page !== undefined && patch.page !== current.current.page) ||
+      (patch.query !== undefined && patch.query !== current.current.query)
+    )
+      setCatalog({ list: undefined });
     const next = {
       ...current.current,
       ...patch,
@@ -157,6 +177,7 @@ function useWorkspace() {
             category: current.current.category,
             criteria,
             transcript,
+            query: current.current.query,
             locked,
             voiceTraceId: mic.current?.traceId,
           },
@@ -228,7 +249,12 @@ function useWorkspace() {
     const revision = scheduler.criteriaRevision;
     post(
       "catalog/browse",
-      { category: task.category, criteria: task.c, page: task.page },
+      {
+        category: task.category,
+        criteria: task.c,
+        page: task.page,
+        query: task.query,
+      },
       controller.signal,
     )
       .then((result) => {
@@ -243,7 +269,16 @@ function useWorkspace() {
         if (!controller.signal.aborted) warn("目录暂不可用，请重试。");
       });
     return () => controller.abort();
-  }, [task.c, task.page, task.category, view.invalid, listening, reload, mode]);
+  }, [
+    task.c,
+    task.page,
+    task.query,
+    task.category,
+    view.invalid,
+    listening,
+    reload,
+    mode,
+  ]);
   useEffect(() => {
     if (!task.picks.length) {
       setCatalog({ pair: undefined });
@@ -276,6 +311,42 @@ function useWorkspace() {
     });
     return () => cancelAnimationFrame(handle);
   }, [catalog.list, catalog.pair, task.compare]);
+
+  // 只在本地识别出完整筛选短语后发预览，未提交的文字不改动已确认任务。
+  useEffect(() => {
+    previewText(undefined);
+    const transcript = view.input.trim();
+    if (
+      listening ||
+      task.compare ||
+      !isFilter(transcript) ||
+      transcript.length > 800
+    )
+      return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      post(
+        "catalog/preview",
+        {
+          category: task.category,
+          criteria: task.c,
+          query: task.query,
+          transcript,
+        },
+        controller.signal,
+      )
+        .then((result) => {
+          if (!controller.signal.aborted && !result.hint) previewText(result);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) warn("文字预览未完成，请重试。");
+        });
+    }, 240);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [view.input, task.query, task.c, task.sessionId, task.compare, listening]);
 
   function manual(changes: Criteria) {
     const next = { ...criteria, ...changes };
@@ -361,6 +432,154 @@ function useWorkspace() {
       result,
     });
   }
+  function addToCart(item: Item) {
+    const cart = current.current.cart ?? [];
+    if (!item.category || item.reason === "已下架")
+      return warn("该版本暂不可用。");
+    if (cart.some((v) => v.versionId === item.versionId))
+      return warn(item.name + " 已在购物车中");
+    update({ cart: [...cart, item] });
+    warn("已加入购物车 · " + item.name);
+  }
+  function selection() {
+    const turn = task.history.slice(
+      task.history.findLastIndex((m) => m.text.startsWith("你 · ")) + 1,
+    );
+    const reply = view.agent && turn.findLast((m) => m.result)?.result;
+    const inReply = !!reply && reply.items.length === 2;
+    return {
+      rows: task.compare ? [] : (catalog.list?.items ?? []),
+      offset: (task.page - 1) * 12,
+      pair: inReply
+        ? reply.items
+        : task.compare
+          ? (catalog.pair?.items ?? [])
+          : [],
+      inReply,
+    };
+  }
+  const visibleAtStart = useRef<ReturnType<typeof selection> | undefined>(
+    undefined,
+  );
+  function localCommand(
+    message: string,
+    spoken: boolean,
+    voiceTraceId?: string,
+  ) {
+    const visible = spoken ? visibleAtStart.current : selection();
+    if (!visible) return false;
+    const command = resolveCommand(
+      message,
+      visible.rows,
+      visible.pair,
+      visible.offset,
+    );
+    const localFilter = isFilter(message);
+    if (
+      !command &&
+      !localFilter &&
+      !/^(恢复默认|重置筛选|清空筛选)[。！]?$/.test(message)
+    )
+      return false;
+    cancel();
+    const token = ++commandNumber.current;
+    const unchanged = () =>
+      token === commandNumber.current && latestMode.current === mode;
+    display({ input: "", toast: "", agent: !!command && visible.inReply });
+    setAgent({ proposal: undefined });
+    if (!command && !localFilter) {
+      defaults();
+      return true;
+    }
+    if (command?.kind === "clarify") {
+      warn(command.text);
+      return true;
+    }
+    if (command?.kind === "cart") {
+      addToCart(command.item);
+      return true;
+    }
+    if (command?.kind === "play") {
+      const id = command.item.versionId;
+      requestAnimationFrame(() => {
+        if (unchanged() && !playKeyboard(id))
+          warn("暂无可用的同版录音，请从商品详情申请补录。");
+      });
+      return true;
+    }
+    if (command?.kind === "compare") {
+      const ids = command.items.map((i) => i.versionId);
+      post("catalog/versions", {
+        versionIds: ids,
+        criteria: task.c,
+        compare: true,
+      })
+        .then((result) => {
+          if (!unchanged()) return;
+          if (
+            result.items.length !== 2 ||
+            result.items.some(
+              (v: Item, i: number) => v.versionId !== ids[i] || !v.category,
+            )
+          )
+            return warn("商品版本已变化，请重新选择。");
+          const [a, b] = result.items as Item[];
+          const price = result.difference?.priceFen;
+          record({ text: "你 · " + message });
+          const cheaper = (a.subtotalFen ?? 0) < (b.subtotalFen ?? 0) ? a : b;
+          const quiet =
+            a.quiet !== b.quiet && a.quiet != null && b.quiet != null
+              ? a.quiet
+                ? a
+                : b
+              : undefined;
+          const note =
+            price == null
+              ? "暂时无法比较参考价"
+              : price === 0
+                ? "两款参考小计相同"
+                : cheaper.name + " 便宜 " + money(price);
+          record({
+            text: "",
+            result: {
+              ...result,
+              criteria: task.c,
+              tradeoff:
+                (quiet ? quiet.name + " 使用静音轴，" : "") + note + "。",
+            },
+          });
+          display({ agent: true });
+        })
+        .catch(() => {
+          if (unchanged()) warn("版本读取失败，请重试。");
+        });
+      return true;
+    }
+    const locked = spoken ? [...scheduler.locked] : [];
+    post("catalog/preview", {
+      category: task.category,
+      criteria: { ...task.c, ...scheduler.lockedValues(locked) },
+      query: task.query,
+      transcript: message,
+      voiceTraceId,
+      locked,
+    })
+      .then((result) => {
+        if (!unchanged()) return;
+        if (result.hint) {
+          display({ input: message });
+          return warn(result.hint);
+        }
+        scheduler.criteriaRevision++;
+        setCatalog({ list: result });
+        update({ c: result.criteria, page: 1, compare: false });
+        scrollTo(0, 0);
+      })
+      .catch(() => {
+        if (unchanged()) warn("筛选失败，请重试。");
+      });
+    return true;
+  }
   function send(
     message = view.input,
     spoken = false,
@@ -369,11 +588,20 @@ function useWorkspace() {
   ) {
     if (!message.trim()) return;
     if (mic.current) endVoice();
+    if (
+      message.length <= 800 &&
+      localCommand(message.trim(), spoken, voiceTraceId)
+    )
+      return;
+    commandNumber.current++;
     display({ agent: true, detail: undefined, toast: "", input: message });
     if (message.length > 800) return warn("请将输入缩短到 800 字以内。");
     cancel();
     setAgent({ proposal: undefined });
-    if (!features.agent) return warn("尚未配置模型，仍可手动筛选和对比。");
+    if (!features.agent) {
+      display({ agent: false });
+      return warn("导购问答未配置。仍可输入预算、对比商品和加入购物车。");
+    }
     const snapshot = current.current;
     const turn = id(),
       abort = new AbortController();
@@ -496,6 +724,8 @@ function useWorkspace() {
     }
   }
   async function start() {
+    visibleAtStart.current = selection();
+    commandNumber.current++;
     scheduler.begin(task.c);
     display({ agent: false, detail: undefined, toast: "", invalid: false });
     setAgent({ proposal: undefined });
@@ -537,13 +767,14 @@ function useWorkspace() {
   function toText() {
     const input = scheduler.transcript();
     endVoice();
-    display({ input, agent: true });
+    display({ input, agent: false });
   }
   function finish() {
     setVoice({ finishing: true });
     mic.current?.stop(true);
   }
   function reset(next: Task) {
+    commandNumber.current++;
     cancel();
     endVoice();
     if (
@@ -559,6 +790,7 @@ function useWorkspace() {
     setAgent({ ...idleAgent, proposal: undefined });
     display({
       ...idleView,
+      cartOpen: false,
       detail: undefined,
       side: undefined,
       dialog: undefined,
@@ -576,7 +808,7 @@ function useWorkspace() {
     if (task.category === category) return;
     const accept = () => {
       if (temporary) exitTemporary();
-      reset({ ...fresh(), category, keep: task.keep });
+      reset({ ...fresh(), category, keep: task.keep, cart: task.cart });
       update({});
     };
     if (task.picks.length)
@@ -588,7 +820,7 @@ function useWorkspace() {
   function removeHistory() {
     display({
       dialog: {
-        title: "删除本机任务和对话？",
+        title: "删除本机任务、对话和购物车？",
         danger: true,
         accept: () => {
           try {
@@ -603,9 +835,9 @@ function useWorkspace() {
   }
   function defaults() {
     endVoice();
-    if (task.picks.length) changePicks([]);
     setAgent({ proposal: undefined });
-    update({ c: {}, page: 1 });
+    display({ input: "", agent: false, invalid: false, side: undefined });
+    update({ c: {}, page: 1, query: "", compare: false });
     scrollTo(0, 0);
   }
   return {
@@ -618,13 +850,18 @@ function useWorkspace() {
       pick,
       choose,
       changePicks,
+      addToCart,
       writePicks,
       defaults,
       switchMode,
       switchCategory,
       removeHistory,
       ...catalog,
-      list: voice.preview ?? catalog.list,
+      list:
+        voice.preview ??
+        (view.input && !listening ? draftList : undefined) ??
+        catalog.list,
+      previewing: !!(voice.preview || (draftList && view.input)),
     },
     viewDomain: { view, display, warn, post, retry },
     voiceDomain: { voice, listening, start, finish, toText, undo, endVoice },

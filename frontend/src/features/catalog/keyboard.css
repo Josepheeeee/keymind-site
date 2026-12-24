@@ -1,0 +1,67 @@
+.art.km-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 640/380;
+  overflow: hidden;
+  border-radius: inherit;
+  line-height: normal;
+}
+.km-art > img,
+.km-art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.km-art > .km-keyboard {
+  position: absolute;
+  inset: 0;
+}
+.km-art[data-typing="true"] .km-keycap {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: km-key-strike 3200ms calc(var(--km-strike) - var(--km-offset))
+    infinite both;
+}
+.km-art[data-typing="true"][data-demo-wave="true"] .km-keycap {
+  animation: km-key-strike 5200ms calc(var(--km-beat) - var(--km-offset)) 1 both;
+}
+@keyframes km-key-strike {
+  0%,
+  4.5%,
+  100% {
+    transform: translateY(0);
+  }
+  1.1%,
+  1.9% {
+    transform: translateY(5px) scale(0.95);
+    filter: brightness(0.58);
+  }
+  3.5% {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .km-art[data-typing="true"] .km-keycap,
+  .km-art[data-typing="true"][data-demo-wave="true"] .km-keycap {
+    animation: none;
+  }
+}
+.km-art[data-typing="true"][data-demo-wave="false"]::after {
+  content: "键位示意";
+  position: absolute;
+  inset-inline-start: 6px;
+  bottom: 5px;
+  padding: 3px 6px;
+  background: #fffef1eb;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #2e3d2c;
+}
+@media (prefers-reduced-motion: reduce) {
+  .km-art > img + .km-keyboard,
+  .km-art[data-typing="true"]:has(img)::after {
+    display: none;
+  }
+}

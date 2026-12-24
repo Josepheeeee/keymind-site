@@ -1,69 +1,92 @@
 import { useTask, useView, useVoice } from "../../app/store";
 import { ProductCard } from "./ProductCard";
-import { ActiveFilterChips } from "./ActiveFilterChips";
+import { FilterRail } from "./FilterRail";
 import { cats, type Criteria } from "./types";
 import { CompareMatrix } from "../compare/CompareMatrix";
 export function CatalogGrid() {
-  const { task, list, pair, criteria, manual, update } = useTask();
+  const { task, list, pair, criteria, manual, update, previewing, defaults } =
+    useTask();
   const { category } = task;
   const { view, display } = useView();
   const { listening } = useVoice();
-  const compare = task.compare && !listening;
+  const compare = task.compare;
   function pageTo(page: number) {
     update({ page });
     scrollTo(0, 0);
   }
   return (
     <main>
-      <div className="catalog-head bar mb-4">
-        <div className="flex items-center gap-3 flex-wrap">
-          <h1>{compare ? "手选对比" : cats[category] + "总览"}</h1>
-          {!compare && !view.invalid && list && (
-            <span
-              className={
-                "db-live-pill font-mono" + (listening ? " is-live" : "")
-              }
-              aria-live="polite"
-            >
-              <i className="db-live-dot" aria-hidden />
-              {listening ? "实时筛选" : "全库"} · {list.total} 款
-            </span>
-          )}
-        </div>
-        {!compare && (
-          <select
-            aria-label="排序"
-            className="sort-select"
-            value={
-              criteria.equalPriorityGroups?.length
-                ? "both"
-                : criteria.preference || ""
-            }
-            onChange={(event) => {
-              const item = event.target.value;
-              manual({
-                preference:
-                  item === "both"
-                    ? null
-                    : (item as Criteria["preference"]) || null,
-                equalPriorityGroups:
-                  item === "both" ? [["quiet", "price"]] : [],
-              });
-            }}
-          >
-            <option value="">目录顺序</option>
-            <option value="price">低价优先</option>
-            {category !== "keycap" && (
-              <>
-                <option value="quiet">安静优先</option>
-                <option value="both">安静与低价并列</option>
-              </>
+      {!compare && (
+        <div className="catalog-head">
+          <div className="heading">
+            <h1>{cats[category]}</h1>
+            {list && (
+              <span className="count" aria-live="polite" key={list.total}>
+                {list.total.toLocaleString("en-US")}{" "}
+                <small>
+                  /{" "}
+                  {(list.catalogSize ?? list.checked)?.toLocaleString("en-US")}
+                </small>
+              </span>
             )}
-          </select>
-        )}
-      </div>
-      {!compare && !list && <div className="scan-bar" aria-hidden />}
-      <ActiveFilterChips />
+          </div>
+          <div className="catalog-tools">
+            <label className="search-box">
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <circle cx="10" cy="10" r="7.5" />
+                <path d="m16 16 6 6" />
+              </svg>
+              <input
+                type="search"
+                placeholder="搜索品牌、型号或编号"
+                aria-label="搜索品牌、型号或编号"
+                maxLength={100}
+                value={task.query ?? ""}
+                disabled={listening}
+                onChange={(e) => update({ query: e.target.value, page: 1 })}
+              />
+            </label>
+            <select
+              aria-label="排序"
+              className="sort-select"
+              value={
+                criteria.equalPriorityGroups?.length
+                  ? "both"
+                  : criteria.preference || ""
+              }
+              onChange={(event) => {
+                const item = event.target.value;
+                manual({
+                  preference:
+                    item === "both"
+                      ? null
+                      : (item as Criteria["preference"]) || null,
+                  equalPriorityGroups:
+                    item === "both" ? [["quiet", "price"]] : [],
+                });
+              }}
+            >
+              <option value="">目录顺序</option>
+              <option value="price">低价优先</option>
+              {category !== "keycap" && (
+                <>
+                  <option value="quiet">安静优先</option>
+                  <option value="both">安静与低价并列</option>
+                </>
+              )}
+            </select>
+            <FilterRail key={category} />
+          </div>
+        </div>
+      )}
+      {!compare && previewing && list && (
+        <div
+          className="scan-bar"
+          aria-hidden
+          key={JSON.stringify(list.criteria)}
+        />
+      )}
+
       {view.side != null && (
         <p>
           正在替换{view.side ? "右" : "左"}款{" "}
@@ -99,15 +122,22 @@ export function CatalogGrid() {
       ) : !list ? (
         <p>读取目录中…</p>
       ) : !list.total ? (
-        <p className="empty panel">没有符合全部条件的商品，请放宽筛选条件。</p>
+        <div className="empty panel">
+          <p>没有符合全部条件的商品，请放宽筛选条件。</p>
+          <button onClick={defaults}>恢复默认</button>
+        </div>
       ) : (
         <>
           <div className="products grid">
-            {list.items.map((item) => (
-              <ProductCard key={item.versionId} item={item} />
+            {list.items.map((item, i) => (
+              <ProductCard
+                key={item.versionId}
+                item={item}
+                position={(previewing ? 0 : task.page - 1) * 12 + i + 1}
+              />
             ))}
           </div>
-          {!listening && (
+          {!listening && !previewing && (
             <div className="flex items-center justify-center gap-4 my-6 font-mono">
               <button
                 disabled={task.page === 1}

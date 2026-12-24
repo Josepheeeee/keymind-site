@@ -32,6 +32,7 @@ class Browse(Meta):
     category: Category
     criteria: SearchCriteria = SearchCriteria()
     page: int = Field(default=1, ge=1)
+    query: str = Field(default="", max_length=800)
 
 
 class Preview(Browse):
@@ -163,7 +164,7 @@ def create(
 
     @app.post("/api/v1/catalog/browse")
     def browse(r: Browse):
-        return r.envelope() | catalog.browse(r.category, r.criteria, r.page)
+        return r.envelope() | catalog.browse(r.category, r.criteria, r.page, r.query)
 
     @app.post("/api/v1/catalog/preview")
     def fast(r: Preview):
@@ -172,7 +173,7 @@ def create(
 
         result = (
             r.envelope()
-            | catalog.recommend(r.category, c)
+            | catalog.browse(r.category, c, r.page, r.query)
             | dict(criteria=asdict(c), hint=hint)
         )
         if traces and (trace := traces.lookup(r)):

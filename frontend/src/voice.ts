@@ -109,8 +109,35 @@ export class Skydive {
     this.segments.set(frame.segmentId, frame.text);
     this.hooks.subtitle(this.transcript());
     this.interrupt();
-    if (/先等等|等一下|(?:不对|别)$/.test(frame.text)) return;
-    this.timer = setTimeout(() => void this.refresh(), frame.isFinal ? 0 : 160);
+    const tail = frame.text.replace(/\s/g, "").replace(/[，,。！!、…]+$/u, "");
+    if (
+      !tail ||
+      /(?:先等等|等一下|不对|别|取消(?:一下)?|改到|改成|改为)$/.test(tail)
+    )
+      return;
+    // E18 B02 的 450 在增量中曾停留于 400，不能用计时器把裸数字当作定稿。
+    if (
+      !frame.isFinal &&
+      (/(?:^|\D)0\d/.test(tail) ||
+        /[\d零一二两三四五六七八九十百千](?:元?以)?$/.test(tail) ||
+        /(?:改到|改成|改为|最高|最低)[\d零一二两三四五六七八九十百千]+[，,。；]*取消/.test(
+          tail,
+        ))
+    )
+      return;
+    if (
+      frame.isFinal ||
+      /(?:以内|以下|以上|元|颗|无线|必须无限|有线|数字区|静音轴|预算不限|取消预算|无线的?要求|TKL|%)$/i.test(
+        tail,
+      )
+    ) {
+      const token = this.generation;
+      queueMicrotask(() => {
+        if (token === this.generation) void this.refresh();
+      });
+    } else {
+      this.timer = setTimeout(() => void this.refresh(), 160);
+    }
   }
   lockedValues(keys: string[]) {
     return Object.fromEntries(

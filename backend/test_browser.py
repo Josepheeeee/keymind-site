@@ -23,6 +23,9 @@ def check(browser, url, width):
     def click(t):
         page.get_by_text(t, exact=True).first.click()
 
+    def button(label):
+        page.get_by_role("button", name=label, exact=True).click()
+
     cards = page.locator("article")
     expect(cards).to_have_count(12)
 
@@ -40,8 +43,6 @@ def check(browser, url, width):
     page.reload()
     page.wait_for_function("scrollY === 240")
     page.evaluate("scrollTo(0, 0)")
-    if width < 960:
-        click("筛选条件 ＋")
     feedback = []
 
     def report(route):
@@ -71,6 +72,7 @@ def check(browser, url, width):
     assert feedback[-1]["versionId"] == "K01" and feedback[-1]["kind"] == "correction"
     click("知道了")
     click("关闭详情 ×")
+    button("调整条件")
     page.get_by_label("最高", exact=True).fill("-1")
     expect(page.get_by_role("alert")).to_be_visible()
     page.get_by_label("最高", exact=True).fill("499")
@@ -83,7 +85,7 @@ def check(browser, url, width):
     expect(cards).to_have_count(12)
     cards.nth(0).get_by_text("＋ 对比").click()
     cards.nth(1).get_by_text("＋ 对比").click()
-    click("进入对比 →")
+    button("进入对比 →")
     click("只看差异")
     click("换右款")
     cards.nth(3).get_by_text("换成这款").click()
@@ -97,6 +99,7 @@ def check(browser, url, width):
     expect(page.locator(".pair")).to_contain_text("K04")
     page.wait_for_timeout(300)
     before = page.evaluate("localStorage.getItem('keymind.v2')")
+    page.get_by_label("本机记录").click()
     click("临时模式")
     expect(cards).to_have_count(12)
     cards.nth(4).get_by_text("＋ 对比").click()
@@ -112,21 +115,24 @@ def check(browser, url, width):
         if v != json.loads(after).get(k)
     }
     with page.expect_request("**/ag-ui/runs/exit/cancel") as exit_request:
+        page.get_by_label("本机记录").click()
         click("退出临时模式")
     assert exit_request.value.post_data_json["mode"] == "temporary"
     expect(page.locator(".pair")).to_contain_text("K04")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-    click("返回总览")
-    click("智能导购对话")
-    page.get_by_placeholder("输入预算、用途或参数问题").fill(
+    button("返回总览")
+    button("智能导购对话")
+    page.locator("#guide-input").fill(
         "450以内，为什么调大试听音量分贝没变"
     )
-    click("发送 ↵")
+    button("发送")
     expect(page.locator(".float-messages")).to_contain_text("sample-playback", timeout=20000)
     expect(page.locator(".float-messages")).to_contain_text("已核查 1000")
     expect(page.locator(".float-messages")).to_contain_text("可以对比这两款")
     expect(page.locator(".float-messages")).to_contain_text("dBA")
-    expect(page.locator("footer")).to_contain_text("松林 87")
+    expect(page.locator(".pick-strip")).to_contain_text("松林 87")
+    expect(page.locator(".guide-reference")).to_contain_text("sample-playback")
+    page.locator(".guide-reference").first.scroll_into_view_if_needed()
     fits("agent")
     page.route("**/api/v1/catalog/versions", lambda route: route.fulfill(status=503), times=1)
     click("核对当前价")
@@ -135,16 +141,16 @@ def check(browser, url, width):
     click("关闭并刷新")
     page.locator(".float-messages").get_by_text("换右款").first.click()
     expect(page.locator(".float-messages")).to_contain_text("对话内换款 · 手选保持不变")
-    expect(page.locator("footer")).to_contain_text("K04")
+    expect(page.locator(".pick-strip")).to_contain_text("K04")
     click("写入手选")
     fits("confirm")
     expect(page.locator(".modal")).to_contain_text("K01 / K04")
     page.keyboard.press("Escape")
-    expect(page.locator("footer")).to_contain_text("K04")
+    expect(page.locator(".pick-strip")).to_contain_text("K04")
     click("写入手选")
     click("确认")
-    click("收起 ⌄")
-    expect(page.locator("footer")).not_to_contain_text("K04")
+    button("收起对话浮窗")
+    expect(page.locator(".pick-strip")).not_to_contain_text("K04")
     cards.first.locator(".picture").click()
     click("选定这款")
     expect(page.locator(".drawer .toast")).to_contain_text("已选定")
@@ -169,8 +175,7 @@ def check(browser, url, width):
     click("关闭详情 ×")
     page.unroute("**/api/v1/catalog/browse", curves)
     expect(page.locator(".dock-chosen")).to_have_count(0)
-    if width < 960:
-        click("筛选条件 ＋")
+    button("调整条件")
     quantity = page.get_by_label("所需颗数")
     quantity.fill("")
     expect(quantity).to_have_value("")
@@ -183,7 +188,8 @@ def check(browser, url, width):
     expect(cloud).to_contain_text("¥210")
     expect(cloud).to_contain_text("3 包")
     expect(cards.filter(has_text="S03")).to_contain_text("¥180")
-    click("本机记录")
+    click("收起 ×")
+    page.get_by_label("本机记录").click()
     click("删除记录")
     click("确认删除")
     expect(cards).to_have_count(12)
@@ -233,7 +239,7 @@ def check(browser, url, width):
     expect(cards.first.get_by_text("暂停")).to_be_visible()
     cards.first.get_by_text("＋ 对比").click()
     cards.nth(1).get_by_text("＋ 对比").click()
-    click("进入对比 →")
+    button("进入对比 →")
     pair = page.locator(".pair")
     expect(pair.locator("audio")).to_have_count(2)
     level = page.locator(".row").filter(has_text="声级 dBA")
@@ -255,7 +261,7 @@ def check(browser, url, width):
     expect(pair.get_by_text("暂停")).to_be_visible()
     expect(pair).to_contain_text("K02")
     fits("audio")
-    click("返回总览")
+    button("返回总览")
     page.unroute("**/api/v1/catalog/versions", recordings)
     # 从同一批样例恢复导购双列，核对历史卡片中的媒体与左右版本。
     page.evaluate("""() => {
@@ -268,21 +274,22 @@ def check(browser, url, width):
         localStorage.setItem('keymind.v2', JSON.stringify(task));
     }""")
     page.reload()
-    click("智能导购对话")
+    button("智能导购对话")
     history_pair = page.locator(".float-messages .pair")
     expect(history_pair.locator("audio")).to_have_count(2)
     expect(history_pair.locator("img").first).to_have_attribute("src", "/api/v1/media/test/K01.png")
     expect(history_pair.locator("audio").last).to_have_attribute("src", "/sample/K02")
-    click("收起 ⌄")
+    button("收起对话浮窗")
     # 无麦克风和网络依赖，检查真实 React 发送路径及云端提示。
     page.route(
         "**/api/v1/features",
         lambda route: route.fulfill(
             json=dict(
                 voice=True,
+                simulatedCatalog=True,
                 agent=True,
                 voiceMode="cloud",
-                voiceModel="qwen3-asr-flash-realtime",
+                voiceModel="qwen-audio-3.1-asr-flash-streaming",
                 voiceLog=True,
             )
         ),
@@ -295,7 +302,7 @@ def check(browser, url, width):
         createMediaStreamSource(){return {connect(){}}}
         close(){}
     };
-    window.AudioWorkletNode=class {port={};connect(){}};
+    window.AudioWorkletNode=class {constructor(){window.meter=this} port={};connect(){}};
     window.WebSocket=class {
         readyState=1;
         constructor(){window.voiceSocket=this;queueMicrotask(()=>this.onopen())}
@@ -304,26 +311,36 @@ def check(browser, url, width):
             if(data==='finish'){window.stopped=true;return}
             this.emit({type:'ready'});
             if(data!=='cancel' && !window.previewTest)
-                this.emit({type:'final',revision:1,segmentId:0,text:'450以内，说完了。',isFinal:true});
+                this.emit({type:'final',revision:1,segmentId:0,text:'450以内，为什么调大试听音量分贝没变，说完了。',isFinal:true});
         }
         close(){}
     }
     """)
     page.reload()
+    expect(page.locator(".temp-banner").first).to_contain_text("qwen-audio-3.1-asr-flash-streaming")
     page.evaluate("window.previewTest=true")
     page.get_by_role("button", name="语音筛选").click()
     page.wait_for_function("window.voiceSocket")
     page.evaluate("voiceSocket.emit({type:'partial',revision:1,segmentId:0,text:'500以内',isFinal:false})")
     expect(page.locator(".voice-popover em")).to_have_text("500以内")
-    expect(page.locator(".chips")).to_contain_text("500")
-    expect(cards).to_have_count(2)
-    if width < 960:
-        click("筛选条件 ＋")
+    expect(page.locator(".voice-hint")).to_contain_text("500")
+    expect(page.locator(".voice-subtitle mark")).to_have_text("500以内")
+    if os.getenv("KEYMIND_UI_SCREENSHOTS"):
+        page.evaluate("""async () => {
+            for(let i=0;i<28;i++) {
+                meter.port.onmessage({data:{level:(i*7%13)/14,pcm:new Int16Array(1600)}});
+                await new Promise(done=>setTimeout(done,100));
+            }
+        }""")
+        fits("wave")
+    expect(cards).to_have_count(12)
+    button("调整条件")
     page.get_by_label("最高", exact=True).fill("410")
-    expect(page.get_by_label("已手动锁定")).to_be_visible()
+    expect(page.locator(".voice-hint").get_by_label("已手动锁定")).to_be_visible()
     page.evaluate("voiceSocket.emit({type:'final',revision:2,segmentId:0,text:'450以内',isFinal:true})")
     expect(page.locator(".voice-popover")).to_contain_text("450以内")
     expect(page.locator(".chips")).to_contain_text("410")
+    click("收起 ×")
     fits("voice")
     click("取消本轮")
     expect(cards).to_have_count(12)
@@ -342,9 +359,113 @@ def check(browser, url, width):
     assert not requests
     with page.expect_request("**/ag-ui/run"):
         page.evaluate("voiceSocket.emit({type:'finished'})")
-    assert [r["message"] for r in requests] == ["450以内"]
+    assert [r["message"] for r in requests] == ["450以内，为什么调大试听音量分贝没变"]
     expect(page.locator(".float-messages")).to_contain_text("已核查", timeout=20000)
     expect(page.get_by_text("停止", exact=True)).to_have_count(0, timeout=20000)
+    # 文字和语音共用页面序号、双列指代和购物车。未接通真实麦克风。
+    page.reload()
+    guide = page.locator("#guide-input")
+
+    def submit(text):
+        guide.fill(text)
+        guide.press("Enter")
+        expect(guide).to_have_value("")
+
+    def speak(text):
+        page.evaluate("window.previewTest=true; window.stopped=false; window.voiceSocket=null")
+        button("语音筛选")
+        page.wait_for_function("window.voiceSocket")
+        page.evaluate("""text => voiceSocket.emit({
+            type:'final',revision:1,segmentId:0,text:text+'，说完了。',isFinal:true
+        })""", text)
+        page.wait_for_function("window.stopped===true")
+        page.evaluate("voiceSocket.emit({type:'finished'})")
+        expect(guide).to_be_visible()
+
+    submit("恢复默认")
+    expect(page.locator(".pick-strip")).to_contain_text("K02")
+    button("取消对比 K01")
+    button("取消对比 K02")
+    search = page.get_by_label("搜索品牌、型号或编号")
+    search.fill(" k 1000 ")
+    expect(cards).to_have_count(1)
+    expect(cards.first).to_have_attribute("data-id", "K1000")
+    search.fill("未收录型号")
+    expect(page.locator(".empty")).to_be_visible()
+    button("恢复默认")
+    expect(search).to_have_value("")
+    expect(cards).to_have_count(12)
+    page.get_by_label("排序", exact=True).select_option("price")
+    expect(cards.first).not_to_have_attribute("data-id", "K01")
+    page.get_by_label("排序", exact=True).select_option("")
+    expect(cards.first).to_have_attribute("data-id", "K01")
+    cards.nth(1).get_by_text("＋ 对比").click()
+    guide.fill("五百以内，必须无线")
+    expect(page.locator(".count")).to_contain_text("310")
+    expect(cards.nth(4)).to_have_attribute("data-id", "K07")
+    guide.press("Enter")
+    page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2')).c.maxFen===50000")
+    expect(page.locator(".float-dialog")).to_have_count(0)
+    speak("不对，最高改到450，取消一下无线的要求")
+    expect(page.locator(".count")).to_contain_text("513")
+    expect(page.locator(".pick-strip")).to_contain_text("K02")
+    speak("500以内，必须无线")
+    expect(page.locator(".count")).to_contain_text("310")
+    expect(page.locator(".float-dialog")).to_have_count(0)
+    submit("帮我看看第一款和第五款的区别")
+    pair = page.locator(".guide-pair")
+    expect(pair).to_contain_text("K01")
+    expect(pair).to_contain_text("K07")
+    expect(page.locator(".float-dialog")).to_contain_text("220")
+    expect(page.locator(".pick-strip")).to_contain_text("K02")
+    fits("pair")
+    speak("把左边加入购物车")
+    expect(pair.get_by_label("K01 已加入购物车")).to_be_disabled()
+    submit("左边加入购物车")
+    expect(page.get_by_label("购物车 1", exact=True)).to_be_visible()
+    pair.get_by_label("K07 加入购物车").click()
+    expect(page.get_by_label("购物车 2", exact=True)).to_be_visible()
+    speak("我想听左边的声音")
+    moving = pair.locator('.km-art[data-typing="true"]')
+    expect(moving).to_have_count(1)
+    expect(pair.locator('[data-listen="K01"]')).to_have_attribute("data-playing", "true")
+    page.wait_for_function("""() => [...document.querySelectorAll('.guide-pair .km-keycap')]
+        .some(key=>new DOMMatrix(getComputedStyle(key).transform).m42 > 0)""", timeout=4000)
+    submit("我想听右边的声音")
+    expect(pair.locator('[data-listen="K07"]')).to_have_attribute("data-playing", "true")
+    expect(pair.locator('[data-listen="K01"]')).to_have_attribute("data-playing", "false")
+    pair.get_by_text("暂停").click()
+    expect(moving).to_have_count(0)
+    button("收起对话浮窗")
+    button("购物车 2")
+    expect(page.locator(".cart-line")).to_have_count(2)
+    expect(page.locator(".drawer")).to_contain_text("¥578")
+    fits("cart")
+    button("移除 K01")
+    button("关闭购物车 ×")
+    page.reload()
+    expect(page.get_by_label("购物车 1", exact=True)).to_be_visible()
+    cards.first.get_by_text("＋ 对比").click()
+    button("进入对比 →")
+    click("⇄ 换位")
+    expect(page.locator(".pair small").first).to_have_text("K01")
+    speak("我想听左边的声音")
+    expect(page.locator('.pair [data-listen="K01"]')).to_have_attribute("data-playing", "true")
+    submit("把左边加入购物车")
+    expect(page.locator(".pair").get_by_label("K01 已加入购物车")).to_be_disabled()
+    page.get_by_label("本机记录").click()
+    click("临时模式")
+    expect(page.get_by_label("购物车 0", exact=True)).to_be_visible()
+    cards.nth(2).get_by_label("K03 加入购物车").click()
+    expect(page.get_by_label("购物车 1", exact=True)).to_be_visible()
+    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).cart.map(i=>i.versionId)") == ["K07","K01"]
+    page.evaluate("() => {navigator.mediaDevices.getUserMedia=async()=>{throw new Error('no microphone')}}")
+    button("语音筛选")
+    expect(page.locator(".toast")).to_contain_text("请改用文字")
+    expect(guide).to_be_editable()
+    submit("500以内，必须无线")
+    expect(page.locator(".count")).to_contain_text("310")
+    assert len(requests) == 1
     assert not errors, errors
     print(width, "通过")
     page.close()

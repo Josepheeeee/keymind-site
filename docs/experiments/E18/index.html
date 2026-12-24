@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>KeyMind · E18 语音采集</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#14233b;font:16px/1.6 system-ui,sans-serif}
+main{max-width:860px;padding:5vh 22px;margin:auto}
+header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;font-weight:650}
+small,#progress,#label{font:600 14px ui-monospace,monospace;color:#2657bc}
+h1{font-size:26px;margin:28px 0 6px}p{margin:6px 0;color:#54657c}
+article{margin:20px 0;background:white;padding:clamp(18px,4vw,36px);border:1px solid #dce3ed;border-radius:22px;box-shadow:0 10px 36px #2e477509}
+h2{font-size:clamp(25px,4vw,35px);line-height:1.55;margin:18px 0 8px}
+button,select{cursor:pointer;font:inherit;border:1px solid #d6dfea;border-radius:12px;padding:10px 16px;background:white;color:#153456}
+button:disabled,select:disabled{cursor:default;opacity:.48}
+button:not(:disabled):hover{filter:brightness(.92)}
+#rec,#save{background:#2257cd;color:white;border-color:transparent;font-weight:600}
+#rec.live{background:#bb3140}
+progress{display:block;width:100%;height:7px;accent-color:#215bd3;margin:12px 0}
+#meter{margin:26px 0 14px;background:#ebf0f6;border-radius:6px;height:8px}#level{height:100%;border-radius:6px;background:#13a57c;width:0}
+audio{max-width:100%;width:100%;margin:14px 0 6px}
+#feedback{font-size:15px;white-space:pre-line;overflow-wrap:anywhere;margin-top:16px;padding:13px 16px;border-radius:12px;background:#eff5ff;color:#1d4682}
+#status{font-size:14px;margin-top:14px}footer{font-size:14px;color:#52637a;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+@media(max-width:550px){button,select{padding:10px 12px}main{padding:24px 14px}.row{gap:8px}}
+</style>
+<main>
+<header><span>KeyMind　<small>E18 / ASR</small></span><span id="progress"></span></header>
+<progress id="bar" value="0" max="20"></progress>
+<h1>键盘选购语音采集</h1>
+<p>每题录一条，只念粗体。停止后可试听，点保存才会写入本机。</p>
+<article>
+<div class="row"><select id="pick" aria-label="选择语料"></select><span id="label"></span></div>
+<h2 id="text">正在读取语料…</h2>
+<p id="hint"></p>
+<div id="meter"><div id="level"></div></div>
+<div class="row">
+<button id="rec" disabled>开始录音</button>
+<button id="save" disabled>确认保存</button>
+<button id="next" disabled>下一条 →</button>
+</div>
+<p id="status" role="status">等待连接</p>
+<audio id="audio" controls hidden></audio>
+<div id="feedback" hidden></div>
+</article>
+<footer><strong id="model"></strong> · 录音只存本机，不会发往云端。<br>
+保存目录 <code>.local/experiments/E18/recordings/</code>　重录另存，刷新可继续。</footer>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id)
+const rec=$('rec'), save=$('save'), next=$('next'), pick=$('pick'), audio=$('audio')
+let cases, saved, current, ctx, mic, processor, frames, pcm, url, busy=false
+function progress(){
+  $('bar').max=cases.length
+  $('bar').value=Object.keys(saved).length
+  $('progress').textContent='已录 '+$('bar').value+' / '+cases.length
+  pick.replaceChildren(...cases.map(c=>new Option(c.id+'　'+c.group+(saved[c.id]?' ✓':''), c.id)))
+  pick.value=current.id
+}
+function feedback(r){
+  $('feedback').hidden=!r
+  if(r) $('feedback').textContent='已保存　'+r.file+'\n'+(r.error || (r.text?
+    '本机听到　'+r.text+'\n'+(r.missed.length?'请核对　'+r.missed.join('、'):r.edits?'关键词齐全，逐字有差异。':'归一后逐字一致。'):''))
+}
+function resetAudio(){
+  audio.pause()
+  audio.hidden=true
+  if(url) URL.revokeObjectURL(url)
+  pcm=null
+}
+function show(c){
+  resetAudio()
+  current=c
+  progress()
+  $('text').textContent=c.text
+  $('hint').textContent=c.hint
+  $('label').textContent='第 '+(cases.indexOf(c)+1)+' 条'
+  $('status').textContent='点击开始后，等看到“录音中”再开口。'
+  feedback(saved[c.id])
+  rec.disabled=pick.disabled=false
+  rec.textContent=saved[c.id]?'重新录音':'开始录音'
+  save.disabled=true
+  next.disabled=!cases.some(x=>!saved[x.id]&&x!==current)
+}
+function release(){
+  mic?.getTracks().forEach(t=>t.stop())
+  processor?.disconnect()
+  if(ctx && ctx.state!=='closed') ctx.close()
+  $('level').style.width='0'
+  mic=processor=ctx=null
+}
+function listen(){
+  const buffer=new ArrayBuffer(44+pcm.byteLength), v=new DataView(buffer)
+  const put=(i,s)=>[...s].forEach((c,k)=>v.setUint8(i+k,c.charCodeAt(0)))
+  put(0,'RIFF');v.setUint32(4,36+pcm.byteLength,true);put(8,'WAVEfmt ')
+  for(const [i,n] of [[16,16],[24,16000],[28,32000],[40,pcm.byteLength]]) v.setUint32(i,n,true)
+  for(const [i,n] of [[20,1],[22,1],[32,2],[34,16]]) v.setUint16(i,n,true)
+  put(36,'data');new Int16Array(buffer,44).set(pcm)
+  url=URL.createObjectURL(new Blob([buffer],{type:'audio/wav'}))
+  audio.src=url;audio.hidden=false
+}
+function stop(){
+  release()
+  rec.classList.remove('live')
+  rec.textContent='重新录音'
+  if(frames.length<5 || !frames.some(a=>a.some(n=>Math.abs(n)>160))){
+    show(current)
+    $('status').textContent='录音太短或几乎无声，请检查麦克风后重录。'
+    return
+  }
+  pcm=new Int16Array(1600*frames.length)
+  frames.forEach((f,i)=>pcm.set(f,i*1600))
+  listen()
+  save.disabled=false
+  $('status').textContent='未保存 · '+(frames.length/10).toFixed(1)+' 秒。试听后确认保存，或重新录音。'
+}
+rec.onclick=async()=>{
+  if(mic) return stop()
+  if(busy) return
+  busy=true
+  rec.disabled=next.disabled=pick.disabled=save.disabled=true
+  resetAudio(); feedback(null)
+  $('status').textContent='正在请求麦克风权限…'
+  try {
+    ctx=new AudioContext({sampleRate:16000})
+    await ctx.resume()
+    await ctx.audioWorklet.addModule('/pcm.js')
+    mic=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1}})
+    frames=[]
+    processor=new AudioWorkletNode(ctx,'pcm')
+    const source=ctx.createMediaStreamSource(mic)
+    processor.port.onmessage=({data})=>{
+      if(!mic || processor?.context!==source.context) return
+      frames.push(data.pcm)
+      $('level').style.width=(data.level*100)+'%'
+      $('status').textContent='录音中 · '+(frames.length/10).toFixed(1)+' / 30 秒　读完稍停再点停止。'
+      if(frames.length>=300) stop()
+    }
+    source.connect(processor).connect(ctx.destination)
+    rec.classList.add('live')
+    rec.textContent='停止录音'
+  } catch(e) {
+    release(); show(current)
+    $('status').textContent='麦克风未启动。请用 Chrome 打开本机链接并允许麦克风。'+e.name
+  } finally {busy=false;rec.disabled=false}
+}
+save.onclick=async()=>{
+  rec.disabled=save.disabled=true
+  $('status').textContent='正在本机保存并核对转写…'
+  try {
+    const response=await fetch('/save/'+current.id,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:pcm})
+    if(!response.ok) throw Error()
+    saved[current.id]=await response.json()
+    progress();feedback(saved[current.id]);pick.disabled=false
+    next.disabled=cases.every(c=>saved[c.id])
+    $('status').textContent=next.disabled?'全部已保存，可开始对比。':'已保存，可以继续下一条。'
+    pcm=null
+  } catch {
+    $('status').textContent='未确认保存，请检查本机服务后重试。'
+    save.disabled=false
+  } finally {rec.disabled=false}
+}
+pick.onchange=()=>show(cases.find(c=>c.id===pick.value))
+next.onclick=()=>{
+  const i=cases.indexOf(current)+1
+  show([...cases.slice(i),...cases.slice(0,i)].find(c=>!saved[c.id] && c!==current))
+}
+window.addEventListener('pagehide',release)
+window.addEventListener('beforeunload',e=>{if(mic||pcm){e.preventDefault();e.returnValue=''}})
+try {
+  const data=await (await fetch('/cases')).json()
+  cases=data.cases; saved=data.saved
+  $('model').textContent=data.local?'Zipformer 14M 本机识别':'仅录音，暂未加载本机模型'
+  show(cases.find(c=>!saved[c.id])||cases[0])
+} catch {
+  $('status').textContent='请启动 record.py 后打开 http://127.0.0.1:8918/ 。'
+}
+</script>
+</html>

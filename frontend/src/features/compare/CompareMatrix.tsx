@@ -1,3 +1,4 @@
+import { CartButton } from "./ShoppingCart";
 import { useState } from "react";
 import { useTask, useAgent } from "../../app/store";
 import type { Item, Result } from "../catalog/types";
@@ -59,8 +60,17 @@ export function CompareMatrix({ variant, result, change }: Props) {
   return (
     <section className={"matrix " + variant}>
       {right && (
-        <div className="bar">
-          <b>版本对比</b>
+        <div className="bar matrix-heading">
+          {variant === "full" ? <h1>手选对比</h1> : <b>版本对比</b>}
+          <div className="difference font-mono">
+            <span>
+              参考小计相差{" "}
+              {gap?.priceFen == null ? "未知" : money(gap.priceFen)}
+            </span>
+            <span>
+              {comparable ? "同条件声级相差 " + gap.dba + " dBA" : "声级不可比"}
+            </span>
+          </div>
           <label>
             <input
               type="checkbox"
@@ -73,11 +83,16 @@ export function CompareMatrix({ variant, result, change }: Props) {
       )}
       <div className="pair">
         {result.items.map((item, index) => (
-          <div key={item.versionId}>
+          <div key={item.versionId} className="pair-item">
+            {item.category && <CartButton item={item} />}
             {item.category && <ProductArt item={item} />}
-            <small className="font-mono">{item.versionId}</small>
-            <h3>{item.name}</h3>
-            <Price item={item} />
+            <div className="pair-caption">
+              <div>
+                <small className="font-mono">{item.versionId}</small>
+                <h3>{item.name}</h3>
+              </div>
+              <Price item={item} />
+            </div>
             <Summary item={item} />
             {item.category === "switch" &&
               (item.curve?.startsWith("/api/v1/media/") ? (
@@ -109,16 +124,6 @@ export function CompareMatrix({ variant, result, change }: Props) {
           </div>
         ))}
       </div>
-      {right && (
-        <div className="difference font-mono">
-          <span>
-            参考小计相差 {gap?.priceFen == null ? "未知" : money(gap.priceFen)}
-          </span>
-          <span>
-            {comparable ? "同条件声级相差 " + gap.dba + " dBA" : "声级不可比"}
-          </span>
-        </div>
-      )}
       {Object.entries(sections).map(([name, fields]) => {
         const rows = Object.entries(fields as Record<string, string>).filter(
           ([field]) => !hide(field),

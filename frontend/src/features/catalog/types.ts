@@ -39,6 +39,7 @@ export type Result = {
   tradeoff?: string;
   items: Item[];
   total: number;
+  catalogSize?: number;
   criteria: Criteria;
   checked: number;
   alternative?: Item;
@@ -52,6 +53,8 @@ export type Message = {
   refs?: { summary: string; sourceId: string; passageId: string }[];
 };
 export type Task = {
+  query?: string;
+  cart?: Item[];
   category: Category;
   c: Criteria;
   page: number;

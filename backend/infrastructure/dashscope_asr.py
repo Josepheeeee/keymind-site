@@ -79,6 +79,9 @@ class CloudStream:
                 ws_url=WS + "inference",
                 **options,
             )
+            if self.provider.model == QWEN_STREAMING:
+                # 加快短条件定稿。只改变句子边界，不提前结束整轮录音。
+                recognize_kwargs["parameters"] = {"max_sentence_silence": 300}
             if vocab_id:
                 recognize_kwargs["vocabulary_id"] = vocab_id
             self.session = audio.asr.recognize(**recognize_kwargs)

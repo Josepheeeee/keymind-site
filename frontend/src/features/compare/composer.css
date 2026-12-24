@@ -1,0 +1,452 @@
+/* 浮层与输入栏共用一个容器。回复的高度由内容和可见视口共同决定。 */
+.command-dock {
+  position: fixed;
+  inset-inline: 0;
+  bottom: calc(var(--dock-keyboard, 0px) + env(safe-area-inset-bottom) + 20px);
+  width: min(840px, calc(100% - 40px));
+  margin: auto;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #233422;
+  font-family: var(--km-font-display);
+  --guide-edge: 1px solid rgba(52, 65, 41, 0.17);
+}
+.command-dock :is(.float-input-bar, .voice-popover, .float-dialog) {
+  width: 100%;
+  border: var(--guide-edge);
+  background: rgba(253, 252, 248, 0.98);
+  box-shadow:
+    0 4px 10px #27211212,
+    0 14px 36px #27211226;
+}
+.command-dock .float-input-bar,
+.voice-main,
+.voice-track,
+.voice-actions,
+.float-dialog-head,
+.reply-tools,
+.float-status,
+.guide-options,
+.guide-product-head {
+  display: flex;
+  align-items: center;
+}
+.command-dock .float-input-bar {
+  width: min(100%, clamp(680px, 55vw, 840px));
+  padding: 8px 12px;
+  border-radius: 40px;
+  gap: 7px;
+}
+.command-dock .float-input-bar:focus-within {
+  border-color: #698360;
+  box-shadow:
+    0 0 0 3px #75966528,
+    0 10px 36px #2721122b;
+}
+.command-dock .float-input-bar input {
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: clamp(16px, 1.3vw, 20px);
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  flex: 1;
+  border: none;
+  outline: 0;
+  box-shadow: none;
+}
+.command-dock .float-input-bar input::placeholder {
+  color: #576352;
+  opacity: 1;
+}
+.command-dock
+  button:where(
+    .dock-icon,
+    .voice-actions button,
+    .history-toggle,
+    .float-status button,
+    .guide-options button,
+    .guide-cart,
+    .guide-swap
+  ) {
+  border: none;
+  background: transparent;
+  color: inherit;
+  min-width: 0;
+  padding: 0;
+  border-radius: 10px;
+  min-height: 40px;
+  line-height: 1.3;
+}
+.command-dock .dock-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border-radius: 50%;
+}
+.command-dock
+  :is(
+    .dock-icon,
+    .voice-actions button,
+    .history-toggle,
+    .guide-options button,
+    .float-status button,
+    .guide-cart,
+    .guide-swap
+  ):hover:not(:disabled) {
+  background-color: #e9efde;
+}
+.command-dock :is(.dock-primary, .guide-options .guide-commit) {
+  color: #fffdf7;
+  background: #263e2b;
+}
+.command-dock
+  :is(.dock-primary, .guide-options .guide-commit):hover:not(:disabled) {
+  background: #3c583c;
+}
+.command-dock .dock-conversation.is-busy {
+  background: #d8e9cf;
+}
+.command-dock .voice-popover {
+  width: min(100%, clamp(680px, 58vw, 840px));
+  border-radius: 26px;
+  padding: 9px 16px 4px 22px;
+}
+.voice-track {
+  gap: 18px;
+  font-size: 16px;
+}
+.voice-track svg {
+  flex: 1;
+  min-width: 0;
+  height: 27px;
+}
+.voice-track time {
+  font: 14px var(--km-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.voice-main {
+  gap: 6px;
+  margin-top: 6px;
+  border-top: var(--guide-edge);
+  padding-top: 5px;
+}
+.voice-subtitle {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  max-height: 3.2em;
+  line-height: 1.6;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  font-size: clamp(17px, 1.6vw, 22px);
+}
+.voice-subtitle em {
+  font-style: normal;
+}
+.voice-subtitle i {
+  display: inline-block;
+  vertical-align: -0.12em;
+  width: 1.5px;
+  height: 1em;
+  background: #365534;
+  margin-left: 3px;
+}
+.voice-subtitle mark {
+  display: inline-block;
+  max-width: 100%;
+  color: inherit;
+  padding: 0 0.13em;
+  margin-inline: 0.08em;
+  border-radius: 4px;
+  background: #d8e7bf;
+}
+.voice-subtitle .wireless-word {
+  background: #c7e5d9;
+}
+.voice-actions {
+  gap: 4px;
+  font: 13px var(--km-font-sans);
+}
+.voice-hint {
+  flex: 1;
+  min-width: 0;
+  color: #4a604a;
+  max-height: 3em;
+  overflow: auto;
+}
+.command-dock .voice-actions button,
+.command-dock .history-toggle {
+  padding: 0 7px;
+  font-size: 13px;
+}
+.command-dock .float-dialog {
+  border-radius: 22px;
+  width: min(100%, clamp(680px, 55vw, 840px));
+  padding: 6px 20px 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(55vh, calc(var(--dock-viewport, 100dvh) - 124px));
+  animation: reply-rise 0.18s ease-out;
+}
+.command-dock .float-dialog:has(.guide-pair, .matrix) {
+  width: 100%;
+}
+.float-dialog-head {
+  gap: 10px;
+  min-height: 44px;
+}
+.command-dock .float-dialog-head h3 {
+  font: 650 18px/1.2 var(--km-font-display);
+}
+.float-dialog-head small {
+  border-left: var(--guide-edge);
+  padding-left: 12px;
+  color: #5e695d;
+}
+.reply-tools {
+  margin-left: auto;
+  margin-right: -8px;
+}
+.command-dock .reply-tools .dock-icon {
+  flex-basis: 40px;
+}
+.float-messages {
+  overflow: auto;
+  min-height: 0;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.float-messages .message {
+  font-size: clamp(16px, 1.25vw, 20px);
+  line-height: 1.55;
+}
+.float-messages .message + .message {
+  margin-top: 8px;
+}
+.float-messages .question {
+  font: 14px/1.5 var(--km-font-sans);
+  color: #576352;
+  margin-top: 12px;
+  border-top: var(--guide-edge);
+  padding-top: 12px;
+}
+.float-messages pre {
+  white-space: pre-wrap;
+}
+.float-messages .guide-meta {
+  font: 13px/1.5 var(--km-font-sans);
+  color: #566355;
+}
+.guide-reference {
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: var(--guide-edge);
+  font-size: 15px;
+}
+.guide-reference summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 36px;
+}
+.guide-reference summary svg {
+  flex: none;
+}
+.guide-reference[open] summary span {
+  transform: rotate(180deg);
+}
+.command-dock .float-status {
+  gap: 16px;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.command-dock .guide-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  margin: 10px 0 8px;
+}
+.guide-product:only-child {
+  grid-column: 1 / -1;
+}
+.command-dock .guide-pair > .guide-product {
+  position: relative;
+  min-width: 0;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  font: 14px/1.6 var(--km-font-sans);
+}
+.guide-product + .guide-product::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  inset-block: 2px;
+  border-left: var(--guide-edge);
+}
+.guide-product-head {
+  gap: 10px;
+}
+.command-dock .guide-product-head .km-art {
+  flex: 0 0 30%;
+  width: 30%;
+  height: auto;
+  border-radius: 6px;
+}
+.guide-product-copy {
+  min-width: 0;
+  flex: 1;
+}
+.guide-product-copy b {
+  font: 650 16px/1.5 var(--km-font-display);
+}
+.guide-product-copy small {
+  font-family: var(--km-font-mono);
+}
+.guide-product-copy p {
+  color: #4b5a49;
+  font-size: 13px;
+}
+.command-dock .guide-cart {
+  flex: 0 0 40px;
+  border-radius: 50%;
+  border: var(--guide-edge);
+  background-color: #fffef9;
+  font-size: 20px;
+}
+.guide-product .km-sound:not(.is-playing) :is(.km-volume, .km-sound-note),
+.guide-product .km-listen-btn + .km-no-recording {
+  display: none;
+}
+.guide-tradeoff {
+  font: 650 clamp(17px, 1.55vw, 24px)/1.5 var(--km-font-display);
+  text-align: center;
+  margin: 8px 0 14px;
+}
+.guide-options {
+  border-top: var(--guide-edge);
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  margin-top: 8px;
+}
+.command-dock .guide-options button {
+  padding-inline: 10px;
+  font: 14px var(--km-font-sans);
+}
+.command-dock .guide-options .guide-commit {
+  margin-left: auto;
+  padding-inline: 18px;
+}
+@keyframes reply-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .command-dock .float-dialog {
+    animation: none;
+  }
+}
+@media (max-width: 680px) {
+  .command-dock {
+    width: calc(100% - 20px);
+    bottom: calc(
+      var(--dock-keyboard, 0px) + env(safe-area-inset-bottom) + 10px
+    );
+    gap: 6px;
+  }
+  .command-dock .float-input-bar {
+    padding: 5px 7px;
+    gap: 1px;
+  }
+  .command-dock .dock-keyboard {
+    display: none;
+  }
+  .command-dock .float-dialog {
+    padding: 4px 10px 8px;
+    border-radius: 18px;
+  }
+  .command-dock .voice-popover {
+    padding: 8px 8px 2px 14px;
+    border-radius: 20px;
+  }
+  .voice-track {
+    gap: 12px;
+    font-size: 14px;
+  }
+  .voice-main {
+    gap: 0;
+  }
+  .voice-actions,
+  .command-dock .voice-actions button {
+    font-size: 12px;
+  }
+  .float-dialog-head {
+    gap: 5px;
+  }
+  .command-dock .float-dialog-head h3 {
+    font-size: 16px;
+  }
+  .command-dock .float-dialog-head small {
+    padding-left: 5px;
+    font-size: 12px;
+  }
+  .command-dock .guide-pair {
+    gap: 14px;
+  }
+  .guide-product + .guide-product::before {
+    left: -7px;
+  }
+  .guide-product-head {
+    position: relative;
+    display: block;
+  }
+  .command-dock .guide-product-head .km-art {
+    width: 100%;
+  }
+  .command-dock .guide-product-head .guide-cart {
+    position: absolute;
+    right: 0;
+    top: -9px;
+    width: 40px;
+  }
+  .command-dock .guide-options {
+    gap: 3px;
+  }
+  .command-dock .guide-options button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+  .command-dock .guide-options .guide-commit {
+    padding-inline: 8px;
+  }
+  .guide-product-copy p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .command-dock .float-dialog-head small {
+    display: none;
+  }
+}
+
+@media (min-width: 681px) {
+  .command-dock .guide-product-head .km-art {
+    transition: flex-basis 0.2s ease-out;
+  }
+  .command-dock .guide-product-head .km-art[data-typing="true"] {
+    flex-basis: 55%;
+  }
+}
