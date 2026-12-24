@@ -1,110 +1,119 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="548" viewBox="0 0 1200 548" role="img" aria-labelledby="title desc" lang="zh-CN">
-<title id="title">KeyMind 交互范式对比：传统筛选 vs 通用 LLM vs KeyMind</title>
-<desc id="desc">对比传统电商勾选表单、通用 LLM 聊天框与 KeyMind 语音优先嵌入式导购工作台在降低机械键盘入行门槛、防幻觉与实时交互上的差异。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="430" viewBox="0 0 1120 430" role="img" aria-labelledby="title desc" lang="zh-CN">
+<title id="title">KeyMind 交互范式对比</title>
+<desc id="desc">对比传统电商勾选表单、通用 LLM 聊天框与 KeyMind 语音优先工作台在降低门槛与防幻觉上的交互差异。</desc>
 <defs>
   <style>
     text { font-family: "Inter", "PingFang SC", "Microsoft YaHei", sans-serif; fill: #eef0f5; }
     .mono { font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace; }
-    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.6px; fill: #ff5a1f; }
-    .h1 { font-size: 26px; font-weight: 700; fill: #eef0f5; }
-    .sub { font-size: 14px; fill: #9ca1ae; }
-    .col-title { font-size: 18px; font-weight: 700; fill: #eef0f5; }
-    .col-sub { font-size: 12.5px; fill: #9ca1ae; }
-    .badge-text { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; }
-    .item-title { font-size: 14.5px; font-weight: 700; fill: #eef0f5; }
-    .item-desc { font-size: 12.5px; fill: #9ca1ae; }
-    .foot-text { font-size: 12.5px; font-weight: 600; }
-    .caption { font-size: 12px; fill: #687082; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; fill: #ff5a1f; }
+    .h1 { font-size: 24px; font-weight: 700; fill: #eef0f5; }
+    .badge { font-size: 11.5px; font-weight: 700; }
+    .col-title { font-size: 19px; font-weight: 700; }
+    .row-text { font-size: 14px; font-weight: 600; fill: #e3e7ef; }
+    .row-sub { font-size: 12.5px; fill: #9ca1ae; }
+    .verdict { font-size: 13.5px; font-weight: 700; }
   </style>
   <linearGradient id="km-glow" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0%" stop-color="#241612"/>
+    <stop offset="0%" stop-color="#251612"/>
     <stop offset="100%" stop-color="#15171c"/>
   </linearGradient>
 </defs>
 
-<!-- Outer Obsidian Canvas -->
-<rect width="1200" height="548" rx="18" fill="#0b0c0f" stroke="#262a33" stroke-width="1.5"/>
+<rect width="1120" height="430" rx="18" fill="#0b0c0f" stroke="#262a33" stroke-width="1.5"/>
 
 <!-- Header -->
-<text x="36" y="38" class="eyebrow mono">WHY KEYMIND  /  INTERACTION PARADIGM SHIFT</text>
-<text x="36" y="72" class="h1">为什么重构交互？从“人适应繁杂参数”到“界面实时响应意图”</text>
-<text x="36" y="96" class="sub">机械键盘涉及配列、触发压力、dBA 声级、轴体整包取整与官方/渠道报价差异；用新交互直接降低新手入行门槛</text>
+<text x="34" y="38" class="eyebrow mono">INTERACTION SHIFT  /  WHY KEYMIND</text>
+<text x="34" y="72" class="h1">交互范式对比：降低机械键盘选品门槛</text>
 
-<!-- Column 1: Traditional E-Commerce -->
-<g transform="translate(36, 120)">
-  <rect width="360" height="390" rx="14" fill="#15171c" stroke="#2a2f3a" stroke-width="1.5"/>
-  <rect x="20" y="20" width="154" height="24" rx="6" fill="#20242d"/>
-  <text x="30" y="36" class="badge-text mono" fill="#9ca1ae">PAIN 01 · 门槛高 / 割裂</text>
-  <text x="20" y="72" class="col-title">传统电商筛选表单</text>
-  <text x="20" y="93" class="col-sub">用户必须先懂行话，再手动勾表翻页</text>
-  <line x1="20" y1="110" x2="340" y2="110" stroke="#262a33" stroke-width="1"/>
+<!-- Col 1: Traditional -->
+<g transform="translate(34, 98)">
+  <rect width="334" height="298" rx="14" fill="#15171c" stroke="#2a2f3a" stroke-width="1.5"/>
+  <rect x="20" y="18" width="116" height="24" rx="6" fill="#20242d"/>
+  <text x="78" y="34" text-anchor="middle" class="badge mono" fill="#9ca1ae">传统筛选表单</text>
+  <text x="20" y="68" class="col-title">人去适应复杂参数</text>
 
-  <rect x="20" y="126" width="320" height="62" rx="10" fill="#101217" stroke="#262a33"/>
-  <text x="34" y="150" class="item-title">① 术语晦涩，入行门槛极高</text>
-  <text x="34" y="172" class="item-desc">75%/98%、线性/静音轴、dBA 缺少就地解释</text>
+  <!-- Mini icon: checklist / form -->
+  <g transform="translate(264, 20)" opacity="0.75">
+    <rect width="48" height="42" rx="6" fill="#101217" stroke="#3c4252"/>
+    <rect x="8" y="10" width="8" height="8" rx="2" stroke="#687082" fill="none"/>
+    <line x1="21" y1="14" x2="40" y2="14" stroke="#687082" stroke-width="2" stroke-linecap="round"/>
+    <rect x="8" y="24" width="8" height="8" rx="2" stroke="#687082" fill="none"/>
+    <line x1="21" y1="28" x2="36" y2="28" stroke="#687082" stroke-width="2" stroke-linecap="round"/>
+  </g>
 
-  <rect x="20" y="198" width="320" height="62" rx="10" fill="#101217" stroke="#262a33"/>
-  <text x="34" y="222" class="item-title">② 勾选表单繁琐，修改条件重来</text>
-  <text x="34" y="244" class="item-desc">多标签切换比参数全靠手动记录，心智负担重</text>
+  <line x1="20" y1="86" x2="314" y2="86" stroke="#262a33"/>
 
-  <rect x="20" y="270" width="320" height="62" rx="10" fill="#101217" stroke="#262a33"/>
-  <text x="34" y="294" class="item-title">③ 报价杂乱，试听需跳出站外</text>
-  <text x="34" y="316" class="item-desc">第三方报价混杂，听键音常要切去外链搜视频</text>
+  <rect x="20" y="102" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="128" class="row-text">① 黑话密：<tspan class="row-sub">配列 / 触发力 / dBA 难懂</tspan></text>
 
-  <rect x="20" y="344" width="320" height="32" rx="8" fill="#2c1719" stroke="#5c282b"/>
-  <text x="180" y="365" text-anchor="middle" class="foot-text" fill="#ff857d">结果：新手看不懂不敢买 · 老手比价累</text>
+  <rect x="20" y="152" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="178" class="row-text">② 流程碎：<tspan class="row-sub">勾表翻页，改条件重来</tspan></text>
+
+  <rect x="20" y="202" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="228" class="row-text">③ 跳转多：<tspan class="row-sub">报价杂，外链找试听</tspan></text>
+
+  <rect x="20" y="254" width="294" height="30" rx="8" fill="#2c1719" stroke="#5c282b"/>
+  <text x="167" y="274" text-anchor="middle" class="verdict" fill="#ff857d">✕ 上手门槛高 · 比价累</text>
 </g>
 
-<!-- Column 2: Generic LLM Chatbot -->
-<g transform="translate(420, 120)">
-  <rect width="360" height="390" rx="14" fill="#15171c" stroke="#363026" stroke-width="1.5"/>
-  <rect x="20" y="20" width="166" height="24" rx="6" fill="#2a2319"/>
-  <text x="30" y="36" class="badge-text mono" fill="#ffb95f">PAIN 02 · 易幻觉 / 脱节</text>
-  <text x="20" y="72" class="col-title">通用 LLM 聊天框</text>
-  <text x="20" y="93" class="col-sub">能听懂人话，但结论不可靠且脱离页面</text>
-  <line x1="20" y1="110" x2="340" y2="110" stroke="#262a33" stroke-width="1"/>
+<!-- Col 2: Generic LLM -->
+<g transform="translate(393, 98)">
+  <rect width="334" height="298" rx="14" fill="#15171c" stroke="#363026" stroke-width="1.5"/>
+  <rect x="20" y="18" width="124" height="24" rx="6" fill="#2a2319"/>
+  <text x="82" y="34" text-anchor="middle" class="badge mono" fill="#ffb95f">通用 LLM 聊天框</text>
+  <text x="20" y="68" class="col-title">黑盒问答脱离页面</text>
 
-  <rect x="20" y="126" width="320" height="62" rx="10" fill="#101217" stroke="#262a33"/>
-  <text x="34" y="150" class="item-title">① 型号、报价与声级易编造</text>
-  <text x="34" y="172" class="item-desc">无确定性核价引擎，缺证条件常被脑补成满足</text>
+  <!-- Mini icon: chat bubble with ! -->
+  <g transform="translate(264, 20)" opacity="0.85">
+    <rect width="48" height="36" rx="8" fill="#101217" stroke="#5e4624"/>
+    <path d="M12 36 L12 43 L22 36" fill="#101217" stroke="#5e4624"/>
+    <text x="24" y="24" text-anchor="middle" font-size="18" font-weight="700" fill="#ffb95f">!</text>
+  </g>
 
-  <rect x="20" y="198" width="320" height="62" rx="10" fill="#101217" stroke="#262a33"/>
-  <text x="34" y="222" class="item-title">② 对话流与商品列表完全割裂</text>
-  <text x="34" y="244" class="item-desc">聊出一大段文字，仍要自己回页面找款、做对比</text>
+  <line x1="20" y1="86" x2="314" y2="86" stroke="#262a33"/>
 
-  <rect x="20" y="270" width="320" height="62" rx="10" fill="#101217" stroke="#262a33"/>
-  <text x="34" y="294" class="item-title">③ 问答阻塞，改口打断体验差</text>
-  <text x="34" y="316" class="item-desc">等整段生成才出结果，连续改口易被旧响应覆盖</text>
+  <rect x="20" y="102" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="128" class="row-text">① 易幻觉：<tspan class="row-sub">型号、价格与声级易编造</tspan></text>
 
-  <rect x="20" y="344" width="320" height="32" rx="8" fill="#2c2214" stroke="#5e4624"/>
-  <text x="180" y="365" text-anchor="middle" class="foot-text" fill="#ffcb80">结果：敢问不敢信 · 难形成明确购买决策</text>
+  <rect x="20" y="152" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="178" class="row-text">② 相割裂：<tspan class="row-sub">聊完还要回列表找款对比</tspan></text>
+
+  <rect x="20" y="202" width="294" height="42" rx="9" fill="#101217" stroke="#262a33"/>
+  <text x="34" y="228" class="row-text">③ 易覆盖：<tspan class="row-sub">改口打断难，旧响应串台</tspan></text>
+
+  <rect x="20" y="254" width="294" height="30" rx="8" fill="#2c2214" stroke="#5e4624"/>
+  <text x="167" y="274" text-anchor="middle" class="verdict" fill="#ffcb80">⚠ 敢聊不敢信 · 难决策</text>
 </g>
 
-<!-- Column 3: KeyMind Embedded Workspace -->
-<g transform="translate(804, 120)">
-  <rect width="360" height="390" rx="14" fill="url(#km-glow)" stroke="#ff5a1f" stroke-width="2"/>
-  <rect x="20" y="20" width="186" height="24" rx="6" fill="#3a1c12" stroke="#ff5a1f" stroke-opacity="0.45"/>
-  <text x="30" y="36" class="badge-text mono" fill="#ff7340">KEYMIND · 降门槛 / 零幻觉</text>
-  <text x="20" y="72" class="col-title">KeyMind 嵌入式语音工作台</text>
-  <text x="20" y="93" class="col-sub" fill="#c7ccd8">语音实时驱动页面，AI 在确定性护栏内协同</text>
-  <line x1="20" y1="110" x2="340" y2="110" stroke="#3c2620" stroke-width="1"/>
+<!-- Col 3: KeyMind -->
+<g transform="translate(752, 98)">
+  <rect width="334" height="298" rx="14" fill="url(#km-glow)" stroke="#ff5a1f" stroke-width="2"/>
+  <rect x="20" y="18" width="144" height="24" rx="6" fill="#3a1c12" stroke="#ff5a1f" stroke-opacity="0.5"/>
+  <text x="92" y="34" text-anchor="middle" class="badge mono" fill="#ff7340">KeyMind 工作台</text>
+  <text x="20" y="68" class="col-title">界面实时响应人话</text>
 
-  <rect x="20" y="126" width="320" height="62" rx="10" fill="#141317" stroke="#4d2b20"/>
-  <text x="34" y="150" class="item-title">① Skydive 实时语音 · 边说边筛</text>
-  <text x="34" y="172" class="item-desc">说话中途三联动刷新字幕/标签/候选，改口即打断</text>
+  <!-- Mini icon: voice waveform -->
+  <g transform="translate(264, 20)">
+    <rect width="48" height="42" rx="8" fill="#2c160f" stroke="#ff5a1f"/>
+    <rect x="10" y="18" width="4" height="10" rx="2" fill="#ff5a1f"/>
+    <rect x="17" y="12" width="4" height="20" rx="2" fill="#ff7340"/>
+    <rect x="24" y="8" width="4" height="26" rx="2" fill="#ff5a1f"/>
+    <rect x="31" y="14" width="4" height="16" rx="2" fill="#ff7340"/>
+    <rect x="38" y="19" width="4" height="8" rx="2" fill="#ff5a1f"/>
+  </g>
 
-  <rect x="20" y="198" width="320" height="62" rx="10" fill="#141317" stroke="#4d2b20"/>
-  <text x="34" y="222" class="item-title">② 嵌入式双专家 + Harness 护栏</text>
-  <text x="34" y="244" class="item-desc">选品与术语科普并发协同，价格与出处强核验</text>
+  <line x1="20" y1="86" x2="314" y2="86" stroke="#3c2620"/>
 
-  <rect x="20" y="270" width="320" height="62" rx="10" fill="#141317" stroke="#4d2b20"/>
-  <text x="34" y="294" class="item-title">③ D 版事实双列 + 站内互斥试听</text>
-  <text x="34" y="316" class="item-desc">只看差异、同条件 dBA 差、轴体整包取整一目了然</text>
+  <rect x="20" y="102" width="294" height="42" rx="9" fill="#141317" stroke="#4d2b20"/>
+  <text x="34" y="128" class="row-text">① 边说边筛：<tspan class="row-sub">字幕 · 标签 · 候选三联动</tspan></text>
 
-  <rect x="20" y="344" width="320" height="32" rx="8" fill="#3a1c12" stroke="#ff5a1f"/>
-  <text x="180" y="365" text-anchor="middle" class="foot-text" fill="#ff9e78">结果：像和懂行朋友对话一样，看清事实再拍板</text>
+  <rect x="20" y="152" width="294" height="42" rx="9" fill="#141317" stroke="#4d2b20"/>
+  <text x="34" y="178" class="row-text">② 零幻觉：<tspan class="row-sub">官网核价 + 术语带出处科普</tspan></text>
+
+  <rect x="20" y="202" width="294" height="42" rx="9" fill="#141317" stroke="#4d2b20"/>
+  <text x="34" y="228" class="row-text">③ 事实对比：<tspan class="row-sub">D 版双列 + 站内互斥试听</tspan></text>
+
+  <rect x="20" y="254" width="294" height="30" rx="8" fill="#3a1c12" stroke="#ff5a1f"/>
+  <text x="167" y="274" text-anchor="middle" class="verdict" fill="#ff9e78">✓ 零门槛看清差异再拍板</text>
 </g>
-
-<!-- Footer Caption -->
-<text x="36" y="532" class="caption">注：KeyMind 不设主观“推荐分”或胜负标签，所有筛选与对比绑定稳定 versionId，官网优先核价，未知条件绝不放行。</text>
 </svg>
