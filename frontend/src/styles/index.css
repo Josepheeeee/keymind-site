@@ -1123,7 +1123,11 @@ header details > div {
   height: 8px;
   border-radius: 50%;
   flex: none;
-  background: linear-gradient(135deg, var(--km-amber), var(--km-accent-primary));
+  background: linear-gradient(
+    135deg,
+    var(--km-amber),
+    var(--km-accent-primary)
+  );
   box-shadow: 0 0 10px var(--km-accent-primary);
 }
 

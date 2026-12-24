@@ -30,14 +30,13 @@ export function AgentDrawer() {
   const close = () => display({ agent: false });
 
   return (
-    <section
-      className="float-dialog"
-      role="region"
-      aria-label="智能导购浮窗"
-    >
+    <section className="float-dialog" role="region" aria-label="智能导购浮窗">
       <div className="float-dialog-head">
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className={"dialog-orb" + (step ? " is-busy" : "")} aria-hidden />
+          <span
+            className={"dialog-orb" + (step ? " is-busy" : "")}
+            aria-hidden
+          />
           <h3>KeyMind 智能导购</h3>
           {list && (
             <span className="float-db-tag font-mono">
@@ -105,7 +104,11 @@ export function AgentDrawer() {
             <i />
           </span>
           <span>{step}</span>
-          <button type="button" className="float-head-btn ml-auto" onClick={cancel}>
+          <button
+            type="button"
+            className="float-head-btn ml-auto"
+            onClick={cancel}
+          >
             停止
           </button>
         </div>

@@ -106,7 +106,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install backend dependencies
-        run: python -m pip install --no-cache-dir -r backend/requirements.txt
+        run: python -m pip install -r backend/requirements.txt
 
       - name: Build local sample snapshot
         run: python -m backend.seed
@@ -153,7 +153,7 @@ jobs:
 
       - name: Install backend dependencies and Playwright
         run: |
-          python -m pip install --no-cache-dir -r backend/requirements.txt playwright
+          python -m pip install -r backend/requirements.txt playwright
           python -m playwright install chrome --with-deps
 
       - name: Build local sample snapshot
@@ -194,7 +194,7 @@ jobs:
           cache-dependency-path: backend/requirements.txt
 
       - name: Install backend dependencies
-        run: python -m pip install --no-cache-dir -r backend/requirements.txt
+        run: python -m pip install -r backend/requirements.txt
 
       - name: Build local sample snapshot
         run: python -m backend.seed

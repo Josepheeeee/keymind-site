@@ -64,7 +64,10 @@ export function CompareDock() {
           aria-expanded={view.agent}
           onClick={toggleDialog}
         >
-          <span className={"dialog-orb" + (step ? " is-busy" : "")} aria-hidden />
+          <span
+            className={"dialog-orb" + (step ? " is-busy" : "")}
+            aria-hidden
+          />
           <span>
             {step ? step : view.agent ? "收起对话浮窗" : "智能导购对话"}
           </span>

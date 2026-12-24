@@ -39,7 +39,10 @@ export function VoiceHud() {
 
       <div className="subtitle" aria-live="polite">
         {voice.final}{" "}
-        <em>{voice.partial || (!voice.final ? "正在聆听，请直接说出筛选条件…" : "")}</em>
+        <em>
+          {voice.partial ||
+            (!voice.final ? "正在聆听，请直接说出筛选条件…" : "")}
+        </em>
       </div>
 
       {voice.preview && (
@@ -56,7 +59,9 @@ export function VoiceHud() {
       )}
 
       {voice.preview?.total === 0 && (
-        <p className="warning mt-2">当前零匹配，可以继续口述放宽条件或撤销一步。</p>
+        <p className="warning mt-2">
+          当前零匹配，可以继续口述放宽条件或撤销一步。
+        </p>
       )}
 
       <div className="actions mt-3">

@@ -43,8 +43,7 @@
   --km-radius-md: 10px;
   --km-radius-lg: 14px;
 
-  --km-shadow:
-    0 18px 48px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.32);
+  --km-shadow: 0 18px 48px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.32);
   --km-shadow-card:
     0 12px 30px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 90, 31, 0.22);
   --km-line: 1px solid var(--km-border-default);

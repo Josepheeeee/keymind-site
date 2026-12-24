@@ -17,11 +17,14 @@ export function CatalogGrid() {
     <main>
       <div className="catalog-head bar mb-4">
         <div className="flex items-center gap-3 flex-wrap">
-          <h1>
-            {compare ? "手选对比" : cats[category] + "总览"}
-          </h1>
+          <h1>{compare ? "手选对比" : cats[category] + "总览"}</h1>
           {!compare && !view.invalid && list && (
-            <span className={"db-live-pill font-mono" + (listening ? " is-live" : "")} aria-live="polite">
+            <span
+              className={
+                "db-live-pill font-mono" + (listening ? " is-live" : "")
+              }
+              aria-live="polite"
+            >
               <i className="db-live-dot" aria-hidden />
               {listening ? "实时筛选" : "全库"} · {list.total} 款
             </span>
