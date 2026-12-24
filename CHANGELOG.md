@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 补充[商品视频批量采集方案](docs/technical/11-商品视频批量采集方案.md)和次日待办，记录字幕、键声、外观的采集进度与同版核验方法。批处理尚待实施，网站和正式商品库未变。
+
 - 按 STAR 法则与开源开发者阅读视角重构并美化 [README](README.md)，新增交互范式对比图（[interaction-comparison.svg](docs/assets/interaction-comparison.svg)）、实时语音双工调度流程图（[voice-duplex-flow.svg](docs/assets/voice-duplex-flow.svg)）及 Obsidian Signal 前端实机截图，突出“降低机械键盘入行门槛”与“实时语音边说边筛 + 嵌入式双专家 + 事实对比”交互创新。
 
 - 新增 [08 · 部署运维与 CI/CD 设计](docs/technical/08-部署运维与CICD设计.md) 与 GitHub Actions 工作流 [.github/workflows/ci.yml](.github/workflows/ci.yml)，覆盖前端格式与构建、Node/Python 离线回归、双宽度浏览器回归及手动真模型冒烟；同步重构 [上线与维护](docs/上线与维护.md) 为 v2 运维手册，并更新 [README](README.md) 与 [技术设计与架构](docs/技术设计与架构.md) 目录索引（仅配置与文档落地，尚未在远端 GitHub 触发运行或公网部署）。
