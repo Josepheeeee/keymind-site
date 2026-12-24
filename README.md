@@ -1,5 +1,7 @@
 # KeyMind · 机械键盘与配件实验室
 
+[未完成实验清单](docs/experiments/17-未完成实验清单.md) · 已测失败、待补证据、真人验收与回退办法
+
 **1.4.1「听懂再选」桌面实验候选**　[语音实验总表](docs/experiments/03-语音实验总表与开源调度复核.md) · [逐环节时间](docs/technical/22-长句预览与疑词确认.md) · [复测与回退](demo/NEXT.md)。仅用托管 DeepSeek。换说法、数字与插话仍有失败，未作最终选型或公开发布。
 
 [学习看板](learn/README.md)　·　[产品任务](docs/TASKS.md)　·　[建站实操](docs/建站实操.md)　·　[变更记录](CHANGELOG.md)
