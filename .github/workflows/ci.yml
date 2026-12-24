@@ -1,0 +1,226 @@
+name: KeyMind CI
+
+on:
+  push:
+    branches:
+      - main
+      - "codex/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      smoke_mode:
+        description: "可选真模型冒烟模式（需要已配置对应 Secrets，可能产生调用费用）"
+        type: choice
+        default: none
+        options:
+          - none
+          - live
+          - cloud
+          - all
+      model_url:
+        description: "live 冒烟使用的兼容对话接口地址"
+        type: string
+        default: "https://api.deepseek.com"
+      model_name:
+        description: "live 冒烟使用的对话模型名"
+        type: string
+        default: "deepseek-flash"
+      asr_model:
+        description: "cloud 冒烟使用的百炼实时语音模型名"
+        type: string
+        default: "qwen3-asr-flash-realtime"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-frontend:
+    name: Frontend Build & Node Offline Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        run: pnpm --dir frontend install --frozen-lockfile
+
+      - name: Check frontend formatting
+        run: pnpm --dir frontend exec prettier --check "src/**/*.{ts,tsx,css}"
+
+      - name: Type-check and build frontend
+        run: pnpm --dir frontend run build
+
+      - name: Run offline Node test suites
+        run: node --test tests/*.test.js frontend/voice.test.mjs
+
+      - name: Upload built frontend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 3
+
+  backend-unit:
+    name: Backend & Experiments Offline Tests
+    runs-on: ubuntu-latest
+    env:
+      KEYMIND_ASR_PROVIDER: local
+      KEYMIND_VOICE_LOG: "0"
+      KEYMIND_EMBEDDING_MODEL: ""
+      KEYMIND_MODEL: ""
+      KEYMIND_API_KEY: ""
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (for backend.seed)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install --no-cache-dir -r backend/requirements.txt
+
+      - name: Build local sample snapshot
+        run: python -m backend.seed
+
+      - name: Run backend unit tests
+        run: python -m unittest discover -s backend -p "test_*.py" -v
+
+      - name: Run archived experiments regression tests
+        run: python -m unittest discover -s demo/experiments -v
+
+  browser-e2e:
+    name: Browser E2E (1440px & 390px)
+    runs-on: ubuntu-latest
+    needs:
+      - static-and-frontend
+      - backend-unit
+    env:
+      KEYMIND_ASR_PROVIDER: local
+      KEYMIND_VOICE_LOG: "0"
+      KEYMIND_EMBEDDING_MODEL: ""
+      KEYMIND_UI_SCREENSHOTS: "1"
+      NO_PROXY: 127.0.0.1,localhost
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+
+      - name: Setup Node.js (for backend.seed)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies and Playwright
+        run: |
+          python -m pip install --no-cache-dir -r backend/requirements.txt playwright
+          python -m playwright install chrome --with-deps
+
+      - name: Build local sample snapshot
+        run: python -m backend.seed
+
+      - name: Run desktop & mobile browser regression
+        run: |
+          mkdir -p .local/ui
+          python -m backend.test_browser
+
+      - name: Upload UI screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-screenshots
+          path: .local/ui
+          if-no-files-found: ignore
+          retention-days: 7
+
+  manual-smoke:
+    name: Manual Live / Cloud Model Smoke
+    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && inputs.smoke_mode != 'none'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (for backend.seed)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install --no-cache-dir -r backend/requirements.txt
+
+      - name: Build local sample snapshot
+        run: python -m backend.seed
+
+      - name: Run live LLM smoke (V03 / V05 / V06 / V07)
+        if: inputs.smoke_mode == 'live' || inputs.smoke_mode == 'all'
+        env:
+          KEYMIND_API_KEY: ${{ secrets.KEYMIND_API_KEY }}
+          KEYMIND_MODEL_URL: ${{ inputs.model_url }}
+          KEYMIND_MODEL: ${{ inputs.model_name }}
+          KEYMIND_EMBEDDING_MODEL: ""
+        run: |
+          if [ -z "$KEYMIND_API_KEY" ]; then
+            echo "::error::Missing secret KEYMIND_API_KEY for live smoke test."
+            exit 1
+          fi
+          python -m backend.smoke_live
+
+      - name: Run DashScope cloud smoke (Embedding + ASR)
+        if: inputs.smoke_mode == 'cloud' || inputs.smoke_mode == 'all'
+        env:
+          DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY }}
+          KEYMIND_ASR_MODEL: ${{ inputs.asr_model }}
+        run: |
+          if [ -z "$DASHSCOPE_API_KEY" ]; then
+            echo "::error::Missing secret DASHSCOPE_API_KEY for cloud smoke test."
+            exit 1
+          fi
+          python -m backend.smoke_cloud

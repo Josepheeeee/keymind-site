@@ -1,41 +1,46 @@
-# KeyMind · 机械键盘与配件实验室
+# KeyMind · 机械键盘与配件嵌入式智能导购
 
-[未完成实验清单](docs/experiments/17-未完成实验清单.md) · 已测失败、待补证据、真人验收与回退办法
+[产品需求（PRD）](docs/PRD.md)　·　[技术设计与架构](docs/技术设计与架构.md)　·　[系统总体架构图](docs/technical/01-系统总体架构图.svg)　·　[产品任务](docs/TASKS.md)　·　[上线与维护](docs/上线与维护.md)　·　[学习看板](learn/README.md)　·　[变更记录](CHANGELOG.md)
 
-**1.4.1「听懂再选」桌面实验候选**　[语音实验总表](docs/experiments/03-语音实验总表与开源调度复核.md) · [逐环节时间](docs/technical/22-长句预览与疑词确认.md) · [复测与回退](demo/NEXT.md)。仅用托管 DeepSeek。换说法、数字与插话仍有失败，未作最终选型或公开发布。
-
-[学习看板](learn/README.md)　·　[产品任务](docs/TASKS.md)　·　[建站实操](docs/建站实操.md)　·　[变更记录](CHANGELOG.md)
-
-**桌面试用版 1.4 · 听懂再选**　[启动 DeepSeek 导购](demo/README.md#deepseek-云端导购) · [版本与回退](demo/NEXT.md) · [实验与限制](demo/deepseek-check.md)。在商品页直接查术语、改条件、选款和对比。已提交录音默认在本浏览器保留 7 天，可回听、关闭或删除。见[主流程验证](docs/technical/20-主界面导购与录音诊断.md)。单独打开静态 HTML 不会启动 DeepSeek。公开站点未更新。
+> **当前状态说明**：
+> - **v2.0 架构与工程基线**（React 19 + Tailwind CSS v4 + FastAPI + AgentScope 2.x + AG-UI + 实时语音/Skydive + Phase 4 离线发布门禁 + GitHub Actions CI）已在本地通过离线回归与模拟资料 DeepSeek 冒烟；**真实首发商品快照、正式知识库替换、真人语音择优与公网发布尚未完成**。本机联调与回退见 [上线与维护](docs/上线与维护.md)，CI/CD 与生产部署规范见 [08 · 部署运维与 CI/CD 设计](docs/technical/08-部署运维与CICD设计.md)。
+> - **v0.1 纯静态教学站**保留在 `public/` 供入门跟练与基线回归；**历史过渡 Demo（1.1–1.4.1）** 与旧文档、实验证据完整归档于 [docs/archive/](docs/archive/README.md)。
 
 ## 你想解决什么问题？
 
 | 想做的事 | 从这里进入 |
-|---|---|
-| 继续上次的练习 | [九条学习主线](learn/README.md) 显示各自的进度、在做的任务和下一项 |
-| 确定网站应该做什么 | [产品需求](docs/PRD.md) 和 [产品任务](docs/TASKS.md) |
-| 验证用户能否选到合适的商品 | [试用任务与记录表](docs/PRD.md#12-怎么验证用户真的选对了) · [首发前还要决定什么](docs/PRD.md#42-首发范围与剩余问题) |
-| 试用总览和对比 | 本地打开[总览](docs/双款对比草稿.html)，点“让 AI 帮我选”，或[直达已有两款的示例](docs/双款对比草稿.html#D-0)。固定脚本演示，不会联网。 |
-| 单独检验多轮对话 | [竞品分析](docs/对话选购竞品分析.md) 与[多轮交互原型](docs/对话选购原型.html)，用于测试引导、改预算、优先级排序和撤销。 |
-| 查看自己的商品库 | [本地操作说明](docs/上线与维护.md)，导入后运行 `node tools/catalog.js show P01` 查看罗技 K98M |
-| 核对数据来源与价格 | [首批 5 条报价验证](docs/商品报价小批量验证.md)，长期采集方案暂定 |
-| 弄清某个功能怎么实现 | [架构与数据流](docs/技术设计与架构.md) 把需求对应到代码和测试 |
-| 查找或撰写技术方案 | [技术文档目录](docs/技术设计与架构.md#技术文档目录) 区分已有与规划文档，[选型与复用依据](docs/技术设计与架构.md#选型与复用依据) 记录版本、用途和验证方法 |
-| 判断 Globex 的代码能否复用 | [00 · 现有技术资产盘点与复用方案](docs/technical/00-现有技术资产盘点与复用方案.md) 区分框架接口、公共包、可独立使用的函数与 KeyMind 自研规则 |
-| 理解价格条、语音和助手怎样共用查询 | [01 · 系统总体架构设计](docs/technical/01-系统总体架构设计.md) · [打开总体架构图](docs/technical/01-系统总体架构图.svg) |
-| 体验边说边筛、核对开源项目能否复用 | 下载后打开[离线演示](docs/边说边筛演示.html) · [新版 PRD 语音场景](docs/PRD.md#346-边说边筛与手动接管) · [02 · 技术选型与决策](docs/technical/02-技术选型与决策.md) |
-| 自己搭建、修改和发布网站 | [建站实操](docs/建站实操.md) 与 [上线维护](docs/上线与维护.md) |
-| 和 AI 一起开发 | [协作约定](AGENTS.md) 与 [版本记录](CHANGELOG.md) |
+| :--- | :--- |
+| 了解产品目标、核心交互与硬规则 | [产品需求文档（PRD）](docs/PRD.md) |
+| 看懂嵌入式智能体与实时语音架构 | [技术设计与架构](docs/技术设计与架构.md) · [系统总体架构图](docs/technical/01-系统总体架构图.svg) |
+| 了解宿主网站嵌入与前后端职责分层 | [01 · 总体架构与网站嵌入设计](docs/technical/01-总体架构与网站嵌入设计.md) |
+| 了解主智能体如何调用 QueryAgent / RAGAgent | [02 · 多智能体编排设计](docs/technical/02-多智能体编排设计.md) |
+| 了解实时语音与 Skydive 双工调度 | [03 · 实时语音与 Skydive 调度设计](docs/technical/03-实时语音与Skydive调度设计.md) |
+| 了解统一 Harness 护栏与防幻觉边界 | [04 · Harness 与安全护栏设计](docs/technical/04-Harness与安全护栏设计.md) |
+| 了解确定性核价筛选与知识库 RAG | [05 · 商品查询引擎与知识库 RAG 设计](docs/technical/05-商品查询引擎与知识库RAG设计.md) |
+| 查看前后端接口契约与分阶段落地计划 | [06 · 接口契约与演进路线](docs/technical/06-接口契约与演进路线.md) · [产品任务](docs/TASKS.md) |
+| 查看前端模块化架构、Design Tokens 与 UI 规范 | [07 · 前端架构与 UI 交互设计](docs/technical/07-前端架构与UI交互设计.md) |
+| 查看 v2 生产部署拓扑、反代要点、CI/CD 与回退 | [08 · 部署运维与 CI/CD 设计](docs/technical/08-部署运维与CICD设计.md) · [上线与维护](docs/上线与维护.md) |
+| 查阅旧版 PRD、Demo 1.1–1.4.1 实验与草稿 | [历史文档与实验归档](docs/archive/README.md) |
+| 继续个人工程学习主线与协作规范 | [九条学习主线](learn/README.md) · [建站实操](docs/建站实操.md) · [协作约定](AGENTS.md) |
 
-## 用一个问题开始
+## 快速开始
 
-在本机双击 [public/index.html](public/index.html)，把预算从 500 元改为 499 元。哪款键盘消失了？为什么？
+### v2.0 本机工作台（推荐）
 
-- 想知道页面怎么变，做 [WEB-01](learn/WEB.md)，在浏览器里追踪表单与结果。
-- 想自己写出筛选逻辑，做 [PY-02](learn/PY.md)，用 Python 验证 500 元的边界。
-- 想知道以后改代码会不会出错，做 [EVAL-02](learn/EVAL.md)，让测试捕捉一次故意引入的错误。
+在仓库根目录使用 Python 3.12、Node 24 与 pnpm 11（完整配置与环境变量见 [上线与维护](docs/上线与维护.md#1-本机联调与运行配置v20)）：
 
-在仓库根目录执行以下命令。使用 Node.js 22 或 24 即可，无需安装第三方包。
+```powershell
+python -m venv .venv
+.venv/Scripts/python -m pip install --no-cache-dir -r backend/requirements.txt
+.venv/Scripts/python -m backend.seed
+pnpm --dir frontend install --frozen-lockfile
+pnpm --dir frontend run build
+.venv/Scripts/python -m uvicorn backend.composition:app --host 127.0.0.1 --port 8788 --no-access-log
+```
+
+### v0.1 静态教学基线
+
+直接打开 [public/index.html](public/index.html) 即可离线体验 1000 款模拟键盘筛选与双款对比。在仓库根目录运行离线基线检查：
 
 ```powershell
 node --test tests/search.test.js
@@ -46,57 +51,45 @@ node learn/progress.js
 ## 目录树
 
 ```text
-keymind-site/
-├── README.md              项目入口
-├── AGENTS.md              开发协作约定
-├── CHANGELOG.md           版本记录
-├── docs/                  网站要做什么、如何实现
-│   ├── PRD.md
-│   ├── TASKS.md
-│   ├── 技术设计与架构.md
-│   ├── technical/
-│   │   ├── 00-现有技术资产盘点与复用方案.md
-│   │   ├── 01-系统总体架构设计.md
+keymindsite/
+├── .github/workflows/ci.yml               GitHub Actions 离线 CI 门禁与手动真模型冒烟
+├── README.md                              项目入口
+├── AGENTS.md                              协作约定
+├── CHANGELOG.md                           变更记录
+├── backend/                               v2.0 Python + FastAPI + AgentScope 后端（DDD 分层）
+│   ├── presentation/                      AG-UI SSE、实时语音 WS、目录与媒体 HTTP 接口
+│   ├── application/                       Orchestrator、MainAgent / QueryAgent / RAGAgent、查询用例
+│   ├── domain/                            商品目录、官方核价、整包预算与硬条件领域模型
+│   ├── infrastructure/                    Harness 中间件、只读快照、混合 RAG、Zipformer / 百炼 ASR
+│   ├── composition.py                     服务装配入口（托管 frontend/dist）
+│   ├── release.py                         Phase 4 首发门禁检查、构建、切换、撤销与回退工具
+│   ├── seed.py                            本机联调快照构建器（生成 .local/sample.db）
+│   ├── smoke_live.py / smoke_cloud.py     显式真模型与百炼云端冒烟脚本
+│   └── test_*.py                          后端单测、发布门禁测试与双宽度浏览器回归
+├── frontend/                              v2.0 React 19 + TypeScript + Tailwind CSS v4 工作台
+│   ├── src/                               styles / services / app / features / components 分层
+│   └── voice.test.mjs                     语音预览与状态机离线测试
+├── docs/                                  核心文档体系
+│   ├── PRD.md                             精简版产品需求文档
+│   ├── 技术设计与架构.md                   系统架构总纲（对标 Globex 栈）
+│   ├── TASKS.md                           产品任务清单
+│   ├── 上线与维护.md                       v2 运维、迭代发布与回退 Runbook
+│   ├── 建站实操.md                         建站练习手册
+│   ├── technical/                         8 篇高内聚架构与运维专题 + SVG 总体架构图
 │   │   ├── 01-系统总体架构图.svg
-│   │   └── 02-技术选型与决策.md
-│   ├── 边说边筛演示.html       离线模拟语音，不使用麦克风
-│   ├── 商品报价小批量验证.md
-│   ├── 对话选购竞品分析.md
-│   ├── 双款对比草稿.html       总览、右侧详情、对话内对比与手选对比的共用入口
-│   ├── drafts/                共用交互逻辑、样式、演示数据及插画
-│   ├── 对话选购原型.html       专项测试多轮追问、优先级与撤销
-│   ├── 键音播放器.js       按需加载指定视频分集
-│   ├── 建站实操.md
-│   └── 上线与维护.md
-├── learn/                 我能独立完成什么
-│   ├── README.md          各主线进度与下一项
-│   ├── PRODUCT.md         产品与需求
-│   ├── PY.md              Python 与编程基础
-│   ├── WEB.md             网站与接口
-│   ├── DATA.md            数据库与商品数据
-│   ├── AGENT.md           大模型与工具调用
-│   ├── RAG.md             检索与推荐
-│   ├── HARNESS.md         多轮记忆与运行保护
-│   ├── EVAL.md            测试与评测
-│   ├── OPS.md             Git、部署与维护
-│   └── progress.js        读取任务并刷新看板
-├── public/                唯一对外发布的目录
-│   ├── index.html         表单与页面
-│   ├── style.css          样式
-│   ├── catalog.js         商品
-│   ├── search.js          检索
-│   └── app.js             交互
-├── tools/                 本地试验工具，不随网站发布
-│   ├── catalog.js         SQLite 导入、查询与导出
-│   └── catalog-view.html  离线浏览模板
-├── tests/
-│   ├── fixtures/
-│   │   ├── catalog-details.json  参数与反馈证据
-│   │   └── price-pilot.json    5 条报价核对记录
-│   ├── catalog.test.js         资料库回归测试
-│   ├── price-pilot.test.js     报价离线验证
-│   ├── search.test.js     筛选规则测试
-│   └── progress.test.js   学习看板测试
-├── netlify.toml           静态站发布配置
-└── .gitignore
+│   │   ├── 01-总体架构与网站嵌入设计.md
+│   │   ├── 02-多智能体编排设计.md
+│   │   ├── 03-实时语音与Skydive调度设计.md
+│   │   ├── 04-Harness与安全护栏设计.md
+│   │   ├── 05-商品查询引擎与知识库RAG设计.md
+│   │   ├── 06-接口契约与演进路线.md
+│   │   ├── 07-前端架构与UI交互设计.md
+│   │   └── 08-部署运维与CICD设计.md
+│   └── archive/                           旧版文档、历史实验（E01–E17）与评审草稿归档
+├── demo/                                  历史过渡试用原型与离线实验测试
+├── public/                                v0.1 静态教学站发布目录
+├── tools/                                 本地 SQLite 试验工具
+├── tests/                                 Node 离线自动化测试
+├── learn/                                 个人工程学习主线
+└── netlify.toml                           v0.1 静态教学站发布配置
 ```
