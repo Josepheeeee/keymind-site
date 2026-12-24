@@ -4,6 +4,19 @@
 
 ---
 
+## 今晚待办（2026-12-24）
+
+> **一句话目标**：用真机麦克风择优固定语音模型并优化 KeyDive（V04）边说边筛，再拿 3–5 款真实三品类小样跑通 `backend.release` 上线门禁（V09）。
+
+| 今晚 Todo | 具体怎么做 & 怎么算完成 |
+| :--- | :--- |
+| **1. 语音模型择优** | 在 `.env` 配好 `DASHSCOPE_API_KEY`，依次切本地 Zipformer 与百炼云端（`qwen3-asr-flash-realtime` / `qwen-audio-3.1-asr-flash-streaming` / `fun-asr-realtime` / `paraformer-realtime-v2`），用同一组话术测热词命中与延迟，选定后写死 `KEYMIND_ASR_PROVIDER` 和 `KEYMIND_ASR_MODEL`。 |
+| **2. 验收 V04 & 优化 KeyDive** | 开麦连续说“五百以内” → “必须无线” → “不对，最高改到四百五，取消无线要求” → 说话途中手改预算锁住 → “说完了”；确认字幕/标签/候选三联动、不误触发、旧结果不覆盖。有需要顺手优化 [voice.ts](../frontend/src/voice.ts) 后跑 `node --test frontend/voice.test.mjs`。 |
+| **3. 做首批真实小样数据** | 在 `.local/intake/` 放键盘 / 键帽 / 轴体各 1–2 款真实样本，填 `frozen.json`、`evidence.json`（`simulated: false`、官网/旗舰店有效价、同版图/录音/dBA/曲线）和 `knowledge.json`（`published`、`sourceId + passageId` 唯一，契约见 [上线与维护](上线与维护.md)）。 |
+| **4. 跑通 V09 门禁验证** | 执行 `.venv/Scripts/python -m backend.release check .local/intake/frozen.json .local/intake/evidence.json .local/intake/knowledge.json` 先全过；再故意制造一项缺项/错版，确认报错并阻断构建（见 [release.py](../backend/release.py)）。 |
+
+---
+
 ## v2.0 架构重构与分阶段落地（对标 Globex 技术栈 · 进行中）
 
 ### 文档与架构定型（已完成）
@@ -104,3 +117,11 @@
 
 ### 独立练习 · C01 按配列筛选（教学分支待练）
 - [ ] 在 `tests/search.test.js` 增加 T09，在 `public/search.js` 与 `public/index.html` 支持可选配列筛选并保持旧测试通过（详见 [建站实操](建站实操.md)）。
+
+---
+
+## 远期规划与灵感备忘（首版范围外）
+
+> 以下构想暂不纳入 v2.0 首发范围与 V09 门禁，待键盘/键帽/轴体主流程正式上线稳定后再评估立项：
+
+- **桌面外设品类扩展与模拟桌搭（Idea）**：在现有键盘、键帽、轴体之外，后续可扩展覆盖更多桌面外设（如鼠标、耳机、桌垫、支架等），并支持基于真实尺寸、配色与声学/手感偏好的**模拟桌搭搭配与预览**。
