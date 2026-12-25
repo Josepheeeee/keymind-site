@@ -29,8 +29,12 @@ def preview_transcript(text, base, category, locked=()):
     edits = {}
     if re.search(r"\d+左右", text):
         return base, "请说明明确的预算区间。"
+    if "预算无线" in text:
+        return base, "请说明是“预算不限”还是“必须无线”。"
     for part in re.split("[，,。；]", text):
-        if "是不是" in part and "配列" in part:
+        if re.search(r"(?:是不是|是否|什么|为什么|怎么|区别)", part) and not re.search(
+            r"(?:预算|改到|改成|改为|以内|以下|以上|不超过|至少|最低|最高)", part
+        ):
             continue
         if "预算不限" in part or "取消预算" in part:
             edits.update(minFen=None, maxFen=None)

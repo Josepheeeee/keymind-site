@@ -26,7 +26,8 @@ def build():
 
         from backend.application.orchestrator import Orchestrator
         from backend.infrastructure.agentscope_adapter import DispatchContext
-        from backend.infrastructure.knowledge import Embeddings, Knowledge
+        from backend.infrastructure.knowledge import Knowledge
+        from backend.infrastructure.retrieval import Embeddings, Reranker
 
         base_url = os.getenv("KEYMIND_MODEL_URL")
         options = {}
@@ -47,7 +48,12 @@ def build():
             **options,
         )
         orch = Orchestrator(
-            catalog, Knowledge(cards, Embeddings.configured()), model, DispatchContext
+            catalog,
+            Knowledge(
+                cards, Embeddings.configured(), Reranker.configured(),
+                cache_dir=os.getenv("KEYMIND_VECTOR_CACHE", str(ROOT / ".local/vectors")),
+            ),
+            model, DispatchContext,
         )
     path = Path(
         os.getenv(

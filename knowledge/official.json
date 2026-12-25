@@ -1,0 +1,1036 @@
+[
+  {
+    "sourceId": "www.keychron.com-guide",
+    "source": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard",
+    "passageId": "mount",
+    "category": "键盘",
+    "title": "Gasket、Top 和 Tray 如何固定？",
+    "keywords": [
+      "Gasket",
+      "Top",
+      "Tray",
+      "垫片",
+      "船壳",
+      "上盖固定"
+    ],
+    "summary": "看固定点。Gasket 利用垫片支撑，Top 把定位板固定在上框，Tray 把 PCB 固定到底壳螺柱。",
+    "body": "以指南中的垫片结构为例，定位板与下壳之间放置垫片。不同实现要看拆解图，不能据此认定某款声音更轻。",
+    "claimIds": [
+      "mount"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-guide",
+    "source": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard",
+    "passageId": "stabs",
+    "category": "键盘",
+    "title": "卫星轴有什么用？",
+    "keywords": [
+      "卫星轴",
+      "大键",
+      "稳定器",
+      "stabs"
+    ],
+    "summary": "卫星轴帮助空格等长键在偏侧按压时保持平稳。",
+    "body": "检查固定在定位板还是 PCB 上，后者还要核对卡扣或螺丝安装方式。",
+    "claimIds": [
+      "stabs"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-guide",
+    "source": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard",
+    "passageId": "led",
+    "category": "键盘",
+    "title": "上灯位和下灯位怎么看？",
+    "keywords": [
+      "上灯位",
+      "下灯位",
+      "南向",
+      "北向",
+      "南灯",
+      "北灯",
+      "灯位"
+    ],
+    "summary": "从打字者上方俯视，北向灯在键位上侧，南向灯在下侧。",
+    "body": "换键帽时核对灯位、字符位置及轴盖与键帽的间隙。只写 RGB 不能判断方向。",
+    "claimIds": [
+      "led"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-guide",
+    "source": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard",
+    "passageId": "qmk",
+    "category": "键盘",
+    "title": "QMK 和 VIA 改键",
+    "keywords": [
+      "QMK",
+      "VIA",
+      "改键",
+      "宏",
+      "键层"
+    ],
+    "summary": "QMK 是开源键盘固件，可配置键位、层和宏。",
+    "body": "选购时分别核对固件和 VIA 配置支持。需要图形化改键时，先确认具体版本提供相应配置方式。",
+    "claimIds": [
+      "qmk"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-guide",
+    "source": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard",
+    "passageId": "wireless",
+    "category": "键盘",
+    "title": "三模连接核对",
+    "keywords": [
+      "三模",
+      "蓝牙",
+      "2.4G",
+      "接收器",
+      "有线",
+      "无线"
+    ],
+    "summary": "查清有线数据连接、蓝牙和专用无线接收器这三种方式。",
+    "body": "蓝牙和接收器是不同的无线连接。需要接收器时还应核对包装清单。",
+    "claimIds": [
+      "wireless"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-v3",
+    "source": "https://www.keychron.com/products/keychron-v3-max-qmk-via-wireless-custom-mechanical-keyboard?variant=40868403249241",
+    "passageId": "socket",
+    "category": "键盘",
+    "title": "热插拔和三脚五脚兼容",
+    "keywords": [
+      "热插拔",
+      "3脚",
+      "5脚",
+      "三脚",
+      "五脚",
+      "轴座"
+    ],
+    "summary": "热插拔轴座允许免焊换轴。兼容范围要看轴座和 PCB 的说明。",
+    "body": "例如 Keychron V3 Max 页面另列多数三脚、五脚 MX 机械轴兼容范围。其他型号需单独核实。",
+    "claimIds": [
+      "socket"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-caps",
+    "source": "https://www.keychron.com/blogs/archived/abs-vs-pbt-keycaps-keycap-materials-you-should-know",
+    "passageId": "material",
+    "category": "键帽",
+    "title": "PBT 和 ABS 有什么区别？",
+    "keywords": [
+      "PBT",
+      "ABS",
+      "打油"
+    ],
+    "summary": "ABS 易着色，使用后表面可能变亮。PBT 通常更耐油污。",
+    "body": "厚度、配方和表面处理也会影响触感。不能据材质直接判定某套键帽的质量或声级。",
+    "claimIds": [
+      "material"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-caps",
+    "source": "https://www.keychron.com/blogs/archived/abs-vs-pbt-keycaps-keycap-materials-you-should-know",
+    "passageId": "legends",
+    "category": "键帽",
+    "title": "二色注塑和热升华",
+    "keywords": [
+      "二色",
+      "双色",
+      "双射",
+      "热升华",
+      "注塑"
+    ],
+    "summary": "二色注塑用两层塑料成型，热升华用高温转印字符。",
+    "body": "先分清字符的形成方式，再分别核对材料和透光说明。不能从 PBT 直接推断字符工艺。",
+    "claimIds": [
+      "legends"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-guide",
+    "source": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard",
+    "passageId": "profile",
+    "category": "键帽",
+    "title": "键帽高度体系是什么？",
+    "keywords": [
+      "Cherry",
+      "原厂高度",
+      "OEM",
+      "SA",
+      "XDA",
+      "Profile",
+      "键帽高度"
+    ],
+    "summary": "高度体系描述轮廓和高度，常见名称有 Cherry、OEM、SA 和 XDA。",
+    "body": "选择时同时看键面形状和各排高度。随键盘附送的原装键帽未必是 Cherry 高度。",
+    "claimIds": [
+      "profile"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.cherry.de-red",
+    "source": "https://www.cherry.de/en-us/product/mx2a-red",
+    "passageId": "linear",
+    "category": "轴体",
+    "title": "线性轴触发力怎么看？",
+    "keywords": [
+      "线性轴",
+      "线性",
+      "触发力",
+      "操作力"
+    ],
+    "summary": "线性描述按压过程中没有明显段落点，触发力另看操作力标注。",
+    "body": "以 CHERRY 的参数表为例，操作力以 cN 表示，行程以 mm 表示。线性不表示所有轴的触发力相同。",
+    "claimIds": [
+      "linear"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.cherry.de-red",
+    "source": "https://www.cherry.de/en-us/product/mx2a-red",
+    "passageId": "travel",
+    "category": "轴体",
+    "title": "触发行程与总行程",
+    "keywords": [
+      "触发行程",
+      "总行程",
+      "预行程",
+      "行程"
+    ],
+    "summary": "从起点到触发位置是预行程，按到底的完整距离是总行程。",
+    "body": "厂商参数表分别列出 pre travel 和 total travel。比较时统一单位，不能把总行程当触发点。",
+    "claimIds": [
+      "travel"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "wooting.io-rt",
+    "source": "https://wooting.io/rapid-trigger",
+    "passageId": "rapid",
+    "category": "轴体",
+    "title": "RT 快速触发",
+    "keywords": [
+      "RT",
+      "Rapid Trigger",
+      "快速触发",
+      "动态复位"
+    ],
+    "summary": "快速触发根据按键移动距离动态触发和复位。",
+    "body": "松开一段距离后可在行程中途再次触发，无需每次越过同一个固定复位点。具体设置看设备支持。",
+    "claimIds": [
+      "rapid"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "help.wooting.io-hall",
+    "source": "https://help.wooting.io/article/335-pressing-a-switch-has-no-response",
+    "passageId": "calibration",
+    "category": "轴体",
+    "title": "霍尔磁轴上电校准",
+    "keywords": [
+      "霍尔磁轴",
+      "校准",
+      "霍尔传感器",
+      "磁场"
+    ],
+    "summary": "Wooting 的故障指南说明，上电校准会确定各轴的模拟位置。",
+    "body": "校准时按住键或附近有磁场干扰可能影响识别。按对应机型说明重新校准。",
+    "claimIds": [
+      "calibration"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.keychron.com-low",
+    "source": "https://www.keychron.com/blogs/news/switch-keycap-compatibility-check",
+    "passageId": "low",
+    "category": "轴体",
+    "title": "矮轴能直接换标准轴吗？",
+    "keywords": [
+      "矮轴",
+      "矮机械轴",
+      "Low Profile"
+    ],
+    "summary": "先核对键盘是否可热插拔，再查矮轴系列与型号的兼容清单。",
+    "body": "Keychron 的兼容指南列出仅适用矮轴系列的机型。不能只看键帽十字柱就推定轴座匹配。",
+    "claimIds": [
+      "low"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "www.razer.com-optical",
+    "source": "https://www.razer.com/razer-optical-switch",
+    "passageId": "optical",
+    "category": "轴体",
+    "title": "光轴和机械触点",
+    "keywords": [
+      "光轴",
+      "光学轴",
+      "传统机械轴",
+      "金属触点"
+    ],
+    "summary": "传统机械触点靠金属接触导通，雷蛇所述的光轴用光束触发。",
+    "body": "在该设计中，按键移动使光束穿过轴芯形成信号。触发原理不同，换轴前需核对具体平台。",
+    "claimIds": [
+      "optical"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "hhkeyboard.us-hhkb",
+    "source": "https://hhkeyboard.us/blog/mechanical-keyboard-switch-types",
+    "passageId": "capacitive",
+    "category": "轴体",
+    "title": "静电容与 Topre",
+    "keywords": [
+      "静电容",
+      "Topre",
+      "胶碗"
+    ],
+    "summary": "Topre 是静电容开关的一种实现，胶碗形变提供段落反馈。",
+    "body": "区分手感来源和电气触发方式。不能将这一实现的手感推广到全部静电容键盘。",
+    "claimIds": [
+      "capacitive"
+    ],
+    "status": "draft",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "geon-plate",
+    "source": "https://geon.works/pages/plate-and-case-compatibility",
+    "passageId": "sandwich",
+    "category": "键盘",
+    "title": "Sandwich 三明治结构",
+    "keywords": [
+      "Sandwich",
+      "三明治"
+    ],
+    "summary": "三明治结构将定位板夹在上下壳之间。",
+    "body": "以 GEON F1 的装配说明为例，三明治定位板不需要该系列的 Viton 垫圈。其他套件应按各自装配图核对。",
+    "claimIds": [
+      "sandwich"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "mount-reference"
+    ]
+  },
+  {
+    "sourceId": "geon-plate",
+    "source": "https://geon.works/pages/plate-and-case-compatibility",
+    "passageId": "leaf",
+    "category": "键盘",
+    "title": "Leaf Spring 板簧定位板如何核对？",
+    "keywords": [
+      "Leaf Spring",
+      "Leaf-spring",
+      "板簧",
+      "弹片"
+    ],
+    "summary": "Leaf Spring 是板簧设计。GEON 的适配表将铝制板簧定位板与 PC 三明治定位板分列。",
+    "body": "先按外壳型号查板型和版本，再核对垫圈要求。材料相同也不能保证板型通用。",
+    "claimIds": [
+      "leaf"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "monsgeek-tmr",
+    "source": "https://www.monsgeek.com/tmr-keyboards/?wmc-currency=EUR",
+    "passageId": "tmr",
+    "category": "轴体",
+    "title": "TMR 是什么？",
+    "keywords": [
+      "TMR",
+      "隧道磁阻"
+    ],
+    "summary": "TMR 指隧道磁阻，属于磁感应技术，与霍尔效应方案分开标注。",
+    "body": "MonsGeek 在相关系列中另列磁轴和机械轴混用功能。能否混装要核对具体型号，不能从 TMR 三个字母推断。",
+    "claimIds": [
+      "tmr"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "passageId": "deadzone",
+    "category": "轴体",
+    "title": "霍尔磁轴上下死区",
+    "keywords": [
+      "死区",
+      "上死区",
+      "下死区",
+      "Deadzone"
+    ],
+    "summary": "死区是行程端部忽略小幅移动的区域。上死区过滤轻触，下死区过滤触底附近的抖动和噪声。",
+    "body": "先看误触发生在顶部还是底部，再核对相应的过滤范围。死区与快速触发的移动阈值分开设置和记录。",
+    "claimIds": [
+      "deadzone"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "ep-he",
+    "source": "https://epomaker.com/blogs/guides/magnetic-keyboard-features-explained-a-guide-to-rt-dks-socd-and-more",
+    "status": "published"
+  },
+  {
+    "passageId": "polling",
+    "category": "键盘",
+    "title": "回报率和扫描率为什么要分开看？",
+    "keywords": [
+      "回报率",
+      "轮询率",
+      "扫描率",
+      "1000Hz",
+      "8000Hz",
+      "8K"
+    ],
+    "summary": "扫描是键盘内部检查按键，轮询是主机取报告。1000 Hz 间隔 1 ms，8000 Hz 间隔 0.125 ms。",
+    "body": "这只是轮询间隔。还要等扫描、信号处理和消抖，不能把间隔当作端到端延迟。不同连接模式分别核对。",
+    "claimIds": [
+      "polling"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "woot-scan",
+    "source": "https://wooting.io/post/wooting-80he-the-true-polling-rate",
+    "supportingSourceIds": [
+      "qmk-debounce"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "debounce",
+    "category": "键盘",
+    "title": "机械轴消抖会增加延迟吗？",
+    "keywords": [
+      "消抖",
+      "去抖",
+      "抖动延迟",
+      "debounce",
+      "连击"
+    ],
+    "summary": "消抖处理触点短时间内反复通断。延迟取决于算法。",
+    "body": "QMK 的 Eager 先报告再忽略短时变化，Defer 等待稳定后再报告。按下和释放可以不同，不能把消抖时长一律加到首键延迟上。",
+    "claimIds": [
+      "debounce"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "qmk-debounce",
+    "source": "https://docs.qmk.fm/feature_debounce_type",
+    "status": "published"
+  },
+  {
+    "passageId": "rollover",
+    "category": "键盘",
+    "title": "防鬼键与全键无冲",
+    "keywords": [
+      "防鬼键",
+      "鬼键",
+      "键位冲突",
+      "6KRO",
+      "NKRO",
+      "全键无冲",
+      "六键无冲"
+    ],
+    "summary": "防鬼键要避免多报未按的键。6KRO 和 NKRO 描述同时登记六键或全键的能力。",
+    "body": "矩阵中额外的导通路径可能造成误报，二极管可限制电流方向。另按实际连接模式测试目标组合能否同时被登记。",
+    "claimIds": [
+      "rollover"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "kc-roll",
+    "source": "https://www.keychron.com/pages/differences-of-low-profile-keyboards",
+    "supportingSourceIds": [
+      "qmk-ghost"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "thickness",
+    "category": "键盘",
+    "title": "PCB 厚度与卫星轴垫片",
+    "keywords": [
+      "PCB厚度",
+      "板厚",
+      "1.2mm",
+      "1.6mm",
+      "垫片"
+    ],
+    "summary": "安装 PCB 卫星轴先查板厚要求。按 1.6 mm 设计的装配方式不一定直接适合 1.2 mm。",
+    "body": "例如 ConSi V3 指南对 1.2 mm 板另配垫片。不要把某一款的补偿方案推广到所有卡扣和螺丝卫星轴。",
+    "claimIds": [
+      "thickness"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "kb-stabs",
+    "source": "https://kbdfans.com/collections/keyboard-part/products/consi-studio-pcb-mount-stabilizers-v3?_fid=b25c91f60&_pos=2&_ss=c",
+    "status": "published"
+  },
+  {
+    "passageId": "flex",
+    "category": "键盘",
+    "title": "单键开槽和横向开槽",
+    "keywords": [
+      "单键开槽",
+      "横向开槽",
+      "Flex",
+      "软弹"
+    ],
+    "summary": "单键开槽看键位周边的切口，横向开槽看跨键区的槽线。先分定位板和 PCB。",
+    "body": "厂商有用两层开槽改善触底缓冲的设计。要结合板厚、支撑点和材料核对形变，不能仅凭槽方向或个数断言哪款更软。",
+    "claimIds": [
+      "flex"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "ep-flex",
+    "source": "https://epomaker.com/products/ajazz-ak820-pro?_pos=7&_sid=124a87bcf&_ss=r",
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "international",
+    "category": "键盘",
+    "title": "ANSI、ISO 和 JIS 怎么分？",
+    "keywords": [
+      "ANSI",
+      "ISO",
+      "JIS",
+      "大回车",
+      "左Shift"
+    ],
+    "summary": "ANSI 常见横向单排回车，ISO 常见高回车、较短左 Shift 和相邻附加键。",
+    "body": "JIS 也可能有高回车，另看空格两侧的日文输入键和底行。买键帽时逐键对照物理布局，不能只看系统语言。",
+    "claimIds": [
+      "international"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "www.keychron.com-low",
+    "source": "https://www.keychron.com/blogs/news/switch-keycap-compatibility-check",
+    "status": "published"
+  },
+  {
+    "passageId": "bottom",
+    "category": "键盘",
+    "title": "WKL、HHKB 风格和 Tsangan 底行",
+    "keywords": [
+      "WKL",
+      "HHKB",
+      "Tsangan",
+      "WinKeyLess",
+      "挡块"
+    ],
+    "summary": "WKL 常在两个系统键位置设挡块。Tsangan 描述底行尺寸组合，常见 7u 空格配 1.5u 修饰键。",
+    "body": "HHKB 风格还涉及角部挡块、退格和右 Shift 分裂以及 Control 位置。看实际键位图，三者不能直接互换。",
+    "claimIds": [
+      "bottom"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "kb-layout",
+    "source": "https://kbdfans.com/blogs/news/mechanical-keyboard-materials-sound-guide",
+    "status": "published"
+  },
+  {
+    "passageId": "alice",
+    "category": "键盘",
+    "title": "Alice、Arisu 和分体布局",
+    "keywords": [
+      "Alice",
+      "Arisu",
+      "分体",
+      "人体工学",
+      "左右分体"
+    ],
+    "summary": "Alice 的左右字母区形成夹角。Arisu 通常在相似布局上加入独立方向键。",
+    "body": "键区分开不代表外壳能分离。真分体要看两半连接方式、间距、展开角和拇指区，另查分裂空格尺寸。",
+    "claimIds": [
+      "alice"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "kc-alice",
+    "source": "https://www.keychron.com/collections/alice-layout-keyboards/",
+    "supportingSourceIds": [
+      "kb-layout",
+      "km-board"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "foam",
+    "category": "键盘",
+    "title": "IXPE 和 PET 在哪一层？",
+    "keywords": [
+      "IXPE",
+      "PET",
+      "轴下垫",
+      "底膜"
+    ],
+    "summary": "以 Keychron 的分层示意为例，IXPE 泡棉放在轴与 PCB 之间，底部 PET 薄膜另列。",
+    "body": "PET 膜还用于绝缘保护，不能把薄膜和吸音泡棉混为一层。材料和堆叠不能替代整机实测 dBA。",
+    "claimIds": [
+      "foam"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "kc-foam",
+    "source": "https://www.keychron.com/products/keychron-q3-ultra-8k-wireless-custom-mechanical-keyboard",
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "battery",
+    "category": "键盘",
+    "title": "mAh 怎样换算 Wh？",
+    "keywords": [
+      "mAh",
+      "Wh",
+      "电池容量",
+      "标称电压",
+      "毫安时",
+      "瓦时"
+    ],
+    "summary": "mAh 表示电荷容量，Wh 表示能量。Wh = 标称电压 V × 容量 mAh ÷ 1000。",
+    "body": "先确认电压和容量对应同一电池组。电压未知时不能直接换算，同样的电量也不能确定使用小时数。",
+    "claimIds": [
+      "battery"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "anker-wh",
+    "source": "https://www.anker.com/blogs/power-banks/electronics-on-the-go-can-you-bring-a-portable-charger-on-a-plane",
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "sleep",
+    "category": "键盘",
+    "title": "无线续航和休眠条件",
+    "keywords": [
+      "续航",
+      "休眠",
+      "耗电",
+      "背光超时",
+      "省电"
+    ],
+    "summary": "背光超时关灯和整机休眠可以是两个独立设置，都会影响续航对比。",
+    "body": "核对无线模式、实际回报率、灯光亮度、屏幕、休眠时间和每天使用时长。不能用关灯低回报率的结果承诺高回报率开灯续航。",
+    "claimIds": [
+      "sleep"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "kc-sleep",
+    "source": "https://www.keychron.com/blogs/news/how-to-set-auto-sleep-mode-and-backlight-off-starting-time-on-launcher",
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "click",
+    "category": "轴体",
+    "title": "Clicky 有声段落如何发声？",
+    "keywords": [
+      "Clicky",
+      "ClickBar",
+      "扭簧",
+      "发声片",
+      "点击套",
+      "有声段落"
+    ],
+    "summary": "有声段落要区分触感和发声机构。例如 Kailh BOX 点击轴用 Click Bar，另有点击套 Click Jacket 方案。",
+    "body": "厂商标注扭簧、发声片或点击套时分别记录，核对按下及回程何时发声。仅有段落感不代表有独立发声机构。",
+    "claimIds": [
+      "click"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "kailh-box",
+    "source": "https://www.kailh.net/blogs/news/kailh-box-switches-buying-guide",
+    "supportingSourceIds": [
+      "km-switch"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "spring",
+    "category": "轴体",
+    "title": "加长弹簧与预压",
+    "keywords": [
+      "弹簧",
+      "加长弹簧",
+      "预压",
+      "双段",
+      "多段",
+      "单段",
+      "回弹"
+    ],
+    "summary": "预压看弹簧装入后相对自由长度压缩了多少。单段、双段或多段描述结构，不能直接给出回弹力。",
+    "body": "Wooting 的长弹簧示例中初始力提高，触底力却可低于对照款。要结合线径、圈数与回程曲线看复位，不能只看长度。",
+    "claimIds": [
+      "spring"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "woot-spring",
+    "source": "https://wooting.io/product/wooting-lekker-tikken-medium-switch",
+    "supportingSourceIds": [
+      "km-switch"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "resins",
+    "category": "轴体",
+    "title": "轴体材料分部位看",
+    "keywords": [
+      "PA66",
+      "PA12",
+      "POM",
+      "UPE",
+      "POK",
+      "LY",
+      "尼龙",
+      "轴心材质"
+    ],
+    "summary": "轴心、上盖、底壳和导轨可用不同材料。例如 Gateron 有 PA12 底壳配 PC 轴心的设计，Akko 有 POK 上盖和轴心。",
+    "body": "POM、PA66、UPE、LY 等按原厂披露部位和名称记录。混料比例未知时不补写，也不从材料名推断顺滑度。",
+    "claimIds": [
+      "resins"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "gateron-pa",
+    "source": "https://www.gateron.com/products/gateron-magnetic-jade-max-switch-set",
+    "supportingSourceIds": [
+      "akko-pok",
+      "km-switch"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "polarity",
+    "category": "轴体",
+    "title": "磁极和磁通量兼容",
+    "keywords": [
+      "磁极",
+      "极性",
+      "磁通量",
+      "磁通密度",
+      "磁铁方向"
+    ],
+    "summary": "先查磁体朝向与传感器设计，再对照初始和触底位置的磁场读数。",
+    "body": "保留厂商单位、测距与 PCB 厚度。传感器位置和固件校准会影响可读行程，外形能装入不保证能正确触发。",
+    "claimIds": [
+      "polarity"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "gateron-flux",
+    "source": "https://www.gateron.com/blog/detail/adjustable-magnetic-switches-for-hall-effect-keyboards",
+    "status": "published"
+  },
+  {
+    "passageId": "inductive",
+    "category": "轴体",
+    "title": "电感轴如何读取位移？",
+    "keywords": [
+      "电感轴",
+      "感应式",
+      "电感式",
+      "线圈"
+    ],
+    "summary": "以 CHERRY MX MULTIPOINT 为例，金属件随轴心运动，扰动 PCB 线圈产生的电磁场。",
+    "body": "系统测量扰动来读取按下深度。适配要看线圈和控制板设计，不能按普通机械触点轴的脚位判断。",
+    "claimIds": [
+      "inductive"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "cherry-inductive",
+    "source": "https://www.cherry.de/en-us/product/mx-multipoint-black",
+    "status": "published"
+  },
+  {
+    "passageId": "topre",
+    "category": "轴体",
+    "title": "Topre 静电容原理",
+    "keywords": [
+      "Topre",
+      "静电容",
+      "非接触"
+    ],
+    "summary": "REALFORCE 介绍的 Topre 开关在两个电极靠近时识别按键，不需要电极实际接触。",
+    "body": "这是非接触式电容感测的一个实现。具体压力版本、键帽接口和兼容性另查。",
+    "claimIds": [
+      "topre"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "topre",
+    "source": "https://realforce.co.jp/en/features/",
+    "status": "published"
+  },
+  {
+    "passageId": "cherry-oem",
+    "category": "键帽",
+    "title": "Cherry 原厂高度和 OEM",
+    "keywords": [
+      "Cherry",
+      "OEM",
+      "原厂高度"
+    ],
+    "summary": "两者都常见分排轮廓，Cherry 通常比 OEM 低。",
+    "body": "混搭时核对同一行的侧面曲线和高度落差。原厂高度是轮廓名称，不能用来判断是否随键盘附送。",
+    "claimIds": [
+      "cherry-oem"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "ep-profile",
+    "source": "https://epomaker.com/blogs/guides/how-to-choose-the-right-keycap-profile",
+    "status": "published"
+  },
+  {
+    "passageId": "sa",
+    "category": "键帽",
+    "title": "SA 高度与排号",
+    "keywords": [
+      "SA",
+      "SA高度",
+      "球帽"
+    ],
+    "summary": "SA 常见较高的分排轮廓。高键帽换装后要核对前排键面的实际高度。",
+    "body": "先看套装侧视图和排号，单颗标 R3 不能说明整套等高。换长键时另查宽度及卫星轴孔距。",
+    "claimIds": [
+      "sa"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "ep-profile",
+    "source": "https://epomaker.com/blogs/guides/how-to-choose-the-right-keycap-profile",
+    "supportingSourceIds": [
+      "km-cap"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "flat",
+    "category": "键帽",
+    "title": "DSA 和 XDA 等高吗？",
+    "keywords": [
+      "DSA",
+      "XDA",
+      "等高键帽"
+    ],
+    "summary": "DSA 常见低矮、各排形状相近的浅凹键面。XDA 常用平齐的等高排列。",
+    "body": "等高方便跨行调换，但仍要核对键宽、键顶形状、定位标记和安装柱。不能由等高推定两个系列同尺寸。",
+    "claimIds": [
+      "flat"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "drop-profile",
+    "source": "https://docs.drop.com/DROP_Keycap_Designer_Program.pdf#page=4",
+    "supportingSourceIds": [
+      "akko-profile"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "mda",
+    "category": "键帽",
+    "title": "MDA 侧面轮廓",
+    "keywords": [
+      "MDA",
+      "MDA高度"
+    ],
+    "summary": "EPOMAKER 把 MDA 描述为圆缓、起伏比 SA 小的轮廓。",
+    "body": "同一指南同时提到统一高度与局部曲面。核对排型图和各排倾角后再决定能否跨行挪键。",
+    "claimIds": [
+      "mda"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "ep-profile",
+    "source": "https://epomaker.com/blogs/guides/how-to-choose-the-right-keycap-profile",
+    "status": "published"
+  },
+  {
+    "passageId": "kat",
+    "category": "键帽",
+    "title": "KAT 是等高还是阶梯？",
+    "keywords": [
+      "KAT",
+      "KAT高度"
+    ],
+    "summary": "资料对 KAT 排高的表述有分歧。Keyreative 介绍中提及等高，EPOMAKER 强调分排雕塑轮廓。",
+    "body": "名称不足以判定具体套件排高。以对应版本侧视图、排号和实测尺寸为准，增补包也要核对。",
+    "claimIds": [
+      "kat"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "ep-profile",
+    "source": "https://epomaker.com/blogs/guides/how-to-choose-the-right-keycap-profile",
+    "supportingSourceIds": [
+      "kat-profile"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "mt3",
+    "category": "键帽",
+    "title": "MT3 排型怎么看？",
+    "keywords": [
+      "MT3",
+      "MT3高度"
+    ],
+    "summary": "Drop 的 MT3 图示有弧形键面，不同排的高度和倾角有变化。",
+    "body": "按侧视图找到对应物理行。补配修饰键时同宽也要核对排号，以免相邻键面出现落差。",
+    "claimIds": [
+      "mt3"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "drop-profile",
+    "source": "https://docs.drop.com/DROP_Keycap_Designer_Program.pdf#page=4",
+    "status": "published"
+  },
+  {
+    "passageId": "moa",
+    "category": "键帽",
+    "title": "MOA 等高轮廓",
+    "keywords": [
+      "MOA",
+      "MOA高度"
+    ],
+    "summary": "EPOMAKER 指南将 MOA 归入各排高度一致的设计。",
+    "body": "从侧面检查每排键面是否平齐。等高不代表与其他等高系列同高，混搭前查柱位与尺寸。",
+    "claimIds": [
+      "moa"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "ep-profile",
+    "source": "https://epomaker.com/blogs/guides/how-to-choose-the-right-keycap-profile",
+    "status": "published"
+  },
+  {
+    "passageId": "pudding",
+    "category": "键帽",
+    "title": "布丁键帽怎么透光？",
+    "keywords": [
+      "布丁",
+      "布丁键帽",
+      "透侧壁"
+    ],
+    "summary": "以 HyperX 的布丁键帽为例，顶部较深，半透明下层让灯光从侧面透出。",
+    "body": "侧壁透光与字符透光分别核对。还要看上灯位或下灯位与字符位置是否对应。",
+    "claimIds": [
+      "pudding"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "hyperx",
+    "source": "https://row.hyperx.com/products/hyperx-pudding-keycaps-abs-full-key-set",
+    "supportingSourceIds": [
+      "km-cap"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "heavy",
+    "category": "键帽",
+    "title": "重键帽与大键回弹",
+    "keywords": [
+      "陶瓷空格",
+      "金属键帽",
+      "单颗重量",
+      "轻弹簧",
+      "重键帽"
+    ],
+    "summary": "陶瓷空格等较重的大键需要单独检查复位。Cerakey 的弹簧建议区分了空格和普通单键。",
+    "body": "换金属或陶瓷帽时核对单颗重量、轻弹簧回程和卫星轴阻力，试按中心及两端。不要套用别家空格的弹簧建议。",
+    "claimIds": [
+      "heavy"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "cerakey",
+    "source": "https://www.cerakey.com/pages/faq",
+    "supportingSourceIds": [
+      "km-cap"
+    ],
+    "status": "published"
+  }
+]

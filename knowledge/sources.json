@@ -1,0 +1,522 @@
+[
+  {
+    "sourceId": "keymind-playback",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "试听用来听音色。页面的分贝数来自另一份测量记录，调整播放器音量不会改写它。 录音电平、耳机和播放音量都会影响你听到的响度。想判断声音是否尖锐，可以听同版录音。想比较哪把更安静，还需要测试条件一致的整机声级。",
+    "verificationStatus": "verified",
+    "notes": "仅采用站内规则，算例不代表在售价格。",
+    "repoPath": "backend/sample_cards.json#playback"
+  },
+  {
+    "sourceId": "keymind-level",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "dB 就是分贝。看键盘噪声时，同样条件下测得的数值越低，通常越安静。dBA 还考虑了人耳对不同频率的敏感程度。 先核对测量距离、设备、环境和敲击方式，再看是不是同一套测试方法。键帽和轴体还要核对测试整机。测量条件不同就分别看，缺实测时应标为未知。",
+    "verificationStatus": "verified",
+    "notes": "仅采用站内规则，算例不代表在售价格。",
+    "repoPath": "backend/sample_cards.json#level"
+  },
+  {
+    "sourceId": "keymind-budget",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "按所选版本的官方参考标价和购买数量算小计。“500 元以内”包含正好 500 元。 先看品牌官网的同版公开标价。核实官网没有该版标价后，才看品牌官方旗舰店。运费、新人券和会员优惠不参与筛选。没有有效依据时标为待核价，实际成交金额以购买时为准。",
+    "verificationStatus": "verified",
+    "notes": "仅采用站内规则，算例不代表在售价格。",
+    "repoPath": "backend/sample_cards.json#budget"
+  },
+  {
+    "sourceId": "keymind-coverage",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "覆盖图列出套件里实际提供的键帽和尺寸。先对照自己的空格、回车和右 Shift 键。 基础套和增补套可能分开售卖。即使总数量足够，也可能缺某种长度的空格键。看清 6.25u、7u 等宽度标记和购买清单，上机展示图里的键盘不一定随套件提供。",
+    "verificationStatus": "verified",
+    "notes": "仅采用站内规则，算例不代表在售价格。",
+    "repoPath": "backend/sample_cards.json#coverage"
+  },
+  {
+    "sourceId": "keymind-packs",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "先用需要的颗数除以每包颗数，向上取整得到包数，再乘以官方包价。 例如需要 87 颗，每包 35 颗、70 元。两包不够，要买 3 包，共 210 元，余 18 颗。每颗折算 2 元只方便比较，不能用 87 乘 2 当作购买小计。",
+    "verificationStatus": "verified",
+    "notes": "仅采用站内规则，算例不代表在售价格。",
+    "repoPath": "backend/sample_cards.json#packs"
+  },
+  {
+    "sourceId": "keymind-silent",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "静音轴指有降噪设计的轴体。装进键盘后的声音还受其他部件和敲击方式影响。 先听同版整机录音，尤其留意空格和回车等大键。若要判断实际声级，仍需查同条件实测。只有轴体标签时，整机噪声应当标为未核实。",
+    "verificationStatus": "verified",
+    "notes": "仅采用站内规则，算例不代表在售价格。",
+    "repoPath": "backend/sample_cards.json#silent"
+  },
+  {
+    "sourceId": "keymind-spec",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "机身前高不含键帽。布局、定位板、开槽、填充、力程曲线、磁轴适配、键帽材料与字符工艺分别记录，未知不得补推。",
+    "verificationStatus": "verified",
+    "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
+    "repoPath": "docs/商品详细参数采集规范.md#§2–7"
+  },
+  {
+    "sourceId": "km-board",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "外壳、配重、工艺、开槽和固定结构分列。按实际层序记夹心棉、轴下垫、轴座棉、底棉及 PORON、IXPE、EVA、PET、硅胶等材料。按模式、回报率、灯效和使用时长核对续航。",
+    "verificationStatus": "verified",
+    "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
+    "repoPath": "docs/商品详细参数采集规范.md#§4.1"
+  },
+  {
+    "sourceId": "km-switch",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "段落位置与峰谷差分开。记录轴心、导轨、上下壳用料、弹簧段数与预压、发声结构和润滑范围。触底、回程、弹片音与沙沙音须注明测试条件。",
+    "verificationStatus": "verified",
+    "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
+    "repoPath": "docs/商品详细参数采集规范.md#§5.1"
+  },
+  {
+    "sourceId": "km-cap",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "分排核对壁厚和测点，记录键面纹理、定位条或点、深凹、五面热升华、侧刻、透光范围、灯位及单颗重量。",
+    "verificationStatus": "verified",
+    "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
+    "repoPath": "docs/商品详细参数采集规范.md#§6.2"
+  },
+  {
+    "sourceId": "keymind-tone",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "原表有麻将音、清脆集中石子音、闷响和脆响等描述。实测声级单独记录，录音与整机测试条件均需核对。",
+    "verificationStatus": "verified",
+    "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
+    "repoPath": "docs/商品详细参数采集规范.md#§7、§8 轴体原表"
+  },
+  {
+    "sourceId": "www.keychron.com-guide",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "选购指南分别说明 Gasket 垫片、Top 上框、Tray 螺柱、卫星轴、南北灯、蓝牙和接收器、QMK 改键以及键帽轮廓。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard"
+  },
+  {
+    "sourceId": "www.keychron.com-v3",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "V3 Max 规格单列热插拔及多数三脚或五脚 MX 机械轴兼容性。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/products/keychron-v3-max-qmk-via-wireless-custom-mechanical-keyboard?variant=40868403249241"
+  },
+  {
+    "sourceId": "www.keychron.com-caps",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "ABS 易加工着色，使用后可能变亮。PBT 通常更耐油。热升华用高温转印，二色工艺用两层塑料成型。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/blogs/archived/abs-vs-pbt-keycaps-keycap-materials-you-should-know"
+  },
+  {
+    "sourceId": "www.cherry.de-red",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "MX RED 列出线性无段落、操作力、预行程与总行程，力和距离分别看 cN 和 mm。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.cherry.de/en-us/product/mx2a-red"
+  },
+  {
+    "sourceId": "wooting.io-rt",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "Rapid Trigger 按移动距离改变触发与复位，可在行程中途再次触发。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://wooting.io/rapid-trigger"
+  },
+  {
+    "sourceId": "help.wooting.io-hall",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "开机时校准各轴位置，按住键或附近磁场可干扰霍尔传感器。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://help.wooting.io/article/335-pressing-a-switch-has-no-response"
+  },
+  {
+    "sourceId": "www.keychron.com-low",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "换轴先查热插拔与标准或矮轴系列。ANSI 常见横回车，ISO 常见高回车和短左 Shift，JIS 需再核底行。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/blogs/news/switch-keycap-compatibility-check"
+  },
+  {
+    "sourceId": "www.razer.com-optical",
+    "sourceType": "official_doc",
+    "publisher": "Razer",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "传统机械触点通过金属接触触发，文中光轴按下时允许光束通过。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.razer.com/razer-optical-switch"
+  },
+  {
+    "sourceId": "geon-plate",
+    "sourceType": "official_doc",
+    "publisher": "GEONWORKS",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "F1 系列适配表区分 Alu Leaf Spring 与 PC Sandwich，并说明后者无需 Viton 垫圈。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://geon.works/pages/plate-and-case-compatibility"
+  },
+  {
+    "sourceId": "monsgeek-tmr",
+    "sourceType": "official_doc",
+    "publisher": "MonsGeek",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "TMR 为隧道磁阻感测，MagMech 混装功能是系列说明中的独立特性。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.monsgeek.com/tmr-keyboards/?wmc-currency=EUR"
+  },
+  {
+    "sourceId": "hhkeyboard.us-hhkb",
+    "sourceType": "official_doc",
+    "publisher": "HHKB",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "",
+    "verificationStatus": "blocked_or_403",
+    "notes": "直接访问 HTTP 403，原文需人工复核，不使用检索摘要替代。",
+    "url": "https://hhkeyboard.us/blog/mechanical-keyboard-switch-types"
+  },
+  {
+    "sourceId": "ep-he",
+    "sourceType": "official_doc",
+    "publisher": "EPOMAKER",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "行程两端可忽略微小移动，顶部防轻触，底部抑制触底抖动或传感噪声。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://epomaker.com/blogs/guides/magnetic-keyboard-features-explained-a-guide-to-rt-dks-socd-and-more"
+  },
+  {
+    "sourceId": "topre",
+    "sourceType": "official_doc",
+    "publisher": "REALFORCE",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "Topre 非接触静电容开关在两个电极靠近而未接触时识别按键。",
+    "verificationStatus": "verified",
+    "notes": "本机 HTTP 客户端返回 403。网页工具已直接打开 REALFORCE Features 正文并复核 Topre capacitive contact less key switch 小节，仅支持此系列的感测原理。",
+    "url": "https://realforce.co.jp/en/features/"
+  },
+  {
+    "sourceId": "cherry-inductive",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "MX MULTIPOINT 的金属件扰动 PCB 线圈的电磁场，通过测量变化读出位移。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.cherry.de/en-us/product/mx-multipoint-black"
+  },
+  {
+    "sourceId": "gateron-flux",
+    "sourceType": "official_doc",
+    "publisher": "Gateron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "磁极朝向、磁体强度、板厚、传感器位置和固件校准决定适配，初始及触底读数要带测量条件。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.gateron.com/blog/detail/adjustable-magnetic-switches-for-hall-effect-keyboards"
+  },
+  {
+    "sourceId": "gateron-pa",
+    "sourceType": "official_doc",
+    "publisher": "Gateron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "磁玉 Max 规格将 PA12 底壳与 PC 上盖、轴心分列。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.gateron.com/products/gateron-magnetic-jade-max-switch-set"
+  },
+  {
+    "sourceId": "woot-spring",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "Lekker Tikken 采用较长弹簧，提高初始力的同时触底力仍可低于对照型号。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://wooting.io/product/wooting-lekker-tikken-medium-switch"
+  },
+  {
+    "sourceId": "kailh-box",
+    "sourceType": "official_doc",
+    "publisher": "Kailh",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "BOX 点击轴的 Click Bar 与另一类点击套 Click Jacket 发声机构不同。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.kailh.net/blogs/news/kailh-box-switches-buying-guide"
+  },
+  {
+    "sourceId": "woot-scan",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "主机轮询与键盘内部扫描分开。8 kHz 轮询间隔为 0.125 ms，扫描和处理也需要在周期内完成。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://wooting.io/post/wooting-80he-the-true-polling-rate"
+  },
+  {
+    "sourceId": "qmk-debounce",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "Eager 先上报再忽略抖动，Defer 等状态稳定后上报，按下与松开可采用不同算法。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://docs.qmk.fm/feature_debounce_type"
+  },
+  {
+    "sourceId": "qmk-ghost",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "矩阵出现额外电流通路会把三个键读成四个，二极管可限制电流方向。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://docs.qmk.fm/how_a_matrix_works?sid=yT2952"
+  },
+  {
+    "sourceId": "kc-roll",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "6KRO 同时登记六键，NKRO 支持全键同时按下。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/pages/differences-of-low-profile-keyboards"
+  },
+  {
+    "sourceId": "kb-stabs",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "ConSi V3 安装指南分别说明 1.6 mm 板和加配垫片的 1.2 mm 板。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://kbdfans.com/collections/keyboard-part/products/consi-studio-pcb-mount-stabilizers-v3?_fid=b25c91f60&_pos=2&_ss=c"
+  },
+  {
+    "sourceId": "ep-flex",
+    "sourceType": "official_doc",
+    "publisher": "EPOMAKER",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "AK820 Pro 同时使用开槽 PC 定位板与开槽 PCB，厂商将其与触底缓冲相关联。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://epomaker.com/products/ajazz-ak820-pro?_pos=7&_sid=124a87bcf&_ss=r"
+  },
+  {
+    "sourceId": "kb-layout",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "WKL 封住系统键位，HHKB 风格另有角部挡块和分裂键，Tsangan 常用 7u 空格和 1.5u 修饰键，Arisu 常比 Alice 多独立方向键。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://kbdfans.com/blogs/news/mechanical-keyboard-materials-sound-guide"
+  },
+  {
+    "sourceId": "kc-alice",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "Alice 的左右键区呈夹角，形成弯曲布局。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/collections/alice-layout-keyboards/"
+  },
+  {
+    "sourceId": "kc-foam",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "IXPE 位于轴与 PCB 间，底壳吸音泡棉和 PET 膜分列，后者兼有绝缘用途。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/products/keychron-q3-ultra-8k-wireless-custom-mechanical-keyboard"
+  },
+  {
+    "sourceId": "anker-wh",
+    "sourceType": "official_doc",
+    "publisher": "Anker",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "电池能量 Wh 等于标称电压 V 乘容量 mAh 后除以 1000，仅采用单位换算。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.anker.com/blogs/power-banks/electronics-on-the-go-can-you-bring-a-portable-charger-on-a-plane"
+  },
+  {
+    "sourceId": "kc-sleep",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "自动关闭背光与设备自动休眠是两项不同的节能设置。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.keychron.com/blogs/news/how-to-set-auto-sleep-mode-and-backlight-off-starting-time-on-launcher"
+  },
+  {
+    "sourceId": "ep-profile",
+    "sourceType": "official_doc",
+    "publisher": "EPOMAKER",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "Cherry 比 OEM 低，二者分排。SA 较高，MDA 轮廓较圆缓，KAT 较 SA 低，MOA 为统一排高。只采用相对描述，不引用可疑尺寸。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://epomaker.com/blogs/guides/how-to-choose-the-right-keycap-profile"
+  },
+  {
+    "sourceId": "drop-profile",
+    "sourceType": "official_doc",
+    "publisher": "Drop",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "图示中 DSA 低且排型相近，MT3 各排有弧度与高度差。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://docs.drop.com/DROP_Keycap_Designer_Program.pdf#page=4"
+  },
+  {
+    "sourceId": "akko-profile",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "XDA 采用平齐等高的排列，与分排的 Cherry、OEM 区别。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://en.akkogear.com/blog-ultimate-guide-to-keycap-profiles/?wmc-currency=EUR"
+  },
+  {
+    "sourceId": "kat-profile",
+    "sourceType": "official_doc",
+    "publisher": "Keyreative",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "KAT 借鉴 SA 外形并调整侧缘，原文同时提到雕塑轮廓和等高，不能仅据系列名决定各排尺寸。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://keyreative.store/blogs/news/introducing-kat-profile-keycaps-by-keyreative"
+  },
+  {
+    "sourceId": "hyperx",
+    "sourceType": "official_doc",
+    "publisher": "HyperX",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "布丁键帽示例采用深色顶部和半透明双层外观。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://row.hyperx.com/products/hyperx-pudding-keycaps-abs-full-key-set"
+  },
+  {
+    "sourceId": "cerakey",
+    "sourceType": "official_doc",
+    "publisher": "Cerakey",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "重空格与普通单键分开考虑，空格另给弹簧建议，不同轴系的弹簧不可直接套用。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://www.cerakey.com/pages/faq"
+  },
+  {
+    "sourceId": "mount-reference",
+    "sourceType": "authoritative_wiki",
+    "publisher": "Keyboard Central",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "三明治结构将定位板夹在上下壳之间。",
+    "verificationStatus": "verified",
+    "notes": "仅用于安装方式的术语解释。",
+    "url": "https://keyboardcentral.net/case-mounting"
+  },
+  {
+    "sourceId": "tone-wood",
+    "sourceType": "community_glossary",
+    "publisher": "什么值得买社区",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "作者用木鱼音形容集中干净的声音，并以肉描述连打时回弹跟不上手指的感觉。",
+    "verificationStatus": "verified",
+    "notes": "仅核对公开词语语境，不采信文章里的商品结论、成绩或推测原因。",
+    "url": "https://post.smzdm.com/p/avg2pp07/"
+  },
+  {
+    "sourceId": "tone-hifi",
+    "sourceType": "community_glossary",
+    "publisher": "什么值得买社区",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "轴体简评在标题和正文用 HIFI 麻将音描述听感。",
+    "verificationStatus": "verified",
+    "notes": "仅核对公开词语语境，不采信文章里的商品结论、成绩或推测原因。",
+    "url": "https://post.smzdm.com/p/aovkdvn6/"
+  },
+  {
+    "sourceId": "tone-wire",
+    "sourceType": "community_glossary",
+    "publisher": "什么值得买社区",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "作者以轻敲空格一端的金属碎响举例钢丝音，以发空发闷的回声说明空腔音。",
+    "verificationStatus": "verified",
+    "notes": "仅核对公开词语语境，不采信文章里的商品结论、成绩或推测原因。",
+    "url": "https://post.smzdm.com/p/a82wz2z0/"
+  },
+  {
+    "sourceId": "akko-pok",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "Dracula 规格将上盖与轴心标为 POK。",
+    "verificationStatus": "verified",
+    "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
+    "url": "https://en.akkogear.com/product/akko-dracula-switch/"
+  },
+  {
+    "sourceId": "tone-vibration",
+    "sourceType": "community_glossary",
+    "publisher": "中关村在线用户点评",
+    "verifiedAt": "2026-12-25",
+    "evidenceExcerpt": "用户以尖刺震颤音形容打字时听到的短暂异响。",
+    "verificationStatus": "verified",
+    "notes": "只记录主观用词，不采用用户的故障归因。",
+    "url": "https://detail.zol.com.cn/1364/1363639/review.shtml"
+  }
+]

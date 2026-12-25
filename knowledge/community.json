@@ -1,0 +1,190 @@
+[
+  {
+    "sourceId": "keymind-tone",
+    "source": "docs/商品详细参数采集规范.md#§7、§8 轴体原表",
+    "passageId": "mahjong",
+    "category": "键盘",
+    "title": "麻将音能判断声级吗？",
+    "keywords": [
+      "麻将音"
+    ],
+    "summary": "麻将音属于主观听感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "核对同一装机的录音，先问对方指的是碰撞音色还是响度。 比较声级要查同版、同条件测量记录。",
+    "claimIds": [
+      "mahjong"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keymind-tone",
+    "source": "docs/商品详细参数采集规范.md#§7、§8 轴体原表",
+    "passageId": "pebble",
+    "category": "键盘",
+    "title": "石子音能判断声级吗？",
+    "keywords": [
+      "石子音"
+    ],
+    "summary": "石子音属于主观听感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "有人用它描述清脆、集中的敲击声。 比较声级要查同版、同条件测量记录。",
+    "claimIds": [
+      "pebble"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keymind-tone",
+    "source": "docs/商品详细参数采集规范.md#§7、§8 轴体原表",
+    "passageId": "tone",
+    "category": "键盘",
+    "title": "闷响 脆响能判断声级吗？",
+    "keywords": [
+      "闷响",
+      "脆响"
+    ],
+    "summary": "闷响 脆响属于主观听感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "闷和脆描述音色偏好，不能用来排序响度。 比较声级要查同版、同条件测量记录。",
+    "claimIds": [
+      "tone"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "passageId": "wood",
+    "category": "键盘",
+    "title": "木鱼音是什么意思？",
+    "keywords": [
+      "木鱼音"
+    ],
+    "summary": "木鱼音属于主观听感或手感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "有评测用它形容集中、干净的敲击声。不同录音和装机的表现需要分别试听。",
+    "claimIds": [
+      "wood"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-wood",
+    "source": "https://post.smzdm.com/p/avg2pp07/",
+    "status": "published"
+  },
+  {
+    "passageId": "hifi",
+    "category": "键盘",
+    "title": "HIFI是什么意思？",
+    "keywords": [
+      "HIFI"
+    ],
+    "summary": "HIFI属于主观听感或手感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "在键盘社区中有与麻将音连用的例子。不能从这个形容词推导保真度指标或音质等级。",
+    "claimIds": [
+      "hifi"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-hifi",
+    "source": "https://post.smzdm.com/p/aovkdvn6/",
+    "status": "published"
+  },
+  {
+    "passageId": "mushy",
+    "category": "轴体",
+    "title": "肉感是什么意思？",
+    "keywords": [
+      "肉感",
+      "发肉",
+      "很肉"
+    ],
+    "summary": "肉感属于主观听感或手感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "有作者用肉形容连打时回弹跟不上手指。先区分说的是触底缓冲还是复位感觉。",
+    "claimIds": [
+      "mushy"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-wood",
+    "source": "https://post.smzdm.com/p/avg2pp07/",
+    "status": "published"
+  },
+  {
+    "passageId": "hollow",
+    "category": "键盘",
+    "title": "空腔音是什么意思？",
+    "keywords": [
+      "空腔音",
+      "空腔声"
+    ],
+    "summary": "空腔音属于主观听感或手感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "有人用它描述发空、发闷的回声。对照空格和普通键录音，不能据此认定底壳有缺陷。",
+    "claimIds": [
+      "hollow"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-wire",
+    "source": "https://post.smzdm.com/p/a82wz2z0/",
+    "status": "published"
+  },
+  {
+    "passageId": "wire",
+    "category": "键盘",
+    "title": "钢丝音是什么意思？",
+    "keywords": [
+      "钢丝音",
+      "钢丝声"
+    ],
+    "summary": "钢丝音属于主观听感或手感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "有人用它形容轻敲长键一端时的金属碎响。比较中间和两端的声音后再排查卫星轴。",
+    "claimIds": [
+      "wire"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-wire",
+    "source": "https://post.smzdm.com/p/a82wz2z0/",
+    "status": "published"
+  },
+  {
+    "passageId": "vibrate",
+    "category": "键盘",
+    "title": "震颤音是什么意思？",
+    "keywords": [
+      "震颤音",
+      "震颤声"
+    ],
+    "summary": "震颤音属于主观听感或手感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "有用户用它形容打字时的尖锐颤响。仅凭描述无法定位到轴心、大键或壳体。",
+    "claimIds": [
+      "vibrate"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-vibration",
+    "source": "https://detail.zol.com.cn/1364/1363639/review.shtml",
+    "status": "published"
+  },
+  {
+    "passageId": "noise",
+    "category": "轴体",
+    "title": "弹簧音、弹片音和沙沙音是什么意思？",
+    "keywords": [
+      "弹簧音",
+      "弹片音",
+      "沙沙音"
+    ],
+    "summary": "弹簧音、弹片音和沙沙音属于主观听感或手感描述，不能替代实测 dBA 或具体商品事实。",
+    "body": "前两个名称带有对可能发声部件的判断，沙沙音偏向描述摩擦听感。分别记录下压、回顶与空载环境，不能直接归因。",
+    "claimIds": [
+      "noise"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published"
+  }
+]

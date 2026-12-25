@@ -101,6 +101,8 @@
 
 **下一轮**　优先用 B04、C03、C02 补解析回归。使用本次选出的两款候选做 V04 真机检查，重点核对 B01、B02、B05 和 D05，测量从改口到正确候选绘制的 P95。
 
+**2026-12-25 离线解析补修**：在 [speech_preview.py](../../../backend/infrastructure/speech_preview.py) 放宽 `C02` 纯科普问句拦截条件（覆盖不带“配列”二字的提问如“TKL是不是没有独立数字区？”），补充 `D05` “预算无线”歧义提示（保留原条件并提示说明是“预算不限”还是“必须无线”）；在 [voice.ts](../../../frontend/src/voice.ts) 的 `finishCommand` 兼容 `D04` 近音结束口令“就是这些”。[test_guards.py](../../../backend/test_guards.py)（6 项）与 [voice.test.mjs](../../../frontend/voice.test.mjs)（8 项）已通过回归，真机麦克风连续改口 P95 仍待实测。
+
 **证据与复跑**　本机目录 `.local/experiments/E18/runs/20261224-212537-086630-Zipformer/` 下的 `report.md`、逐题 JSON 及 `crosscheck/report.md` 保留原始结果和对照，不进 Git。复核使用 [SenseVoice int8 2024-07-17](https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2)，sherpa-onnx 2.0.4，中文，CPU 两线程，关闭逆文本规范化。模型和词表位于本机 `check-model/`，仅供离线复核。两次整句推理结果逐题一致。使用本机现有环境可复跑[对照脚本](crosscheck.py)。
 
 ```sh

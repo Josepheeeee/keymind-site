@@ -1,15 +1,17 @@
 """只构建本机联调快照，绝不作为首发数据。"""
 
+import argparse
 import hashlib
 import json
 import sqlite3
 import subprocess
 from contextlib import closing
+from pathlib import Path
 
 from backend.infrastructure.store import LOCAL, ROOT
 
 
-def seed():
+def seed(knowledge=None):
     source = subprocess.check_output(
         [
             "node",
@@ -19,7 +21,12 @@ def seed():
         cwd=ROOT,
     )
     rows = json.loads(source)
-    cards = json.loads((ROOT / "backend/sample_cards.json").read_text(encoding="utf8"))
+    if knowledge is None:
+        cards = json.loads((ROOT / "backend/sample_cards.json").read_text(encoding="utf8"))
+    else:
+        from backend.knowledge_build import validate
+
+        cards = validate(json.loads(Path(knowledge).read_text("utf8")))
     assert len(rows) == 1000
     for n, row in enumerate(rows):
         row["category"] = "keyboard"
@@ -91,19 +98,29 @@ def seed():
                 ),
             )
         for card in cards:
-            card.update(
-                sourceId="sample-" + card["id"],
-                passageId=card["id"],
-                claimIds=[card["id"]],
-                status="sample",
-                revoked=False,
-            )
+            if knowledge is None:
+                card.update(
+                    sourceId="sample-" + card["id"],
+                    passageId=card["id"],
+                    claimIds=[card["id"]],
+                    status="sample",
+                    revoked=False,
+                )
+                key = card["id"]
+            else:
+                key = json.dumps([card["sourceId"], card["passageId"]])
             db.execute(
-                "insert into passages values(?,?)", (card["id"], json.dumps(card))
+                "insert into passages values(?,?)", (key, json.dumps(card))
             )
     path.replace(LOCAL / "sample.db")
     print(revision, len(rows), len(cards))
 
 
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--knowledge", type=Path)
+    seed(parser.parse_args(argv).knowledge)
+
+
 if __name__ == "__main__":
-    seed()
+    main()

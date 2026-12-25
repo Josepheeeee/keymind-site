@@ -141,6 +141,7 @@ class RAGAgent:
                 {"keyboard": "键盘", "keycap": "键帽", "switch": "轴体"}[
                     ctx.page.category
                 ],
+                cross_category=True,
             )
             found.update({(v["sourceId"], v["passageId"]): v for v in rows})
             return ctx.chunk(dict(status="ok" if rows else "empty", refs=rows))

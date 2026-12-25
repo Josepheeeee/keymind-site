@@ -1,0 +1,95 @@
+page	passageId	question
+键盘	playback	调大试听音量为什么实测分贝不变
+轴体	level	dBA 比较要看什么测量条件
+键盘	budget	官网和旗舰店谁优先，运费算吗
+键盘	coverage	7u 空格键需要查哪个覆盖图
+键帽	packs	需要87颗每包35颗买几包
+键帽	silent	静音轴一定安静吗
+键盘	front	机身前高包含键帽吗
+键帽	layout	75% 配列有几个按键
+键盘	layers	PCB 开槽和定位板开槽是一回事吗
+键盘	curve	压力曲线的横轴是什么
+键盘	forces	触发力和触底力相同吗
+键盘	cap-materials	陶瓷和金属键帽怎么挑
+键帽	rows	MT3 和 KAT 要看哪些排型
+键帽	printing	UV 和丝印能说明透光吗
+键盘	sensor	TMR 和霍尔磁轴能互换吗
+键盘	mount	Gasket 和 Tray 固定在哪里
+键帽	stabs	空格大键为什么装卫星轴
+键盘	led	上灯位指的是北向吗
+键盘	qmk	QMK 和 VIA 是什么
+轴体	wireless	三模包含蓝牙吗
+轴体	socket	热插拔能用五脚吗
+键盘	material	PBT 和 ABS 区别
+键盘	legends	热升华和二色有什么不同
+键帽	profile	Cherry 和 OEM 是什么高度
+键盘	linear	线性轴触发力
+轴体	travel	预行程等于总行程吗
+键盘	rapid	RT 怎么动态复位
+键盘	calibration	霍尔磁轴上电时按住会影响校准吗
+键帽	low	矮轴能换成标准轴吗
+键盘	optical	光轴靠金属触点吗
+键盘	topre	Topre 是静电容吗
+键盘	mahjong	麻将音更安静吗
+轴体	pebble	石子音是什么意思
+键盘	tone	闷响比脆响分贝低吗
+键盘	coverage	基础套缺长空格怎么办
+键盘	playback	耳机开得更响会修改测量记录吗
+轴体	budget	会员优惠算不算
+键盘	-	云核紫光谐振系数 ZXQ987
+键盘	-	ZXQ987 的试听音量
+轴体	-	AB9999 触发力是多少
+键帽	-	超导量子涂层是什么
+键盘	-	明天北京会下雨吗
+键盘	wood	什么是木鱼音
+轴体	-	暗物质轴的共振频率
+键盘	-	键盘的星际跃迁速度是多少
+键盘	-	这把键盘的保修期有多久
+键盘	-	买键盘会附送哪些赠品
+键盘	-	购买键盘可以开电子发票吗
+键帽	polling	1000Hz 和 8000Hz 回报率差多少
+轴体	debounce	消抖是不是必然增加按下延迟
+键盘	rollover	防鬼键等于 NKRO 吗
+键帽	thickness	1.2mm 板装卫星轴要垫片吗
+轴体	flex	单键开槽一定比横向开槽软弹吗
+键盘	shell	铝合金阳极氧化和电泳是材质吗
+键帽	international	ANSI 和 ISO 的回车区别
+键帽	bottom	WKL 和 Tsangan 是一回事吗
+键帽	alice	Alice 和 Arisu 有什么差异
+键盘	foam	IXPE 和 PET 是同一层吗
+轴体	padding	PORON 和 EVA 填充越多越安静吗
+键盘	battery	mAh 换算 Wh 还要什么参数
+键盘	sleep	休眠设置会影响续航吗
+键盘	click	Clicky 点击套是什么
+键帽	tactile	微段落与提前大段落
+键盘	spring	加长弹簧预压和回弹
+键盘	resins	PA12 和 POK 在轴体哪个部位
+键盘	rails	长轴心和双轨是同一个参数吗
+键盘	lube	厂润后还算干轴吗
+键盘	deadzone	磁轴上死区和下死区分别过滤什么
+键帽	polarity	磁极方向会影响磁轴兼容吗
+键盘	inductive	电感轴如何感应位移
+键盘	cherry-oem	Cherry 和 OEM 哪个更低
+键盘	sa	SA 高度怎么看排号
+键盘	flat	DSA 和 XDA 等高吗
+轴体	mda	MDA 轮廓如何
+键盘	kat	KAT 是等高还是阶梯
+键盘	mt3	MT3 能调换排吗
+键盘	moa	MOA 是否等高
+键盘	texture	磨砂键帽怎么看壁厚
+键盘	home	盲打怎么找定位条
+键盘	five	五面热升华会透光吗
+键盘	pudding	布丁键帽哪里透光
+轴体	heavy	陶瓷空格适合轻弹簧吗
+键帽	hifi	HIFI 代表声音好吗
+键盘	mushy	肉感说的是回弹吗
+轴体	hollow	空腔音能说明什么
+轴体	wire	钢丝音怎么判断
+键帽	vibrate	震颤音能确定故障吗
+键盘	noise	弹簧音和沙沙音是什么
+键盘	-	这款键盘支持七天无理由退货吗
+键帽	-	买键帽能不能分期付款
+轴体	-	现在下单轴体什么时候发货
+轴体	sandwich	Sandwich 三明治结构夹的是什么
+键帽	leaf	Leaf Spring 板簧定位板如何选
+键盘	tmr	TMR 隧道磁阻是什么意思

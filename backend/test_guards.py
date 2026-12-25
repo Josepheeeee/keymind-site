@@ -132,12 +132,17 @@ class Voice(unittest.TestCase):
             ("不要无线，纯有线的就行。", "keyboard", SearchCriteria(wireless="wired_only")),
             ("我要87颗轴体，每包35颗，预算230元。", "switch", SearchCriteria(requiredQty=87, maxFen=23000)),
             ("TKL配列是不是没有独立数字区？", "keyboard", SearchCriteria()),
+            ("TKL是不是没有独立数字区？", "keyboard", SearchCriteria()),
+            ("75%是什么配列？", "keyboard", SearchCriteria()),
         ]:
             with self.subTest(text=text):
                 self.assertEqual(preview_transcript(text, SearchCriteria(), category), (expected, None))
         base = SearchCriteria(maxFen=50000, wireless="must")
         self.assertEqual(preview_transcript("预算无限，取消无线要求", base, "keyboard", ["wireless"])[0],
                          SearchCriteria(wireless="must"))
+        kept, hint = preview_transcript("预算无线，取消数字区要求", base, "keyboard")
+        self.assertEqual(kept, base)
+        self.assertIn("预算不限", hint)
 
     def test_preview(self):
         base = SearchCriteria()

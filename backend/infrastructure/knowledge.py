@@ -1,97 +1,51 @@
 import asyncio
+import hashlib
+import json
 import math
-import os
 import re
+import tempfile
 from datetime import date
+from pathlib import Path
 
-import httpx
 from qdrant_client import QdrantClient, models
 from rank_bm25 import BM25Okapi
 
+from .retrieval import Embeddings as Embeddings, rrf_fuse, tokens, validate_vectors
 from .store import release_root, revoked_sources
 
 
-def tokens(text):
-    # 英数型号整体保留，避免 ZXQ987 被拆成 98、87 等配列。
-    result = []
-    for part in re.findall(
-        r"[a-z0-9]+(?:\.[a-z0-9]+)*%?|[\u4e00-\u9fff]+", text.lower()
-    ):
-        if part.isascii():
-            result.append(part)
-        else:
-            result.extend(part)
-            result.extend(part[i : i + 2] for i in range(len(part) - 1))
-    return result
+def cached_vectors(path, count):
+    try:
+        return validate_vectors(json.loads(path.read_bytes()), count)
+    except (OSError, ValueError, TypeError, OverflowError):
+        return None
 
 
-class Embeddings:
-    """按返回的 index 对齐向量，不缓存访客问题。"""
-
-    @classmethod
-    def configured(cls):
-        model = os.getenv("KEYMIND_EMBEDDING_MODEL", "").strip()
-        url = os.getenv("KEYMIND_EMBEDDING_URL")
-        if url:
-            key = os.getenv("KEYMIND_EMBEDDING_API_KEY")
-        elif model.startswith("text-embedding-v"):
-            url = "https://dashscope.aliyuncs.com/compatible-mode/v1"
-            key = os.getenv("DASHSCOPE_API_KEY")
-        else:
-            url = os.getenv("KEYMIND_MODEL_URL") or "https://api.openai.com/v1"
-            key = os.getenv("KEYMIND_EMBEDDING_API_KEY") or os.getenv("KEYMIND_API_KEY")
-        return cls(url, model, key) if model and key else None
-
-    def __init__(self, url, model, key, transport=None):
-        base = url.rstrip("/")
-        self.url = base if base.endswith("/embeddings") else base + "/embeddings"
-        self.model = model
-        self.key = key
-        self.transport = transport
-
-    async def encode(self, texts):
-        headers = {"Authorization": "Bearer " + self.key} if self.key else {}
-        async with httpx.AsyncClient(transport=self.transport, timeout=2.0) as client:
-            response = await client.post(
-                self.url, json={"model": self.model, "input": texts}, headers=headers
-            )
-            response.raise_for_status()
-            data = response.json()["data"]
-        vectors = [None] * len(texts)
-        dim = None
-        for row in data:
-            i = row["index"]
-            vector = row["embedding"]
-            if (
-                type(i) != int
-                or not 0 <= i < len(texts)
-                or vectors[i] is not None
-                or not isinstance(vector, list)
-                or not vector
-                or (dim and len(vector) != dim)
-                or any(
-                    type(v) not in (int, float) or not math.isfinite(v) for v in vector
-                )
-                or not any(vector)
-            ):
-                raise ValueError("向量结构无效")
-            dim = len(vector)
-            vectors[i] = vector
-        if None in vectors:
-            raise ValueError("向量缺失")
-        return vectors
+def save_vectors(path, vectors):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+    try:
+        tmp.write_text(json.dumps(vectors), encoding="utf8")
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 class Knowledge:
-    def __init__(self, cards, embeddings=None):
+    def __init__(self, cards, embeddings=None, reranker=None, cache_dir=None):
         self.root = release_root()
         self.cards = cards
         self.docs = [
-            c["title"] + " " + " ".join(c["keywords"]) + " " + c["summary"]
+            " ".join([c["title"], *c["keywords"], c["summary"], c.get("body") or ""])
             for c in cards
         ]
-        self.bm = BM25Okapi([tokens(d) for d in self.docs]) if cards else None
+        corpus = [tokens(d) for d in self.docs]
+        self.terms = [set(words) for words in corpus]
+        self.bm = BM25Okapi(corpus) if cards else None
         self.embeddings = embeddings
+        self.reranker = reranker
+        self.cache_dir = cache_dir
         self.index = None
         self.lock = asyncio.Lock()
 
@@ -102,44 +56,56 @@ class Knowledge:
             return False
 
     def _eligible(self, category):
-        # 每轮召回只读一次撤销清单。向量调用返回后以及发出引用前重新核验。
         revoked = revoked_sources(self.root)
         return tuple(
-            i
-            for i, card in enumerate(self.cards)
-            if card["category"] == category and self._valid(card, revoked)
+            i for i, card in enumerate(self.cards)
+            if (category is None or card["category"] == category)
+            and self._valid(card, revoked)
         )
 
     def _valid(self, c, revoked):
+        try:
+            expires = date.fromisoformat(c.get("expires", "9999-12-31"))
+        except (TypeError, ValueError):
+            return False
         return (
-            (
-                c["status"] == "published"
-                or (self.root is None and c["status"] == "sample")
-            )
-            and c["revoked"] is False
-            and c.get("expires", "9999-12-31") >= date.today().isoformat()
+            (c["status"] == "published" or (self.root is None and c["status"] == "sample"))
+            and c["revoked"] is False and expires >= date.today()
             and c["sourceId"] not in revoked
+            and revoked.isdisjoint(c.get("supportingSourceIds", []))
         )
+
+    async def _vectors(self, eligible):
+        docs = [self.docs[i] for i in eligible]
+        if not self.cache_dir:
+            return await self.embeddings.encode(docs)
+        identity = [self.embeddings.url, self.embeddings.model, docs]
+        digest = hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+        path = Path(self.cache_dir) / (digest + ".json")
+        vectors = await asyncio.to_thread(cached_vectors, path, len(docs))
+        if vectors is None:
+            vectors = await self.embeddings.encode(docs)
+            try:
+                await asyncio.to_thread(save_vectors, path, vectors)
+            except OSError:
+                pass
+        return vectors
 
     async def _similarity(self, question, eligible):
         async with self.lock:
             if not self.index or self.index[0] != eligible:
-                vectors = await self.embeddings.encode([self.docs[i] for i in eligible])
+                vectors = await self._vectors(eligible)
                 db = QdrantClient(":memory:")
                 dim = len(vectors[0])
                 db.create_collection(
-                    "cards",
-                    vectors_config=models.VectorParams(
+                    "cards", vectors_config=models.VectorParams(
                         size=dim, distance=models.Distance.COSINE
                     ),
                 )
-                db.upsert(
-                    "cards",
-                    [
-                        models.PointStruct(id=i, vector=v)
-                        for i, v in zip(eligible, vectors, strict=True)
-                    ],
-                )
+                db.upsert("cards", [
+                    models.PointStruct(id=i, vector=v)
+                    for i, v in zip(eligible, vectors, strict=True)
+                ])
                 self.index = (eligible, db, dim)
             _, db, dim = self.index
         (vector,) = await self.embeddings.encode([question])
@@ -148,8 +114,64 @@ class Knowledge:
         hits = db.query_points("cards", query=vector, limit=len(eligible)).points
         return {hit.id: hit.score for hit in hits if math.isfinite(hit.score)}
 
-    async def retrieve(self, question, category):
-        eligible = self._eligible(category)
+    def _rank(self, question, eligible, similarity, preferred):
+        words = tokens(question)
+        if not words or not eligible:
+            return []
+        # 陌生英数型号不能靠相似度或伴随的通用术语获得出处。
+        codes = {w for w in words if re.search("[a-z]", w) and re.search("[0-9]", w)}
+        eligible = [i for i in eligible if codes <= self.terms[i]]
+        scores = self.bm.get_scores(words)
+        lexical, aliases, semantic = {}, {}, {}
+        # 先删除整段通用问法，避免“是什么”等词与相邻字符跨界生成伪证据。
+        topic = re.sub(
+            r"是什么意思|是什么|为什么|能不能|可不可以|不能|可以|怎么|如何|什么|"
+            r"区别|键盘|键帽|轴体|哪个|多少|这个|一定", " ", question
+        )
+        specific = {w for w in tokens(topic) if len(w) >= 2}
+
+        def matches(keyword):
+            if keyword.isascii():
+                return bool(re.search(r"(?<![a-z0-9])" + re.escape(keyword)
+                                      + r"(?![a-z0-9])", question, re.I))
+            return keyword.lower() in question.lower()
+        for i in eligible:
+            match = max((len(k) for k in self.cards[i]["keywords"] if matches(k)), default=0)
+            overlap = specific & self.terms[i]
+            if match:
+                aliases[i] = match
+            short_match = overlap and (
+                len(specific) == 1 or (len(specific) <= 3 and scores[i] >= 5)
+            )
+            if match or short_match or len(overlap) >= 2:
+                lexical[i] = scores[i]
+            if 0.62 <= similarity.get(i, 0) <= 1.00001:
+                semantic[i] = similarity[i]
+        def ordered(channel):
+            return sorted(channel, key=channel.get, reverse=True)
+
+        rankings = [ordered(lexical), ordered(aliases), ordered(semantic)]
+        weights = [1, 1.2, 1]
+        if preferred:
+            # 仅在已有依据的候选间给予页面品类小幅加分。
+            local = [i for i in rrf_fuse(rankings, weights)
+                     if self.cards[i]["category"] == preferred]
+            rankings.append(local)
+            weights.append(0.05)
+        return rrf_fuse(rankings, weights)
+
+    def _unique(self, order, category):
+        allowed = set(self._eligible(category))
+        unique = {}
+        for i in order:
+            if i in allowed:
+                c = self.cards[i]
+                unique.setdefault((c["sourceId"], c["passageId"]), i)
+        return list(unique.values())
+
+    async def retrieve(self, question, category, *, cross_category=False):
+        scope = None if cross_category else category
+        eligible = self._eligible(scope)
         if not eligible:
             return []
         scores = {}
@@ -158,31 +180,14 @@ class Knowledge:
                 async with asyncio.timeout(4):
                     scores = await self._similarity(question, eligible)
             except Exception:
-                # 向量服务为可选通道。CancelledError 继续向上传播。
                 scores = {}
-        return self.search(question, category, scores)
+        order = self._rank(question, eligible, scores, category if cross_category else None)
+        pool = self._unique(order, scope)[:10]
+        if self.reranker and len(pool) > 1:
+            top = await self.reranker.rank(question, [self.docs[i] for i in pool], 3)
+            pool = [pool[i] for i in top] + pool
+        return [self.cards[i] for i in self._unique(pool, scope)[:3]]
 
     def search(self, question, category, similarity=None):
-        if self.bm is None:
-            return []
-        words = tokens(question)
-        scores = self.bm.get_scores(words)
-        results = []
-        for i in self._eligible(category):
-            c = self.cards[i]
-            match = max(
-                (
-                    len(k)
-                    for k in c["keywords"]
-                    if k.lower() in (words if k.isascii() else question.lower())
-                ),
-                default=0,
-            )
-            semantic = max(0.0, (similarity or {}).get(i, 0.0))
-            if not match and scores[i] < 9 and semantic < 0.8:
-                continue
-            results.append((scores[i] + match * 8 + semantic * 5, c))
-        unique = {}
-        for _, c in sorted(results, key=lambda r: -r[0]):
-            unique.setdefault((c["sourceId"], c["passageId"]), c)
-        return list(unique.values())[:3]
+        order = self._rank(question, self._eligible(category), similarity or {}, None)
+        return [self.cards[i] for i in self._unique(order, category)[:3]]

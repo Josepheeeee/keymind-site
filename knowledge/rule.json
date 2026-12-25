@@ -1,0 +1,577 @@
+[
+  {
+    "category": "键盘",
+    "title": "为什么调大试听音量，实测分贝没变？",
+    "summary": "试听用来听音色。页面的分贝数来自另一份测量记录，调整播放器音量不会改写它。",
+    "body": "录音电平、耳机和播放音量都会影响你听到的响度。想判断声音是否尖锐，可以听同版录音。想比较哪把更安静，还需要测试条件一致的整机声级。",
+    "keywords": [
+      "试听",
+      "键音",
+      "录音",
+      "音色",
+      "试听音量",
+      "播放音量",
+      "音量",
+      "响度",
+      "听起来",
+      "声音大小",
+      "播放器"
+    ],
+    "source": "backend/sample_cards.json#playback",
+    "sourceId": "keymind-playback",
+    "passageId": "playback",
+    "claimIds": [
+      "playback"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "category": "键盘",
+    "title": "实测声级 dBA 怎么看？",
+    "summary": "dB 就是分贝。看键盘噪声时，同样条件下测得的数值越低，通常越安静。dBA 还考虑了人耳对不同频率的敏感程度。",
+    "body": "先核对测量距离、设备、环境和敲击方式，再看是不是同一套测试方法。键帽和轴体还要核对测试整机。测量条件不同就分别看，缺实测时应标为未知。",
+    "keywords": [
+      "声级",
+      "实测声级",
+      "分贝",
+      "实测分贝",
+      "噪声",
+      "噪音",
+      "dB",
+      "dBA",
+      "分贝数",
+      "声级测试",
+      "A计权",
+      "测量条件",
+      "测量距离"
+    ],
+    "source": "backend/sample_cards.json#level",
+    "sourceId": "keymind-level",
+    "passageId": "level",
+    "claimIds": [
+      "level"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "category": "键盘",
+    "title": "预算按哪个价格算？",
+    "summary": "按所选版本的官方参考标价和购买数量算小计。“500 元以内”包含正好 500 元。",
+    "body": "先看品牌官网的同版公开标价。核实官网没有该版标价后，才看品牌官方旗舰店。运费、新人券和会员优惠不参与筛选。没有有效依据时标为待核价，实际成交金额以购买时为准。",
+    "keywords": [
+      "预算",
+      "预算上限",
+      "价格区间",
+      "官方参考价",
+      "官方标价",
+      "参考小计",
+      "参考价",
+      "运费",
+      "计价规则",
+      "官网",
+      "旗舰店",
+      "核价"
+    ],
+    "source": "backend/sample_cards.json#budget",
+    "sourceId": "keymind-budget",
+    "passageId": "budget",
+    "claimIds": [
+      "budget"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "category": "键帽",
+    "title": "键位覆盖图怎么看？",
+    "summary": "覆盖图列出套件里实际提供的键帽和尺寸。先对照自己的空格、回车和右 Shift 键。",
+    "body": "基础套和增补套可能分开售卖。即使总数量足够，也可能缺某种长度的空格键。看清 6.25u、7u 等宽度标记和购买清单，上机展示图里的键盘不一定随套件提供。",
+    "keywords": [
+      "键位覆盖图",
+      "覆盖图",
+      "键位覆盖",
+      "套件",
+      "基础套",
+      "增补套",
+      "空格键",
+      "6.25u",
+      "7u",
+      "键帽套件",
+      "特殊底行",
+      "右Shift"
+    ],
+    "source": "backend/sample_cards.json#coverage",
+    "sourceId": "keymind-coverage",
+    "passageId": "coverage",
+    "claimIds": [
+      "coverage"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "category": "轴体",
+    "title": "轴体按整包购买怎么算预算？",
+    "summary": "先用需要的颗数除以每包颗数，向上取整得到包数，再乘以官方包价。",
+    "body": "例如需要 87 颗，每包 35 颗、70 元。两包不够，要买 3 包，共 210 元，余 18 颗。每颗折算 2 元只方便比较，不能用 87 乘 2 当作购买小计。",
+    "keywords": [
+      "整包",
+      "整包计价",
+      "轴体整包",
+      "轴体计价",
+      "每包",
+      "包价",
+      "包数",
+      "整包预算",
+      "每颗单价",
+      "整包小计",
+      "向上取整"
+    ],
+    "source": "backend/sample_cards.json#packs",
+    "sourceId": "keymind-packs",
+    "passageId": "packs",
+    "claimIds": [
+      "packs"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "category": "轴体",
+    "title": "静音轴就一定安静吗？",
+    "summary": "静音轴指有降噪设计的轴体。装进键盘后的声音还受其他部件和敲击方式影响。",
+    "body": "先听同版整机录音，尤其留意空格和回车等大键。若要判断实际声级，仍需查同条件实测。只有轴体标签时，整机噪声应当标为未核实。",
+    "keywords": [
+      "静音轴",
+      "静音线性轴",
+      "静音段落轴",
+      "轴体降噪",
+      "静音键盘",
+      "静音设计"
+    ],
+    "source": "backend/sample_cards.json#silent",
+    "sourceId": "keymind-silent",
+    "passageId": "silent",
+    "claimIds": [
+      "silent"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "front",
+    "category": "键盘",
+    "title": "前高和倾角怎么对照？",
+    "keywords": [
+      "前高",
+      "倾角",
+      "脚撑",
+      "腕托"
+    ],
+    "summary": "机身前高从桌面量到前框上缘，和前排键面的高度分开看。",
+    "body": "测前沿中点，保留原装脚垫，不含键帽和腕托。另记脚撑档位及倾角。只标整机高度时，前高记未知。",
+    "claimIds": [
+      "front"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "layout",
+    "category": "键盘",
+    "title": "配列和特殊底行",
+    "keywords": [
+      "配列",
+      "75%",
+      "TKL",
+      "底行",
+      "分裂空格",
+      "短右Shift"
+    ],
+    "summary": "配列名不能保证底行兼容，75% 也不代表恰好 75 键。",
+    "body": "对照实物键位图逐颗查宽度，尤其注意分裂空格、短右 Shift 和修饰键。独立数字区单独核对。",
+    "claimIds": [
+      "layout"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keymind-spec"
+    ]
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "layers",
+    "category": "键盘",
+    "title": "定位板、开槽和填充如何核对？",
+    "keywords": [
+      "定位板",
+      "PCB",
+      "开槽",
+      "填充",
+      "夹心棉",
+      "底棉"
+    ],
+    "summary": "分别查定位板材质、板上开槽和 PCB 开槽，再看填充层位置。",
+    "body": "夹心棉和底棉的位置分别记录。同名套件可能有不同内胆，不能从开槽或填充直接推出整机声级。",
+    "claimIds": [
+      "layers"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "curve",
+    "category": "轴体",
+    "title": "压力曲线怎么读？",
+    "keywords": [
+      "压力曲线",
+      "力程曲线",
+      "回弹",
+      "段落峰值"
+    ],
+    "summary": "横轴看行程，纵轴看力，先对照图例分清按下和回弹。",
+    "body": "核对压力版本以及 mm、gf 或 cN 等单位。触发点、段落峰值和触底点分别读数。缺原图或原始数据时，不用标称值补画。",
+    "claimIds": [
+      "curve"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "forces",
+    "category": "轴体",
+    "title": "触发力等于触底力吗？",
+    "keywords": [
+      "触发力",
+      "触底力",
+      "触发压力",
+      "触底压力",
+      "初始力"
+    ],
+    "summary": "触发力对应产生信号的位置，触底力对应按到行程末端的位置。",
+    "body": "两个位置分别记录力值及公差。标称触发力无法单独确定触底力，缺失时留为未知。",
+    "claimIds": [
+      "forces"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "cap-materials",
+    "category": "键帽",
+    "title": "复合材质键帽怎么核对？",
+    "keywords": [
+      "PC",
+      "聚碳酸酯",
+      "陶瓷",
+      "金属",
+      "铝合金",
+      "POM",
+      "树脂",
+      "木质",
+      "硅胶"
+    ],
+    "summary": "把主体、字符、透光层、嵌件和涂层分开看。",
+    "body": "金属嵌件不能证明整颗是金属。对陶瓷或金属键帽还要查单颗重量、安装柱与轴体适配，PC 透光层也不能代表主体材质。",
+    "claimIds": [
+      "cap-materials"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "rows",
+    "category": "键帽",
+    "title": "分排高度和键面形状",
+    "keywords": [
+      "DSA",
+      "XDA",
+      "MDA",
+      "MT3",
+      "KAT",
+      "KAM",
+      "MOA",
+      "ASA",
+      "OSA",
+      "KSA",
+      "LSA",
+      "DCS",
+      "DCX",
+      "MG",
+      "排型",
+      "等高",
+      "阶梯"
+    ],
+    "summary": "核对具体套装的排型图，不能把高度体系名称换算成统一的毫米数。",
+    "body": "DSA 查各排是否同模，XDA 查键顶宽度，MDA 查弧度和空格方向，MT3 查键面凹深，KAT 还需核对增补包排号。各体系分别登记。",
+    "claimIds": [
+      "rows"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keymind-spec"
+    ]
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "printing",
+    "category": "键帽",
+    "title": "字符工艺与透光怎么核对？",
+    "keywords": [
+      "丝印",
+      "移印",
+      "UV",
+      "激光",
+      "镭雕",
+      "侧刻",
+      "透字符"
+    ],
+    "summary": "丝印、UV、激光雕刻分别记录，字符位置和透光部位另查。",
+    "body": "侧刻只说明位置。区分字符透光、侧壁透光与全透，核对遮光层和实际灯位，不凭工艺名推断背光效果。",
+    "claimIds": [
+      "printing"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "sensor",
+    "category": "轴体",
+    "title": "磁轴和 TMR 兼容性如何核对？",
+    "keywords": [
+      "TMR",
+      "霍尔",
+      "磁轴",
+      "死区",
+      "校准"
+    ],
+    "summary": "分别核对传感方案、兼容轴名单和固件设置。",
+    "body": "记录上、下死区和校准条件。不能把霍尔方案的设置范围套到 TMR，也不能只凭磁轴名称判断可互换。",
+    "claimIds": [
+      "sensor"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "passageId": "shell",
+    "category": "键盘",
+    "title": "外壳加工与配重",
+    "keywords": [
+      "CNC",
+      "铝合金",
+      "阳极氧化",
+      "电泳",
+      "喷粉",
+      "亚克力",
+      "镁合金",
+      "铜配重",
+      "外壳"
+    ],
+    "summary": "铝合金、镁合金、PC、亚克力和 ABS 是用料。CNC 描述加工方式，阳极氧化、电泳和喷粉描述表面处理。",
+    "body": "分开核对上盖、中框、底壳、背板和配重。铜配重不等于整壳为铜，也不能仅凭表面颜色认定工艺。",
+    "claimIds": [
+      "shell"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "status": "published"
+  },
+  {
+    "passageId": "padding",
+    "category": "键盘",
+    "title": "夹心棉、轴座棉和底棉",
+    "keywords": [
+      "夹心棉",
+      "轴座棉",
+      "底棉",
+      "PORON",
+      "EVA",
+      "硅胶",
+      "填充层"
+    ],
+    "summary": "按装配图从上到下核对定位板和 PCB 间的夹心层、轴下垫、轴座附近的填充与底壳内的底棉。",
+    "body": "PORON、EVA、IXPE、PET 膜和硅胶是材料或膜层标记。逐层记录厚度、密度与可拆性，不能按层数推断整机分贝。",
+    "claimIds": [
+      "padding"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "supportingSourceIds": [
+      "keymind-spec"
+    ],
+    "status": "published"
+  },
+  {
+    "passageId": "tactile",
+    "category": "轴体",
+    "title": "提前大段落和微段落",
+    "keywords": [
+      "段落轴",
+      "提前大段落",
+      "微段落",
+      "段落感",
+      "峰谷差"
+    ],
+    "summary": "提前描述出现位置，大或微描述强弱。提前大段落侧重前段明显的反馈，微段落侧重变化较小。",
+    "body": "先看按下曲线的段落起止位置和峰谷差，再核对回程。段落强不等于触发力大，也不能推定有点击声。",
+    "claimIds": [
+      "tactile"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published"
+  },
+  {
+    "passageId": "rails",
+    "category": "轴体",
+    "title": "轴心、导轨和触底结构",
+    "keywords": [
+      "普通十字",
+      "防尘壁",
+      "BOX",
+      "长轴心",
+      "单轨",
+      "双轨",
+      "导轨"
+    ],
+    "summary": "十字接口、防尘壁和 BOX 外形与单轨、双轨结构要分开看。",
+    "body": "长轴心要查柱长、止挡位置与总行程。换装时另核定位板开孔、上盖间隙和键帽接口，不能仅凭十字外观判断兼容。",
+    "claimIds": [
+      "rails"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published"
+  },
+  {
+    "passageId": "lube",
+    "category": "轴体",
+    "title": "干轴、厂润与手润",
+    "keywords": [
+      "干轴",
+      "厂润",
+      "手润",
+      "润滑剂"
+    ],
+    "summary": "干轴通常指未润滑的轴，厂润指生产时润滑，手润描述人工处理。",
+    "body": "同一轴可能先有厂润再经手润。记录润滑剂、具体部位和覆盖度，不从厂润标签保证没有杂音。",
+    "claimIds": [
+      "lube"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published"
+  },
+  {
+    "passageId": "texture",
+    "category": "键帽",
+    "title": "壁厚与表面纹理",
+    "keywords": [
+      "壁厚",
+      "顶厚",
+      "磨砂",
+      "亮面",
+      "键帽厚度"
+    ],
+    "summary": "键帽侧壁厚度、顶部厚度和表面纹理是独立参数。",
+    "body": "对照同排、同测点的毫米数。分别记录磨砂或亮面、涂层和基材，不能从反光判断壁厚。",
+    "claimIds": [
+      "texture"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "status": "published"
+  },
+  {
+    "passageId": "home",
+    "category": "键帽",
+    "title": "F 和 J 的盲打定位",
+    "keywords": [
+      "盲点",
+      "盲打",
+      "定位条",
+      "深凹",
+      "定位点",
+      "FJ"
+    ],
+    "summary": "F、J 和数字区 5 可用凸条、凸点或更深的凹面帮助手指定位。",
+    "body": "选套装时检查这几颗的实物图、排号和是否附无定位版本。无刻只表示没有字符。",
+    "claimIds": [
+      "home"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "status": "published"
+  },
+  {
+    "passageId": "five",
+    "category": "键帽",
+    "title": "五面热升华与侧刻",
+    "keywords": [
+      "五面热升华",
+      "五面",
+      "侧刻",
+      "南北灯位"
+    ],
+    "summary": "五面热升华说明图案覆盖顶面和四个侧面，侧刻说明字符位置。",
+    "body": "二者都不能直接证明字符透光。把透光部位与南北灯位、遮光层和主副字符位置一起核对。",
+    "claimIds": [
+      "five"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "status": "published"
+  }
+]

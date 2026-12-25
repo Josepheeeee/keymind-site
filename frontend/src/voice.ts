@@ -194,7 +194,7 @@ export class Skydive {
 // 仅接受完整尾句。疑问、引用、否定以及中间假设不触发提交。
 export function finishCommand(text: string) {
   const match =
-    /(?:说\s*完\s*了|结\s*束\s*语\s*音|就\s*这\s*些)[\s，。！!,.]*$/u.exec(
+    /(?:说\s*完\s*了|结\s*束\s*语\s*音|就\s*是?\s*这\s*些)[\s，。！!,.]*$/u.exec(
       text,
     );
   if (!match) return;

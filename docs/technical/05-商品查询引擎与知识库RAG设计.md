@@ -44,7 +44,7 @@
 
 ```mermaid
 flowchart LR
-    Q["RAGAgent 查询\nquestion + category + term_hint"] --> Filter["元数据硬过滤\ncategory / 状态=已发布 / 未撤销 / 有效期内"]
+    Q["RAGAgent 查询\nquestion + category + term_hint"] --> Filter["元数据硬过滤\n状态=已发布 / 未撤销 / 有效期内"]
     Filter --> Card["1. 审核词卡精确/别名匹配\n（高频术语低延迟命中）"]
     Filter --> Hybrid["2. 混合召回（BM25 关键词 + Qdrant 向量）\n+ 可选重排（Rerank）"]
     Card --> Merge["去重合并（Top-K ≤ 3 完整条款）"]
@@ -52,6 +52,10 @@ flowchart LR
     Merge --> Cite["RAGAgent 基于片段生成解释\n强制绑定 sourceId / passageId / claimIds"]
     Cite --> Verify["服务端引用核验\n确认编号有效、未撤销、未越界推论"]
 ```
+
+[共享检索原语](../../backend/infrastructure/retrieval.py)只在知识检索接入。双参数调用保留品类限制，RAGAgent 传入 `cross_category=True` 后，对三品类的标题、关键词、摘要和正文检索。陌生英数编号不得借相似度命中。BM25 重合词、别名、余弦相似度（最低 0.62）各自筛选后，按各路名次从 1 起累加 `w/(60+rank)`，权重分别为 1、1.2、1。当前品类从已召回结果按融合次序抽出一列，权重 0.05。阈值和权重只经离线回归，需用真实模型校准。
+
+向量通道限时 4 秒，失败时保留词法结果。按来源和段落去重后，最多取前 10 条交给可选重排，限时 1.5 秒，失败保留融合次序。每次外调后重新核验有效期、状态与撤销，最终交付最多 3 条。缓存仅存向量，按地址、模型、有效文本序列计算指纹，每次启动在内存重建 Qdrant 集合。
 
 ### 2.2 知识问答的四条安全底线
 
