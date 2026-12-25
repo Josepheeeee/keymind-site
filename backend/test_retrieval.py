@@ -230,3 +230,43 @@ class RetrievalTests(unittest.IsolatedAsyncioTestCase):
             sample = read_db(Path(path) / "sample.db")[2]
             self.assertEqual(len(sample), 16)
             self.assertEqual(sample[0]["status"], "sample")
+
+    async def test_embedding_client_reuse_and_concurrent_batches(self):
+        clients = []
+        batches = []
+
+        class SpyTransport(httpx.AsyncBaseTransport):
+            async def handle_async_request(self, request):
+                data = json.loads(request.content)
+                batches.append(data["input"])
+                return httpx.Response(200, json={
+                    "data": [
+                        {"index": i, "embedding": [float(len(t)), 1.0]}
+                        for i, t in enumerate(data["input"])
+                    ]
+                })
+
+        provider = Embeddings("https://example.invalid/v1", "text-embedding-v4", "k", SpyTransport())
+        try:
+            texts = [f"t{i}" for i in range(25)]
+            first = await provider.encode(texts)
+            clients.append(provider._pool._client)
+            second = await provider.encode(["single"])
+            clients.append(provider._pool._client)
+            self.assertIs(clients[0], clients[1])
+            self.assertEqual(len(first), 25)
+            self.assertEqual(first[0], [2.0, 1.0])
+            self.assertEqual(first[-1], [3.0, 1.0])
+            self.assertEqual(second, [[6.0, 1.0]])
+            self.assertEqual(sorted(len(b) for b in batches), [1, 5, 10, 10])
+        finally:
+            await provider.aclose()
+
+    async def test_knowledge_eval_heldout_file_and_offline(self):
+        from backend.knowledge_eval import evaluate
+
+        with tempfile.TemporaryDirectory() as tmp:
+            heldout = Path(tmp) / "heldout.tsv"
+            heldout.write_text("page\tpassageId\tquestion\n键盘\tmaterial\tPBT 和 ABS 区别\n", encoding="utf8")
+            self.assertEqual(await evaluate(eval_path=heldout), 0)
+            self.assertEqual(await evaluate(), 0)

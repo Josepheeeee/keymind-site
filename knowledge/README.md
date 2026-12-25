@@ -16,6 +16,8 @@
 ```powershell
 .venv/Scripts/python -m backend.knowledge_build
 .venv/Scripts/python -m backend.knowledge_eval
+# 显式使用 .env 中的真实向量模型评估全部题目（支持 --rerank 与 --eval-file 独立留出集）
+.venv/Scripts/python -m backend.knowledge_eval --live
 .venv/Scripts/python -m unittest backend.test_retrieval
 ```
 

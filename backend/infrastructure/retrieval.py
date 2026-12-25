@@ -21,6 +21,36 @@ def tokens(text):
     return result
 
 
+class _ClientPool:
+    """在同一事件循环与 transport 下复用 AsyncClient，减少重复 TLS 握手。"""
+
+    def __init__(self, timeout):
+        self.timeout = timeout
+        self._client = None
+        self._key = None
+
+    def get(self, transport):
+        loop = asyncio.get_running_loop()
+        key = (loop, transport)
+        if self._client is None or self._client.is_closed or self._key != key:
+            if (
+                self._client is not None
+                and not self._client.is_closed
+                and self._key is not None
+                and self._key[0] is loop
+            ):
+                loop.create_task(self._client.aclose())
+            self._client = httpx.AsyncClient(transport=transport, timeout=self.timeout)
+            self._key = key
+        return self._client
+
+    async def aclose(self):
+        if self._client is not None and not self._client.is_closed:
+            await self._client.aclose()
+        self._client = None
+        self._key = None
+
+
 class Embeddings:
     """按返回的 index 对齐向量，不缓存访客问题。"""
 
@@ -44,18 +74,16 @@ class Embeddings:
         self.model = model
         self.key = key
         self.transport = transport
+        self._pool = _ClientPool(timeout=2.0)
 
-    async def encode(self, texts):
-        if self.model.startswith("text-embedding-v") and len(texts) > 10:
-            batches = [await self.encode(texts[i:i+10]) for i in range(0, len(texts), 10)]
-            return validate_vectors(sum(batches, []), len(texts))
+    async def _encode_batch(self, texts):
         headers = {"Authorization": "Bearer " + self.key} if self.key else {}
-        async with httpx.AsyncClient(transport=self.transport, timeout=2.0) as client:
-            response = await client.post(
-                self.url, json={"model": self.model, "input": texts}, headers=headers
-            )
-            response.raise_for_status()
-            data = response.json()["data"]
+        client = self._pool.get(self.transport)
+        response = await client.post(
+            self.url, json={"model": self.model, "input": texts}, headers=headers
+        )
+        response.raise_for_status()
+        data = response.json()["data"]
         vectors = [None] * len(texts)
         for row in data:
             i = row["index"]
@@ -63,6 +91,23 @@ class Embeddings:
                 raise ValueError("向量编号无效")
             vectors[i] = row["embedding"]
         return validate_vectors(vectors, len(texts))
+
+    async def encode(self, texts):
+        if self.model.startswith("text-embedding-v") and len(texts) > 10:
+            sem = asyncio.Semaphore(4)
+
+            async def run_batch(chunk):
+                async with sem:
+                    return await self._encode_batch(chunk)
+
+            batches = await asyncio.gather(
+                *(run_batch(texts[i : i + 10]) for i in range(0, len(texts), 10))
+            )
+            return validate_vectors(sum(batches, []), len(texts))
+        return await self._encode_batch(texts)
+
+    async def aclose(self):
+        await self._pool.aclose()
 
 
 def validate_vectors(vectors, count):
@@ -104,6 +149,7 @@ class Reranker:
         self.dash = url.endswith("/text-rerank")
         self.url = url if self.dash or url.endswith("/rerank") else url + "/rerank"
         self.model, self.key, self.transport = model, key, transport
+        self._pool = _ClientPool(timeout=1)
 
     async def rank(self, query, documents, top_n):
         limit = min(top_n, len(documents))
@@ -115,9 +161,8 @@ class Reranker:
                    if self.dash else dict(model=self.model, **inputs, top_n=limit))
         headers = {"Authorization": "Bearer " + self.key} if self.key else {}
         try:
-            async with asyncio.timeout(1.5), httpx.AsyncClient(
-                transport=self.transport, timeout=1
-            ) as client:
+            client = self._pool.get(self.transport)
+            async with asyncio.timeout(1.5):
                 response = await client.post(self.url, json=payload, headers=headers)
                 response.raise_for_status()
                 data = response.json()
@@ -128,3 +173,6 @@ class Reranker:
         except Exception:
             pass  # 可选服务，禁止记录请求、响应及凭据。
         return original
+
+    async def aclose(self):
+        await self._pool.aclose()
