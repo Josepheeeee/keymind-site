@@ -23,16 +23,16 @@
   <a href="#docs">文档索引</a>
 </p>
 
-<img src="docs/assets/pine-catalog.png" alt="KeyMind 商品总览" width="960" />
+<img src="docs/assets/pine-search.gif" alt="KeyMind 实时语音边说边筛与全库动态检索实录" width="960" />
 
-<sub>▲ KeyMind v2 本机模拟库。顶部搜索、排序和购物车，底部可语音或键入条件。需要回答时，导购在输入框上方展开。</sub>
+<sub>▲ Playwright 实机录屏：语音与条件实时检索联动——输入中途驱动声波电平、关键词字幕高亮与全库命中数（<code>1,000 → 620 → 241 → 43</code>）及候选网格同步刷新。</sub>
 
 </div>
 
 ---
 
 <a id="situation"></a>
-## S · Situation（为什么做：降低高门槛与旧交互之痛）
+## 为什么做：降低机械键盘的入行门槛
 
 机械键盘（含键帽、轴体）是一个**概念极度繁杂、入行门槛极高**的垂直品类：
 
@@ -50,7 +50,7 @@
 ---
 
 <a id="task"></a>
-## T · Task（核心目标与硬边界）
+## 核心目标与工程硬边界
 
 KeyMind 的目标不是再做一个“电商后台”或“套壳客服机器人”，而是通过**重构导购交互方式**把专业选品门槛降下来，同时守住四条工程硬边界：
 
@@ -64,7 +64,7 @@ KeyMind 的目标不是再做一个“电商后台”或“套壳客服机器人
 ---
 
 <a id="action"></a>
-## A · Action（重构交互方式与工程架构）
+## 核心交互重构与工程架构
 
 我们从“人去适应复杂表单”转向“**界面实时响应人的自然意图**”，围绕三大核心交互重构整个全栈架构：
 
@@ -78,12 +78,6 @@ KeyMind 的目标不是再做一个“电商后台”或“套壳客服机器人
 
 - **双修订号隔离防覆盖**：`criteriaRevision` 追踪语义条件，`viewActionRevision` 追踪翻页浏览，配合单字段手动锁定标记，彻底解决流式识别中“旧请求晚到覆盖新条件”或“页面刷新反抢麦克风”的问题。
 - **口令定稿与可逆操作**：句尾识别 `说完了` / `结束语音` / `就这些` 时自动剥离口令，纯筛选直接确认条件，推荐与问答提交一次 `MainAgent` 核验；语音预览过程绝不改写手选对比与历史记录，随时可`撤销一步`、`转文字编辑`或`取消本轮`。
-
-<div align="center">
-  <img src="docs/assets/pine-wave.png" alt="语音输入的电平与识别高亮" width="920" />
-  <br />
-  <sub>▲ 模拟转写和电平测试。识别到「500 以内」后高亮预算并刷新列表，模拟库命中 620 款。</sub>
-</div>
 
 ---
 
@@ -138,7 +132,7 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 ---
 
 <a id="result"></a>
-## R · Result（工程验证与当前边界）
+## 工程验证与当前边界
 
 ### 当前进度
 
@@ -157,7 +151,7 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 | **知识库评测与视频批采流水线** | 94 题跨品类 + 拒答 RAG 离线回归；B 站/扩展接收、字幕配对、音频去重与批次管理离线单测 | `python -m backend.knowledge_eval`（RRF / RRF+Rerank **81/81 + 13/13**）<br>`python -m unittest discover -s pipelines/video_intake -p "test_*.py"`（**38/38** 通过） |
 | **真模型与云端冒烟（显式触发）** | DeepSeek Flash 四项模拟目录场景（V03/V05/V06/V07）、DashScope `text-embedding-v4` 向量及百炼流式收音（`qwen-audio-3.1-asr-flash-streaming`） | `backend/smoke_live.py` / `backend/smoke_cloud.py`<br>（详见 [CI/CD 工作流](.github/workflows/ci.yml)） |
 
-### ⚠️ 当前阶段边界声明（如实披露）
+### 当前阶段边界声明（如实披露）
 
 > - **工程基线已就绪**：v2.0 前后端模块化架构（React 19 + Tailwind CSS v4 + FastAPI + AgentScope 2.x + AG-UI + Skydive 语音调度 + Phase 4 发布门禁 + GitHub Actions 离线 CI）已完成本地开发与离线回归。
 > - **尚未公开上线**：当前默认内置**1000 款模拟键盘与少量样例词卡**供联调与架构验证；**真实首发商品快照、正式审核知识库替换、真人多轮改口延迟及公网发布**仍待最终验收与授权（见 [产品任务](docs/TASKS.md) 与 [上线与维护](docs/上线与维护.md)）。
@@ -165,7 +159,7 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 ---
 
 <a id="quickstart"></a>
-## 🚀 快速开始
+## 快速开始
 
 ### v2.0 本机全栈工作台（推荐）
 
@@ -231,7 +225,7 @@ node learn/progress.js
 ```text
 keymindsite/
 ├── .github/workflows/ci.yml               GitHub Actions 离线 CI 门禁与手动真模型冒烟
-├── README.md                              项目入口（STAR 结构化展示）
+├── README.md                              项目总览、实机演示与索引入口
 ├── AGENTS.md                              协作约定
 ├── CHANGELOG.md                           变更记录
 ├── backend/                               v2.0 Python + FastAPI + AgentScope 后端（DDD 分层）
@@ -257,7 +251,7 @@ keymindsite/
 ├── pipelines/
 │   └── video_intake/                      B 站/Chrome 扩展视频采音、字幕配对、音频去重与离线测试（38 项）
 ├── docs/                                  核心文档体系、调研台账与视觉资产
-│   ├── assets/                            README 对比图、按键试听 GIF、语音流图与实机界面截图
+│   ├── assets/                            README 对比图、实时检索 GIF、按键试听 GIF、语音流图与截图
 │   ├── technical/                         11 篇高内聚架构/召回/采音专题 + SVG 总体架构图
 │   ├── research/2026-12-24/               1,088 款全品类商品检索台账与缺口清单（CSV）
 │   ├── experiments/                       E18 实时语音四模型对照实验与评测脚本
