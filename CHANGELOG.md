@@ -4,6 +4,11 @@
 
 ## 未发布
 
+- 重构[视频采集流水线 V2](pipelines/video_intake/__main__.py)（拆分为 `source.py`、`audio.py`、`extract.py`、`bdown.mjs` 与 95 项离线测试），将旧版 V1 脚本及 V2 方案复验记录归档至 [video_intake_v1](docs/archive/video_intake_v1/README.md) 与 [video_intake_v2](docs/archive/video_intake_v2/README.md)，并将[商品视频批量采集方案](docs/technical/11-商品视频批量采集方案.md)更新为跨平台原料解耦采集 V3 方案（仅文档定稿，待新机落地）。
+
+- 优化[向量与重排客户端](backend/infrastructure/retrieval.py)连接池复用（同事件循环与传输层复用 `httpx.AsyncClient`）并将百炼 `text-embedding-v*` 批量编码改为 4 并发批次。78 条词卡冷启动编码由 `32.06s` 降至 `3.33s`（进入 4s 超时窗口内），94 题 `text-embedding-v4` 全量检索 `P50 / P90 / P95 / P99` 由 `1623.9 / 2119.5 / 2329.6 / 2585.6 ms` 降至 `378.9 / 665.9 / 799.6 / 1876.5 ms`（`Top-1` 与拒答均保持 `81/81`、`13/13`，降级 0）。
+- 为[知识检索评测工具](backend/knowledge_eval.py)补充 `Top-1 / Top-2 / Top-3` 与 `P50 / P90 / P95 / P99` 统计，并新增显式 `--live`、`--rerank`、`--eval-file` 与 `--no-cache` 参数（默认仍保持纯离线零费用回归），支持用独立留出集检验真实向量效果、防止针对 `eval.tsv` 过拟合。
+
 - 修复语音预览解析三项边界：`C02` 不带“配列”二字的纯科普问句不再误改筛选，`D05`“预算无线”歧义保留原条件并提示澄清，`D04` 结束口令兼容近音“就是这些”。同步完成 DeepSeek/百炼真接口冒烟、78 条词卡真向量与重排抽测及 1440/390 px 浏览器回归。
 
 - [跨品类知识问答](docs/technical/05-商品查询引擎与知识库RAG设计.md)接入共享加权 RRF、正文索引、本地词卡向量缓存和可选重排。键盘页可直接追问键帽材质、轴体触发力，保留当前筛选与对比。无可靠依据时拒答，商品筛选和核价口径不变。
