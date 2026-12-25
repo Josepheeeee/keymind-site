@@ -6,12 +6,12 @@
 用交互降维打破机械键盘入行壁垒，让新手也能看清事实、听见差异、直接选定。
 
 <p>
-  <img src="https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white" alt="React 19" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06b6d4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
-  <img src="https://img.shields.io/badge/FastAPI-0.168-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/AgentScope-2.0.13-ff5a1f?style=flat-square" alt="AgentScope 2.x" />
-  <img src="https://img.shields.io/badge/Protocol-AG--UI_SSE_%2B_WS-6366f1?style=flat-square" alt="AG-UI + WS" />
-  <img src="https://img.shields.io/badge/Status-v2.0_工程基线_(模拟目录)-ffb95f?style=flat-square" alt="v2.0 工程基线" />
+  <img src="https://img.shields.io/badge/React-19-263e2b?style=flat-square&logo=react&logoColor=white" alt="React 19" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-356849?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/FastAPI-0.168-435e43?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/AgentScope-2.0.13-4a5549?style=flat-square" alt="AgentScope 2.x" />
+  <img src="https://img.shields.io/badge/Protocol-AG--UI_SSE_%2B_WS-60695e?style=flat-square" alt="AG-UI + WS" />
+  <img src="https://img.shields.io/badge/Status-v2.0_工程基线_(模拟目录)-79491b?style=flat-square" alt="v2.0 工程基线" />
 </p>
 
 <p>
@@ -32,7 +32,7 @@
 ---
 
 <a id="situation"></a>
-## 🎯 S · Situation（为什么做：降低高门槛与旧交互之痛）
+## S · Situation（为什么做：降低高门槛与旧交互之痛）
 
 机械键盘（含键帽、轴体）是一个**概念极度繁杂、入行门槛极高**的垂直品类：
 
@@ -50,7 +50,7 @@
 ---
 
 <a id="task"></a>
-## 🧭 T · Task（核心目标与硬边界）
+## T · Task（核心目标与硬边界）
 
 KeyMind 的目标不是再做一个“电商后台”或“套壳客服机器人”，而是通过**重构导购交互方式**把专业选品门槛降下来，同时守住四条工程硬边界：
 
@@ -64,7 +64,7 @@ KeyMind 的目标不是再做一个“电商后台”或“套壳客服机器人
 ---
 
 <a id="action"></a>
-## ⚡ A · Action（重构交互方式与工程架构）
+## A · Action（重构交互方式与工程架构）
 
 我们从“人去适应复杂表单”转向“**界面实时响应人的自然意图**”，围绕三大核心交互重构整个全栈架构：
 
@@ -138,7 +138,7 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 ---
 
 <a id="result"></a>
-## 📊 R · Result（工程验证与当前边界）
+## R · Result（工程验证与当前边界）
 
 ### 当前进度
 
@@ -201,7 +201,7 @@ node learn/progress.js
 ---
 
 <a id="docs"></a>
-## 📚 文档与仓库导航
+## 文档与仓库导航
 
 <details>
 <summary><b>点击展开：完整架构专题文档（01–11）、知识库、采音与产品/运维手册索引</b></summary>
