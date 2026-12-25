@@ -1,0 +1,25 @@
+{
+  "suspects": {"F24": "FR4", "pm": "POM", "LEOBRK": "LEOBOG"},
+  "tags": [
+    "裸按", "上机", "改装前", "改装后", "自装", "量产", "空格", "回车", "大键", "字母区", "打字音",
+    "段落轴", "线性轴", "静音轴", "静音线性轴", "静音段落轴", "磁轴", "光轴", "三脚轴", "五脚轴",
+    "墨晶轴", "灵动轴", "凯皇轴", "提拉米苏轴", "公主轴", "灰木轴", "极地狐轴", "气泡轴", "幻梦轴",
+    "金粉轴", "声优轴", "橙轴", "绿轴", "黄轴", "红轴", "黑轴", "茶轴", "青轴",
+    "轴心", "上盖", "下盖", "底壳", "定位板", "卫星轴", "平衡杆", "弹簧", "夹心棉", "轴下垫",
+    "底棉", "热插拔", "铝合金", "黄铜", "尼龙", "聚碳酸酯", "Gasket", "Top Mount",
+    "PCB", "FR4", "POM", "PC", "ABS", "PBT", "PORON", "BOX"
+  ],
+  "hosts": ["cdn.shopify.com", "assets2.razerzone.com"],
+  "videos": {
+    "BV1Fo4y1G7QM_p1": {"原表ID":["KM0901"],"unmatched":["墨晶轴 V3","凯皇轴 V2"],"category":"轴体","frameReason":"多轴指位核对"},
+    "BV1J1421R7iT_p1": {"原表ID":["KM0887"],"unmatched":["公主轴"],"category":"轴体","frameReason":"两款轴体对比"},
+    "BV1Nw411s76b_p1": {"原表ID":["KM0864"],"category":"轴体"},
+    "BV1bPcSe7E3m_p1": {"原表ID":["KM0521"],"unmatched":["SCC100"],"category":"键盘","frameReason":"双机配置核对"},
+    "BV1vZ4y1r7JJ_p1": {"原表ID":["KM0486"],"category":"键盘"},
+    "BV1Rb4y1R7N7_p1": {"原表ID":["KM1033"],"category":"键帽"},
+    "BV1Mh4y1x7hH_p1": {"原表ID":["KM0457"],"category":"键盘"},
+    "BV12tCNY3EyX_p1": {"原表ID":["KM0361"],"category":"键盘","frameReason":"改装前后核对"},
+    "BV1wB4y1L7FH_p1": {"原表ID":["KM0900"],"category":"轴体","blocked": [[96000, 101000]]},
+    "BV1Li4y167aZ_p1": {"原表ID":["KM0348"],"category":"键盘","frameHint": {"ms": 114000, "text": "FR4", "source": "方案 11 历史记录，待复核"}}
+  }
+}
