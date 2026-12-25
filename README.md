@@ -104,7 +104,7 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 </div>
 
 - **`QueryAgent`（商品查询子智能体）**：负责口语条件归一化，只能调用确定性查询引擎（整数分 `Money` 计算、官网优先核价、整包取整、同级偏好并排取舍）。
-- **`RAGAgent`（知识问答子智能体）**：负责术语、声级测试规范与核价规则解释（BM25 / 别名 + 可选 Qdrant 向量混合检索），严格只读且强制回查 `sourceId` / `passageId` 出处。
+- **`RAGAgent`（知识问答子智能体）**：负责术语、声级测试规范、配列尺寸、键帽工艺与核价规则解释。基于 `knowledge/` 结构化知识库（已登记 52 个来源、78 条已发布词卡与 1 条受限草稿），采用 **`title/aliases/body` 全文倒排 + 共享加权 RRF + 向量缓存 + 可选 Rerank 融合召回**，支持跨品类联动检索，严格只读且强制回查 `sourceId` / `passageId` 出处。
 - **统一 Harness 三段式护栏**：`Pre-Call`（权限/顺序硬拦截）→ `In-Call`（超时/熔断/改口即时取消）→ `Post-Call`（Schema 校验、`LoopDetector`、L3 注入过滤与服务端 ID/价格/出处强核验）。
 
 ---
@@ -116,6 +116,14 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 在模拟库输入「五百以内，必须无线」，再问「第一款和第五款的区别」。[临时对比](docs/assets/pine-pair.png)中可以要求「把左边加入购物车」或「我想听左边的声音」。[本机购物车](docs/assets/pine-cart.png)只记选购清单。模拟键盘图和通用示范音用于交互演示。
 
 把原本分散在多页的参数表收敛成统一的 **D 版事实双列对比矩阵**（详情抽屉、手选对比与导购回复共用一套组件）：
+
+<div align="center">
+  <img src="docs/assets/pine-typing.gif" alt="D 版事实双列对比：点击模拟试听与按键波浪下压及全站互斥切换实录" width="920" />
+  <br />
+  <sub>▲ Playwright 实机录制：点击左款「模拟试听」触发 75% 配列按键波浪下压动效，点击右款自动互斥接管并切换至 98% 键盘波浪反馈。</sub>
+</div>
+
+<br />
 
 <div align="center">
   <img src="docs/assets/pine-compare.png" alt="D 版事实双列对比视图" width="920" />
@@ -134,17 +142,20 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 
 ### 当前进度
 
-- [新版前端与剩余任务](docs/TASKS.md) · [商品检索索引与缺口](docs/research/2026-12-24/README.md) · [商品混合召回计划](docs/technical/10-商品混合召回现状与后续计划.md)
-- [E18 四模型对照](docs/experiments/E18/README.md)中，Qwen Audio 3.1 命中 54/63 个关键词，术语组 19/19。显式开启百炼时默认采用该模型，断句 300 ms。未指定提供商时使用本地识别。真人端到端 P95 待测。
+- **核心索引与规划入口**：[新版前端与剩余任务](docs/TASKS.md) · [商品检索索引与缺口](docs/research/2026-12-24/README.md) · [商品混合召回计划](docs/technical/10-商品混合召回现状与后续计划.md) · [视频批采工作台](pipelines/video_intake/README.md)
+- **知识库与混合 RAG**：[知识库台账与评测](knowledge/README.md) 已登记 **52** 个来源（51 条 `verified`，1 条 `blocked_or_403` 待核），导出 **78** 条已发布词卡（规则 23 + 技术百科 45 + 社区用语 10）。在 **94 题**离线评测（含 61 题跨品类正例、13 题拒答负例，使用词法替身 `OfflineVectors / OfflineRank`）中，加权 RRF 与 RRF+Rerank 均达到 **Top-3 81/81（100.0%）与拒答 13/13（100.0%）**（旧线性基线 20/81、拒答 6/13）；`text-embedding-v4` 热缓存抽检 **8/8** 命中（全量 94 题真向量评测待补）。
+- **真实商品库与采音进展**：已完成 **167 品牌/工作室、1,088 条型号清单**（键盘 819 / 轴体 157 / 键帽 112）与[采集规范](docs/商品详细参数采集规范.md)，913 款已建初筛线索，**真实同版完整核验证据仍在采集中（0 款完成终验，尚未正式公开上线）**；`pipelines/video_intake/` 已收集 **281** 个去重候选 WAV 试听样本，尚待人工验听并向 90% 验收线推进。
+- **实时语音基线**：[E18 四模型对照](docs/experiments/E18/README.md)中，Qwen Audio 3.1 命中 54/63 个关键词，术语组 19/19（显式开启百炼时默认采用该模型，断句 300 ms；未指定提供商时使用本地离线识别；真人端到端 P95 待测）。
 
 ### 本机验证基线与 CI 入口
 
 | 验证维度 | 覆盖内容 | 校验方式与当前基线 |
 | :--- | :--- | :--- |
-| **前端工程与交互回归** | TypeScript 类型检查、Prettier 格式、Vite 构建、1440px / 390px 双宽度 Chrome 全流程回归（总览/筛选/详情/D 版对比/临时模式/弹窗/模拟语音与试听） | `pnpm --dir frontend run build`<br>`python -m backend.test_browser`（1440 / 390 双宽度通过） |
-| **核心筛选与语音状态机** | 1000 款目录边界筛选、静音优先、未知项隔离、Skydive 一步撤销与改口防覆盖 | `node --test tests/*.test.js frontend/*.test.mjs`（36/36 通过） |
-| **后端领域、Harness 与发布门禁** | 确定性核价、整包取整、Main/Query/RAG 并发与拒答、Pre/In/Post 护栏、Phase 4 首发核验/只读快照原子切换与跨修订撤销 | `python -m unittest discover -s backend -p "test_*.py"`（35/35 通过，本地 ASR 离线配置） |
-| **真模型与云端冒烟（显式触发）** | DeepSeek Flash 四项模拟目录场景（V03/V05/V06/V07）与百炼流式建连收音（当前默认 `qwen-audio-3.1-asr-flash-streaming`） | `backend/smoke_live.py` / `backend/smoke_cloud.py`<br>（详见 [CI/CD 工作流](.github/workflows/ci.yml)） |
+| **前端工程与双宽度回归** | TypeScript 类型检查、Prettier 格式、Vite 构建（350 模块）、1440×860 / 390×860 Chrome 全流程回归（总览/筛选/详情/D 版对比/临时模式/弹窗/模拟语音与试听） | `pnpm --dir frontend run build`（或 `npm.cmd --prefix frontend run build`）<br>`python -m backend.test_browser`（1440 / 390 双宽度通过） |
+| **核心筛选与语音状态机** | 1000 款目录边界筛选、静音优先、未知项隔离、Skydive 一步撤销与改口防覆盖 | `node --test tests/*.test.js frontend/*.test.mjs`（**36/36** 通过） |
+| **后端领域、Harness、RAG 与发布门禁** | 确定性核价、整包取整、Main/Query/RAG 并发与拒答、Pre/In/Post 护栏、共享 RRF 召回与 Phase 4 只读快照原子切换 | `python -m unittest discover -s backend -p "test_*.py"`（**49** 项运行：48 通过 / 1 条件跳过；本机有代理时需设 `NO_PROXY=127.0.0.1,localhost`） |
+| **知识库评测与视频批采流水线** | 94 题跨品类 + 拒答 RAG 离线回归；B 站/扩展接收、字幕配对、音频去重与批次管理离线单测 | `python -m backend.knowledge_eval`（RRF / RRF+Rerank **81/81 + 13/13**）<br>`python -m unittest discover -s pipelines/video_intake -p "test_*.py"`（**38/38** 通过） |
+| **真模型与云端冒烟（显式触发）** | DeepSeek Flash 四项模拟目录场景（V03/V05/V06/V07）、DashScope `text-embedding-v4` 向量及百炼流式收音（`qwen-audio-3.1-asr-flash-streaming`） | `backend/smoke_live.py` / `backend/smoke_cloud.py`<br>（详见 [CI/CD 工作流](.github/workflows/ci.yml)） |
 
 ### ⚠️ 当前阶段边界声明（如实披露）
 
@@ -193,7 +204,7 @@ node learn/progress.js
 ## 📚 文档与仓库导航
 
 <details>
-<summary><b>点击展开：完整架构专题文档（01–08）与产品 / 运维手册索引</b></summary>
+<summary><b>点击展开：完整架构专题文档（01–11）、知识库、采音与产品/运维手册索引</b></summary>
 
 | 想了解的内容 | 文档入口 |
 | :--- | :--- |
@@ -203,10 +214,12 @@ node learn/progress.js
 | `MainAgent` 与 `QueryAgent` / `RAGAgent` 编排 | [02 · 多智能体编排设计](docs/technical/02-多智能体编排设计.md) |
 | 实时语音与 Skydive 双工调度机制 | [03 · 实时语音与 Skydive 调度设计](docs/technical/03-实时语音与Skydive调度设计.md) |
 | 统一 Harness 护栏与防幻觉边界 | [04 · Harness 与安全护栏设计](docs/technical/04-Harness与安全护栏设计.md) |
-| 确定性查询引擎与混合检索 RAG | [05 · 商品查询引擎与知识库 RAG 设计](docs/technical/05-商品查询引擎与知识库RAG设计.md) |
+| 确定性查询引擎与混合检索 RAG | [05 · 商品查询引擎与知识库 RAG 设计](docs/technical/05-商品查询引擎与知识库RAG设计.md) · [知识库维护与评测](knowledge/README.md) |
 | AG-UI / 语音接口契约与演进路线 | [06 · 接口契约与演进路线](docs/technical/06-接口契约与演进路线.md) · [产品任务](docs/TASKS.md) |
-| 前端模块化架构、Design Tokens 与 UI 规范 | [07 · 前端架构与 UI 交互设计](docs/technical/07-前端架构与UI交互设计.md) |
+| 前端模块化架构、Design Tokens 与 UI 规范 | [07 · 前端架构与 UI 交互设计](docs/technical/07-前端架构与UI交互设计.md) · [09 · 前端视觉与交互设计提案](docs/technical/09-前端视觉与交互设计提案.md) |
 | 生产部署拓扑、反代、CI/CD 与分级回退 | [08 · 部署运维与 CI/CD 设计](docs/technical/08-部署运维与CICD设计.md) · [上线与维护](docs/上线与维护.md) |
+| 商品混合召回规划与实盘目录采集进展 | [10 · 商品混合召回现状与后续计划](docs/technical/10-商品混合召回现状与后续计划.md) · [目录索引与缺口](docs/research/2026-12-24/README.md) · [参数采集规范](docs/商品详细参数采集规范.md) · [全品类清单](docs/键盘全品类品牌型号清单.md) |
+| 键盘与轴体试听视频批量采集与校验方案 | [11 · 商品视频批量采集方案](docs/technical/11-商品视频批量采集方案.md) · [离线视频采集说明](pipelines/video_intake/README.md) |
 | 旧版文档、Demo 1.1–1.4.1 与 E01–E17 归档 | [历史文档与实验归档](docs/archive/README.md) |
 | 个人工程学习主线与仓库协作约定 | [九条学习主线](learn/README.md) · [建站实操](docs/建站实操.md) · [协作约定](AGENTS.md) · [变更记录](CHANGELOG.md) |
 
@@ -225,20 +238,32 @@ keymindsite/
 │   ├── presentation/                      AG-UI SSE、实时语音 WS、目录与媒体 HTTP 接口
 │   ├── application/                       Orchestrator、MainAgent / QueryAgent / RAGAgent、查询用例
 │   ├── domain/                            商品目录、官方核价、整包预算与硬条件领域模型
-│   ├── infrastructure/                    Harness 中间件、只读快照、混合 RAG、Zipformer / 百炼 ASR
+│   ├── infrastructure/                    Harness 护栏、只读快照、RRF 混合检索（retrieval/knowledge）、ASR
 │   ├── composition.py                     服务装配入口（托管 frontend/dist）
+│   ├── knowledge_build.py                 知识库结构化构建与一致性校验脚本
+│   ├── knowledge_eval.py                  94 题 RAG 检索与拒答对比评测工具
 │   ├── release.py                         Phase 4 首发门禁检查、构建、切换、撤销与回退工具
 │   ├── seed.py                            本机联调快照构建器（生成 .local/sample.db）
 │   ├── smoke_live.py / smoke_cloud.py     显式真模型与百炼云端冒烟脚本
-│   └── test_*.py                          后端单测、发布门禁测试与双宽度浏览器回归
+│   └── test_*.py                          后端单测（Agent/Guards/Retrieval/Release/双宽度浏览器回归）
 ├── frontend/                              v2.0 React 19 + TypeScript + Tailwind CSS v4 工作台
 │   ├── src/                               styles / services / app / features / components 分层
 │   └── voice.test.mjs                     语音预览与状态机离线测试
-├── docs/                                  核心文档体系与视觉资产
-│   ├── assets/                            README 对比图、语音流图与实机界面截图
-│   ├── technical/                         8 篇高内聚架构与运维专题 + SVG 总体架构图
+├── knowledge/                             结构化键盘领域知识库与 94 题评测集
+│   ├── sources.json                       52 条可追溯来源台账（verified / blocked_or_403 状态）
+│   ├── rule.json / official.json / community.json  站内规则、技术百科与社区主观用语词卡
+│   ├── eval.tsv                           94 题跨品类正例与拒答负例回归题集
+│   └── README.md                          词卡登记、复核与评测说明
+├── pipelines/
+│   └── video_intake/                      B 站/Chrome 扩展视频采音、字幕配对、音频去重与离线测试（38 项）
+├── docs/                                  核心文档体系、调研台账与视觉资产
+│   ├── assets/                            README 对比图、按键试听 GIF、语音流图与实机界面截图
+│   ├── technical/                         11 篇高内聚架构/召回/采音专题 + SVG 总体架构图
+│   ├── research/2026-12-24/               1,088 款全品类商品检索台账与缺口清单（CSV）
+│   ├── experiments/                       E18 实时语音四模型对照实验与评测脚本
 │   ├── archive/                           旧版文档、历史实验（E01–E17）与评审草稿归档
-│   └── PRD.md / TASKS.md / 上线与维护.md / 建站实操.md
+│   ├── *-catalog-checklist.csv            全量/键盘/轴体/键帽采集核验清单
+│   └── PRD.md / TASKS.md / 上线与维护.md / 建站实操.md / 商品详细参数采集规范.md / 键盘全品类品牌型号清单.md
 ├── demo/                                  历史过渡试用原型与离线实验测试
 ├── public/                                v0.1 静态教学站发布目录
 ├── tools/                                 本地 SQLite 试验工具
