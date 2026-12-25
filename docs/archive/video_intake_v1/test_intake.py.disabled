@@ -6,10 +6,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 import json
-from pipelines.video_intake import rules, __main__ as cli
+from pipelines.video_intake import rules, core, sources
 from pipelines.video_intake.core import active, pieces
 
-from pipelines.video_intake.core import cut, extract, inspect_wav, parse, queue, stage, windows
+from pipelines.video_intake.core import scan, extract, inspect_wav, parse, queue, stage, windows
 from pipelines.video_intake.catalog import links
 
 SRT = """1
@@ -51,22 +51,18 @@ class Intake(unittest.TestCase):
         self.assertEqual(rows[-1]["授权状态"], "待核")
 
     def test_restrictions_persist_and_isolate(self):
-        args = SimpleNamespace(out=self.root, links={}, fetch="audio", stopped={}, second={},
-                               restricted={"old":"kept"}, rules=rules.load())
-        keys = ["BV000000000"+str(i)+"_p1" for i in range(4)]
-        with patch.object(cli, "BASE", self.root), patch.object(cli.media, "fetch",
-                side_effect=[RuntimeError("HTTP 412"), None, RuntimeError("HTTP 429")]) as fetch:
-            for key in [keys[0], *keys]:
-                cli.process(key, [], args)
-            self.assertEqual(fetch.call_count, 3)
-            self.assertEqual(json.loads((self.root/"restricted.json").read_text()),
-                             {"old":"kept",keys[0]:"HTTP 412",keys[2]:"HTTP 429"})
-            self.assertEqual(args.stopped, {"www.bilibili.com":"HTTP 429"})
-            args.links = {"other":{"url":"https://example.invalid/a.mp3","video":False}}
-            args.fetch, args.limit = None, 1
-            with patch.object(cli.catalog,"download") as download:
-                cli.process("other", [], args)
-                download.assert_called_once()
+        save = core.save
+        save(self.root/"restricted.json",{"old":"kept"})
+        host="www.bilibili.com"
+        for key,reason in (("first","HTTP 412"),("second","HTTP 429")):
+            sources.restrict(self.root,key,host,reason)
+            if reason.endswith("412"):
+                self.assertTrue(sources.blocked(self.root,key,host))
+                self.assertFalse(sources.blocked(self.root,"second",host))
+        self.assertTrue(sources.blocked(self.root,"third",host))
+        self.assertFalse(sources.blocked(self.root,"other","example.invalid"))
+        self.assertEqual(json.loads((self.root/"restricted.json").read_text()),
+                         {"old":"kept","first":"HTTP 412","second":"HTTP 429"})
 
     def test_continuous_and_clipped(self):
         for raw in [bytes([0,16])*5000, bytes([255,127])*5000,
@@ -79,7 +75,7 @@ class Intake(unittest.TestCase):
             w.setparams((1, 2, 1000, 0, "NONE", ""))
             w.writeframes((bytes([0, 16])*50 + bytes(400))*120)
         cues = parse(SRT.replace("09,000", "14,500").replace("11,000", "16,000"))
-        clips = cut(path, cues, self.root)
+        clips = scan(path, cues)
         self.assertEqual([c["kind"] for c in clips], ["gap"]*3 + ["tail"]*3)
         self.assertTrue(all(c["context"] and 3000 <= c["end"]-c["start"] <= 5000 for c in clips))
         self.assertTrue(all(a["end"] <= b["start"] for a,b in zip(clips, clips[1:])))
@@ -150,13 +146,16 @@ class Intake(unittest.TestCase):
             with wave.open(str(path), "wb") as w:
                 w.setparams((1,2,1000,0,"NONE",""))
                 w.writeframes((peak.to_bytes(2,"little")*50 + bytes(400))*68)
-            clips = cut(path, parse(SRT.replace("09,000", "06,500")), self.root)
+            clips = scan(path, parse(SRT.replace("09,000", "06,500")))
             if not peak:
                 self.assertEqual(clips, [])
                 continue
             self.assertEqual(len(clips), 2)
             self.assertEqual(clips[0]["file"], clips[1]["file"])
-            dest = self.root/clips[0]["file"]
+            with self.assertRaises(ValueError):
+                core.materialize(path,self.root,clips[0])
+            clips[0]["binding"]=dict(start=0,end=17000,原表ID="id",方式="上机",configuration="红轴")
+            dest=core.materialize(path,self.root,clips[0])
             self.assertEqual(inspect_wav(dest), 5000)
             with wave.open(str(path)) as src, wave.open(str(dest)) as out:
                 src.setpos(1250)

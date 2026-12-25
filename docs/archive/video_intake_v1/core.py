@@ -124,7 +124,7 @@ def extract(cues, config=None):
 
 
 def asr_intervals(path, duration):
-    """接收本机离线 ASR 的毫秒区间。禁止将转写文字送往参数提取。"""
+    """接收本机离线 ASR 的毫秒区间。只返回避让边界，辅助参数线索单独保存。"""
     data = json.loads(path.read_text("utf-8-sig"))
     if not isinstance(data,dict) or data.get("source") != "asr_aux" or not isinstance(data.get("segments"),list):
         raise ValueError("辅助时间轴必须标记 asr_aux")
@@ -201,7 +201,7 @@ def pieces(left, right, segments):
         left = end
 
 
-def cut(path, cues, folder, blocked=(), second=False, threshold=100, segments=(),
+def scan(path, cues, blocked=(), second=False, threshold=100, segments=(),
         standalone=False, diagnostics=None):
     rules.validate({"segments": segments})
     report = diagnostics if diagnostics is not None else {}
@@ -209,11 +209,16 @@ def cut(path, cues, folder, blocked=(), second=False, threshold=100, segments=()
     with wave.open(str(path)) as w:
         rate, channels = w.getframerate(), w.getnchannels()
         duration = inspect_wav(path)
-        free = not (cues or blocked or segments)
+        whole = len(segments)==1 and segments[0]["start"]==0 and segments[0]["end"]==duration
+        free = not (cues or blocked) and (not segments or whole)
         short = standalone and free and 2000 <= duration <= 10000
         report.update(short=short, threshold=threshold)
 
         def emit(a,b,context,kind,binding,previous=0,retry=False):
+            if whole:
+                binding=segments[0]
+            if segments and not binding:
+                return
             start = a*rate//1000
             end = w.getnframes() if b==duration else b*rate//1000
             w.setpos(start)
@@ -221,14 +226,12 @@ def cut(path, cues, folder, blocked=(), second=False, threshold=100, segments=()
             if not active(raw, rate, channels, threshold, previous):
                 return
             key = hashlib.sha256(f"{rate}/{channels}/".encode()+raw).hexdigest()
-            dest = folder / (key+".wav")
-            tmp = dest.with_suffix(".part")
-            with wave.open(str(tmp), "wb") as out:
-                out.setparams(w.getparams())
-                out.writeframes(raw)
-            tmp.replace(dest)
-            clips.append(dict(start=a,end=b,file=dest.name,context=context,kind=kind,
-                              binding=binding,retry=retry))
+            levels = levels_for(raw,rate,channels)
+            attacks = attack_count(levels,threshold,previous)
+            density = attacks*1000/(b-a)
+            score = round(min(density,6) + min(b-a,5000)/5000,3)
+            clips.append(dict(start=a,end=b,file=key+".wav",context=context,kind=kind,
+                              binding=binding,retry=retry,score=score))
 
         if short:
             boundaries = [0,duration] if duration<=8000 else [0,duration//2,duration]
@@ -271,3 +274,71 @@ def cut(path, cues, folder, blocked=(), second=False, threshold=100, segments=()
             elif short:
                 report["reason"] = "短试听未通过能量检测"
     return clips
+
+
+def choose(candidates):
+    """同一原表ID在整个批次最多三段，优先不同配置、不同源及分散时间点。"""
+    selected={}
+    seen=set()
+    for key,c in sorted(candidates,key=lambda item:(-item[1]["score"],item[0],item[1]["start"])):
+        ref=c.get("binding") or {}
+        pid=ref.get("原表ID")
+        if not pid or not ref.get("方式") or not ref.get("configuration"):
+            continue
+        if not ref["start"]<=c["start"]<c["end"]<=ref["end"]:
+            raise ValueError("切片越过已绑定区间")
+        if c["file"] in seen:
+            continue
+        group=selected.setdefault(pid,[])
+        group.append((key,c))
+    for pid,group in sorted(selected.items()):
+        used=[]
+        for _ in range(3):
+            def priority(item):
+                key,c=item
+                distance=min((abs(c["start"]-v["start"]) for k,v in used if k==key),default=30000)
+                novel=all(c["binding"]["configuration"]!=v["binding"]["configuration"] for _,v in used)
+                return novel,min(distance,30000)//10000,c["score"]
+            options=[item for item in group if item[1]["file"] not in seen]
+            if not options:
+                break
+            key,c=max(options,key=priority)
+            used.append((key,c))
+            seen.add(c["file"])
+            yield key,c
+
+
+def materialize(path,folder,clip):
+    """只有复核过归属和排名的片段允许写盘，始终复核源 PCM。"""
+    ref=clip.get("binding")
+    if (not ref or not ref.get("原表ID") or not ref.get("configuration") or not ref.get("方式")
+            or not ref["start"]<=clip["start"]<clip["end"]<=ref["end"]):
+        raise ValueError("不能输出无主或跨区间 WAV")
+    with wave.open(str(path)) as src:
+        rate,ch=src.getframerate(),src.getnchannels()
+        start=clip["start"]*rate//1000
+        end=clip["end"]*rate//1000
+        if clip["end"]==src.getnframes()*1000//rate:
+            end=src.getnframes()
+        src.setpos(start)
+        raw=src.readframes(end-start)
+        name=hashlib.sha256(f"{rate}/{ch}/".encode()+raw).hexdigest()+".wav"
+        if clip["file"]!=name:
+            raise ValueError("源音轨与选片不一致")
+        folder.mkdir(parents=True,exist_ok=True)
+        target=folder/name
+        if target.exists():
+            with wave.open(str(target)) as old:
+                if (old.getframerate()!=rate or old.getnchannels()!=ch or old.getsampwidth()!=2
+                        or old.readframes(old.getnframes())!=raw):
+                    raise ValueError("已有 WAV 冲突")
+        else:
+            tmp=target.with_suffix(".part")
+            try:
+                with wave.open(str(tmp),"wb") as out:
+                    out.setparams(src.getparams())
+                    out.writeframes(raw)
+                tmp.replace(target)
+            finally:
+                tmp.unlink(missing_ok=True)
+        return target

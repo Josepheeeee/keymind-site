@@ -62,10 +62,18 @@ def assess(refs, records, rule, conflicts):
                              照片状态="人工核对同版实拍" if confirmed else "静态线索待核同版实拍" if photos else "未匹配",
                              同版实拍=verified if confirmed else None,
                              参数状态="明细待核" if params else "未匹配"))
-        if pid and not photos:
-            reasons.append("无静态图线索")
-    if rule.get("frameHint") or conflicts:
-        reasons.append("字幕或参数冲突")
-    if rule.get("frameReason"):
-        reasons.append(rule["frameReason"])
-    return evidence, list(dict.fromkeys(reasons))
+    if len(rule.get("segments",[]))>1 and (rule.get("frameHint") or conflicts or rule.get("frameReason")):
+        reasons.append("合集字幕或参数卡需核对")
+    return evidence,reasons
+
+
+def summary(records,segments):
+    groups,_=assess(segments,records,{},False)
+    result=[]
+    for ref,group in zip(segments,groups):
+        # 无视频帧兜底。完整原文由商品表、来源ID、渠道选项和时间轴回查。
+        result.append(dict(原表ID=ref["原表ID"],versionId=ref.get("versionId",""),
+            静态图=group["照片状态"],本地照片=[p["file"] for p in group["photos"] if p.get("file")],
+            图源=sorted({p.get("来源ID","") for p in group["photos"]}),
+            参数来源=sorted({p.get("来源ID","") for p in group["params"]})))
+    return result

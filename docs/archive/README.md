@@ -14,3 +14,5 @@
 | `experiments/` | 原 `docs/experiments/` 下 E01–E17 语音、调度（含 MiniSkydive / Open Skydive 隔离回放）与工具评测报告及 `evidence/` 原始数据 |
 | `drafts/` 与 `*.html` | 早期静态评审草稿（`双款对比草稿.html`、`对话选购原型.html`、`语音优先评审.html`、`边说边筛演示.html`、`键音播放器.js`） |
 | 历史专项文档 | [语音优先交互潜在问题清单.md](语音优先交互潜在问题清单.md)、[版本路线图与后续实验.md](版本路线图与后续实验.md)、[商品报价小批量验证.md](商品报价小批量验证.md)、[对话选购竞品分析.md](对话选购竞品分析.md) |
+| [video_intake_v1/](video_intake_v1/README.md) | 早期离线视频采集工作台 V1 方案与脚本归档 |
+| [video_intake_v2/](video_intake_v2/README.md) | 仅限 B 站、`bdown` + 正则双齐的视频采集 V2 方案与 2026-12-25 固定试点复验留档 |

@@ -1,0 +1,210 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from pipelines.video_intake import draft, evidence, media, planning, sources, align, collect, core
+from pipelines.video_intake.core import queue, save
+
+
+class Batches(unittest.TestCase):
+    def test_reference_suffix(self):
+        for sep in ("_", "__"):
+            path = Path("KM0803_Binepad_BNK16"+sep+"Sf5c0b3b49b848a.jpg")
+            self.assertEqual(evidence.source_id(path), "Sf5c0b3b49b848a")
+        self.assertEqual(evidence.source_id(Path("KM0803_no_id.jpg")), "")
+
+    def test_pilot_skip_unrelated_and_duplicate(self):
+        jobs = {"yt_a":[{"原表ID":"a","类型":"商品页影音链接"}],
+                "yt_b":[{"原表ID":"b","类型":"试听视频入口"}],
+                "yt_c":[{"原表ID":"b","类型":"试听视频入口"}]}
+        self.assertEqual(list(planning.pilot(jobs,5)), ["yt_b"])
+    def test_platform_dedup(self):
+        rows = [{"url":u,"表":"09","核验状态":"待核","versionId":"不能继承"} for u in [
+            "https://www.youtube.com/watch?v=ABC_DEF-012&t=1",
+            "https://youtu.be/ABC_DEF-012?si=a",
+            "https://www.youtube.com/embed/ABC_DEF-012",
+            "https://www.bilibili.com/video/BV1234567890/?p=2&t=1",
+            "https://www.bilibili.com/video/BV1234567890/"]]
+        jobs = queue(rows, {})
+        self.assertEqual(set(jobs), {"yt_ABC_DEF-012","bili_BV1234567890_p1","bili_BV1234567890_p2"})
+        for key, refs in jobs.items():
+            self.assertEqual(len(refs),1)
+            self.assertEqual(refs[0]["versionId"],"")
+            self.assertEqual(refs[0]["核验状态"],"待核")
+            self.assertEqual(list(queue([{"url":planning.url_for(key)}],{})),[key])
+        with self.assertRaises(ValueError):
+            queue([{"url":"https://www.youtube.com/embed/shorts?start=0"}],{})
+
+    def test_pilot_limits(self):
+        jobs = {f"{prefix}_{i}":[{"类型":"试听视频入口","原表ID":str(i)}]
+                for prefix in ["yt","bili"] for i in range(40)}
+        picked = planning.pilot(jobs,5)
+        self.assertEqual(len(picked),10)
+        self.assertEqual(sum(k.startswith("yt_") for k in picked),5)
+
+    def test_static_first(self):
+        refs = [{"原表ID":"id","versionId":"v"}]
+        for category in ("键盘","轴体","键帽"):
+            refs[0]["品类"] = category
+            records = {"id":{"photos":[{"类型":"商品图"},{"versionId":"other"}]}}
+            groups,reasons = evidence.assess(refs,records,{},False)
+            self.assertEqual(len(groups[0]["photos"]),1)
+            self.assertFalse(reasons)
+            self.assertFalse(evidence.assess(refs,{}, {},False)[1])
+            self.assertFalse(evidence.assess(refs,records,{"frameHint":{"ms":1}},False)[1])
+            self.assertFalse(evidence.assess(refs,records,{},True)[1])
+            records["id"]["photos"][0]["file"] = "local.jpg"
+            groups,_ = evidence.assess(refs, records, {"verifiedPhotos":{"v":"local.jpg"}}, False)
+            self.assertEqual(groups[0]["同版实拍"], "local.jpg")
+
+            self.assertTrue(evidence.assess(refs,records,{"segments":[{},{}]},True)[1])
+
+    def test_metadata_redaction(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sources.shutil,"which",return_value="node"), \
+                patch.object(media,"ffmpeg",return_value="ffmpeg"),patch.object(sources.subprocess,"run") as run:
+            base=Path(tmp)
+            cli=base/"tools/bdown/node_modules/bilibilidown-cli/dist/bdown.js"
+            cli.parent.mkdir(parents=True)
+            cli.touch()
+            result=run.return_value
+            result.stderr,result.returncode=b"",0
+            key="BV1234567890_p1"
+            result.stdout=json.dumps(dict(status="ok",bvid=key[:12],title="test",pages=[
+                dict(duration=88,page=1,private="private")])).encode()
+            record,_=sources.invoke(base,key,base,"video")
+            self.assertNotIn("private",str(record))
+            self.assertEqual(record["时长秒"],88)
+            self.assertNotIn("BILI_COOKIE",run.call_args.kwargs["env"])
+            for error in [b"Sign in required",b"HTTP 412",b"HTTP Error 429"]:
+                result.returncode,result.stderr=1,error
+                with self.assertRaises(sources.Pause):
+                    sources.invoke(base,key,base,"video")
+
+    def test_unverified_draft(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            (base/"直链").mkdir()
+            (base/"试听").mkdir()
+            (base/"试听/sample.wav").write_bytes(b"fixture")
+            (base/"group.jpg").write_bytes(b"fixture")
+            records = {}
+            for vid in ("a","b","c"):
+                ref = dict(原表ID="id", versionId=vid, configuration=vid, 品类="轴体", 型号="示例",
+                           品牌="测试", 记录类型="厂商规格款")
+                group = dict(ref, photos=[dict(file="group.jpg",来源ID="s")],
+                             params=[dict(versionId=vid, 来源ID="s")])
+                records[vid] = dict(refs=[ref],evidence=[group],clips=[dict(file="sample.wav",start=0,end=3000)])
+            save(base/"直链/复核索引.json",records)
+            rows = draft.export(base)
+            self.assertEqual(len(rows),3)
+            for row in rows:
+                self.assertEqual(row["switchName"],"测试 "+row["configuration"])
+                self.assertEqual(row["offers"],[])
+                self.assertIsNone(row["authorization"])
+                self.assertIsNone(row["evidence"]["level"]["dba"])
+                self.assertFalse(any(e["verified"] for e in row["evidence"].values()))
+            records["c"]["evidence"][0]["params"][0]["versionId"] = "other"
+            self.assertEqual(len(draft.candidates(records)),2)
+
+
+class SingleTrack(unittest.TestCase):
+    key="BV1234567890_p1"
+
+    def test_unique_or_interval_only(self):
+        product=dict(原表ID="KM1",品牌="Cherry",型号="AL75",品类="键盘")
+        def bind(title,rule=None,vad=()):
+            return collect.bindings(rule or {},{"KM1":product},30000,title,vad,[])
+        title="Cherry AL75 红轴 打字音"
+        self.assertEqual(bind(title)[0]["方式"],"上机")
+        for suffix in (" 黑轴"," 合集"," 横评"," 开箱"):
+            self.assertFalse(bind(title+suffix))
+        self.assertFalse(bind(title,{"collection":True}))
+        self.assertFalse(bind(title,vad=[(1000,2100)]))
+        self.assertFalse(bind("Cherry AL75 打字音"))
+        ref=dict(原表ID="KM1",start=1,end=30000,configuration="红轴",方式="上机")
+        self.assertEqual(bind("合集",{"segments":[ref]}),[ref])
+        for bad in (dict(ref,end=30001),dict(ref,方式=""),dict(ref,原表ID="缺项")):
+            with self.assertRaises(ValueError):
+                bind("合集",{"segments":[bad]})
+
+    def test_global_selection_and_decision(self):
+        from pipelines.video_intake import workbench
+        ref=dict(原表ID="KM1",方式="上机",configuration="红轴",start=0,end=90000)
+        clips=[("v"+str(i%2),dict(file=str(i),score=i,start=i*5000,end=i*5000+4000,
+                                   binding=ref)) for i in range(8)]
+        picked=list(core.choose(clips+clips+[("v",dict(clips[0][1],binding=None))]))
+        self.assertEqual(len(picked),3)
+        self.assertEqual(len({c["file"] for _,c in picked}),3)
+        with self.assertRaises(ValueError):
+            list(core.choose([("v",dict(clips[0][1],end=90001))]))
+        key,clip=picked[0]
+        row=dict(key=key,clips=[clip],media={"mediaHash":"abc"})
+        change={workbench.ticket(row,clip):"验听通过"}
+        workbench.decisions({key:row},change)
+        self.assertEqual(clip["review"],"验听通过")
+        clip["start"]+=1
+        with self.assertRaises(ValueError):
+            workbench.decisions({key:row},change)
+
+    def test_aux_migration_collision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            old=base/"采音/asr_aux"
+            old.mkdir(parents=True)
+            root=base/"asr_aux"
+            root.mkdir()
+            save(root/(self.key+".json"),{"speech":[]})
+            src=old/(self.key+".json")
+            save(src,{"source":"asr_aux"})
+            align.migrate_aux(base)
+            self.assertFalse(old.exists())
+            self.assertIn("speech",planning.read(root/src.name,{}))
+            old.mkdir()
+            save(src,{})
+            with self.assertRaises(ValueError):
+                align.migrate_aux(base)
+            self.assertTrue(src.exists())
+
+    def test_aux_cannot_become_native(self):
+        records=[dict(start=200,end=1200,text="键盘"),dict(start=1500,end=2800,text="键位")]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(align,"recognizer"), \
+                patch.object(align,"transcribe",return_value=records) as transcribe, \
+                patch.object(align,"inspect_wav",return_value=3000):
+            base=Path(tmp)
+            align.migrate_aux(base)
+            save(base/"asr_aux"/(self.key+".json"),{"source":"asr_aux"})
+            for _ in range(2):
+                self.assertEqual(align.speech_notes(base,self.key,None,[(0,2900)],True),records)
+            transcribe.assert_called_once()
+            self.assertEqual(align.timeline(base,self.key,3000),[])
+            self.assertTrue((base/"asr_aux"/(self.key+".asr_aux.srt")).is_file())
+
+    def test_native_precision_and_mismatch(self):
+        raw={"body":[{"from":0.0106,"to":1.005,"content":"键盘"}]}
+        text,cues=align.native(raw,None,2000)
+        self.assertEqual(cues[0]["start"],11)
+        with self.assertRaises(ValueError):
+            align.native(raw,text.replace("键盘","其他"),2000)
+
+    def test_preflight_and_pause(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(planning,"products",return_value={}), \
+                patch.object(sources.time,"sleep"),patch.object(sources,"preview") as preview, \
+                patch.object(sources,"acquire_one",return_value="ok") as download:
+            base=Path(tmp)
+            urls=base/"urls.txt"
+            keys=[self.key.replace("90","9"+str(i)) for i in range(3)]
+            urls.write_text("\n".join(keys),"utf8")
+            dense=dict(标题="80种轴体合集",时长秒=900)
+            talk=dict(标题="键盘评测",时长秒=1800)
+            preview.side_effect=[(dense,None),(talk,None),(talk,"cc")]
+            sources.acquire(base,urls,3)
+            self.assertEqual([c.args[1] for c in download.call_args_list],[keys[2],keys[0]])
+            download.reset_mock()
+            preview.side_effect=[(dense,None),sources.Pause("HTTP 412")]
+            sources.acquire(base,urls,3)
+            download.assert_not_called()
+            self.assertTrue(sources.blocked(base,keys[1],sources.HOST))
+            self.assertFalse(sources.blocked(base,keys[0],sources.HOST))

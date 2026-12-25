@@ -1,369 +1,531 @@
+"""python -B -X utf8 -m pipelines.video_intake --ids KM0507 KM0508"""
 import argparse
+import csv
+import hashlib
 import json
-import os
 import re
-import time
-import zipfile
-from urllib.error import HTTPError
-from urllib.parse import urlsplit
+import sys
+from collections import Counter, defaultdict
+import subprocess
 from pathlib import Path
+from .source import (ROOT, Bili, SOUND, Pause, Skipped, choose, local_cc, keywords,
+                     public_search, missing_pages, BV_LIMIT)
+from .extract import Index, evidence, classify, MULTI, handling, continuous
 
-from . import media, catalog, rules, evidence, planning
-from .core import BV, TRACKS, asr_intervals, cut, digest, extract, parse, queue, save, stage, windows
-
-ROOT = Path(__file__).resolve().parents[2]
-BASE = ROOT / ".local/intake"
-
-
-def read(path, default):
-    return json.loads(path.read_text("utf-8-sig")) if path.exists() else default
+sys.path.insert(0, str(ROOT / "runtime/deps"))
+from . import audio
 
 
-def samples():
-    doc = (ROOT/"docs/technical/11-商品视频批量采集方案.md").read_text("utf8")
-    return [{"id": code, "型号": name} for name, code in
-            re.findall(r"\[([^\]]+)\]\(https://www.bilibili.com/video/("+BV+r")/\)", doc)]
+def catalog(root=ROOT, include_images=True):
+    with (root / "商品采集/01_全量目录.csv").open(encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    if Counter(r["所属大类"] for r in rows) != {"键盘": 819, "轴体": 157, "键帽": 112}:
+        raise ValueError("原表数量变化")
+    products = {r["原表ID"]: (r["品牌/工作室"], r["产品名称"], r["所属大类"])
+                for r in rows if r["所属大类"] != "键帽"}
+    if len(products) != 976:
+        raise ValueError("重复编号")
+    if not include_images:
+        return products, {}
+    images = {p.name.split("_")[0]: p.relative_to(root).as_posix()
+              for p in (root / "视频补采/商品参考图").rglob("*") if p.is_file()}
+    return products, images
 
 
-def mapped_samples(base):
-    settings = rules.load(base/"rules.json")["videos"]
-    folder = base/"商品采集"
-    products = {r["原表ID"]:r for r in catalog.table(folder,"01")} if folder.exists() else {}
-    rows = []
-    for sample in samples():
-        rule = settings.get(sample["id"]+"_p1",{})
-        for pid in rule.get("原表ID") or [""]:
-            p = products.get(pid,{})
-            rows.append(dict(sample, 原表ID=pid, 品类=rule.get("category",""),
-                             品牌=p.get("品牌/工作室",""), 型号=p.get("产品名称",sample["型号"]),
-                             标题=sample["型号"], 核验状态="型号线索，区间与同版待核"))
-    return rows
+def dump(path, data):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
+    temp.replace(path)
 
 
-def import_srt():
-    source = BASE/"视频补采.zip"
-    if source.exists():
-        with zipfile.ZipFile(source, metadata_encoding="utf8") as z:
-            for name in z.namelist():
-                if re.fullmatch("视频补采/字幕/"+BV+r"\.srt", name):
-                    dest = BASE/"视频补采/字幕"/Path(name).name
-                    if not dest.exists():
-                        dest.write_bytes(z.read(name))
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def restrict(args, key, host, reason):
-    # 429 表示主机限流，其余失败仅暂停当前条目。
-    args.restricted[key] = reason
-    save(BASE/"restricted.json", args.restricted)
-    if re.search(r"\b429\b", reason):
-        args.stopped[host] = reason
-        save(args.out/"paused.json", args.stopped)
+def voice(path, sha, samples, allow_asr):
+    """耗时解码特征只与原音轨绑定，重新判定归属时不得复用历史产品标签。"""
+    dest = path.with_name("voice.json")
+    data = json.loads(dest.read_text("utf8")) if dest.exists() else {}
+    changed = False
+    if (data.get("sha256") != sha or data.get("rate") != audio.RATE
+            or data.get("version") != 1 or data.get("duration") != len(samples)/audio.RATE):
+        data = dict(sha256=sha, rate=audio.RATE, version=1, duration=len(samples)/audio.RATE,
+                    spans=audio.speech(samples))
+        changed = True
+    if allow_asr and "aux" not in data:
+        data["aux"] = audio.transcribe(samples, data["spans"])
+        changed = True
+    if changed:
+        dump(dest, data)
+    return data["spans"], data.get("aux", []) if allow_asr else []
 
 
-def process(key, refs, args):
-    direct = args.links.get(key)
-    local = key.removeprefix("bili_")
-    vid, part = local.split("_p") if not direct and not key.startswith("yt_") else (key, "1")
-    url = direct["url"] if direct else planning.url_for(key)
-    folder = BASE/"cache"/local
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder/"state.json"
-    state = read(path, {})
-    row = dict(key=key, url=url, refs=refs, gaps=[], clips=[], cues=[], hits=0)
-    gaps = row["gaps"]
-    host = urlsplit(url).hostname
-    restriction = next((args.restricted[k] for k in (key,local,"bili_"+local)
-                        if k in args.restricted), args.stopped.get(host))
-    paused = restriction is not None
-    if paused:
-        gaps.append(restriction)
-    if direct and args.limit > 0 and not paused:
-        if not any((folder/n).exists() for n in ("source.mp4","audio.bin")):
-            args.limit -= 1
-            row["attempted"] = True
+def inspect_media(index, page, path, native, sha, intent=None):
+    samples = audio.decode(path)
+    length = len(samples)/audio.RATE
+    if not length or any(not 0 <= a < b <= length+1 or not s.strip() for a,b,s in native):
+        raise Skipped("字幕与媒体不匹配")
+    spans, aux = voice(path, sha, samples, not native and intent != "typing")
+    rows = native or aux
+    mode = "native_cc" if native else ("asr_aux" if spans and intent != "typing" else "typing")
+    return samples, spans, rows, mode
+
+
+def proof_cards(index, page, rows, mode, path, samples, spans, ids):
+    if not rows or not ids:
+        return []
+    roles = {classify(index, pid, page, rows, mode)[0] for pid in ids}
+    intervals = []
+    if "group" in roles or MULTI.search(page["title"]):
+        # 先做声学粗选，只有连续画面确认的部分才能进入最终选窗。
+        blocked = list(spans) + [(a,b) for a,b,_ in rows]
+        duration = len(samples)/audio.RATE
+        for a,b in audio.select(samples, [(0, duration)], blocked):
+            intervals.append((a-3, b+3))
+        for a,b,s in rows:
+            if SOUND.search(s):
+                following = next((x for x,_,_ in rows if x >= b), duration)
+                if following-b >= 3:
+                    intervals.append((b-1, min(following, b+26)))
+    elif None in roles and sum(len(s) for _,_,s in rows) >= 20:
+        intervals.append((0, 9))
+    if not intervals:
+        return []
+    cache = path.with_name("cards.json")
+    # OCR 原始文字只关联媒体、采样区间与识别版本。调整音质阈值不应重跑相同画面。
+    signature = [digest(path), 1, [list(x) for x in intervals]]
+    data = json.loads(cache.read_text("utf8")) if cache.exists() else {}
+    previous = data.get("signature", [])
+    if len(previous)==3 and isinstance(previous[1], str):
+        previous[1] = 1  # 首版按整个 audio.py 记摘要，OCR 与抽帧配置相同。
+    if data.get("signature") != signature:
+        data = dict(signature=signature, cards=list(audio.cards(path,index,rows,intervals)))
+        dump(cache,data)
+    return data["cards"]
+
+
+def process(pid, index, page, rows, mode, samples, spans, cards=(), occupied=()):
+    """只产生带证据的候选；单段可暂存供同款互补，不能单独出成品。"""
+    role, proof = classify(index, pid, page, rows, mode, cards)
+    if not role or (mode == "typing" and spans):
+        return None
+    windows, tags = evidence(index, pid, page, rows, mode, cards, len(samples)/audio.RATE, spans)
+    if role == "single" and proof == "标题与片头连续画面型号一致":
+        start, stop = next((a,b) for a,b in continuous(index,pid,cards) if a < 30)
+        proof = [[t,s] for t,s in cards if start <= t <= min(stop,start+1)]
+    for tag in tags:
+        tag.update(标题=page["title"], 归属=role, 依据=proof)
+    blocked = [*spans, *((a,b) for a,b,_ in rows), *occupied]
+    clips = []
+    for a,b in audio.select(samples, windows, blocked):
+        if rows and handling(rows,a,b):
+            continue
+        quality = audio.metrics(samples[round(a*audio.RATE):round(b*audio.RATE)])
+        if not quality["accepted"]:
+            continue
+        cue = next((s for _,stop,s in reversed(rows) if 0 <= a-stop <= 25 and SOUND.search(s)), "")
+        clip = dict(原表ID=pid, 视频=page["key"], 来源=mode, 起秒=a, 止秒=b, 声学=quality, 试听提示=cue,
+                    归属=role, 标题=page["title"], 依据=proof)
+        if role == "group":
+            labels = [[t, text] for t,text in cards if a-1 <= t <= b+1 and
+                      index.ids(text, index.kind[pid]) == {pid}]
+            if labels and labels[0][0] <= a and labels[-1][0] >= b:
+                clip["依据"] = labels
+            else:
+                clip["依据"] = next((s for _, stop, s in reversed(rows) if stop <= a and
+                                    index.ids(s, index.kind[pid]) == {pid}), "")
+        if clip["依据"]:
+            clips.append(clip)
+    return dict(原表ID=pid, 来源=mode, 视频=page["key"], WAV=clips, 参数=tags,
+                归属=role, 标题=page["title"], 依据=proof)
+
+
+def cached(key, index, client, page=None, path=None, rows=None, intent=None):
+    """在线与离线共用同一个全片判定入口。不依据目录名、旧映射或片头单独认领。"""
+    if not re.fullmatch(r"BV[A-Za-z0-9]{10}_p[1-9]\d*", key):
+        raise Skipped("缓存键格式错误")
+    bv = key.split("_")[0]
+    if page is None:
+        page = next((p for p in client.views.get(bv, []) if p["key"] == key), None)
+    if not page or not page.get("title") or page["key"] != key or page["bvid"] != bv:
+        raise Skipped("无对应分 P 标题")
+    path = path or client.root/"cache"/key/"source.mp4"
+    if rows is None:
+        rows = local_cc(client.root, key)
+    if not rows and client.tracks.get(key, {}).get("native_cc"):
+        raise Skipped("原生字幕缺失，不能当作无字幕降级")
+    if not rows and intent is None:
+        intent = client.replayed.get(key, {}).get("intent")
+    sha = digest(path)
+    signature = [index.rules, sha, page["title"], page.get("cid"), intent,
+                 hashlib.sha256(str(rows).encode()).hexdigest()]
+    old = client.replayed.get(key, {})
+    if old.get("signature") == signature:
+        return old["results"], True
+    samples, spans, transcript, mode = inspect_media(index, page, path, rows, sha, intent)
+    ids = index.ids(page["title"])
+    if MULTI.search(page["title"]) and transcript:
+        ids.update(i for _,_,s in transcript for i in index.ids(s))
+    cards = proof_cards(index, page, transcript, mode, path, samples, spans, ids)
+    if MULTI.search(page["title"]):
+        ids.update(i for _,s in cards for i in index.ids(s))
+    results = []
+    for pid in sorted(ids):
+        item = process(pid, index, page, transcript, mode, samples, spans, cards)
+        if item:
+            results.append(item)
+    client.replayed[key] = dict(signature=signature, results=results, mode=mode, intent=intent,
+                                status="有归属证据" if results else "归属证据不足")
+    client.save()
+    return results, False
+
+
+# 长任务按进程启动时加载的规则标记断点。运行中编辑文件不能改变后续分批的版本号。
+RULES = "".join(digest(Path(__file__).with_name(f))
+                for f in ("__main__.py","extract.py","audio.py","source.py"))
+
+
+def build_index(products):
+    index = Index(products)
+    index.rules = hashlib.sha256((str(products) + RULES).encode()).hexdigest()
+    return index
+
+
+def merge(pid, parts, occupied):
+    """参数和音频独立选源；保留各自 BV、分 P 和来源类型，禁止跨 ID 复用。"""
+    parts = [p for p in parts if p["原表ID"] == pid]
+    tags = []
+    sources = set()
+    seen = set()
+    for p in sorted(parts, key=lambda p: (p["来源"] != "native_cc", -len(p["参数"]))):
+        for tag in p["参数"]:
+            field = tag["参数"]
+            if tag["原表ID"] != pid or not tag["原句"] or tag["BV"] != p["视频"].split("_")[0]:
+                continue
+            if field in seen and (field, p["视频"]) not in sources:
+                continue
+            if tag not in tags:
+                tags.append(tag)
+                seen.add(field)
+                sources.add((field, p["视频"]))
+    clips = []
+    # 先选能同时证明敲击和参数的同片版本，避免把同型号其他轴体配置当成录音配置。
+    same_video = {p["视频"] for p in parts if p["参数"] and len(p["WAV"]) >= 2}
+    options = sorted((c for p in parts for c in p["WAV"]), key=lambda c: (
+        c["视频"] in same_video,
+        (c["来源"] == "typing" or bool(c.get("试听提示")) or c["归属"] == "group"),
+        c["声学"]["broadband_hits"], c["声学"]["hits"]), reverse=True)
+    if options and options[0]["视频"] in same_video:
+        preferred = options[0]["视频"]
+        options.sort(key=lambda c: c["视频"] != preferred)
+    for c in options:
+        if c["原表ID"] != pid or not c["声学"]["accepted"] or not c["依据"]:
+            continue
+        other = [(a,b) for a,b in occupied.get(c["视频"], [])]
+        other.extend((x["起秒"], x["止秒"]) for x in clips if x["视频"] == c["视频"])
+        if all(c["止秒"] <= a or c["起秒"] >= b for a,b in other):
+            clips.append(c.copy())
+        if len(clips) == 3:
+            break
+    return clips, tags
+
+
+def assemble(records, grouped, images):
+    occupied = defaultdict(list)
+    out = {}
+    # 优先处理有完整证据的来源。无参数或不足两段均不发布 WAV。
+    for pid in sorted(set(records) | set(grouped)):
+        old = records.get(pid, {})
+        parts = grouped.get(pid, [])
+        clips, tags = merge(pid, parts, occupied)
+        paired = bool(tags and len(clips) >= 2)
+        state = "双齐" if paired else ("缺合格音频" if tags else ("缺字幕参数" if len(clips) >= 2 else "证据不足"))
+        if not paired:
+            clips = []
+        for tag in tags:
+            tag["录音同源"] = any(c["视频"] == f"{tag['BV']}_p{tag['分P']}" for c in clips)
+        for clip in clips:
+            occupied[clip["视频"]].append((clip["起秒"],clip["止秒"]))
+        videos = list(dict.fromkeys([c["视频"] for c in clips] + [f"{t['BV']}_p{t['分P']}" for t in tags]))
+        sources = {x["来源"] for x in clips+tags}
+        out[pid] = dict(原表ID=pid, 静态图=images.get(pid), 状态=state, 搜源=old.get("搜源",False),
+                        原生CC=old.get("原生CC",False) or any(p["来源"]=="native_cc" for p in parts),
+                        来源=next(iter(sources)) if len(sources)==1 else ("mixed" if sources else None),
+                        视频=videos[0] if len(videos)==1 else None, 来源列表=videos, WAV=clips, 参数=tags)
+    return out
+
+
+def report(records, pilot=()):
+    result = {"范围":976,"已处理":len(records)}
+    for name in ("搜源","原生CC","已切片打标","音频及参数"):
+        count = sum(bool(r.get(name)) if name in ("搜源","原生CC") else
+                    (r.get("状态") == "双齐" and 2 <= len(r["WAV"]) <= 3 and bool(r["参数"]))
+                    for r in records.values())
+        result[name] = {"款":count,"占比":f"{count/976:.2%}"}
+    result["距90%还差"] = max(0,879-result["音频及参数"]["款"])
+    if pilot:
+        passed = [pid for pid in pilot if records.get(pid,{}).get("状态") == "双齐"]
+        result["固定试点"] = dict(总数=len(pilot), 双齐=len(passed), 占比=f"{len(passed)/len(pilot):.2%}", 编号=passed)
+    return result
+
+
+def publish(records, output, client, paths):
+    """从核验过的原媒体取样，先写成品，再清理上一版本明确引用的旧片。"""
+    file = output/"products.json"
+    previous = json.loads(file.read_text("utf8")) if file.exists() else {}
+    needed = defaultdict(list)
+    for pid,r in records.items():
+        for clip in r["WAV"]:
+            key = clip["视频"]
+            clip["文件"] = f"wav/{pid}/{key}_{round(clip['起秒']*audio.RATE)}.wav"
+            needed[key].append(clip)
+    for key, clips in needed.items():
+        src = paths.get(key,client.root/"cache"/key/"source.mp4")
+        if digest(src) != client.replayed[key]["signature"][1]:
+            raise Skipped("原媒体已变化，请重跑")
+        samples = audio.decode(src)
+        for clip in clips:
+            a,b = clip["起秒"],clip["止秒"]
+            dest = output/clip["文件"]
+            tmp = dest.with_suffix(".tmp")
+            audio.save(tmp, samples, round(a*audio.RATE)/audio.RATE, round(b*audio.RATE)/audio.RATE)
+            tmp.replace(dest)
+    dump(file, records)
+    dump(output/"coverage.json",report(records,client.pilot))
+    keep = {c["文件"] for clips in needed.values() for c in clips}
+    for pid,old in previous.items():
+        for clip in old["WAV"]:
+            path = clip["文件"]
+            if path not in keep and re.fullmatch(r"wav/KM\d{4}/BV\w{10}_p\d+_\d+\.wav",path):
+                stale = (output/path).resolve()
+                if stale.is_relative_to(output.resolve()):
+                    stale.unlink(missing_ok=True)
+
+LOCAL_ERRORS = (Skipped, OSError, ValueError, IndexError, subprocess.CalledProcessError)
+
+
+def run(ids, products, images, client, output, cache_key=None, full=False):
+    output.mkdir(parents=True, exist_ok=True)
+    file = output/"products.json"
+    records = json.loads(file.read_text("utf8")) if file.exists() else {}
+    index = build_index(products)
+    counts = Counter()
+    paths = {}
+    results = {}
+    if not client.pilot and records:
+        client.pilot = sorted(records)
+        client.save()
+    if cache_key:
+        client.replayed.pop(cache_key,None)
+    for path in sorted((client.root/"cache").glob("BV*_p*/source.mp4")):
+        key = path.parent.name
+        prior = client.replayed.get(key, {})
+        if (not full and key != cache_key and not prior.get("results")
+                and prior.get("signature", [None])[0] == index.rules):
+            continue
+        try:
+            parts,reused = cached(key,index,client)
+        except LOCAL_ERRORS as exc:
+            counts["异常"] += 1
+            print(key,type(exc).__name__,"已隔离",flush=True)
+            continue
+        results[key] = parts
+        counts["扫描"] += 1
+        counts["复用"] += int(reused)
+        counts["归属"] += bool(parts)
+        if not reused:
+            print(key,[(p["原表ID"],len(p["WAV"]),len(p["参数"])) for p in parts],flush=True)
+
+    def current_records():
+        grouped = defaultdict(list)
+        # 主库只保留已开始的记录，停批时不能把排队中的 ID 记成已处理。
+        selected = set(client.pilot) | set(records)
+        for parts in results.values():
+            for part in parts:
+                pid = part["原表ID"]
+                if client.root.parent.name == "fresh" and pid not in selected:
+                    continue
+                if pid in selected or part["WAV"] or part["参数"]:
+                    grouped[pid].append(part)
+        base = {pid: records.get(pid, {}) for pid in selected | {
+            k for k,r in records.items() if r.get("搜源")}} if selected else records
+        return assemble(base, grouped, images)
+
+    def finish():
+        current = current_records()
+        publish(current,output,client,paths)
+        print(dict(counts),report(current,client.pilot),flush=True)
+
+    try:
+        for pos,pid in enumerate(ids):
+            print(pid, *products[pid],flush=True)
+            stats = records.setdefault(pid,dict(搜源=False,原生CC=False))
+            def gap():
+                # 和发布共用时段互斥及证据检查。未发布的片段也能定向触发补参数。
+                return current_records()[pid]["状态"]
+            if gap() == "双齐":
+                continue
+            if client.pending:
+                raise Pause(client.pending["reason"])
+            def exact(label):
+                return pid in index.ids(label)
+            def relevant(label):
+                return exact(label) or (MULTI.search(label) and
+                        any(b in label.casefold() for b in index.brands[pid]))
+            flags = dict(搜源=False,原生CC=False)
             try:
-                catalog.download(direct, folder)
-            except (OSError, ValueError, RuntimeError) as exc:
-                reason = ("HTTP "+str(exc.code) if isinstance(exc, HTTPError)
-                          else str(exc) if isinstance(exc, ValueError) else type(exc).__name__)
-                restrict(args, key, host, reason)
-                gaps.append(reason)
-    for name in TRACKS:
-        state.setdefault(name, {"status": "pending"})
-    def missing(track, reason):
-        state[track] = dict(status="pending", reason=reason, attempts=state[track].get("attempts", 0))
-        gaps.append(reason)
+                for page, rows, mode in choose(client,products[pid],relevant,flags,exact,pid=pid,gap=gap):
+                    key = page["key"]
+                    if key in results or key+"/video" in client.skipped:
+                        continue
+                    try:
+                        path = client.download(page,rows)
+                        parts,_ = cached(key,index,client,page,path,rows,mode if not rows else None)
+                        results[key] = parts
+                        paths[key] = path
+                    except LOCAL_ERRORS as exc:
+                        print(page["key"],type(exc).__name__,"单条跳过",flush=True)
+                        continue
+                    if gap() == "双齐":
+                        break
+            finally:
+                for flag,value in flags.items():
+                    stats[flag] |= value
+            if pos+1 < len(ids) and gap() == "双齐":
+                finish()
+    finally:
+        finish()
 
-    video, audio, wav = (folder/n for n in ("video.bin", "audio.bin", "decoded.wav"))
-    combined = folder/"source.mp4"
-    if combined.exists():
-        video = combined
-        if not audio.exists():
-            audio = combined
-    rule = args.rules["videos"].get(key, args.rules["videos"].get(local, {}))
-    if rule.get("unmatched"):
-        row["unmatched"] = rule["unmatched"]
-        gaps.append("未关联原表："+"、".join(rule["unmatched"]))
-    meta = folder/"metadata.json"
-    if getattr(args, "pilot", None) and args.fetch == "audio" and not paused and not meta.exists():
-        row["probeAttempted"] = True
-        try:
-            save(meta, media.probe(url))
-        except (RuntimeError, ValueError) as exc:
-            restrict(args,key,host,str(exc))
-            gaps.append(str(exc))
-            paused = True
-    if meta.exists():
-        row["metadata"] = read(meta,{})
-    if args.fetch == "audio" and not paused and not direct and not audio.exists():
-        row["attempted"] = True
-        try:
-            media.fetch(url, audio, False)
-        except (OSError, ValueError, RuntimeError) as exc:
-            gaps.append(str(exc))
-            restrict(args, key, host, str(exc))
 
-    durations = {}
-    for track, src in (("video", video), ("audio", audio)):
-        if track == "video" and not src.exists():
-            state[track] = {"status": "optional"}
+def replay(products, images, root=ROOT):
+    run([],products,images,Bili(root),root/"v2",full=True)
+
+
+def fresh_run(name, searches, products, searcher=None):
+    """来自本次检索的公开 BV。每个试验只允许创建一次，绝不回填旧数据。"""
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", name):
+        raise Pause("试验名称无效")
+    if not isinstance(searches,dict) or not searches or not set(searches)<=products.keys():
+        raise Pause("试点需要有效原表 ID 及其本次搜索结果")
+    root = ROOT/"fresh"/name
+    if root.exists():
+        raise Pause("试验目录已存在，拒绝混用")
+    root.mkdir(parents=True)
+    client = Bili(root,searcher=searcher)
+    client.pilot = list(searches)
+    for pid,terms in searches.items():
+        if not isinstance(terms,dict) or not set(terms)<=set(keywords(products[pid])):
+            raise Pause(f"{pid} 未知检索词")
+        client.ingest(terms)
+    client.save()
+    try:
+        for start in range(0,len(searches),10):
+            run(client.pilot[start:start+10],products,{},client,root/"v2")
+    except Pause:
+        show_queries(client,client.pilot,products)
+        raise
+
+
+def show_queries(client,ids,products):
+    """输出缺口页模板。缺页用 null，只有核实没有结果才可传 []。"""
+    path = client.root/"v2/products.json"
+    records = json.loads(path.read_text("utf8")) if path.exists() else {}
+    todo = {}
+    if client.pending:
+        entry = client.pending
+        todo[entry["term"]] = {str(entry["page"]):None}
+    for pid in ids:
+        gap = records.get(pid,{}).get("状态","证据不足")
+        if gap == "双齐" or len(client.progress.get(pid,[]))>=BV_LIMIT:
             continue
-        if not src.exists():
-            missing(track, "缺"+track)
-            continue
-        prev = state[track].get("attempts", 0)
-        try:
-            durations[track] = stage(state, path, track, [digest(src), 1],
-                                     lambda: media.decode(src, wav) if track == "audio"
-                                     else media.video_duration(src), [wav] if track == "audio" else [])
-            if track == "audio" and state[track]["attempts"] == prev:
-                row["hits"] = 1
-        except (ValueError, RuntimeError, OSError) as e:
-            gaps.append(track+str(e))
-    duration = durations.get("audio")
-    if len(durations) == 2 and abs(duration-durations["video"]) > 1500:
-        gaps.append("音画时长不符")
-        duration = None
-    row["durations"] = durations
-    srt = BASE/"视频补采/字幕"/(local+".srt")
-    if not srt.exists() and part == "1":
-        srt = srt.with_name(vid+".srt")
-    cues = []
-    bad = False
-    if srt.exists():
-        try:
-            cues = stage(state, path, "subtitle", [digest(srt), duration, 1],
-                         lambda: parse(srt.read_text("utf-8-sig"), duration))
-        except ValueError as exc:
-            gaps.append(str(exc))
-            bad = True
-    else:
-        missing("subtitle", "直链无外挂字幕" if direct else "待提取字幕")
-    plan = args.second.get(key)
-    second = plan is not None or bool(duration and not cues and not bad)
-    plan = plan or {}
-    rules.validate(plan)
-    blocked = [tuple(pair) for pair in rule.get("blocked", []) + plan.get("blocked", [])]
-    aux = BASE/"asr_aux"/(local+".json")
-    if duration and aux.exists():
-        try:
-            intervals = asr_intervals(aux, duration)
-            row["asr_aux"] = dict(source="asr_aux", intervals=intervals)
-            blocked.extend(intervals)
-        except ValueError as exc:
-            gaps.append("辅助避让时间轴无效："+str(exc))
-            bad = True
-    segments = plan.get("segments", rule.get("segments", []))
-    if "frameHint" in rule:
-        row["frameHint"] = rule["frameHint"]
-    if cues:
-        row["cues"] = stage(state, path, "extraction",
-                            [cues, args.rules["tags"], args.rules["suspects"], 3],
-                            lambda: extract(cues, args.rules))
-        if any(c["conflicts"] for c in row["cues"]):
-            gaps.append("ASR 疑点待核")
-        row["windows"] = list(windows(cues, duration or cues[-1]["end"], blocked, second))
-        if not duration:
-            gaps.append("片长和片尾待核")
-    else:
-        missing("extraction", "无有效字幕证据")
-    row.update(blocked=blocked, segments=segments, passNumber=2 if second else 1, notes=plan.get("notes", ""))
-    if duration and not bad and (cues or second):
-        threshold = int(plan.get("threshold", 60 if second else 100))
-        standalone = bool(direct and not direct["video"])
-        def slice_audio():
-            report = {}
-            clips = cut(wav, cues, BASE/"试听", blocked, second, threshold, segments,
-                        standalone=standalone, diagnostics=report)
-            return dict(clips=clips, audioQC=report)
-        row.update(stage(state, path, "slicing",
-                         [state["audio"]["sig"], cues, second, blocked, threshold, segments, standalone, 4],
-                         slice_audio, lambda result: [BASE/"试听"/c["file"] for c in result["clips"]]))
-        if row["audioQC"].get("reason"):
-            gaps.append(row["audioQC"]["reason"])
-    else:
-        missing("slicing", "暂不可切")
-    row["evidence"], reasons = evidence.assess(segments or refs, getattr(args,"records",{}),
-        {**rule, **plan}, any(c["conflicts"] for c in row["cues"]))
-    row["frameReasons"] = reasons
-    if any(not e["params"] for e in row["evidence"]):
-        gaps.append("缺详细参数")
-    if any(not e["photos"] for e in row["evidence"]):
-        gaps.append("缺照片线索")
-    elif any(not e["同版实拍"] for e in row["evidence"]):
-        gaps.append("静态照片待核同版实拍")
-    times = sorted(set(plan.get("frames", []))) if reasons else []
-    if any(type(t) is not int or t < 0 for t in times):
-        raise ValueError("抽帧时间必须为非负整数毫秒")
-    if times and args.fetch == "video" and not paused and not video.exists():
-        try:
-            if direct and direct["video"]:
-                catalog.download(direct, folder, video=True)
-                video = combined
-            elif not direct:
-                media.fetch(url, video, True)
-            if video.exists():
-                durations["video"] = stage(state,path,"video",[digest(video),1],lambda: media.video_duration(video))
-        except (OSError, ValueError, RuntimeError) as exc:
-            reason = "HTTP "+str(exc.code) if isinstance(exc, HTTPError) else str(exc)
-            restrict(args,key,host,reason)
-            gaps.append(reason)
-    if times and "video" in durations and "audio" in durations and abs(durations["video"]-durations["audio"]) > 1500:
-        missing("frames", "音画时长不符，暂停抽帧")
-    elif times and "video" in durations:
-        targets = [BASE/"画面"/f"{key}_{t}.jpg" for t in times]
-        try:
-            row["frames"] = stage(state, path, "frames", [state["video"]["sig"], times],
-                                  lambda: [media.frame(video, t, p) for t, p in zip(times, targets)], targets)
-        except ValueError as e:
-            gaps.append(str(e))
-    elif reasons:
-        missing("frames", "按需画面取证："+"、".join(reasons))
-    else:
-        state["frames"] = {"status":"optional"}
-    if not row["clips"]:
-        gaps.append("缺键声候选")
-    else:
-        gaps.append("能量筛选不能排除人声或配乐")
-    if len(refs) > 1 or any(not r["原表ID"] or not (r["versionId"] or r["configuration"]) for r in refs):
-        gaps.append("型号或配置归属待核")
-    gaps.append("待人工验听、同版和授权核验")
-    state["review"] = dict(status="pending", reasons=gaps, notes=row["notes"])
-    save(path, state)
-    return row
+        for term,page in missing_pages(client,products[pid],gap,set(client.progress.get(pid,[]))):
+            todo[term] = {str(page):None}
+    print(json.dumps(todo,ensure_ascii=False,indent=2))
 
 
-def main(argv=None):
+def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fetch", choices=("audio", "video"))
-    parser.add_argument("--pass2", action="store_true")
-    parser.add_argument("--direct", action="store_true")
-    parser.add_argument("--limit", type=int, default=0)
-    parser.add_argument("--pilot", type=int, choices=range(5,11))
-    parser.add_argument("--plan", action="store_true")
-    parser.add_argument("--browser", action="store_true", help="仅处理已归档的浏览器样本")
-    args = parser.parse_args(argv)
-    if args.browser and (args.direct or args.plan or args.pilot or args.fetch or args.limit):
-        parser.error("浏览器归档只支持本地处理")
-    if args.direct and args.pilot or args.limit and (not args.direct or args.pass2) or not 0 <= args.limit <= 10:
-        parser.error("直链每批最多 10 条，平台小批请单独运行")
-    if args.fetch == "video" and not args.pass2 or args.fetch == "audio" and (args.direct or args.pass2):
-        parser.error("视频仅用于二轮取证，音频采集请使用平台一轮或直链 --limit")
-    start = time.monotonic()
-    for name in ("视频补采/字幕", "画面", "试听"):
-        (BASE/name).mkdir(parents=True, exist_ok=True)
-    temp = ROOT/".local/tmp"
-    temp.mkdir(exist_ok=True)
-    os.environ["TEMP"] = os.environ["TMP"] = str(temp)
-    import_srt()
-    if args.browser:
-        from .browser_import import approved
-        allowed = approved(BASE)
-        jobs = {k:allowed[k] for k in read(BASE/"浏览器已导入.json",[]) if k in allowed}
-        if not jobs:
-            parser.error("暂无白名单内已导入的文件")
-    elif args.pilot or args.plan:
-        jobs = planning.make(BASE)
-        if args.plan:
-            return
-        jobs = planning.pilot(jobs,args.pilot)
-        save(BASE/"平台/小批.json",jobs)
-    else:
-        jobs = queue(read(BASE/"queue.json", mapped_samples(BASE)), read(BASE/"aliases.json", {}))
-        jobs = {k.removeprefix("bili_"):v for k,v in jobs.items()}
-    args.restricted = read(BASE/"restricted.json", {})
-    args.rules = rules.load(BASE/"rules.json")
-    args.links = catalog.links(BASE/"商品采集", args.rules["hosts"]) if args.direct else {}
-    out = BASE/"浏览器" if args.browser else BASE/"直链" if args.direct else BASE/"平台" if args.pilot else BASE
-    out.mkdir(exist_ok=True)
-    args.out = out if args.direct else BASE
-    args.stopped = read(args.out/"paused.json", {})
-    if args.direct:
-        jobs = {k:v["refs"] for k,v in args.links.items()}
-    args.second = read(out/"pass2.json", {}) if args.pass2 else {}
-    ids = {r["原表ID"] for refs in jobs.values() for r in refs if r["原表ID"]}
-    ids.update(s["原表ID"] for rule in args.second.values() for s in rule.get("segments", []))
-    ids.update(s["原表ID"] for rule in args.rules["videos"].values() for s in rule.get("segments", []))
-    args.records = evidence.index(BASE, ids)
-    if args.pass2 and (not args.second or args.second.keys()-jobs.keys()):
-        parser.error("请检查 pass2.json 中的目标编号")
-    rows = {}
-    for key, refs in jobs.items():
-        checkpoint = BASE/"cache"/key.removeprefix("bili_")/"index.json"
-        if args.pass2 and key not in args.second:
-            rows[key] = read(checkpoint, None)
-            if not rows[key]:
-                parser.error("请先完成一轮")
-            continue
-        row = process(key, refs, args)
-        save(checkpoint, row)
-        save(checkpoint.with_name(f"pass{row['passNumber']}.json"), row)
-        rows[key] = row
-    save(out/"复核索引.json", rows)
-    save(out/"声音分类.json", list(rules.inventory(rows)))
-    save(out/"待验听.json", {k:r["clips"] for k,r in rows.items() if r["clips"]})
-    if args.direct:
-        summary = read(out/"批次验收.json",{})
-        summary.update(总链接=len(rows), 有音轨=sum("audio" in r["durations"] for r in rows.values()),
-                       有切片=sum(bool(r["clips"]) for r in rows.values()),
-                       时间段=sum(len(r["clips"]) for r in rows.values()),
-                       独立WAV=len({c["file"] for r in rows.values() for c in r["clips"]}),
-                       无音轨缓存=[k for k,r in rows.items() if "audio" not in r["durations"]],
-                       有音轨无候选={k:r.get("audioQC",{}).get("reason","待核") for k,r in rows.items()
-                                   if "audio" in r["durations"] and not r["clips"]},
-                       验听状态="待人工验听，候选不计通过")
-        save(out/"批次验收.json",summary)
-    save(out/"音轨复查.json", {k:dict(时长毫秒=r["durations"]["audio"],候选数=len(r["clips"]),
-        型号=[ref["型号"] for ref in r["refs"]],检测=r.get("audioQC",{}))
-        for k,r in rows.items() if "audio" in r["durations"]})
-    save(out/"标签.json", {k:dict(refs=r["refs"], notes=r["notes"],
-                              evidence=[c for c in r["cues"] if c["tags"] or c["params"] or c["conflicts"]])
-                         for k,r in rows.items()})
-    save(out/"待提取.json", {k:r["url"] for k,r in rows.items() if not r["cues"] and not args.direct})
-    if not args.direct:
-        save(out/"浏览器待提取.json", {k:dict(url=r["url"], reason=r["gaps"],
-             metadata=r.get("metadata"), refs=r["refs"], srt=k.removeprefix("bili_")+".srt")
-             for k,r in rows.items() if not r["cues"]})
-    save(out/"缺项.json", {k:r["gaps"] for k,r in rows.items()})
-    save(out/"二轮队列.json", {k:dict(reasons=r["gaps"], blocked=r["blocked"])
-                            for k,r in rows.items() if len(r["gaps"]) > 1})
-    batch = [r for k,r in rows.items() if not args.pass2 or k in args.second]
-    passes = {r["passNumber"] for r in batch}
-    stats = dict(seconds=round(time.monotonic()-start, 3), total=len(batch),
-                 passNumber=next(iter(passes)) if len(passes)==1 else "mixed",
-                 cacheHitRate=sum(r["hits"] for r in batch)/len(batch) if batch else None,
-                 subtitles=sum(bool(r["cues"]) for r in batch), cues=sum(len(r["cues"]) for r in batch),
-                 cacheHits=sum(r["hits"] for r in batch), audio=sum("audio" in r["durations"] for r in batch),
-                 candidates=len({c["file"] for r in batch for c in r["clips"]}),
-                 manual=len(batch), paused={**args.stopped, **{k:v for k,v in args.restricted.items() if k in jobs}})
-    attempts = [r for r in batch if r.get("attempted")]
-    stats.update(probes=sum(bool(r.get("probeAttempted")) for r in batch),
-                 attempted=len(attempts), success=sum("audio" in r["durations"] for r in attempts),
-                 attemptedKeys=[r["key"] for r in attempts])
-    stats["successRate"] = stats["success"]/len(attempts) if attempts else None
-    print({k:v for k,v in stats.items() if k not in ("attemptedKeys","paused")})
-    with (out/"batches.jsonl").open("a", encoding="utf8") as f:
-        print(json.dumps(stats, ensure_ascii=False), file=f)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--ids",nargs="+")
+    group.add_argument("--cached",metavar="BV…_p1")
+    group.add_argument("--replay",action="store_true")
+    group.add_argument("--retry-videos", action="store_true",
+                       help="仅补下已核实分 P 的旧版单次失败视频，不重新搜源或查 CC")
+    group.add_argument("--fresh", metavar="NAME")
+    group.add_argument("--query-template", nargs="+", metavar="ID",
+                       help="从原表生成全新试点的分组检索词，忽略全部已有结果")
+    parser.add_argument("--session", metavar="NAME", help="仅用于独立试点回放或续跑")
+    parser.add_argument("--queries",action="store_true")
+    parser.add_argument("--external",action="store_true",help="只用已缓存或标准输入的公开候选，不自动搜新页")
+    parser.add_argument("--retry-search",action="store_true",help="仅对相同搜索页的网络连接故障重试一次")
+    group.add_argument("--batch",type=int,choices=range(1,99),metavar="1..98")
+    args = parser.parse_args()
+    if args.queries and not (args.ids or args.batch):
+        parser.error("--queries 仅供 --ids 或 --batch 离线列出缺口")
+    if args.retry_search and (not args.ids or args.queries or args.external):
+        parser.error("--retry-search 仅用于 --ids 在线续跑")
+    products,images = catalog(include_images=not (args.fresh or args.session or args.query_template))
+    if args.query_template:
+        if args.session or args.queries or not set(args.query_template) <= products.keys():
+            parser.error("全新检索模板只接收原表键盘和轴体 ID")
+        seen = set()
+        template = {}
+        for pid in dict.fromkeys(args.query_template):
+            terms = [term for term in keywords(products[pid]) if term not in seen]
+            template[pid] = dict.fromkeys(terms, None)
+            seen.update(terms)
+        print(json.dumps(template, ensure_ascii=False, indent=2))
+        return
+    root = ROOT
+    if args.session:
+        if args.fresh or not re.fullmatch(r"[a-z][a-z0-9_-]{0,39}", args.session):
+            parser.error("试验名称无效")
+        root = ROOT/"fresh"/args.session
+        if not (root/"v2/source_cache.json").is_file():
+            parser.error("试验不存在")
+    if args.fresh:
+        try:
+            return fresh_run(args.fresh, json.load(sys.stdin), products,None if args.external else public_search)
+        except (Pause, json.JSONDecodeError) as exc:
+            raise SystemExit(f"停批：{exc}") from None
+    if args.replay:
+        return replay(products,images,root)
+    if args.retry_videos:
+        try:
+            return Bili(root).retry_videos()
+        except Pause as exc:
+            raise SystemExit(f"停批：{exc}") from None
+    ids = list(products)[(args.batch-1)*10:args.batch*10] if args.batch else args.ids or []
+    if not set(ids) <= products.keys() or len(ids)>10:
+        parser.error("每批最多十款，仅限原表键盘或轴体")
+    if args.cached and not re.fullmatch(r"BV[A-Za-z0-9]{10}_p[1-9]\d*",args.cached):
+        parser.error("缓存键格式错误")
+    client = Bili(root,searcher=public_search if ids and not args.external and not args.queries else None)
+    if args.session:
+        if not set(ids).issubset(client.pilot):
+            parser.error("独立试点只允许续跑本批原表 ID")
+    if args.queries:
+        return show_queries(client,ids,products)
+    try:
+        raw = "" if args.cached or sys.stdin.isatty() else sys.stdin.read().strip()
+        if raw:
+            candidates = json.loads(raw)
+            allowed = {term for pid in ids for term in keywords(products[pid])}
+            if not isinstance(candidates,dict) or not set(candidates)<=allowed:
+                raise Pause("只接收原表键盘、轴体生成的检索词")
+            client.ingest(candidates)
+        if args.retry_search:
+            task = client.pending
+            if not task or not any(task["term"] in keywords(products[pid]) for pid in ids):
+                raise Pause("所选型号没有待恢复的搜索页")
+            client.search_page(task["term"],task["page"],retry_network=True)
+        run(list(dict.fromkeys(ids)),products,images,client,root/"v2",args.cached)
+    except json.JSONDecodeError:
+        raise SystemExit("请通过标准输入提供浏览器候选 JSON") from None
+    except Pause as exc:
+        show_queries(client,ids,products)
+        raise SystemExit(f"停批：{exc}") from None
 
 
 if __name__ == "__main__":

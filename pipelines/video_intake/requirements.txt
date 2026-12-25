@@ -1,2 +1,5 @@
-yt-dlp==2026.12.12
-imageio-ffmpeg==0.8.2
+numpy
+onnxruntime
+imageio-ffmpeg
+sherpa-onnx
+rapidocr-onnxruntime

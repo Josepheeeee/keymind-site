@@ -1,5 +1,4 @@
 """按原表生成桌面检索包，离线筛选人工收集的 BV，绝不发起网络请求。"""
-import argparse
 import csv
 from collections import Counter
 import json
@@ -9,9 +8,9 @@ from pathlib import Path
 from urllib.parse import quote, parse_qs, urlsplit
 
 from .catalog import table
-from .core import BV, save
+from .core import BV
 from .planning import url_for
-from .rules import load
+from .planning import video_key, read
 
 BASE = Path(__file__).resolve().parents[2]/".local/intake"
 AUDIO = "纯音频（无音频选项时最低画质解复用）"
@@ -22,10 +21,6 @@ JUNK = re.compile(r"抽奖|直播回放|带货|秒杀|优惠券|切片搬运|纯
 COLUMNS = ["原表ID","BV","标题","时长","UP主","分P"]
 FIELDS = ["状态","原表ID","品类","品牌","型号","BV","分P","标题","时长秒","UP主","建议形式",
           "主词","备选词","关键词","链接","别名关键词","别名链接","来源","核验状态"]
-
-
-def read(path, default):
-    return json.loads(path.read_text("utf-8-sig")) if path.exists() else default
 
 
 def write_csv(path, rows, fields=FIELDS):
@@ -88,9 +83,9 @@ def filter_rows(rows, products):
         title = row["标题"].strip()
         part = str(row.get("分P") or "1").strip().lower().removeprefix("p")
         product = products.get(pid)
-        duration = seconds(row["时长"])
+        duration = seconds(str(row["时长"] or ""))
         reason = None
-        if not product or product["品类"] not in ("轴体","键盘"):
+        if not product or product["品类"] not in ("轴体","键盘","键帽"):
             reason = "非本轮原表ID"
         elif not re.fullmatch(BV,bv) or not re.fullmatch("[1-9][0-9]*",part):
             reason = "BV 或分 P 无效"
@@ -189,7 +184,7 @@ def tasks(products, linked, shortfalls):
     absent = set(re.findall(r"KM\d+", " ".join(r["无来源原表ID"] for r in shortfalls)))
     rows = []
     for pid, p in products.items():
-        if p["品类"] not in ("轴体","键盘") or pid in linked:
+        if p["品类"] not in ("轴体","键盘","键帽") or pid in linked:
             continue
         switch = p["品类"]=="轴体"
         core = p["细分"].startswith("机械键盘")
@@ -244,77 +239,61 @@ def first_list(regression, candidates, gaps):
     return result
 
 
-def build(base, regression):
-    folder, platform = base/"商品采集", base/"平台"
-    out = platform/"B站检索"
-    inbox = out/"候选输入"
-    inbox.mkdir(parents=True,exist_ok=True)
-    entries = {r["原表ID"]:r for r in read(platform/"检索入口.json",[])}
-    products, linked, rows = {}, set(), []
-    for r in table(folder,"14"):
-        pid = r["原表ID"]
-        products[pid] = dict(原表ID=pid, 品类=r["大类"], 品牌=r["品牌"], 型号=r["型号"],
-                             细分=r["细分"], 缺项=entries.get(pid,{}).get("缺项",[]))
-        if re.search(r"bilibili\.com/video/|douyin\.com/video/|youtu(?:be\.com|\.be)/",r["首条线索"]):
-            linked.add(pid)
-    for job in read(platform/"统一队列.json",{}).values():
-        linked.update(ref["原表ID"] for ref in job["refs"])
-    for n,field in [("05","媒体链接"),("25","录音或视频链接"),("09","目标链接")]:
-        for r in table(folder,n):
-            url = r[field].strip()
-            if not url.startswith(("http://","https://")):
-                continue
-            if (n=="25" or r.get("来源层次")=="视频线索" or re.search("试听|影音",r.get("类型",""))
-                    or re.search(r"\.(?:mp4|mp3|m4a|wav|webm|ogg)(?:[?#]|$)",url,re.I)):
-                linked.add(r["原表ID"])
-            if n=="09":
-                match = re.search(r"/video/("+BV+r")(?:/|$)",urlsplit(url).path)
-                if not match:
-                    continue
-                linked.add(r["原表ID"])
-                stamp = re.search(r"(?:_bilibili|^)\s*((?:\d+:)?\d+:\d\d)\s",r["摘要"],re.I)
-                rows.append(dict(原表ID=r["原表ID"], BV=match[1], 标题=r["标题"],
-                    时长=stamp[1] if stamp else "", 分P=parse_qs(urlsplit(url).query).get("p",["1"])[0],
-                    来源="09 摘要", 核验状态=r["核验状态"]))
-    for path in sorted(inbox.glob("*.csv")):
-        with path.open(encoding="utf-8-sig",newline="") as f:
-            reader = csv.DictReader(f)
-            if not set(COLUMNS[:5]) <= set(reader.fieldnames or []):
-                raise ValueError(f"{path.name} 缺少必需表头 {COLUMNS[:5]}")
-            for r in reader:
-                if not all(r.get(k) is not None for k in COLUMNS[:5]):
-                    raise ValueError(f"{path.name} 第 {reader.line_num} 行不完整")
-                rows.append({**r,"来源":path.name})
-    settings = load(base/"rules.json")["videos"]
-    linked.update(pid for rule in settings.values() for pid in rule.get("原表ID",[]))
-    accepted, rejected = filter_rows(rows,products)
-    linked.update(ref["原表ID"] for job in accepted.values() for ref in job["refs"])
-    gaps = tasks(products,linked,list(table(folder,"23")))
-    packs = batches(gaps)
-    save(out/"待导出.json",accepted)
-    save(out/"待核与排除.json",rejected)
-    save(out/"检索批次.json",packs)
-    write_csv(out/"候选模板.csv",[],COLUMNS)
-    write_csv(out/"待导出.csv",map(flatten,accepted.values()))
-    for i, pack in enumerate(packs,1):
-        write_csv(out/f"检索-{i:03}.csv",pack)
-    annotated = []
-    for sample in regression:
-        rule = settings.get(sample["id"]+"_p1",{})
-        ids = rule.get("原表ID",[])
-        note = "同版待核"
-        if rule.get("unmatched"):
-            note += "，未关联："+"、".join(rule["unmatched"])
-        annotated.append(dict(sample,品类=rule.get("category",""),原表ID=ids,核验状态=note,
-                              品牌=" / ".join(products[pid]["品牌"] for pid in ids),
-                              需画面=bool(rule.get("frameHint") or rule.get("frameReason"))))
-    first = first_list(annotated,accepted,gaps)
-    write_csv(base/"首批50款.csv",first)
-    print(dict(缺口=len(gaps),各批=list(map(len,packs)),待导出=len(accepted),
-               首批=dict(Counter(r["状态"] for r in first))))
+
+TALK = re.compile("讲解|评测|测评|详评|开箱|横评|对比|拆解|体验|教程|盘点")
+SOUND_ONLY = re.compile("打字|试打|试听|试音|敲击|声音|键声|typing",re.I)
+DENSE = re.compile("合集|横评|全系|盘点|多轴|多款|[0-9]{2,}种")
+COMPLEX = re.compile(MULTI.pattern+r"|更换|拆解|改装|换轴|不同配置|多配置|对照|切换|[两二三四五六七八九十\d]+种",re.I)
 
 
-if __name__=="__main__":
-    from .__main__ import samples
-    argparse.ArgumentParser(description=__doc__).parse_args()
-    build(BASE,samples())
+def search_url(term):
+    return "https://search.bilibili.com/all?keyword="+quote(term)
+
+
+def write_plan(path, rows):
+    with path.open("w",encoding="utf-8-sig",newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["原表ID","品类","品牌","型号","用途","状态","视频","主词","检索入口"])
+        writer.writerows(rows)
+
+
+def discover(base, products):
+    """统一消费 09、14、人工候选和公开搜索，不写第二套中间表。"""
+    root = base/"采音/网址发现"
+    rows = []
+    def append(pid, url, title, duration=""):
+        if pid not in products or not title or not (TALK.search(title) or SOUND_ONLY.search(title) or DENSE.search(title)):
+            return
+        try:
+            bv,p = video_key(url).split("_p")
+        except ValueError:
+            return
+        rows.append(dict(原表ID=pid,BV=bv,分P=p,标题=title,时长=duration))
+
+    for r in table(base/"商品采集","09"):
+        stamp = re.search(r"(?:_bilibili|^)\s*((?:\d+:)?\d+:\d\d)\s",r["摘要"],re.I)
+        append(r["原表ID"],r["目标链接"],r["标题"],stamp[1] if stamp else "")
+    for r in table(base/"商品采集","14"):
+        append(r["原表ID"],r["首条线索"],r.get("标题",""))
+    for f in sorted((root/"公开检索").glob("*.json")):
+        for r in read(f,[]):
+            append(r["原表ID"],r["链接"],r["标题"],r.get("时长",""))
+    for f in sorted((base/"平台/B站检索/候选输入").glob("*.csv")):
+        with f.open(encoding="utf-8-sig",newline="") as stream:
+            rows.extend(csv.DictReader(stream))
+    accepted,_ = filter_rows(rows,products)
+    jobs = {}
+    for key,job in accepted.items():
+        for ref in job["refs"]:
+            jobs.setdefault(ref["原表ID"],{})[key]=job["标题"]
+    return jobs
+
+
+def unique_model(title, products):
+    """同名型号须有明确品牌，多个型号或配置切换不绑定全片。"""
+    if JUNK.search(title) or COMPLEX.search(title) or DENSE.search(title):
+        return None
+    text = re.sub(r"[\s_-]","",title.casefold())
+    matched = [p for p in products.values() if any(re.sub(r"[\s_-]","",n.casefold()) in text for n in names(p["品牌"]) if len(n)>1)
+               and matches(p["型号"],title)]
+    return matched[0] if len(matched)==1 else None

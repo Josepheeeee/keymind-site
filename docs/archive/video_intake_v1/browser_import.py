@@ -1,14 +1,13 @@
+from pathlib import Path
 """收取指定下载目录的已完成导出，不调用网络或读取浏览器配置。"""
-import argparse
+import csv
 import re
 import shutil
-import time
-from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from . import media
 from .core import BV, digest, parse, queue, save
-from .__main__ import BASE, read, mapped_samples
+from .planning import read, mapped_samples, video_key
 
 AUDIO = {".wav",".mp3",".m4a",".aac",".flac",".ogg",".opus",".mka",".m4s"}
 KEY = BV+r"_p[1-9]\d*"
@@ -22,6 +21,12 @@ def approved(base):
     for key in read(base/"浏览器分P.json", []):
         if re.fullmatch(KEY, key):
             result.setdefault(key, [])
+    plan=base/"采音/网址发现/分款双来源.csv"
+    if plan.is_file():
+        with plan.open(encoding="utf-8-sig",newline="") as stream:
+            for row in csv.DictReader(stream):
+                if row.get("视频"):
+                    result.setdefault(video_key(row["视频"]),[])
     platform = base/"平台"
     sources = [(platform/"统一队列.json",False),(platform/"B站检索/待导出.json",True)]
     for path, filtered in sources:
@@ -61,7 +66,7 @@ def ingest(src, base, allowed, mapping):
     key = mapping.get(src.name) or identity(src.stem, allowed)
     if not re.fullmatch(BV+r"_p[1-9]\d*",key) or key not in allowed:
         raise ValueError("不在本批队列或分 P 不匹配")
-    if src.suffix.lower() not in AUDIO | {".mp4",".srt"} or "asr_aux" in src.name.lower():
+    if src.suffix.lower() not in AUDIO | {".mp4",".srt"} or re.search(r"(?:asr|ocr)_aux",src.name,re.I):
         raise ValueError("仅接受浏览器音视频或原始字幕")
     video = src.suffix.lower()==".mp4"
     audio_only = src.suffix.lower() in AUDIO
@@ -129,35 +134,20 @@ def ingest(src, base, allowed, mapping):
         tmp.unlink(missing_ok=True)
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--from-dir", type=Path, default=BASE/"浏览器导出")
-    parser.add_argument("--process", action="store_true", help="归档后离线切片")
-    args = parser.parse_args()
-    inbox = args.from_dir
-    if inbox == BASE/"浏览器导出":
-        inbox.mkdir(parents=True,exist_ok=True)
-    mapping = read(BASE/"浏览器映射.json",{})
-    allowed = approved(BASE)
-    registered = set(read(BASE/"浏览器已导入.json",[]))
-    report = {}
-    start = time.monotonic()
+def import_dir(base, inbox):
+    mapping = read(base/"浏览器映射.json",{})
+    allowed = approved(base)
+    registered = set(read(base/"浏览器已导入.json",[]))
     for src in sorted(inbox.iterdir(),key=lambda p:p.suffix.lower()):
-        if src.suffix.lower() not in AUDIO | {".mp4",".srt"} or not (src.name in mapping or
-                any(k.split("_")[0] in src.stem for k in allowed)):
+        if src.suffix.lower() not in AUDIO | {".mp4",".srt"} or not (
+                src.name in mapping or any(k.split("_")[0] in src.stem for k in allowed)):
             continue
         try:
-            report[src.name] = ingest(src,BASE,allowed,mapping)
-            registered.add(mapping.get(src.name) or identity(src.stem, allowed))
-            save(BASE/"浏览器已导入.json", sorted(registered))
+            key = mapping.get(src.name) or identity(src.stem,allowed)
+            if re.search(BV,src.stem) and key!=identity(src.stem,allowed):
+                raise ValueError("映射与文件名冲突")
+            print(src.name,ingest(src,base,allowed,mapping))
+            registered.add(key)
+            save(base/"浏览器已导入.json",sorted(registered))
         except (OSError,RuntimeError,ValueError) as exc:
-            report[src.name] = str(exc)
-    save(BASE/"浏览器导入.json",dict(seconds=round(time.monotonic()-start,3), files=report))
-    print(report)
-    if args.process and registered:
-        from .__main__ import main as process
-        process(["--browser"])
-
-
-if __name__=="__main__":
-    main()
+            print(src.name,str(exc))

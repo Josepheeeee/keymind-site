@@ -6,8 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from pipelines.video_intake import bili_search as search, browser_import as browser, __main__ as cli
-from pipelines.video_intake.core import save, asr_intervals, cut
+from pipelines.video_intake import bili_search as search, browser_import as browser, planning as cli, collect, media, align, core
+from pipelines.video_intake.core import save, asr_intervals, scan
 
 
 class SearchBatch(unittest.TestCase):
@@ -65,11 +65,11 @@ class SearchBatch(unittest.TestCase):
             with wave.open(str(path),"wb") as w:
                 w.setparams((1,2,1000,0,"NONE",""))
                 w.writeframes(((bytes([0,16])*50+bytes(400))*40)[:duration*2])
-            clips = cut(path,[],self.root,second=True,standalone=True)
+            clips = scan(path,[],second=True,standalone=True)
             self.assertEqual((clips[0]["start"],clips[-1]["end"]),(0,duration))
             if duration<3500:
-                self.assertFalse(cut(path,[],self.root,second=True))
-                self.assertFalse(cut(path,[],self.root,[(1000,1500)],True,standalone=True))
+                self.assertFalse(scan(path,[],second=True))
+                self.assertFalse(scan(path,[],[(1000,1500)],True,standalone=True))
 
     def test_video_retry_and_diagnostics(self):
         path = self.root/"long.wav"
@@ -78,7 +78,7 @@ class SearchBatch(unittest.TestCase):
                 w.setparams((1,2,1000,0,"NONE",""))
                 w.writeframes(b"".join((bytes([0,16]) if i in ticks else bytes(2))*50 for i in range(400)))
             report = {}
-            clips = cut(path,[],self.root,second=True,diagnostics=report)
+            clips = scan(path,[],second=True,diagnostics=report)
             if reason:
                 self.assertFalse(clips)
                 self.assertEqual(report["reason"],reason)
@@ -149,21 +149,29 @@ class SearchBatch(unittest.TestCase):
         (self.root/"试听").mkdir()
         (self.root/"asr_aux").mkdir()
         aux = self.root/"asr_aux"/(self.key+".json")
-        args = SimpleNamespace(links={},rules={"videos":{}},restricted={},stopped={},second={},fetch=None)
-        with patch.object(cli,"BASE",self.root),patch.object(cli.media,"decode",side_effect=decode):
+        with patch.object(media,"decode",side_effect=decode):
             browser.ingest(audio,self.root,{self.key},{})
-            first = cli.process(self.key,[],args)
-            self.assertGreaterEqual(len(first["clips"]),3)
-            save(aux,{"source":"asr_aux","segments":[{"start":5000,"end":12000,"text":"假参数 50g"}]})
-            second = cli.process(self.key,[],args)
-            self.assertTrue(second["clips"])
-            self.assertTrue(all(c["end"]<=5000 or c["start"]>=12000 for c in second["clips"]))
+            save(aux,{"source":"asr_aux","segments":[],"wavHash":core.digest(audio) if audio.exists() else
+                      core.digest(self.root/"cache"/self.key/"audio.bin")})
+            args=(self.root,self.key,self.products,cli.rules.load())
+            self.assertFalse(collect.process(*args)["segments"])
+            self.assertFalse(list((self.root/"试听").glob("*.wav")))
+            args[3]["videos"][self.key]={"segments":[dict(原表ID="a",方式="上机",configuration="红轴",start=0,end=20000)]}
+            first=collect.process(*args)
+            self.assertGreaterEqual(len(first["windows"]),3)
+            mask=json.loads(aux.read_text())
+            mask["segments"]=[{"start":5000,"end":12000,"text":"假参数 50g"}]
+            save(aux,mask)
+            second=collect.process(*args)
+            self.assertTrue(second["windows"])
+            self.assertTrue(all(c["end"]<=5000 or c["start"]>=12000 for c in second["windows"]))
             self.assertFalse(second["cues"])
             self.assertNotIn("假参数",json.dumps(second,ensure_ascii=False))
-            self.assertEqual(second["hits"],1)
-            self.assertEqual(second["asr_aux"]["source"],"asr_aux")
-            save(aux,{"source":"asr_aux","segments":[{"start":0,"end":30000}]})
-            self.assertFalse(cli.process(self.key,[],args)["clips"])
+            self.assertEqual(json.loads((self.root/"cache"/self.key/"state.json").read_text())["audio"]["attempts"],1)
+            mask["segments"]=[{"start":0,"end":30000}]
+            save(aux,mask)
+            with self.assertRaises(ValueError):
+                collect.process(*args)
 
     def test_asr_cannot_be_original(self):
         path=self.root/(self.key+"_asr_aux.srt")
