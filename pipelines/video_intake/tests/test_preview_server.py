@@ -376,5 +376,243 @@ class PreviewServerTests(unittest.TestCase):
                 self.assertFalse(list(self.mp4.parent.glob("*")))
 
 
+class PrecutTests(unittest.TestCase):
+    def setUp(self):
+        self.config = IntakeConfig(root=Path(self.enterContext(tempfile.TemporaryDirectory())))
+        self.products = self.config.derived_dir / "products"
+        self.audio = self.config.clips_dir("bilibili", CLIP["source_id"])
+        self.video = self.config.derived_dir / "video_clips" / "bilibili" / CLIP["source_id"]
+        self.out = io.StringIO()
+        self.sleeps = []
+        self.enterContext(patch.object(preview, "resolve_ffmpeg", return_value="ffmpeg"))
+        self.run = self.enterContext(patch.object(subprocess, "run", side_effect=fake_run))
+        self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("禁止外部命令")))
+
+    def clips(self, count, source=CLIP["source_id"], platform="bilibili"):
+        directory = self.config.clips_dir(platform, source)
+        clips = [dict(platform=platform, source_id=source, file=f"clip_{n:02}.wav",
+                      start_sec=n * 5, end_sec=n * 5 + 4, sha256=hashlib.sha256(WAV).hexdigest())
+                 for n in range(1, count + 1)]
+        write_json(directory / "clips.json", {"clips": clips})
+        for clip in clips:
+            wav = directory / clip["file"]
+            wav.write_bytes(WAV)
+            os.utime(wav, (100, 100))
+        return clips
+
+    def product(self, number, *groups):
+        write_json(self.products / f"KM{number:04}.json", {"clips_by_variant": [
+            {"variant_label": f"版本{i}", "clips": clips} for i, clips in enumerate(groups, 1)]})
+
+    def precut(self, **kwargs):
+        kwargs.setdefault("sleep", self.sleeps.append)
+        return preview.precut_video_clips(self.config, out=self.out, **kwargs)
+
+    def test_collect_prioritizes_globally_before_deduplicating(self):
+        a, b, c, d, e, f = self.clips(6)
+        g, = self.clips(1, "BVother")
+        other = self.clips(1, "123", "douyin")
+        self.product(1, other, [*other, a, b, c], [d, e])
+        self.product(2, [c, e], [g, a])
+        self.product(3, [a, f], [d, b])
+        self.product(4, other)
+        self.video.mkdir(parents=True)
+        (self.video / "clip_04.mp4").write_bytes(MP4)
+
+        def target(clip, product, variant, tier):
+            return dict(platform="bilibili", source_id=clip["source_id"], file=clip["file"],
+                        has_video=clip == d, product_id=product, variant_label=variant, tier=tier)
+
+        expected = [target(a, "KM0001", "版本2", "per_product"),
+                    target(c, "KM0002", "版本1", "per_product"),
+                    target(d, "KM0001", "版本3", "per_variant"),
+                    target(g, "KM0002", "版本2", "per_variant"),
+                    target(b, "KM0001", "版本2", "all"),
+                    target(e, "KM0001", "版本3", "all"),
+                    target(f, "KM0003", "版本1", "all")]
+        for scope, count in (("per_product", 2), ("per_variant", 4), ("all", 7)):
+            with self.subTest(scope=scope):
+                self.assertEqual(preview.collect_precut_targets(self.config, scope=scope), expected[:count])
+        self.assertEqual(preview.collect_precut_targets(self.config), expected)
+        with self.assertRaises(ValueError):
+            preview.collect_precut_targets(self.config, scope="typo")
+
+    def test_limit_then_resume_preserves_wavs_and_skips_cached_downloads(self):
+        self.product(1, self.clips(6))
+        self.video.mkdir(parents=True)
+        for n in (1, 3, 6):
+            (self.video / f"clip_{n:02}.mp4").write_bytes(MP4)
+
+        def originals():
+            return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in self.audio.glob("*.wav")}
+
+        before = originals()
+        result = self.precut(limit=2, delay_sec=2.5, follow_sec=60, max_idle_rounds=2)
+        self.assertEqual(result, dict(total_targets=6, already_cached=3, newly_cut=2, failed=0,
+                                      stopped_reason="limit"))
+        self.assertEqual(self.run.call_count, 4)
+        self.assertEqual(self.sleeps, [2.5])
+        self.assertFalse((self.video / "clip_05.mp4").exists())
+        self.assertRegex(self.out.getvalue(), r"\[\d+/6\].*KM0001.*BV1test123.*clip_02.wav.*KB")
+        self.assertEqual(self.precut(), dict(total_targets=6, already_cached=5, newly_cut=1,
+                                             failed=0, stopped_reason="completed"))
+        self.run.reset_mock()
+        self.assertEqual(self.precut()["already_cached"], 6)
+        self.run.assert_not_called()
+        self.assertEqual(self.sleeps, [2.5])
+        self.assertEqual(originals(), before)
+
+    def test_delay_only_between_downloads_even_if_cache_or_manifest_changes(self):
+        clips = self.clips(4)
+        self.product(1, clips)
+        events = []
+
+        def run(cmd, **options):
+            if "yt_dlp" in cmd:
+                events.append("下载")
+                # 扫描后另一个进程已生成第二段，第四段还在等新清单。
+                (self.video / "clip_02.mp4").write_bytes(MP4)
+                write_json(self.audio / "clips.json", {"clips": clips[:3]})
+            return fake_run(cmd, **options)
+
+        result = self.precut(runner=run, ffmpeg_bin="ffmpeg", sleep=events.append)
+        self.assertEqual(events, ["下载", 3.5, "下载"])
+        self.assertEqual(result, dict(total_targets=4, already_cached=1, newly_cut=2, failed=1,
+                                      stopped_reason="completed"))
+        self.run.assert_not_called()
+
+    def test_cooldown_recovers_and_success_resets_the_streak(self):
+        self.product(1, self.clips(6))
+        downloads = []
+
+        def run(cmd, **options):
+            if "yt_dlp" in cmd:
+                downloads.append(cmd[cmd.index("--download-sections") + 1])
+                if len(downloads) not in (3, 6):
+                    raise OSError("PRIVATE_COOKIE")
+            return fake_run(cmd, **options)
+
+        result = self.precut(runner=run, delay_sec=0, cooldown_sec=7, max_consecutive_failures=2)
+        self.assertEqual(result, dict(total_targets=6, already_cached=0, newly_cut=2, failed=4,
+                                      stopped_reason="completed"))
+        self.assertEqual(len(set(downloads)), 6)
+        self.assertEqual(self.sleeps, [7, 7])
+        self.assertIn("冷却", self.out.getvalue())
+        self.assertNotIn("PRIVATE_COOKIE", self.out.getvalue())
+
+    def test_circuit_breaker_stops_after_one_cooldown_or_immediately_if_disabled(self):
+        self.product(1, self.clips(6))
+        secret = r"C:\private\cookies.txt SESSDATA=PRIVATE"
+        for cooldown, attempts in ((300, 4), (0, 3)):
+            with self.subTest(cooldown=cooldown):
+                self.sleeps.clear()
+                with patch.object(preview, "ensure_video_clip", side_effect=OSError(secret)) as cut:
+                    result = self.precut(delay_sec=0, cooldown_sec=cooldown, follow_sec=1)
+                self.assertEqual(result["stopped_reason"], "circuit_breaker")
+                self.assertEqual(result["failed"], attempts)
+                self.assertEqual(cut.call_count, attempts)
+                self.assertEqual(self.sleeps, [cooldown] if cooldown else [])
+                self.assertNotIn("PRIVATE", self.out.getvalue())
+                self.assertNotIn("cookies.txt", self.out.getvalue())
+                self.assertIn("失败", self.out.getvalue())
+
+    def test_last_clip_gets_one_retry_unless_limit_is_exhausted(self):
+        self.product(1, self.clips(1))
+        self.run.side_effect = OSError("下载失败")
+        result = self.precut(max_consecutive_failures=1, limit=1)
+        self.assertEqual((result["stopped_reason"], result["failed"]), ("limit", 1))
+        self.assertEqual(self.sleeps, [])
+        result = self.precut(max_consecutive_failures=1)
+        self.assertEqual((result["stopped_reason"], result["failed"]), ("circuit_breaker", 2))
+        self.assertEqual(self.sleeps, [300])
+        self.assertEqual(self.run.call_count, 3)
+
+    def test_follow_rescans_until_consecutive_empty_polls(self):
+        self.product(1, self.clips(1))
+
+        def follow(seconds):
+            self.sleeps.append(seconds)
+            if len(self.sleeps) == 1:
+                (self.products / "KM0002.json").write_bytes(b'{"unfinished":')
+            elif len(self.sleeps) == 2:
+                self.product(2, self.clips(1, "BVnew"))
+            elif len(self.sleeps) > 4:
+                self.fail("未按空闲轮数退出")
+
+        result = self.precut(follow_sec=10, max_idle_rounds=2, sleep=follow)
+        self.assertEqual(result, dict(total_targets=2, already_cached=0, newly_cut=2, failed=0,
+                                      stopped_reason="completed"))
+        self.assertEqual(self.sleeps, [10] * 4)
+        self.assertEqual(self.run.call_count, 4)
+        self.assertIn("KM0002", self.out.getvalue())
+
+    def test_follow_rechecks_cache_freshness_for_the_same_clip(self):
+        self.product(1, self.clips(1))
+        self.video.mkdir(parents=True)
+        mp4 = self.video / "clip_01.mp4"
+        mp4.write_bytes(MP4)
+
+        def follow(seconds):
+            self.sleeps.append(seconds)
+            if len(self.sleeps) == 1:
+                os.utime(mp4, (50, 50))  # 模拟同名 WAV 已比 MP4 更新
+            elif len(self.sleeps) > 2:
+                self.fail("已更新的片段被重复预切")
+
+        result = self.precut(follow_sec=5, max_idle_rounds=1, sleep=follow)
+        self.assertEqual(result, dict(total_targets=1, already_cached=1, newly_cut=1, failed=0,
+                                      stopped_reason="completed"))
+        self.assertEqual(self.sleeps, [5, 5])
+        self.assertEqual(self.run.call_count, 2)
+
+    def test_interrupt_during_download_keeps_completed_work_resumable(self):
+        self.product(1, self.clips(2))
+
+        def run(cmd, **options):
+            if "yt_dlp" in cmd and (self.video / "clip_01.mp4").exists():
+                raise KeyboardInterrupt
+            return fake_run(cmd, **options)
+
+        result = self.precut(runner=run, delay_sec=0)
+        self.assertEqual(result, dict(total_targets=2, already_cached=0, newly_cut=1, failed=0,
+                                      stopped_reason="interrupted"))
+        self.assertEqual(self.precut()["newly_cut"], 1)
+
+    def test_cli_precut_runs_without_http_and_follows_with_bounded_polls(self):
+        self.product(1, self.clips(2))
+        root = ["--root", str(self.config.root)]
+        with patch.object(preview, "serve") as serve, redirect_stdout(self.out), patch("time.sleep") as sleep:
+            self.assertEqual(preview.main(root + ["--precut", "--scope", "per_product", "--delay", "0",
+                                                  "--cooldown", "0", "--follow", "5", "--idle-rounds", "2"]), 0)
+            serve.assert_not_called()
+            self.assertEqual([call.args for call in sleep.call_args_list], [(5.0,), (5.0,)])
+            self.assertEqual(self.run.call_count, 2)
+            self.assertIn("预切", self.out.getvalue())
+            self.assertIn("KM0001", self.out.getvalue())
+            sleep.reset_mock()
+            self.assertEqual(preview.main(root + ["--precut", "--follow", "1", "--limit", "1"]), 0)
+            self.assertIn("达到上限", self.out.getvalue())
+            sleep.assert_not_called()
+            self.assertEqual(preview.main(root + ["--precut", "--follow", "1"]), 0)
+            self.assertEqual(sleep.call_count, 12)
+            self.assertEqual(self.run.call_count, 4)
+            self.assertEqual(preview.main(root), 0)
+            serve.assert_called_once_with(self.config.root, "127.0.0.1", 8765)
+
+    def test_cli_rejects_invalid_precut_flags_before_processing(self):
+        for flag, value in (("--scope", "other"), ("--delay", "-1"), ("--delay", "nan"),
+                            ("--cooldown", "inf"), ("--cooldown", "-2"), ("--limit", "0"),
+                            ("--limit", "-1"), ("--limit", "1.5"), ("--follow", "-1"),
+                            ("--follow", "bad"), ("--idle-rounds", "-1"), ("--idle-rounds", "0")):
+            err = io.StringIO()
+            with self.subTest(flag=flag, value=value), redirect_stderr(err):
+                with self.assertRaises(SystemExit) as error:
+                    preview.main(["--root", str(self.config.root), "--precut", flag, value])
+                self.assertNotEqual(error.exception.code, 0)
+                self.assertIn(flag, err.getvalue().splitlines()[-1])
+                self.assertNotIn("unrecognized arguments", err.getvalue())
+        self.run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

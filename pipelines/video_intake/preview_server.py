@@ -1,11 +1,13 @@
-"""仅回环地址可用的键音复核台。按需为本地 WAV 缓存对应的 B 站短视频。"""
+"""仅回环地址可用的键音复核台。按需或批量为本地 WAV 缓存对应的 B 站短视频。"""
 import argparse
+from collections import deque
 from concurrent.futures import Future
 from contextlib import ExitStack, suppress
 import hashlib
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -16,6 +18,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from threading import Lock
+import time
 
 from .config import ALL_PLATFORMS, IntakeConfig, intake_root
 from .download import resolve_ffmpeg
@@ -23,6 +26,8 @@ from .schemas import sanitize_detail
 
 _UI_PATH = Path(__file__).with_name("preview_ui.html")
 _HOSTS = ("127.0.0.1", "localhost", "::1")
+_PRECUT_TIERS = ("per_product", "per_variant", "all")
+_DEFAULT_IDLE_ROUNDS = 12
 _CUTS: dict[Path, Future] = {}
 _CUT_GUARD = Lock()
 
@@ -206,6 +211,45 @@ def load_preview_catalog(config: IntakeConfig) -> dict:
     }
 
 
+def _clip_key(clip):
+    return clip["platform"], clip["source_id"], clip["file"]
+
+
+def collect_precut_targets(config: IntakeConfig, *, scope: str = "all") -> list[dict]:
+    """先按商品和版本选首段，再按全库优先级合并共享片段。"""
+    if scope not in _PRECUT_TIERS:
+        raise ValueError("未知预切范围")
+    tiers = {name: [] for name in _PRECUT_TIERS}
+    for product in load_preview_catalog(config)["products"]:
+        first_product = True
+        for group in product["clips_by_variant"]:
+            first_variant = True
+            for clip in group["clips"]:
+                if clip["platform"] != "bilibili":
+                    continue
+                if first_product:
+                    tier = "per_product"
+                elif first_variant:
+                    tier = "per_variant"
+                else:
+                    tier = "all"
+                first_product = first_variant = False
+                tiers[tier].append({
+                    "platform": clip["platform"], "source_id": clip["source_id"], "file": clip["file"],
+                    "has_video": clip["has_video"], "product_id": product["product_id"],
+                    "variant_label": group["variant_label"], "tier": tier,
+                })
+
+    # 前一款的普通片段可能恰好是后一款的首段，不能在遍历商品时就去重。
+    targets = {}
+    for tier, clips in tiers.items():
+        for clip in clips:
+            targets.setdefault(_clip_key(clip), clip)
+        if tier == scope:
+            break
+    return list(targets.values())
+
+
 class _CutError(RuntimeError):
     """仅携带固定的可公开提示，绝不转发子进程输出或异常参数。"""
 
@@ -316,6 +360,111 @@ def ensure_video_clip(config: IntakeConfig, platform: str, source_id: str, wav_f
     finally:
         with _CUT_GUARD:
             del _CUTS[mp4]
+
+
+def _precut_error(exc):
+    if isinstance(exc, _CutError):
+        return str(exc)
+    if isinstance(exc, FileNotFoundError):
+        return "找不到 WAV 或切片清单"
+    if isinstance(exc, ValueError):
+        return "片段参数或清单无效"
+    return "无法生成视频，请检查本地环境"
+
+
+def precut_video_clips(config: IntakeConfig, *, scope: str = "all", delay_sec: float = 3.5,
+                       cooldown_sec: float = 300.0, max_consecutive_failures: int = 3,
+                       limit: int | None = None, follow_sec: float = 0.0, max_idle_rounds: int = 0,
+                       runner=None, ffmpeg_bin: str | None = None, sleep=time.sleep, out=sys.stdout) -> dict:
+    """串行预切。按片段统计目标和已有缓存，按实际尝试统计新切与失败。"""
+    if any(not 0 <= value < math.inf for value in (delay_sec, cooldown_sec, follow_sec)):
+        raise ValueError("等待秒数必须是有限非负数")
+    if max_consecutive_failures < 1 or max_idle_rounds < 0 or (limit is not None and limit < 1):
+        raise ValueError("预切次数或轮数无效")
+
+    idle_limit = max_idle_rounds or _DEFAULT_IDLE_ROUNDS
+    seen = set()
+    cached = set()
+    newly_cut = failed = streak = idle_rounds = 0
+    delay_left = 0.0
+
+    def summary(reason):
+        return {"total_targets": len(seen), "already_cached": len(cached), "newly_cut": newly_cut,
+                "failed": failed, "stopped_reason": reason}
+
+    def pause(seconds):
+        nonlocal delay_left
+        sleep(seconds)
+        # 等待下一轮目录或冷却的时间也计入下载间隔。
+        delay_left = max(0, delay_left - seconds)
+
+    def limited_run(command, **options):
+        # 到真正启动下载时才等待。这样清单失效、并发命中缓存和本地合成都不耗延时。
+        nonlocal delay_left
+        if command[1:3] == ["-m", "yt_dlp"]:
+            if delay_left > 0:
+                sleep(delay_left)
+            delay_left = delay_sec
+        return (runner or subprocess.run)(command, **options)
+
+    try:
+        first_pass = True
+        while True:
+            targets = collect_precut_targets(config, scope=scope)
+            pending = deque()
+            for target in targets:
+                key = _clip_key(target)
+                # 同名 WAV 可被采集进程重切。seen 仅用于统计，每轮重新判断缓存。
+                if not target["has_video"]:
+                    pending.append(target)
+                elif key not in seen:
+                    cached.add(key)
+                seen.add(key)
+
+            if not first_pass:
+                idle_rounds = 0 if pending else idle_rounds + 1
+                if idle_rounds >= idle_limit:
+                    return summary("completed")
+            first_pass = False
+
+            while pending:
+                target = pending.popleft()
+                platform, source_id, filename = _clip_key(target)
+                product = target["product_id"]
+                if not re.fullmatch(r"KM[0-9]+", product):
+                    product = "未知商品"
+                prefix = f"[{len(targets) - len(pending)}/{len(targets)}] {product} {source_id} {filename}"
+                try:
+                    result = ensure_video_clip(config, platform, source_id, filename,
+                                               runner=limited_run, ffmpeg_bin=ffmpeg_bin)
+                except Exception as exc:
+                    failed += 1
+                    streak += 1
+                    print(prefix, "失败", _precut_error(exc), file=out, flush=True)
+                else:
+                    if result["cached"]:
+                        cached.add(_clip_key(target))
+                        continue
+                    newly_cut += 1
+                    streak = 0
+                    print(prefix, result["size_kb"], "KB", file=out, flush=True)
+
+                if streak > max_consecutive_failures or (not cooldown_sec and streak == max_consecutive_failures):
+                    return summary("circuit_breaker")
+                if limit is not None and newly_cut + failed >= limit:
+                    return summary("limit")
+                if streak == max_consecutive_failures:
+                    print(f"连续失败 {streak} 次，冷却 {cooldown_sec:g} 秒后再试一次。", file=out, flush=True)
+                    pause(cooldown_sec)
+                    # 优先尝试下一段。若刚好到达队尾，则重试末段一次。
+                    if not pending:
+                        pending.append(target)
+
+            if not follow_sec:
+                return summary("completed")
+            pause(follow_sec)
+    except KeyboardInterrupt:
+        return summary("interrupted")
 
 
 def _byte_range(header, size):
@@ -528,8 +677,38 @@ def main(argv=None):
     cli.add_argument("--root", type=Path, default=intake_root(), help="采集数据根目录")
     cli.add_argument("--host", choices=_HOSTS, default="127.0.0.1", help="仅监听本机回环地址")
     cli.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
+    cli.add_argument("--precut", action="store_true", help="批量预切 B 站短视频，不启动预览服务")
+    cli.add_argument("--scope", choices=_PRECUT_TIERS[::-1], default="all",
+                     help="预切全部、每个版本首段或每款商品首段（默认全部）")
+    cli.add_argument("--delay", type=float, default=3.5, help="相邻下载间隔秒数（默认 3.5）")
+    cli.add_argument("--cooldown", type=float, default=300.0, help="连续失败 3 次后冷却秒数（默认 300，0 立即停止）")
+    cli.add_argument("--limit", type=int, help="最多尝试的未缓存片段数")
+    cli.add_argument("--follow", type=float, default=0.0, help="每轮结束后等待多少秒再扫描（默认 0，只扫一遍）")
+    cli.add_argument("--idle-rounds", type=int, default=_DEFAULT_IDLE_ROUNDS,
+                     help="跟随时连续空闲多少轮后退出（默认 %(default)s）")
     args = cli.parse_args(argv)
-    serve(args.root, args.host, args.port)
+    for name in ("delay", "cooldown", "follow"):
+        if not 0 <= getattr(args, name) < math.inf:
+            cli.error(f"--{name} 必须是有限非负数")
+    if args.limit is not None and args.limit < 1:
+        cli.error("--limit 必须是正整数")
+    if args.idle_rounds < 1:
+        cli.error("--idle-rounds 必须是正整数")
+
+    if not args.precut:
+        serve(args.root, args.host, args.port)
+        return 0
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    result = precut_video_clips(IntakeConfig(root=args.root), scope=args.scope, delay_sec=args.delay,
+                                cooldown_sec=args.cooldown, limit=args.limit, follow_sec=args.follow,
+                                max_idle_rounds=args.idle_rounds if args.follow else 0,
+                                sleep=time.sleep, out=sys.stdout)
+    reasons = {"completed": "完成", "limit": "达到上限", "circuit_breaker": "连续失败，已熔断",
+               "interrupted": "已中断"}
+    print(f"预切{reasons[result['stopped_reason']]}，目标 {result['total_targets']}，"
+          f"已有缓存 {result['already_cached']}，新切 {result['newly_cut']}，失败 {result['failed']}。", flush=True)
     return 0
 
 
