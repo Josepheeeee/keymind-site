@@ -493,6 +493,41 @@ class Phase3(unittest.TestCase):
             self.assertEqual(client.delete(url).status_code, 200)
             self.assertEqual(outside.read_bytes(), bytes(256))
 
+    def test_review_works_under_symlinked_local_dir(self):
+        target = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        link = Path(self.enterContext(tempfile.TemporaryDirectory())) / ".local"
+        try:
+            link.symlink_to(target, target_is_directory=True)
+            root = link / "voice-traces"
+        except OSError:
+            # Windows 无符号链接权限时用非规范父路径（含 ..）验证规范化逻辑；Linux CI 覆盖真实符号链接。
+            sub = target / "nested"
+            sub.mkdir()
+            root = sub / ".." / "voice-traces"
+        store = TraceStore(root)
+        self.assertEqual(store.root, target / "voice-traces")
+        trace = store.begin("cloud", QWEN)
+        self.assertIsNotNone(trace)
+        trace.audio(bytes(3200))
+        trace.asr(
+            dict(
+                type="final",
+                segmentId=0,
+                revision=1,
+                text="500以内",
+                audioSpan=[0, 100],
+            )
+        )
+        trace.close("completed")
+        self.enterContext(
+            patch("backend.infrastructure.voice_trace.TraceStore", return_value=store)
+        )
+        with TestClient(build()) as client:
+            rows = client.get("/api/v1/dev/voice-traces").json()["items"]
+            self.assertEqual([r["traceId"] for r in rows], [trace.id])
+            self.assertEqual(rows[0]["transcript"], "500以内")
+            self.assertTrue(rows[0]["hasAudio"])
+
     def test_disconnect_disabled_logging(self):
         os.environ["KEYMIND_VOICE_LOG"] = "0"
         with TestClient(build()) as client:

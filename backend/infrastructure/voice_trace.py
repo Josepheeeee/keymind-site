@@ -60,7 +60,8 @@ def criteria_summary(c):
 
 class TraceStore:
     def __init__(self, root=LOCAL / "voice-traces"):
-        self.root = root.absolute()
+        # 部署环境允许 .local 软链指向持久化数据目录；先规范根路径，子目录仍禁止重定向。
+        self.root = root.resolve()
         self.active = {}
         self.lock = threading.Lock()
 
