@@ -3,6 +3,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ALL_COMPLETED, FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+import json
 from pathlib import Path
 from queue import Queue
 import random
@@ -541,6 +542,7 @@ class Runner:
         self.config = state.config
         self.state, self.catalog = state, catalog
         self.derived = None
+        self.last_pass_circuit_tripped = False
         self.by_id = {p.product_id: p for p in catalog}
         self.matcher = Matcher(catalog, self.config)
         self.variants = VariantExtractor(catalog)
@@ -567,15 +569,16 @@ class Runner:
         if jobs is not None:
             for key in self.state.pending(ids, video=True):
                 jobs.put(VideoRequest(key, None))
+        fetch = FetchWorker(self, pass_no, jobs, media) if jobs is not None else None
         with ThreadPoolExecutor(max_workers=2, thread_name_prefix="intake") as pool:
             tasks = []
             if media is not None:
                 tasks.append(pool.submit(GpuWorker(self, pass_no, jobs, media).run))
-            if jobs is not None:
-                tasks.append(pool.submit(FetchWorker(self, pass_no, jobs, media).run,
-                                         self.state.under_quota(products)))
+            if fetch is not None:
+                tasks.append(pool.submit(fetch.run, self.state.under_quota(products)))
             for task in tasks:
                 task.result()
+        self.last_pass_circuit_tripped = fetch is not None and any(b.is_open for b in fetch.breakers.values())
 
     def _reconcile_switch_ocr(self, products, stage):
         """只消费现有多轴原料，隔离常规搜源、音轨下载和 ASR 队列。"""
@@ -601,19 +604,27 @@ class Runner:
         self.state.finish_run(run_id, 1)
         return export_snapshots(self.state, self.catalog)
 
-    def run(self, products, stage="all", retry_issues=False, *, with_derived=False, multi_switch_ocr_only=False,
-            derive_only="all", force_derived=False, llm_max_calls=None, llm_budget_cny=None):
+    @property
+    def _all_expired(self):
+        return self.expired.issuperset(self.config.platforms)
+
+    def run(self, products, stage="all", retry_issues=False, *, batch_size=0, with_derived=False,
+            multi_switch_ocr_only=False, derive_only="all", force_derived=False,
+            llm_max_calls=None, llm_budget_cny=None):
         if stage not in ("all", "fetch", "gpu", "derive"):
             raise ValueError(stage)
+        if type(batch_size) is not int or batch_size < 0:
+            raise ValueError("--batch-size 必须是非负整数")
+        if batch_size and (multi_switch_ocr_only or stage == "derive"):
+            raise ValueError("--batch-size 大于 0 时不可与 --multi-switch-ocr-only 或 --stage derive 同用")
         if with_derived and stage not in ("all", "gpu"):
             raise ValueError("--with-derived 仅用于 all 或 gpu")
         if derive_only not in ("all", "clips", "specs"):
             raise ValueError(derive_only)
         self.derived = None
+        self.last_pass_circuit_tripped = False
         self.expired, self.corrupt, self.out_of_range = set(), set(), set()
-        self.searched = set()
         self.retries = defaultdict(set)
-        self.compilations = defaultdict(lambda: defaultdict(dict))
         if multi_switch_ocr_only:
             if stage not in ("fetch", "gpu") or with_derived or retry_issues:
                 raise ValueError("补多轴画面仅支持独立 fetch / gpu")
@@ -628,10 +639,66 @@ class Runner:
             for issue in issues:
                 if issue.query:
                     self.retries[issue.product_id, issue.platform].add(issue.query)
+        derived_options = {}
         if stage == "derive" or with_derived:
-            self.derived = DerivedWorker(self.state, self.by_id, products, only=derive_only,
-                                         force=force_derived, max_calls=llm_max_calls,
-                                         budget_cny=llm_budget_cny, standalone=stage == "derive")
+            derived_options = dict(only=derive_only, force=force_derived, max_calls=llm_max_calls,
+                                   budget_cny=llm_budget_cny, standalone=stage == "derive")
+        if not batch_size:
+            return self._run_batch(products, stage, derived_options)
+        if not products:
+            # 没有可重试商品时，不新增空运行或用空报告覆盖上次进度。
+            coverage = export_snapshots(self.state, self.catalog)
+            if with_derived:
+                coverage["derived"] = DerivedWorker(self.state, self.by_id, [], **derived_options).result()
+            return coverage
+
+        starts = range(0, len(products), batch_size)
+        before = self.state.rows("SELECT COUNT(*) FROM raw_assets")[0][0]
+        reported = self._reported_prefix(products) if with_derived else 0
+        for i, start in enumerate(starts, 1):
+            end = start + batch_size
+            batch = products[start:end]
+            if with_derived:
+                derived_options["report_products"] = products[:max(end, reported)]
+            coverage = self._run_batch(batch, stage, derived_options, batched=True)
+            self._progress(i, len(starts), batch, coverage, before)
+            before = coverage["fetched_assets"]
+            if i == len(starts):
+                break
+            if self._all_expired:
+                print("所选平台登录均已失效，停止后续批次，请重新登录后续跑。", flush=True)
+                break
+            if self.last_pass_circuit_tripped:
+                self.sleep(self.config.cooldown)
+        return coverage
+
+    def _reported_prefix(self, products):
+        # 同范围续跑时不要让首批缩小上次汇总。只复用编号范围，素材和费用仍从 SQLite 重建。
+        path = self.config.derived_dir / "index" / "derived_summary.json"
+        try:
+            ids = list(json.loads(path.read_text("utf-8"))["products"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return 0
+        return len(ids) if ids == [p.product_id for p in products[:len(ids)]] else 0
+
+    @staticmethod
+    def _progress(i, total, batch, coverage, before):
+        fetched = coverage["fetched_assets"]
+        full = coverage["full"]
+        line = (f"第 {i}/{total} 批 {batch[0].product_id}–{batch[-1].product_id}，新增下载 {fetched - before} 条，"
+                f"累计下载 {fetched} 条，完成 {coverage['completed_assets']} 条，"
+                f"全库覆盖 {full['covered_products']}/{full['total_products']}")
+        if "derived" in coverage:
+            summary = coverage["derived"]["summary"]
+            line += (f"，累计切片 {summary['total_clips']} 段，估算费用 {summary['cost_cny']:.8f} 元"
+                     if summary else "，派生汇总未生成")
+        print(line, flush=True)
+
+    def _run_batch(self, products, stage, derived_options, *, batched=False):
+        self.searched = set()
+        self.compilations = defaultdict(lambda: defaultdict(dict))
+        if derived_options:
+            self.derived = DerivedWorker(self.state, self.by_id, products, previous=self.derived, **derived_options)
             if stage == "derive":
                 self.derived.run()
                 return {"derived": self.derived.result()}
@@ -640,7 +707,7 @@ class Runner:
             except RuntimeError:
                 self.derived.failures += 1
         try:
-            coverage = self._collect(products, stage)
+            coverage = self._collect(products, stage, batched)
         finally:
             if self.derived is not None and self.derived.ident is not None:
                 self.derived.ready.put(None)
@@ -649,13 +716,14 @@ class Runner:
             coverage["derived"] = self.derived.result()
         return coverage
 
-    def _collect(self, products, stage):
+    def _collect(self, products, stage, batched):
         ids = [p.product_id for p in products]
         run_id = self.state.start_run(stage, ids)
         self._pass(products, stage, 1)
         passes = 1
-        if stage != "gpu" and (self.state.under_quota(products) or self.state.pending(ids, video=True)
-                               or (stage == "all" and self.state.pending(ids))):
+        if (stage != "gpu" and not (batched and self._all_expired)
+                and (self.state.under_quota(products) or self.state.pending(ids, video=True)
+                     or (stage == "all" and self.state.pending(ids)))):
             self.sleep(self.config.cooldown)
             self._pass(products, stage, 2)
             passes += 1

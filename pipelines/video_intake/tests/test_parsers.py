@@ -42,6 +42,46 @@ class Parsers(unittest.TestCase):
         self.assertEqual(detail["chapters"], [{"start_sec": 22, "end_sec": 128, "title": "Rainy75"}])
         self.assertEqual(detail["pinned_comment"], "更正轴体")
 
+    def test_bili_wbi_uses_active_cookies_for_video_search(self):
+        api, network = Mock(), Mock()
+        api.search.API = {"search": {"web_search_by_type": {"url": "fixture", "method": "GET"}}}
+        api.search.SearchObjectType.VIDEO.value = "video"
+        api.search.search_by_type = AsyncMock()
+        request = network.Api.return_value.update_params.return_value
+        type(request).result = property(AsyncMock(return_value=BILI_RESPONSE["data"]))
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            export_cookies(session.config, "bilibili", [
+                dict(domain=".bilibili.com", name="SESSDATA", value="session", httpOnly=True),
+                dict(domain=".bilibili.com", name="bili_jct", value="valid", expires=4102444800),
+                dict(domain=".bilibili.com", name="buvid3", value="expired", expires=1),
+            ])
+            with patch.dict(sys.modules, {"bilibili_api": api, "bilibili_api.utils.network": network}):
+                result = session.run(BilibiliProvider(session)._wbi("Rainy75", 2, 8))
+        api.Credential.from_cookies.assert_called_once_with({"SESSDATA": "session", "bili_jct": "valid"})
+        network.Api.assert_called_once_with(url="fixture", method="GET", wbi=True,
+                                            credential=api.Credential.from_cookies.return_value)
+        network.Api.return_value.update_params.assert_called_once_with(
+            keyword="Rainy75", search_type="video", page=2, page_size=8, duration=0)
+        api.search.search_by_type.assert_not_called()
+        self.assertEqual(result, BILI_RESPONSE["data"])
+
+    def test_bili_wbi_searches_anonymously_without_active_cookies(self):
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            provider = BilibiliProvider(session)
+            for expired in (False, True):
+                with self.subTest(expired=expired):
+                    if expired:
+                        export_cookies(session.config, "bilibili", [
+                            dict(domain=".bilibili.com", name="SESSDATA", value="expired", expires=1)])
+                    api, network = Mock(), Mock()
+                    api.search.search_by_type = AsyncMock(return_value=BILI_RESPONSE["data"])
+                    with patch.dict(sys.modules, {"bilibili_api": api, "bilibili_api.utils.network": network}):
+                        result = session.run(provider._wbi("Rainy75", 2, 8))
+                    api.search.search_by_type.assert_awaited_once_with(
+                        keyword="Rainy75", search_type=api.search.SearchObjectType.VIDEO, page=2, page_size=8)
+                    network.Api.assert_not_called()
+                    self.assertEqual(result, BILI_RESPONSE["data"])
+
     def test_bili_wbi_fallback_respects_risk(self):
         session = Mock()
         provider = BilibiliProvider(session)

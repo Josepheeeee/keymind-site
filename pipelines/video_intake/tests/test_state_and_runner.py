@@ -137,6 +137,139 @@ class PipelineTests(unittest.TestCase):
     def read(self, name):
         return json.loads((self.index / name).read_text("utf-8"))
 
+    def test_batch_size_cli_validates_and_partitions_selected_products(self):
+        for args in (["--stage", "gpu", "--batch-size", "-1"],
+                     ["--stage", "derive", "--batch-size", "1"],
+                     ["--stage", "gpu", "--multi-switch-ocr-only", "--batch-size", "1"]):
+            with self.subTest(args=args), self.assertRaises(SystemExit) as error:
+                self.cli("--pilot", *args)
+            self.assertEqual(error.exception.code, 2)
+        for extra in ([], ["--batch-size", "0"], ["--batch-size", "2"]):
+            self.assertEqual(self.cli("--stage", "gpu", "--range", "1", "5", *extra), 0)
+        ids = [p.product_id for p in self.catalog[:5]]
+        runs = self.state.rows("SELECT product_ids FROM runs ORDER BY id")
+        self.assertEqual([json.loads(r[0]) for r in runs], [ids, ids, ids[:2], ids[2:4], ids[4:]])
+
+    def test_batches_publish_cumulative_reports_and_resume_without_recutting(self):
+        self.state.config = replace(self.config, cooldown=123)
+        shared = candidate("shared", "Rainy75 与 Crush80 对比")
+        hits = [candidate("first"), candidate("second", "Crush80 评测"), shared]
+        runner = self.runner(Provider("bilibili", hits))
+        delays = []
+        runner.sleep = delays.append
+        root = self.config.derived_dir
+        checkpoints = []
+
+        def slice_clip(config, asset):
+            folder = config.clips_dir(asset["platform"], asset["source_id"])
+            folder.mkdir(parents=True, exist_ok=True)
+            manifest = {"clips": [{"file": "clip.wav", "score": 85, "sample_rate": 48000}]}
+            (folder / "clips.json").write_text(json.dumps(manifest), "utf-8")
+            return manifest
+
+        def progress(line, *, flush):
+            self.assertTrue(flush)
+            self.assertIn(f"{len(checkpoints) % 2 + 1}/2", line)
+            summary = json.loads((root / "index/derived_summary.json").read_text("utf-8"))
+            inspection = (root / "index/pilot_inspection.md").read_text("utf-8")
+            for pid in summary["products"]:
+                self.assertTrue((root / "products" / f"{pid}.json").is_file())
+                self.assertIn(pid, inspection)
+            checkpoints.append((self.read("coverage.json")["completed_assets"],
+                                list(summary["products"]), summary["total_clips"]))
+
+        with (patch("pipelines.video_intake.derived.slice_asset", side_effect=slice_clip) as cut,
+              patch("pipelines.video_intake.runner.print", side_effect=progress)):
+            result = runner.run(self.catalog[:2], batch_size=1, with_derived=True,
+                                derive_only="clips", force_derived=True)["derived"]
+            self.assertEqual(checkpoints, [(2, ["KM0001"], 2), (3, ["KM0001", "KM0002"], 3)])
+            self.assertEqual((result["clips_cut"], result["failures"]), (3, 0))
+            self.assertEqual(self.media.fetches.count(shared.key), 1)
+            self.assertEqual(delays.count(123), 2)  # 仅两次批内补采
+            with IntakeState(self.config) as reopened:
+                resumed = Runner(reopened, self.catalog).run(
+                    self.catalog[:2], "gpu", batch_size=1, with_derived=True, derive_only="clips")
+            self.assertEqual(resumed["derived"]["clips_cut"], 0)
+            self.assertEqual(resumed["derived"]["summary"], result["summary"])
+            self.assertEqual(checkpoints[2:], [checkpoints[1]] * 2)
+            self.assertEqual(cut.call_count, 3)
+
+    def test_batched_retry_selects_issues_first_and_empty_retry_preserves_reports(self):
+        runner = self.runner()
+        runner.run(self.catalog[:3], "gpu", with_derived=True, derive_only="clips")
+        summary = self.config.derived_dir / "index/derived_summary.json"
+        before = summary.read_bytes()
+        self.assertEqual(self.cli("--retry-issues", "--stage", "gpu", "--batch-size", "1",
+                                  "--with-derived", "--derive-only", "clips"), 0)
+        self.assertEqual(summary.read_bytes(), before)
+        for pid in ("KM0001", "KM0003"):
+            self.state.record(IssueRecord(pid, "bilibili", "search", ErrorCode.TIMEOUT, 1))
+        self.assertEqual(self.cli("--retry-issues", "--stage", "gpu", "--batch-size", "1",
+                                  "--with-derived", "--derive-only", "clips"), 0)
+        self.assertEqual(list(json.loads(summary.read_bytes())["products"]), ["KM0001", "KM0003"])
+        runs = self.state.rows("SELECT product_ids FROM runs ORDER BY id")
+        self.assertEqual([json.loads(r[0]) for r in runs[1:]], [["KM0001"], ["KM0003"]])
+
+    def test_batches_share_model_limit_even_after_request_failure(self):
+        hits = [candidate("first"), candidate("second", "Crush80 评测")]
+        runner = self.runner(Provider("bilibili", hits))
+        runner.run(self.catalog[:2])
+        for hit in hits:
+            path = self.config.asset_dir(*hit.key) / "timeline.srt"
+            sub = SubtitleMeta("native_cc", "timeline.srt", 1, hashlib.sha256(path.read_bytes()).hexdigest())
+            self.state.update(hit.key, subtitle=sub)
+        settings = {"KEYMIND_API_KEY": "mock-only", "KEYMIND_MODEL_URL": "https://example.invalid"}
+        with (patch("pipelines.video_intake.extractor._settings", return_value=settings),
+              patch("urllib.request.urlopen", side_effect=TimeoutError) as http, redirect_stdout(io.StringIO())):
+            result = runner.run(self.catalog[:2], "gpu", batch_size=1, with_derived=True,
+                                derive_only="specs", llm_max_calls=1)["derived"]
+        self.assertEqual(http.call_count, 1)
+        self.assertEqual((result["llm_calls"], result["failures"], result["deferred"]), (1, 1, 1))
+
+    def test_batches_only_cool_down_between_batches_after_last_pass_trip(self):
+        self.state.config = replace(self.config, cooldown=123, risk_threshold=1)
+        cooldowns = []
+
+        def search(query):
+            # 第一批两遍熔断，第二批第一遍熔断后恢复，末批再次熔断。
+            if len(provider.queries) <= 3 or "Zen" in query:
+                raise RiskControlError("-352")
+            return []
+
+        def sleep(seconds):
+            if seconds:
+                self.assertEqual(seconds, 123)
+                row = self.state.rows("SELECT id, passes_completed FROM runs ORDER BY id DESC LIMIT 1")[0]
+                cooldowns.append(tuple(row))
+
+        provider = Provider("bilibili", search)
+        runner = self.runner(provider)
+        runner.sleep = sleep
+        with redirect_stdout(io.StringIO()):
+            runner.run(self.catalog[:3], "fetch", batch_size=1)
+        self.assertEqual(cooldowns, [(1, 0), (1, 2), (2, 0), (3, 0)])
+        self.assertTrue(runner.last_pass_circuit_tripped)
+        self.assertEqual([r[0] for r in self.state.rows("SELECT passes_completed FROM runs")], [2, 2, 2])
+
+    def test_batches_stop_after_last_platform_cookie_expires(self):
+        self.state.config = replace(self.config, platforms=("bilibili", "douyin"), cooldown=123)
+
+        def expired(query):
+            raise CookieExpiredError("过期")
+
+        bili = Provider("bilibili", expired)
+        douyin = Provider("douyin", lambda q: expired(q) if "Crush" in q else [])
+        runner = self.runner(bili, douyin)
+        delays = []
+        runner.sleep = delays.append
+        with redirect_stdout(io.StringIO()):
+            runner.run(self.catalog[:3], "fetch", batch_size=1)
+        self.assertEqual(runner.expired, {"bilibili", "douyin"})
+        self.assertEqual(len(bili.queries), 1)
+        self.assertEqual(delays.count(123), 1)
+        self.assertEqual([r[0] for r in self.state.rows("SELECT passes_completed FROM runs ORDER BY id")], [2, 1])
+        self.assertEqual(self.read("issue_summary.json")["issues_by_code"]["cookie_expired"]["count"], 2)
+
     def test_bilibili_shared_empty_roundup_query_is_cached_per_run(self):
         provider = Provider("bilibili", [])
         query = "WOBKEY 键盘 横评"

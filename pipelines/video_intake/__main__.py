@@ -40,7 +40,10 @@ def parser():
     cli.add_argument("--download-workers", type=int, choices=range(1, 5), default=IntakeConfig.download_workers,
                      help="CDN 音频下载与 FFmpeg 校验并发数（默认 %(default)s，建议 2–3），"
                           "搜索与详情仍按单线程限速（B 站间隔 3–6 秒）")
-    cli.add_argument("--cooldown", type=float, default=600, metavar="SECONDS", help="两遍间隔，默认 600 秒")
+    cli.add_argument("--batch-size", type=int, default=0, metavar="N",
+                     help="每批商品数，每批结束更新快照，默认 0 不分批")
+    cli.add_argument("--cooldown", type=float, default=600, metavar="SECONDS",
+                     help="两遍间隔及末遍熔断后的批间冷却，默认 600 秒")
     cli.add_argument("--root", type=Path, default=intake_root(), metavar="PATH", help="覆盖原料根目录")
     return cli
 
@@ -70,6 +73,10 @@ def _select(cli, args, catalog):
 def main(argv=None):
     cli = parser()
     args = cli.parse_args(argv)
+    if args.batch_size < 0:
+        cli.error("--batch-size 必须是非负整数")
+    if args.batch_size and (args.multi_switch_ocr_only or args.stage == "derive"):
+        cli.error("--batch-size 大于 0 时不可与 --multi-switch-ocr-only 或 --stage derive 同用")
     if args.multi_switch_ocr_only and (args.stage not in ("fetch", "gpu") or args.with_derived
                                        or not (args.pilot or args.ids or args.range)):
         cli.error("--multi-switch-ocr-only 需要明确试点、编号或区间及 fetch / gpu，不可并发派生")
@@ -123,7 +130,7 @@ def main(argv=None):
                 products = [p for p in products if p.product_id in ids]
             coverage = Runner(state, catalog).run(
                 products, args.stage, args.retry_issues, with_derived=args.with_derived,
-                multi_switch_ocr_only=args.multi_switch_ocr_only,
+                multi_switch_ocr_only=args.multi_switch_ocr_only, batch_size=args.batch_size,
                 derive_only=args.derive_only, force_derived=args.force_derived,
                 llm_max_calls=args.llm_max_calls, llm_budget_cny=args.llm_budget_cny)
             if "derived" in coverage:

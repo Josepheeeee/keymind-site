@@ -112,13 +112,31 @@ class BilibiliProvider:
     def __init__(self, session):
         self.session = session
 
+    def _credential(self):
+        from bilibili_api import Credential
+
+        path = self.session.config.cookie_file(self.platform)
+        cookies = {}
+        if path.exists():
+            jar = MozillaCookieJar(str(path))
+            jar.load(ignore_expires=True, ignore_discard=True)
+            cookies = {c.name: c.value for c in jar if not c.expires or c.expires > time()}
+        return cookies, Credential.from_cookies(cookies)
+
     async def _wbi(self, query, page, limit):
         from bilibili_api import search
 
-        return await asyncio.wait_for(search.search_by_type(
-            keyword=query, search_type=search.SearchObjectType.VIDEO,
-            page=page, page_size=limit,
-        ), timeout=25)
+        cookies, credential = self._credential()
+        if cookies:
+            from bilibili_api.utils.network import Api
+
+            api = Api(**search.API["search"]["web_search_by_type"], credential=credential, wbi=True)
+            request = api.update_params(keyword=query, search_type=search.SearchObjectType.VIDEO.value,
+                                        page=page, page_size=limit, duration=0).result
+        else:
+            request = search.search_by_type(keyword=query, search_type=search.SearchObjectType.VIDEO,
+                                            page=page, page_size=limit)
+        return await asyncio.wait_for(request, timeout=25)
 
     def search(self, query: str, page=1, limit=20) -> list[Candidate]:
         try:
@@ -134,15 +152,9 @@ class BilibiliProvider:
         return [replace(item, matched_query=query) for item in candidates[:limit]]
 
     async def _detail(self, candidate):
-        from bilibili_api import Credential, comment, video
+        from bilibili_api import comment, video
 
-        path = self.session.config.cookie_file(self.platform)
-        cookies = {}
-        if path.exists():
-            jar = MozillaCookieJar(str(path))
-            jar.load(ignore_expires=True, ignore_discard=True)
-            cookies = {c.name: c.value for c in jar if not c.expires or c.expires > time()}
-        credential = Credential.from_cookies(cookies)
+        _, credential = self._credential()
         video_obj = video.Video(bvid=candidate.source_id, credential=credential)
         data = await video_obj.get_detail()
         check_payload(data)

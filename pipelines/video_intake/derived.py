@@ -10,7 +10,7 @@ from .slicer import slice_asset
 
 class DerivedWorker(Thread):
     def __init__(self, state, catalog, products, *, only="all", force=False,
-                 max_calls=None, budget_cny=None, standalone=False):
+                 max_calls=None, budget_cny=None, standalone=False, previous=None, report_products=None):
         super().__init__(name="intake-derived")
         self.state, self.config = state, state.config
         self.catalog = catalog
@@ -19,9 +19,13 @@ class DerivedWorker(Thread):
         self.max_calls, self.budget_cny = max_calls, budget_cny
         self.standalone = standalone
         self.ready = SimpleQueue()
-        self.seen = set()
-        self.extractor = None
-        self.clips = self.failures = self.deferred = 0
+        # 上批线程已退出。仅扫描本批积压，报告、来源去重与模型限额覆盖整次运行。
+        self.report_products = self.selected if report_products is None else report_products
+        self.seen = previous.seen if previous else set()
+        self.extractor = previous.extractor if previous else None
+        self.clips = previous.clips if previous else 0
+        self.failures = previous.failures if previous else 0
+        self.deferred = previous.deferred if previous else 0
         self.summary = {}
 
     def notify(self, key):
@@ -95,7 +99,7 @@ class DerivedWorker(Thread):
             if asset["need_clips"]:
                 self._audio(key, asset)
 
-        initialized = False
+        initialized = self.extractor is not None
         with ThreadPoolExecutor(max_workers=4, thread_name_prefix="specs") as pool:
             for key, asset in self._assets():
                 if asset["need_specs"] and not initialized:
@@ -124,7 +128,7 @@ class DerivedWorker(Thread):
     def run(self):
         try:
             self._consume()
-            self.summary = build_derived_reports(self.state, self.selected)
+            self.summary = build_derived_reports(self.state, self.report_products)
         except Exception:
             # 即使派生库/报告写入出错，主流水线也照常结束并发布阶段一快照。
             self.failures += 1
