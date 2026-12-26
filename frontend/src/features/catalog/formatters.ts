@@ -52,6 +52,7 @@ export const values: Record<string, string> = {
   true: "有",
   false: "无",
   price: "便宜",
+  price_desc: "高价",
   quiet: "安静",
   "quiet,price": "安静与便宜",
   "price,quiet": "便宜与安静",

@@ -10,7 +10,7 @@ export type Criteria = {
   quiet?: boolean | null;
   colors?: string[];
   material?: string | null;
-  preference?: "quiet" | "price" | null;
+  preference?: "quiet" | "price" | "price_desc" | null;
   equalPriorityGroups?: string[][];
 };
 export type Item = {

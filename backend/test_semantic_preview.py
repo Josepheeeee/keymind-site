@@ -12,11 +12,11 @@ import httpx
 from fastapi.testclient import TestClient
 
 from backend.application.catalog import CatalogQueryUseCase
-from backend.domain.catalog import SearchCriteria
+from backend.domain.catalog import SearchCriteria, Version, rank
 from backend.infrastructure import semantic_preview as semantic
-from backend.infrastructure.speech_preview import preview_transcript
+from backend.infrastructure.speech_preview import preview_transcript, rule_preview
 from backend.infrastructure.store import LOCAL, read_db
-from backend.infrastructure.voice_trace import TraceStore
+from backend.infrastructure.voice_trace import TraceStore, criteria_summary
 from backend.infrastructure.zipformer import MAX_BYTES
 from backend.presentation.api import Preview, Turn, create
 
@@ -125,6 +125,42 @@ class Rules(unittest.TestCase):
                     SearchCriteria(),
                 )
 
+    def test_price_desc_keeps_pending_quotes_last(self):
+        quotes = (("K01", None), ("K02", 10900), ("K03", 45000), ("K04", None))
+        rows = [
+            (Version(name, "keyboard", name, ()), price)
+            for name, price in quotes
+        ]
+        criteria = SearchCriteria(preference="price_desc")
+        self.assertEqual(
+            [v.versionId for v, _ in rank(rows, criteria)],
+            ["K03", "K02", "K01", "K04"],
+        )
+        self.assertEqual(criteria_summary(asdict(criteria)), "高价优先")
+
+    def test_questions_respect_explicit_edits_and_bare_prices(self):
+        base = SearchCriteria(layout="75%")
+        for text, expected in (
+            ("75配列，98配列呢。我没看懂这个意思啊", base),
+            ("98配列。我没看懂", base),
+            ("98配列。这是什么意思", base),
+            ("98配列。这个是什么意思", base),
+            ("为什么要无线", base),
+            ("预算改到450，98配列呢", replace(base, maxFen=45000)),
+            ("预算500以内什么是TKL", replace(base, maxFen=50000)),
+            ("什么是TKL预算改到450", replace(base, maxFen=45000)),
+            ("我没看懂98配列500以内", replace(base, maxFen=50000)),
+            ("500以内可以吗？", replace(base, maxFen=50000)),
+            ("改成98配列。我没看懂", replace(base, layout="98%")),
+            ("只要87键，讲讲这个意思", replace(base, layout="TKL")),
+            ("109块", replace(base, maxFen=10900)),
+            ("109块。我没看懂", replace(base, maxFen=10900)),
+        ):
+            with self.subTest(text=text):
+                criteria, hint, _ = rule_preview(text, base, "keyboard")
+                self.assertEqual(criteria, expected)
+                self.assertIsNone(hint)
+
     def test_native_retrieval(self):
         index = semantic.SchemaRetriever()
         for category, word, name in (
@@ -186,6 +222,77 @@ class ClientLifecycle(unittest.TestCase):
 
 
 class Streaming(unittest.IsolatedAsyncioTestCase):
+    async def test_terminology_keeps_layout_without_model_calls(self):
+        service = model(lambda _: self.fail("纯追问或已解析的条件不应调用模型"))
+        base = SearchCriteria(layout="75%")
+        for text in (
+            "98配列呢。我没看懂这个意思啊",
+            "98 配列 呢？",
+            "98配列。我没看懂",
+            "98配列。我没看懂这个意思啊",
+            "75配列没看懂",
+            "87键啥意思",
+            "什么是TKL",
+            "TKL是啥",
+            "全尺寸看不懂",
+            "87键听不懂",
+            "98配列不懂",
+            "介绍一下98配列",
+            "讲讲TKL",
+            "科普一下全尺寸",
+        ):
+            with self.subTest(text=text):
+                (done,) = await collect(service, text, base=base)
+                self.assertEqual(done, semantic.PreviewSnapshot(base, None, []))
+        for text, expected, word in (
+            ("75配列，98配列呢。我没看懂这个意思啊", base, "75配列"),
+            ("预算改到450，98配列呢", replace(base, maxFen=45000), "预算改到450"),
+            ("什么是TKL预算改到450", replace(base, maxFen=45000), "预算改到450"),
+        ):
+            with self.subTest(text=text):
+                (done,) = await collect(service, text, base=base)
+                self.assertEqual(done.criteria, expected)
+                self.assertEqual([m["spanText"] for m in done.highlights], [word])
+
+    async def test_question_lines_and_questioned_evidence_are_read_only(self):
+        base = SearchCriteria(layout="75%")
+        rows = (
+            '{"q":"98配列"}\n'
+            + line("layout", "98%", "98配列")
+            + line("colors", ["白"], "白色")
+        )
+        for text in ("白色，98配列呢？", "98配列。我没看懂，白色", "白色，什么是98配列"):
+            with self.subTest(text=text):
+                first, updated, done = await collect(reply(rows), text, base=base)
+                self.assertEqual(first, semantic.PreviewSnapshot(base, None, [], True))
+                self.assertEqual(updated, replace(done, semanticPending=True))
+                self.assertEqual(done.criteria, replace(base, colors=["白色"]))
+                self.assertEqual([m["spanText"] for m in done.highlights], ["白色"])
+                self.assertEqual(done.highlights[0]["start"], text.index("白色"))
+                self.assertIsNone(done.hint)
+
+    async def test_schema_sorting_and_reset(self):
+        grouped = SearchCriteria(equalPriorityGroups=[["quiet", "price"]])
+        descending = SearchCriteria(preference="price_desc")
+        for category in ("keyboard", "switch", "keycap"):
+            for text, word, value, base in (
+                ("从高到低排", "从高到低", "price_desc", grouped),
+                ("从低到高排列", "从低到高", "price", SearchCriteria()),
+                ("恢复默认排序", "默认排序", None, descending),
+                ("默认排序", "默认排序", None, grouped),
+            ):
+                with self.subTest(category=category, text=text):
+                    self.assertEqual(
+                        semantic.DEFAULT_RETRIEVER.retrieve(category, text, top_k=1),
+                        ["preference"],
+                    )
+                    service = reply(line("preference", value, word))
+                    frames = await collect(service, text, category, base)
+                    self.assertTrue(frames[0].semanticPending)
+                    done = frames[-1]
+                    self.assertEqual(done.criteria, SearchCriteria(preference=value))
+                    self.assertEqual([m["spanText"] for m in done.highlights], [word])
+
     async def test_trace_d34b4b8e_budget_and_wireless_corrections(self):
         text = "500元以内必须无线，不对，最高改到450，取消一下无线的要求"
         confirmed = SearchCriteria(maxFen=50000, wireless="must")

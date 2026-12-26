@@ -68,6 +68,7 @@ export function CatalogGrid() {
             >
               <option value="">目录顺序</option>
               <option value="price">低价优先</option>
+              <option value="price_desc">高价优先</option>
               {category !== "keycap" && (
                 <>
                   <option value="quiet">安静优先</option>

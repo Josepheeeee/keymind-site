@@ -54,7 +54,8 @@ def criteria_summary(c):
     if c.get("equalPriorityGroups"):
         parts.append("安静与便宜并列")
     elif c.get("preference"):
-        parts.append("安静优先" if c["preference"] == "quiet" else "低价优先")
+        labels = {"quiet": "安静优先", "price": "低价优先", "price_desc": "高价优先"}
+        parts.append(labels.get(c["preference"], "低价优先"))
     return redact(" · ".join(parts))
 
 

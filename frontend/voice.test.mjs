@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Skydive, SpeechAdapter, finishCommand } from "./src/voice.ts";
 import { transcriptMarks } from "./src/features/voice/transcript.ts";
-import { isFilter } from "./src/app/commands.ts";
+import { isFilter, resolveCommand } from "./src/app/commands.ts";
 import * as api from "./src/services/api.ts";
 
 test("SSE 在 UTF-8 和换行中间切块仍逐帧绘制，每帧核对请求版本", async (t) => {
@@ -511,6 +511,25 @@ test("语义定稿接受口语筛选，问答和操作仍走原有分流", () =>
     assert.equal(isFilter(text, true), false);
 });
 
+test("停录时术语追问不当作纯筛选，排序请求仍交给语义预览", () => {
+  for (const text of [
+    "75配列我没看懂",
+    "98配列看不懂",
+    "TKL听不懂",
+    "87键不懂",
+    "87键啥意思",
+    "TKL是啥",
+    "讲讲75配列",
+    "介绍一下TKL",
+    "科普一下无线",
+  ]) {
+    assert.equal(isFilter(text, true), false, text);
+    assert.equal(isFilter(text), false, text);
+  }
+  assert.equal(isFilter("从高到低排", true), true);
+  assert.equal(resolveCommand("TKL听不懂", [], []), undefined);
+});
+
 test("语义定稿通用接受声明式用途和程度描述，离线仍按原规则判断", () => {
   for (const text of [
     "适合办公用",
@@ -628,6 +647,57 @@ test("预览与提交统一锁定默认值，服务端补齐默认字段不产�
   assert.deepEqual(scheduler.undo(), {});
   assert.deepEqual([...scheduler.locked], ["maxFen"]);
 });
+test("口语结束尾句只剥离口令和语气词，保留前面的条件", () => {
+  for (const [text, expected] of [
+    ["就这么多", ""],
+    ["就是这么多", ""],
+    ["结束了", ""],
+    ["先这样", ""],
+    ["好了就这样", ""],
+    ["就这样吧", ""],
+    ["就这样", ""],
+    ["500以内，就这么多", "500以内"],
+    ["500块钱，就这么多", "500块钱"],
+    ["省钱，说完了", "省钱"],
+    ["75配列，结束了", "75配列"],
+    ["预算450，先这样", "预算450"],
+    ["无线，好了就这样", "无线"],
+    ["嗯， 就 是 这 么 多！", ""],
+    ["好的，结 束 了。", ""],
+    ["静音轴，好 了 就 这 样 吧 ！", "静音轴"],
+    ["450以内，为什么调大试听音量分贝没变，说完了。", "450以内，为什么调大试听音量分贝没变"],
+  ])
+    assert.equal(finishCommand(text), expected, text);
+});
+
+test("句中、预算、否定、假设、疑问和引用不触发停录", () => {
+  for (const text of [
+    "就这么多预算",
+    "预算就这么多",
+    "钱就这么多",
+    "价格就这么多",
+    "预 算 就 是 这 么 多。",
+    "预算先这样",
+    "还没结束",
+    "没有结束",
+    "不要结束",
+    "别结束",
+    "不要结束了",
+    "还没结束了",
+    "不 要 结 束 了",
+    "结束了吗",
+    "不是这样",
+    "不能这样",
+    "不要这样",
+    "如果就这样",
+    "如果现在就这样",
+    "就这样吗",
+    "就这样？",
+    "口令是结束了",
+  ])
+    assert.equal(finishCommand(text), undefined, text);
+});
+
 test("口令只在尾句定稿时生效，finished 后单次提交，空录音不发", () => {
   for (const text of [
     "说完了还想改",
@@ -643,6 +713,8 @@ test("口令只在尾句定稿时生效，finished 后单次提交，空录音�
     [["无线", "静音轴，结束语音！"], ["无线，静音轴"]],
     [["PBT", "就这些"], ["PBT"]],
     [["无线，就是这些。"], ["无线"]],
+    [["75配列，就这么多。"], ["75配列"]],
+    [["好了就这样"], []],
     [["就是这些"], []],
     [["说完了"], []],
     [["我说完了。"], []],

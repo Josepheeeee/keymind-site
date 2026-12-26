@@ -337,21 +337,35 @@ export class Skydive {
 // 仅接受完整尾句。疑问、引用、否定以及中间假设不触发提交。
 export function finishCommand(text: string) {
   const match =
-    /(?:说\s*完\s*了|结\s*束\s*语\s*音|就\s*是?\s*这\s*些)[\s，。！!,.]*$/u.exec(
+    /(?:说\s*完\s*了|结\s*束\s*(?:语\s*音|了)|就\s*(?:是\s*)?这\s*(?:些|么\s*多)|先\s*这\s*样|(?:好\s*了\s*)?就\s*这\s*样(?:\s*吧)?)[\s，。！!,.]*$/u.exec(
       text,
     );
   if (!match) return;
-  const prefix = text.slice(0, match.index).replace(/[\s，。！!,.、]+$/u, "");
+  const prefix = text
+    .slice(0, match.index)
+    .replace(/[\s，。！!,.、]+$/u, "")
+    .replace(
+      /(?:^|[，。！!,.、])\s*(?:我|我已经|我都|已经|好\s*[的了]|嗯|啊)$/u,
+      "",
+    )
+    .trimEnd();
+  // 只检查紧邻口令的上下文，保留“预算450，先这样”，拦截“预算先这样”。
+  const before =
+    prefix
+      .replace(/\s/g, "")
+      .split(/[，。！!,.、；;]/)
+      .at(-1) ?? "";
   if (
-    /(?:不|别|不要|不是|没有|还没|没|不能|能否|是否|如果|比如|口令是|怎么|为什么|还没说|不想|别再|请勿|禁止|不用|别急着|不需要)$/.test(
-      prefix,
+    /如果|假如|^要是|比如|口令是/.test(before) ||
+    /(?:不|别|不要|不是|没有|还没|没|不能|能否|是否|怎么|为什么|还没说|不想|别再|请勿|禁止|不用|别急着|不需要)$/.test(
+      before,
+    ) ||
+    /(?:预算|(?<![省块])钱|价格|价位|金额|费用|经费)(?:也|只|大概|暂时)?$/.test(
+      before,
     )
   )
     return;
-  return prefix.replace(
-    /(?:^|[，。！!,.、])\s*(?:我|我已经|我都|已经|好的|好了|嗯|啊)$/u,
-    "",
-  );
+  return prefix;
 }
 
 export type VoicePhase = "connecting" | "listening" | "finishing";

@@ -6,7 +6,7 @@ type Command =
   | { kind: "clarify"; text: string };
 export const resetFilter = /^(恢复默认|重置筛选|清空筛选)[。！]?$/;
 const nonFilterIntent =
-  /区别|差别|对比|推荐|选一|选两|帮我选|分贝|音量|解释|为什么|什么|怎么|哪|吗|呢|[?？]|购物车|加购|试听|听听|声音|左右|知识|顺便/;
+  /区别|差别|对比|推荐|选一|选两|帮我选|分贝|音量|解释|为什么|什么|怎么|没看懂|看不懂|听不懂|不懂|啥意思|是啥|介绍一下|讲讲|科普|哪|吗|呢|[?？]|购物车|加购|试听|听听|声音|左右|知识|顺便/;
 // “比较”既能发起对比，也能修饰程度。语义模式只拦截指令用法。
 const comparisonRequest =
   /(?:^|[，,。；]|帮我|请|想)比较|比较(?:一下|这|那|第|两|$)/;
@@ -44,7 +44,7 @@ export function resolveCommand(
   const cart = /购物车|加购/.test(text),
     play =
       /听|播放.*(键音|声音)/.test(text) &&
-      !/为什么|音量|分贝|解释|音色.*吗|怎么|知识|有什么/.test(text);
+      !/为什么|音量|分贝|解释|听不懂|音色.*吗|怎么|知识|有什么/.test(text);
   const compare = /对比|区别|差别|比较|差异|有什么不同/.test(text);
   const clarify: Command = {
     kind: "clarify",

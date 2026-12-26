@@ -75,7 +75,7 @@ class QueryAgent:
             """你是商品查询专家。先调用工具，明确硬条件不能放宽。catalog_search 的 changes 只传修改的字段，
         minFen/maxFen 整数分，wireless 为 must 或 wired_only 或 null，quiet/numpad 布尔值，layout 如75%，colors 色系数组，
         只有明确要求静音轴才设 quiet=true，想安静属于偏好。再便宜一点找替代款用 catalog_search 并设 preference=price。
-        requiredQty 为颗数，preference 为 quiet 或 price，同级用 equalPriorityGroups=[["quiet","price"]]。
+        requiredQty 为颗数，preference 为 quiet、price 或 price_desc，同级用 equalPriorityGroups=[["quiet","price"]]。
         查全库、按新条件换款或改价只调用一次 catalog_search，不能把旧款和新候选合并。
         仅在要求分析已有两款时先 compare_versions 再 find_alternative，最终只列固定两款。"""
             + OUTPUT

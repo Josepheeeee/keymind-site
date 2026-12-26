@@ -37,9 +37,19 @@ _COMMON = {
         tuple(COLORS.values()),
     ),
     "preference": FieldSpec(
-        "单项优先",
-        {"价格优先": "price", "安静优先": "quiet"},
-        choices=("price", "quiet"),
+        "单项优先排序",
+        {
+            "价格优先": "price",
+            "从低到高": "price",
+            "低价优先": "price",
+            "从高到低": "price_desc",
+            "高价优先": "price_desc",
+            "从贵到便宜": "price_desc",
+            "安静优先": "quiet",
+            "默认排序": None,
+            "恢复默认排序": None,
+        },
+        choices=("price", "price_desc", "quiet"),
     ),
     "equalPriorityGroups": FieldSpec('并列优先 [["price","quiet"]]'),
 }

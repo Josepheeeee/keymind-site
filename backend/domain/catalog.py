@@ -36,7 +36,7 @@ class SearchCriteria:
     layout: str | None = None
     colors: list[str] = field(default_factory=list)
     material: str | None = None
-    preference: Literal["price", "quiet"] | None = None
+    preference: Literal["price", "price_desc", "quiet"] | None = None
     equalPriorityGroups: list[list[Literal["price", "quiet"]]] = field(
         default_factory=list
     )
@@ -155,6 +155,11 @@ def difference(items):
 def rank(rows, c):
     if not (c.preference or c.equalPriorityGroups):
         return rows
+    if c.preference == "price_desc" and not c.equalPriorityGroups:
+        # 先排已核价商品，再按小计降序，同价和待核价均保留目录顺序。
+        return sorted(
+            rows, key=lambda pair: (pair[1] is not None, pair[1]), reverse=True
+        )
     prices = sorted(rows, key=lambda pair: pair[1] if pair[1] != None else float("inf"))
     if c.preference == "price" and not c.equalPriorityGroups:
         return prices

@@ -5,7 +5,20 @@ from backend.infrastructure.semantic_schema import LAYOUT_ALIASES
 
 PREFERENCE = re.compile("(?P<quiet>安静|静音优先)|(?P<price>便宜|省钱|低价)")
 WIRELESS_HINT = "请说明是“预算不限”还是“必须无线”。"
-QUESTION = re.compile(r"是不是|是否|什么|为什么|怎么|区别|差别|解释|意思|吗[？?]?$")
+_COMPREHENSION = (
+    r"没看懂|没听懂|看不懂|听不懂|不懂|啥意思|什么意思|是啥|介绍一下|讲讲|科普|解释"
+)
+QUESTION = re.compile(
+    rf"是不是|是否|什么|为什么|怎么|区别|差别|意思|{_COMPREHENSION}|[吗呢][？?]?$"
+)
+_FOLLOW_UP = re.compile(
+    rf"(?:我|请|帮我)?(?:[这那]个?)?是?(?:{_COMPREHENSION})(?:一下)?"
+    r"(?:[这那]个?)?(?:意思)?[啊呀呢吗？?！!]*"
+)
+_FILTER_EDIT = re.compile(
+    r"要|必须|改到|改成|改为|换成|预算|以内|以下|以上|不超过|至少|最低|最高|"
+    r"取消|去掉|不用"
+)
 _VALUE = r"(?:\d{1,9}(?:\.\d+)?(?![\d.])|[零一二两三四五六七八九十百千]+)"
 _SPEC = re.compile(
     r"(?P<reset>取消(?:一下)?(?:预算|最低|最高|下限|上限|配列)|预算不限)"
@@ -44,8 +57,43 @@ def preview_transcript(text, base, category, locked=()):
     return criteria, hint
 
 
+def filter_text(text):
+    """等长遮住问句及其回指的术语，让规则匹配与模型证据沿用原文坐标。"""
+    positions = [i for i, ch in enumerate(text) if not ch.isspace()]
+    scan = "".join(text[i] for i in positions)
+    segments = list(re.finditer(r"[^，,。；;？?]+[？?]?", scan))
+    masked = list(text)
+    for i, match in enumerate(segments):
+        part = match[0]
+        start, end = match.span()
+        question = QUESTION.search(part)
+        if question:
+            # “预算500以内什么是TKL”保留前半句，“为什么要无线”中的“要”不算改口。
+            if _FILTER_EDIT.search(part, 0, question.start()):
+                start += question.start()
+            # ASR 也可能在问句后漏掉停顿，只保留有明确改口或上下限的数值条件。
+            for spec in _SPEC.finditer(part, question.end()):
+                if _FILTER_EDIT.search(spec[0]):
+                    end = match.start() + spec.start()
+                    break
+        elif (
+            i + 1 == len(segments)
+            or not _FOLLOW_UP.fullmatch(segments[i + 1][0])
+            or _FILTER_EDIT.search(part)
+            or part.endswith(("元", "块", "块钱", "颗"))
+        ):
+            continue
+        left, right = positions[start], positions[end - 1] + 1
+        masked[left:right] = " " * (right - left)
+    return "".join(masked)
+
+
 def rule_preview(text, base, category, locked=()):
     """返回条件、提示及各字段最后生效的原文码点区间，含显式撤销。"""
+    return parse_filter_text(filter_text(text), base, category, locked)
+
+
+def parse_filter_text(text, base, category, locked):
     # 只在匹配后解释数字，等长纠正 ASR 同音字，保留去空格前的坐标。
     positions = [i for i, ch in enumerate(text) if not ch.isspace()]
     scan = "".join(text[i] for i in positions)
@@ -65,10 +113,6 @@ def rule_preview(text, base, category, locked=()):
     budget_hint = wireless_hint = None
     for segment in re.finditer("[^，,。；;]+", scan):
         part, start = segment[0], segment.start()
-        if QUESTION.search(part) and not re.search(
-            r"(?:预算|改到|改成|改为|以内|以下|以上|不超过|至少|最低|最高)", part
-        ):
-            continue
         if "预算无线" in part:
             wireless_hint = WIRELESS_HINT
             part = part.replace("预算无线", " " * 4)
