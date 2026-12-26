@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   type ReactNode,
@@ -15,6 +16,7 @@ import type {
   Category,
   Criteria,
   Result,
+  VoiceAction,
   KnowledgeCard,
   Highlight,
   Message,
@@ -31,6 +33,7 @@ export type ToastKind = "info" | "cart" | "retry";
 export type Toast = { text: string; kind: ToastKind };
 
 const maxMessageLength = 2000;
+const missingRecording = "暂无可用的同版录音，请从商品详情申请补录。";
 
 type ViewUI = {
   agent: boolean;
@@ -53,6 +56,9 @@ type ViewUI = {
 type VoiceDraft = {
   preview?: Result;
   knowledgeCard?: KnowledgeCard | null;
+  compareCard?: { actionKey: string; result: Result } | null;
+  overlayKind?: "knowledge" | "compare" | null;
+  playback?: Extract<VoiceAction, { kind: "play" }>;
   highlights: Highlight[];
   semanticPending: boolean;
   draft?: Criteria;
@@ -68,6 +74,9 @@ type VoiceDraft = {
 type AgentRun = { step: string; proposal?: Proposal };
 const idleVoice: VoiceDraft = {
   knowledgeCard: null,
+  compareCard: null,
+  overlayKind: null,
+  playback: undefined,
   highlights: [],
   semanticPending: false,
   final: "",
@@ -130,6 +139,17 @@ function useWorkspace() {
     clock = useRef<Skydive | null>(null);
   const confirmedHighlights = useRef<Highlight[]>([]);
   const dismissedKnowledgeQuery = useRef<string | null>(null);
+  const lastKnowledgeCard = useRef<KnowledgeCard | null>(null);
+  const executedVoiceActions = useRef<Set<string>>(new Set());
+  const dismissedCompareKey = useRef<string | null>(null);
+  const activeCompareIds = useRef<string[]>([]);
+  function resetVoiceActions() {
+    dismissedKnowledgeQuery.current = null;
+    lastKnowledgeCard.current = null;
+    executedVoiceActions.current.clear();
+    dismissedCompareKey.current = null;
+    activeCompareIds.current = [];
+  }
   const meta = () => ({
     requestId: id(),
     ...clock.current!.revisions(),
@@ -205,7 +225,12 @@ function useWorkspace() {
         if (!emit) return post("catalog/preview", body, signal);
         return postStream(
           "catalog/preview/stream",
-          { ...body, isFinal, confirmedCriteria: confirmed },
+          {
+            ...body,
+            isFinal,
+            confirmedCriteria: confirmed,
+            compareIds: activeCompareIds.current,
+          },
           { requestId: id(), ...rev },
           signal,
           emit,
@@ -235,23 +260,48 @@ function useWorkspace() {
             JSON.stringify(previous[key as keyof Criteria]) !==
               JSON.stringify(result.criteria[key as keyof Criteria]),
         );
-        // 规则首帧没有词卡时保留上一张，同一问题的完成帧不能重新打开已关闭的卡。
-        let { knowledgeCard } = result;
-        if (knowledgeCard) {
-          if (knowledgeCard.query === dismissedKnowledgeQuery.current)
-            knowledgeCard = null;
-          else dismissedKnowledgeQuery.current = null;
-        }
-        setVoice({
+        const patch: Partial<VoiceDraft> = {
           draft,
-          ...(knowledgeCard !== undefined && { knowledgeCard }),
           locked: [...scheduler.locked],
           pulse,
           preview: result,
-          hint: result.hint ?? "",
           highlights: marks,
           semanticPending: result.semanticPending ?? false,
-        });
+        };
+        // 快照会重带已到达的词卡和动作，只有新内容能切换浮层或触发播放。
+        const { knowledgeCard, voiceAction: action } = result;
+        if (
+          knowledgeCard &&
+          knowledgeCard.query !== dismissedKnowledgeQuery.current
+        ) {
+          if (knowledgeCard.query !== lastKnowledgeCard.current?.query) {
+            patch.overlayKind = "knowledge";
+            dismissedKnowledgeQuery.current = null;
+          }
+          lastKnowledgeCard.current = knowledgeCard;
+          patch.knowledgeCard = knowledgeCard;
+        }
+        const repeat =
+          action && executedVoiceActions.current.has(action.actionKey);
+        if (!repeat || result.hint) patch.hint = result.hint ?? "";
+        if (action) {
+          if (!repeat) {
+            executedVoiceActions.current.add(action.actionKey);
+            if (action.kind === "play") patch.playback = action;
+            if (action.kind === "clarify") patch.hint = action.text;
+          }
+          if (
+            action.kind === "compare" &&
+            action.actionKey !== dismissedCompareKey.current
+          ) {
+            patch.compareCard = {
+              actionKey: action.actionKey,
+              result: action.result,
+            };
+            if (!repeat) patch.overlayKind = "compare";
+          }
+        }
+        setVoice(patch);
       },
     });
     scheduler.criteriaRevision = scheduler.viewActionRevision = Date.now();
@@ -260,6 +310,35 @@ function useWorkspace() {
   const scheduler = clock.current;
   const criteria = voice.draft ?? task.c;
   const voiceActive = voice.phase !== null;
+  // 实时卡优先。手选页本轮换过位置时不再绑定左右，交由服务端澄清。
+  useLayoutEffect(() => {
+    const stablePair =
+      voiceActive &&
+      task.compare &&
+      scheduler.startView === scheduler.viewActionRevision;
+    activeCompareIds.current =
+      voice.overlayKind === "compare" && voice.compareCard
+        ? voice.compareCard.result.items.map((item) => item.versionId)
+        : stablePair
+          ? task.picks
+          : [];
+  }, [
+    voice.overlayKind,
+    voice.compareCard,
+    voiceActive,
+    task.compare,
+    task.picks,
+    scheduler,
+  ]);
+  // 等本帧的候选和对比播放器注册完毕，采音与传帧照常进行。
+  useEffect(() => {
+    if (
+      voice.playback &&
+      mic.current &&
+      !playKeyboard(voice.playback.versionId)
+    )
+      setVoice({ hint: missingRecording });
+  }, [voice.playback]);
   useEffect(() => {
     getFeatures()
       .then((features) => setCatalog({ features }))
@@ -443,12 +522,16 @@ function useWorkspace() {
   }
   function dismissKnowledgeCard() {
     dismissedKnowledgeQuery.current = voice.knowledgeCard?.query ?? null;
-    setVoice({ knowledgeCard: null });
+    setVoice({ knowledgeCard: null, overlayKind: null });
+  }
+  function dismissCompareCard() {
+    dismissedCompareKey.current = voice.compareCard?.actionKey ?? null;
+    setVoice({ compareCard: null, overlayKind: null });
   }
   function endVoice() {
     mic.current?.stop();
     mic.current = null;
-    dismissedKnowledgeQuery.current = null;
+    resetVoiceActions();
     setVoice({ ...idleVoice, preview: undefined, draft: undefined });
     scheduler.rollback();
     display({ invalid: false, detail: undefined, toast: null });
@@ -538,8 +621,7 @@ function useWorkspace() {
     // 语音定稿后先恢复导购双列，再定位播放器，避免点到列表里的同款。
     const playback = view.playback;
     if (!playback || playback.token !== commandNumber.current) return;
-    if (!playKeyboard(playback.versionId))
-      warn("暂无可用的同版录音，请从商品详情申请补录。");
+    if (!playKeyboard(playback.versionId)) warn(missingRecording);
   }, [view.playback]);
   function confirmFilter(message: string, result: Result) {
     if (result.hint) {
@@ -662,7 +744,9 @@ function useWorkspace() {
   ) {
     if (!message.trim()) return;
     if (mic.current) endVoice();
+    // 录音中的待答术语来自知识卡，不能拿它执行本地指令。
     if (
+      !(spoken && focus) &&
       message.length <= maxMessageLength &&
       localCommand(message.trim(), spoken, voiceTraceId)
     )
@@ -805,7 +889,7 @@ function useWorkspace() {
     visibleAtStart.current = selection();
     commandNumber.current++;
     confirmedHighlights.current = [];
-    dismissedKnowledgeQuery.current = null;
+    resetVoiceActions();
     scheduler.begin(task.c, features.semanticPreview);
     display({ agent: false, detail: undefined, toast: null, invalid: false });
     setAgent({ proposal: undefined });
@@ -830,26 +914,53 @@ function useWorkspace() {
           if (mic.current !== adapter) return;
           const text = scheduler.transcript();
           const visible = visibleAtStart.current!;
-          // 停录只确认同一轮的完整快照，保留语义字段和手动锁；指令、问答仍交给原有入口。
           if (
             features.semanticPreview &&
             text &&
-            text.length <= maxMessageLength &&
-            scheduler.positionSafe() &&
-            isFilter(text, true) &&
-            !resolveCommand(text, visible.rows, visible.pair, visible.offset)
+            text.length <= maxMessageLength
           ) {
-            const result = await scheduler.finalPreview();
+            const filterOnly =
+              scheduler.positionSafe() &&
+              isFilter(text, true) &&
+              !resolveCommand(text, visible.rows, visible.pair, visible.offset);
+            // 动作可能随在途定稿才到达。已执行的指令不再按开麦前的列表解析或发到导购。
+            const needsFinal =
+              filterOnly ||
+              (executedVoiceActions.current.size > 0 &&
+                scheduler.filtersChanged());
+            const result = await scheduler.finalPreview(needsFinal);
             if (mic.current !== adapter) return;
-            if (!result) {
+            const handled = executedVoiceActions.current.size > 0;
+            const changed = scheduler.filtersChanged();
+            if (!result && (needsFinal || (handled && changed))) {
               toText();
               return warn("预览未完成，请核对文字后重试。");
             }
+            if (handled) {
+              const card = lastKnowledgeCard.current;
+              const unanswered =
+                card?.status === "empty" &&
+                card.query !== dismissedKnowledgeQuery.current;
+              endVoice();
+              display({ input: "" });
+              if (result && (changed || result.hint))
+                confirmFilter(text, result);
+              if (unanswered && !result?.hint)
+                send(
+                  "解释一下 " + card.query,
+                  true,
+                  adapter.traceId,
+                  card.query,
+                );
+              return;
+            }
             if (
-              result.hint ||
-              isFilter(text) ||
-              result.highlights?.length ||
-              scheduler.locked.size
+              filterOnly &&
+              result &&
+              (result.hint ||
+                isFilter(text) ||
+                result.highlights?.length ||
+                scheduler.locked.size)
             ) {
               endVoice();
               display({ input: "" });
@@ -977,6 +1088,7 @@ function useWorkspace() {
       undo,
       endVoice,
       dismissKnowledgeCard,
+      dismissCompareCard,
     },
     agentDomain: {
       agent,

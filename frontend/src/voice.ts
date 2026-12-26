@@ -227,12 +227,15 @@ export class Skydive {
       keys.map((key) => [key, fieldValue(this.active, key)]),
     );
   }
-  // 停录前的最后一段可能仍在识别，只有相同全文和修订号的定稿可直接提交。
-  async finalPreview() {
+  filtersChanged() {
+    return changedFields(this.base, this.active).length > 0;
+  }
+  // 纯动作只等待已有定稿，不为停录后的指令分流另发语义请求。
+  async finalPreview(allowRefresh = true) {
     if (this.settled && this.matches(this.settled)) return this.settled.result;
     if (this.inflight?.isFinal && this.matches(this.inflight))
       return this.inflight.promise;
-    return this.refresh(true);
+    if (allowRefresh) return this.refresh(true);
   }
   async refresh(
     isFinal = this.isFinal,
@@ -265,8 +268,11 @@ export class Skydive {
         const fields = changedFields({}, result.criteria ?? {});
         if (protectedFields.some((key) => !fields.includes(key))) return;
       }
+      const sameDraft =
+        result.criteria && !changedFields(this.active, result.criteria).length;
       if (
         result.hint &&
+        !(result.voiceAction && sameDraft) &&
         (!result.criteria || !changedFields(base, result.criteria).length)
       ) {
         this.hooks.warn(result.hint);
@@ -274,10 +280,7 @@ export class Skydive {
       }
       if (result.criteria && !result.semanticPending)
         this.confirmed = result.criteria;
-      if (
-        result.criteria &&
-        changedFields(result.criteria, this.active).length > 0
-      ) {
+      if (result.criteria && !sameDraft) {
         // 一个请求只产生一次撤销记录，各快照更新自己的修订号。
         if (!changed) this.previous.push(this.active);
         changed = true;

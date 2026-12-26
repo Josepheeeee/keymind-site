@@ -2,12 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { useTask, useVoice, useView } from "../../app/store";
 import type { Criteria, Highlight } from "../catalog/types";
 import type { VoicePhase } from "../../voice";
+import { SoundPlayer } from "../compare/SoundPlayer";
 import { transcriptMarks } from "./transcript";
 import {
   activeFields,
   clearField,
   describe,
   fields,
+  groups,
+  label,
+  money,
 } from "../catalog/formatters";
 
 // 高亮依据服务端已生效的条件，仅标记最后一次提及，半句与锁定字段不冒充识别结果。
@@ -217,6 +221,85 @@ function VoiceKnowledgeCard() {
   );
 }
 
+function VoiceCompareCard() {
+  const { writePicks } = useTask();
+  const { voice, dismissCompareCard } = useVoice();
+  const card = voice.compareCard;
+  if (!card || card.result.items.length !== 2) return null;
+  const { items, difference } = card.result;
+  const [a, b] = items;
+  return (
+    <section
+      key={card.actionKey}
+      className="voice-overlay-card voice-compare-card"
+      aria-label="实时对比卡"
+    >
+      <header>
+        <span>实时对比</span>
+        <strong>
+          <span>
+            {difference.priceFen == null
+              ? "价差待核"
+              : "价差 " + money(difference.priceFen)}
+          </span>
+          {difference.dba != null && (
+            <span>同条件声级差 {difference.dba} dBA</span>
+          )}
+        </strong>
+        <button
+          className="accent"
+          type="button"
+          onClick={() => writePicks([a.versionId, b.versionId])}
+        >
+          写入手选
+        </button>
+        <button
+          type="button"
+          className="dock-icon"
+          aria-label="关闭对比卡"
+          onClick={dismissCompareCard}
+        >
+          ×
+        </button>
+      </header>
+      <div className="voice-compare-columns">
+        {items.map((item, index) => {
+          const specs = Object.entries(groups[item.category])
+            .filter(([field]) => field !== "name" && field !== "quiet")
+            .slice(0, 3)
+            .map(([field, title]) => title + " " + label(item[field]));
+          return (
+            <div
+              className="voice-compare-item"
+              key={item.versionId}
+              data-version={item.versionId}
+            >
+              <p>
+                <small>
+                  {index ? "右" : "左"} · {item.versionId}
+                </small>{" "}
+                <strong>{item.name}</strong>
+              </p>
+              <p>
+                <span>官方参考价 {money(item.subtotalFen)}</span>
+                <span>
+                  {item.dba != null
+                    ? item.dba + " dBA"
+                    : item.quiet == null
+                      ? "声级未知"
+                      : "静音轴 " + label(item.quiet)}
+                </span>
+              </p>
+              <small>{specs.join(" · ")}</small>
+              <SoundPlayer item={item} scope="dialog" />
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function VoiceHud() {
   const { voiceActive, voice, undo, toText, finish, endVoice } = useVoice();
   const { view } = useView();
@@ -351,7 +434,8 @@ export function VoiceHud() {
   );
   return (
     <>
-      <VoiceKnowledgeCard />
+      {voice.overlayKind === "compare" && <VoiceCompareCard />}
+      {voice.overlayKind === "knowledge" && <VoiceKnowledgeCard />}
       {popover}
     </>
   );

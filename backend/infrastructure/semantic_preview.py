@@ -7,6 +7,7 @@ import os
 import re
 from contextlib import aclosing
 from dataclasses import dataclass, replace
+from typing import Literal, NotRequired, TypedDict
 from urllib.parse import urlsplit
 
 import httpx
@@ -35,10 +36,19 @@ __all__ = [
     "PreviewSnapshot",
     "SchemaRetriever",
     "SemanticPreviewer",
+    "VoiceCommand",
     "from_wire",
 ]
 
 logger = logging.getLogger(__name__)
+
+
+class VoiceCommand(TypedDict):
+    cmd: Literal["play", "compare"]
+    target: NotRequired[str]
+    targets: NotRequired[list[str]]
+    spanStart: int
+    spanText: str
 
 
 @dataclass(frozen=True)
@@ -48,6 +58,7 @@ class PreviewSnapshot:
     highlights: list[dict]
     semanticPending: bool = False
     knowledgeQuery: str | None = None
+    voiceCommand: VoiceCommand | None = None
 
 
 def _messages(category, text, base, locked):
@@ -62,9 +73,18 @@ def _messages(category, text, base, locked):
         "先读完整轮转写，每个字段只输出改口后的最终生效值，禁止先输出已作废的旧值或中间草稿。"
         "只提取相对 baseCriteria 的口述变更，跳过 lockedFields 和未提及项。"
         "区分筛选和术语追问，如“98配列呢”“我没看懂这个意思啊”“什么是TKL”。"
-        '问句及其回指的术语绝不输出 {"f":...}。有术语追问时，最后单独输出一行'
+        '问句及其回指的术语绝不输出 {"f":...}。有术语追问时，单独输出一行'
         '{"q":"最新追问的简短术语"}，不回答问题。例如“预算改到450，98配列呢”'
         '先输出预算上限变更，再输出 {"q":"98配列"}。'
+        '明确要求试听用 {"cmd":"play","target":"目标","w":"原文连续子串"}，'
+        '两款商品对比或问两款区别用 {"cmd":"compare","targets":["目标1","目标2"],"w":"原文连续子串"}。'
+        "只为 text 中最新的一条有效试听或对比指令输出一行 cmd，取消或否定的指令不执行。"
+        'w 逐字复制指令本身。target 和 targets 中的序号归一化为 "第N款"（N 用阿拉伯数字），'
+        '左右指代归一化为 "左" 或 "右"，如“第2把键盘”写 "第2款"，“左边那个”写 "左"。'
+        "商品编号和完整商品名保持原样，绝不猜测或换算商品编号。"
+        '指令本身绝不输出 {"f":...} 或 {"q":...}。混合时先输出独立筛选条件，再按口述顺序输出 q 和 cmd。'
+        '例如“500以内，听一下第一个键盘的声音”先输出 maxYuan 为 500，再输出'
+        '{"cmd":"play","target":"第1款","w":"听一下第一个键盘的声音"}。'
         "原词逐字复制，包含否定和取消词。明确表达用 e，可撤销推断用 i，明说优先。"
         "取消条件用 null，禁止混淆跨句取消与否定。取消无线用 null，不要无线用 wired_only。"
         "不支持排除色系，不要将排除项填入可选色系。单项优先和并列优先互斥。"
@@ -198,9 +218,35 @@ def _with_confirmed(snapshot, confirmed, specs, touched):
     return replace(snapshot, criteria=criteria)
 
 
-def _apply(data, snapshot, text, specs, locked, spans, touched):
+def _apply(data, snapshot, text, specs, locked, spans, touched, raw_text=None):
     if not isinstance(data, dict):
         return
+    if (cmd := data.get("cmd")) in ("play", "compare"):
+        # “两款有什么区别”会在筛选证据中被遮住。指令只在完整转写中定位。
+        if data.keys() != {"cmd", "w", "target" if cmd == "play" else "targets"}:
+            return
+        transcript = text if raw_text is None else raw_text
+        word = data.get("w")
+        if not isinstance(word, str) or not word.strip():
+            return
+        start = transcript.rfind(word)
+        if start < 0 or (
+            snapshot.voiceCommand and start < snapshot.voiceCommand["spanStart"]
+        ):
+            return
+        targets = [data.get("target")] if cmd == "play" else data.get("targets")
+        if (
+            not isinstance(targets, list)
+            or len(targets) != (1 if cmd == "play" else 2)
+            or not all(isinstance(t, str) and 1 <= len(t.strip()) <= 80 for t in targets)
+        ):
+            return
+        command = VoiceCommand(cmd=cmd, spanStart=start, spanText=word)
+        if cmd == "play":
+            command["target"] = targets[0].strip()
+        else:
+            command["targets"] = [t.strip() for t in targets]
+        return replace(snapshot, voiceCommand=command)
     if data.keys() == {"q"}:
         if isinstance(data["q"], str) and 1 <= len(q := data["q"].strip()) <= 120:
             return replace(snapshot, knowledgeQuery=q)
@@ -410,6 +456,7 @@ class SemanticPreviewer:
                             locked,
                             spans,
                             touched,
+                            raw_text=transcript,
                         )
                     except (ValueError, RecursionError):
                         continue
@@ -429,5 +476,9 @@ class SemanticPreviewer:
             if isinstance(exc, httpx.HTTPStatusError):
                 reason += f" {exc.response.status_code}"
             logger.warning("语义预览降级 %s", reason)
+            snapshot = display
+        # 指令以用户正在看的候选为准，终帧不能因模型漏提旧条件而改播另一款。
+        # display 已应用本轮显式更改、清除和手动锁。
+        if snapshot.voiceCommand:
             snapshot = display
         yield replace(snapshot, semanticPending=False)

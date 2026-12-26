@@ -19,7 +19,7 @@ from backend.infrastructure.speech_preview import preview_transcript, rule_previ
 from backend.infrastructure.store import LOCAL, read_db
 from backend.infrastructure.voice_trace import TraceStore, criteria_summary
 from backend.infrastructure.zipformer import MAX_BYTES
-from backend.presentation.api import Preview, Turn, create
+from backend.presentation.api import Preview, Turn, _ordinal, _voice_target, create
 
 
 def event(content):
@@ -32,6 +32,15 @@ def line(field, value, word, source="e"):
         json.dumps({"f": field, "v": value, "w": word, "s": source}, ensure_ascii=False)
         + "\n"
     )
+
+
+def command(word, target):
+    action = (
+        {"cmd": "play", "target": target}
+        if isinstance(target, str)
+        else {"cmd": "compare", "targets": target}
+    )
+    return json.dumps(action | {"w": word}, ensure_ascii=False) + "\n"
 
 
 def model(handler, url="", api_key="offline", **options):
@@ -223,6 +232,91 @@ class ClientLifecycle(unittest.TestCase):
 
 
 class Streaming(unittest.IsolatedAsyncioTestCase):
+    async def test_one_stream_for_play_compare_and_masked_questions(self):
+        pair = ["第1款", "第2款"]
+        base = SearchCriteria(layout="75%", wireless="must")
+        for text, target in (
+            ("听一下第一个键盘的声音", "第1款"),
+            ("听第一个", "1"),
+            ("第一个键盘和第二个键盘对比一下", pair),
+            ("对比第一和第二", pair),
+            ("第一个和第二个有什么区别", pair),
+        ):
+            with self.subTest(text=text):
+                calls = []
+
+                def handler(request):
+                    messages = json.loads(request.content)["messages"]
+                    calls.append(json.loads(messages[1]["content"])["text"])
+                    self.assertIn('"cmd":"play"', messages[0]["content"])
+                    self.assertIn('"cmd":"compare"', messages[0]["content"])
+                    for canonical in ('"第N款"', '"左"', '"右"'):
+                        self.assertIn(canonical, messages[0]["content"])
+                    return httpx.Response(200, content=event(command(text, target)))
+
+                frames = await collect(model(handler), text, base=base)
+                self.assertEqual(calls, [text])
+                first, update, done = frames
+                expected = (
+                    {"cmd": "play", "target": target}
+                    if isinstance(target, str)
+                    else {"cmd": "compare", "targets": target}
+                )
+                expected.update(spanStart=0, spanText=text)
+                self.assertEqual(first, semantic.PreviewSnapshot(base, None, [], True))
+                self.assertEqual(update, replace(first, voiceCommand=expected))
+                self.assertEqual(done, replace(update, semanticPending=False))
+
+    async def test_command_requires_valid_grounded_spans_and_targets(self):
+        word = "听一下第一个键盘的声音"
+        play = {"cmd": "play", "target": "第1款", "w": word}
+        invalid = [play | {"targets": ["1", "2"]}, play | {"cmd": "cart"}]
+        invalid.extend(play | {"w": bad} for bad in (None, 1, "", " ", "听一下第二个"))
+        invalid.extend(
+            play | {"target": bad} for bad in (None, 2, [], "", " ", "字" * 81)
+        )
+        invalid_pairs = [
+            "12",
+            [],
+            ["1"],
+            ["1", "2", "3"],
+            ["1", None],
+            ["", "2"],
+            ["1", " "],
+            ["字" * 81, "2"],
+        ]
+        invalid.extend(
+            {"cmd": "compare", "w": word, "targets": bad} for bad in invalid_pairs
+        )
+        rows = "\n".join(json.dumps(row) for row in invalid)
+        first, done = await collect(reply(rows), word)
+        self.assertIsNone(first.voiceCommand)
+        self.assertEqual(done, replace(first, semanticPending=False))
+
+    async def test_mixed_command_preserves_edits_and_keeps_latest_spoken_span(self):
+        word = "听一下第一个键盘的声音"
+        text = "500以内，" + word
+        first, action, done = await collect(reply(command(word, " 第1款 ")), text)
+        self.assertEqual(first.criteria, SearchCriteria(maxFen=50000))
+        self.assertEqual([m["spanText"] for m in first.highlights], ["500以内"])
+        expected = dict(
+            cmd="play", target="第1款", spanStart=text.index(word), spanText=word
+        )
+        self.assertEqual(action, replace(first, voiceCommand=expected))
+        self.assertEqual(done, replace(action, semanticPending=False))
+
+        earlier = "对比第一和第二"
+        text = f"{word}，{earlier}，{word}"
+        rows = command(word, "第1款") + command(earlier, ["1", "2"])
+        confirmed = SearchCriteria(colors=["白色"])
+        frames = await collect(reply(rows), text, confirmed=confirmed)
+        self.assertEqual(frames[1].criteria, confirmed)
+        for frame in frames[1:]:
+            self.assertEqual(
+                frame.voiceCommand, expected | {"spanStart": text.rfind(word)}
+            )
+            self.assertFalse(frame.highlights)
+
     async def test_offline_terminology_keeps_layout_without_model_calls(self):
         service = model(lambda _: self.fail("离线追问不应调用模型"))
         service.enabled = False
@@ -799,7 +893,9 @@ class PreviewAPI(unittest.TestCase):
         rev, items, cls.cards = read_db(LOCAL / "sample.db")
         cls.catalog = CatalogQueryUseCase(rev, items)
 
-    def knowledge_frames(self, knowledge, transcript, rows, *, category="keyboard"):
+    def stream_frames(
+        self, knowledge, transcript, rows, *, category="keyboard", **extra
+    ):
         app = create(
             self.catalog,
             None,
@@ -818,6 +914,7 @@ class PreviewAPI(unittest.TestCase):
                     "category": category,
                     "transcript": transcript,
                     "criteria": {"layout": "75%"} if category == "keyboard" else {},
+                    **extra,
                 },
             )
         self.assertEqual(response.status_code, 200)
@@ -826,13 +923,287 @@ class PreviewAPI(unittest.TestCase):
         prefix = "event: snapshot\ndata: "
         return [json.loads(frame.removeprefix(prefix)) for frame in frames]
 
+    def test_live_play_binds_to_filtered_page_and_survives_final_frame(self):
+        word = "听一下第一个键盘的声音"
+        text = "500以内，" + word
+        first, middle, done = self.stream_frames(
+            None, text, command(word, "第1款"), criteria={"layout": "98%"}
+        )
+        self.assertNotIn("voiceAction", first)
+        self.assertNotIn("voiceCommand", first)
+        self.assertEqual(first["criteria"]["maxFen"], 50000)
+        item = first["items"][0]
+        self.assertEqual(item["layout"], "98%")
+        action = dict(
+            kind="play",
+            versionId=item["versionId"],
+            name=item["name"],
+            actionKey=f"play:{item['versionId']}:{text.index(word)}",
+        )
+        self.assertEqual(middle, first | {"voiceAction": action})
+        self.assertEqual(done, middle | {"semanticPending": False})
+
+    def test_command_only_does_not_rebind_or_drop_confirmed_filters_on_completion(self):
+        word = "听第一个"
+        first, middle, done = self.stream_frames(
+            None,
+            "黑色，" + word,
+            command(word, "1"),
+            confirmedCriteria={"colors": ["黑色"]},
+        )
+        self.assertEqual(first["criteria"]["colors"], ["黑色"])
+        self.assertEqual(
+            middle["voiceAction"]["versionId"], first["items"][0]["versionId"]
+        )
+        self.assertEqual(done, middle | {"semanticPending": False})
+
+        # 同流中显式撤销仍然优先，完成帧不能把颜色补回。
+        _, cleared, played, done = self.stream_frames(
+            None,
+            "取消黑色，" + word,
+            line("colors", None, "取消黑色") + command(word, "1"),
+            confirmedCriteria={"colors": ["黑色"]},
+        )
+        self.assertEqual(cleared["criteria"]["colors"], [])
+        self.assertEqual(done, played | {"semanticPending": False})
+
+    def test_reference_aliases_and_unique_complete_names(self):
+        items = self.catalog.browse("keyboard", SearchCriteria())["items"]
+        pair = [items[2], items[1]]
+        for target in ("左", "左边", "左侧", "左款", "左手边"):
+            self.assertIs(_voice_target(target, items, pair, target), pair[0])
+        for target in ("右", "右边", "右侧", "右款", "右手边"):
+            self.assertIs(_voice_target(target, items, pair, target), pair[1])
+        for index, target in (
+            (1, "第一个"),
+            (1, "第一把"),
+            (1, "头一个"),
+            (1, "1"),
+            (2, "两"),
+            (10, "第十款"),
+            (11, "十一"),
+            (12, "第十二个"),
+        ):
+            self.assertIs(_voice_target(target, items, pair, target), items[index - 1])
+        short = {"versionId": "A", "name": "雾白 75"}
+        long = {"versionId": "B", "name": "雾白 75 Pro"}
+        duplicate = {"versionId": "C", "name": "雾白75"}
+        self.assertIs(_voice_target("雾白75Pro", [short, long], [], "听雾白75 Pro"), long)
+        self.assertIsNone(_voice_target("雾白75", [short, long], [], "听雾白75 Pro"))
+        for bad in ("雾白", "雾白75", "零十一", "一一", "第15把", "K99"):
+            self.assertIsNone(_voice_target(bad, items + [short, duplicate], [], bad))
+
+    def test_spoken_ordinals_bind_only_within_the_preview_category_and_page(self):
+        for category, target, index in (
+            ("keyboard", "第一个键盘", 1),
+            ("keyboard", "第2把键盘", 2),
+            ("keyboard", "头一个键盘", 1),
+            ("keyboard", "第二个那个", 2),
+            ("keycap", "第一款键帽", 1),
+            ("switch", "第三个轴体", 3),
+            ("switch", "第二个轴", 2),
+        ):
+            with self.subTest(target=target):
+                items = self.catalog.browse(category, SearchCriteria())["items"]
+                self.assertIs(
+                    _voice_target(target, items, [], "听一下" + target), items[index - 1]
+                )
+        for target in ("键盘", "那个", "第99款键盘"):
+            self.assertEqual(_ordinal(target), 0)
+
+    def test_spoken_compare_and_follow_up_sides_use_the_current_pair(self):
+        text = "第一个键盘和第二个键盘对比一下"
+        first, compared, done = self.stream_frames(
+            None, text, command(text, ["第一个键盘", "第二个键盘"])
+        )
+        ids = [item["versionId"] for item in first["items"][:2]]
+        self.assertEqual(
+            compared["voiceAction"]["actionKey"], f"compare:{ids[0]}:{ids[1]}:0"
+        )
+        self.assertEqual(done, compared | {"semanticPending": False})
+
+        for target, side in (
+            ("左边的", 0),
+            ("左边那个", 0),
+            ("左边的这款键盘", 0),
+            ("右边这把", 1),
+            ("右侧那把", 1),
+            ("右边键盘", 1),
+        ):
+            with self.subTest(target=target):
+                word = "听一下" + target
+                result = self.stream_frames(
+                    None, word, command(word, target), compareIds=ids, query="无匹配"
+                )[-1]
+                self.assertEqual(
+                    result["voiceAction"]["actionKey"], f"play:{ids[side]}:0"
+                )
+
+    def test_exact_references_precede_spoken_suffix_cleanup_and_require_evidence(self):
+        items = self.catalog.browse("keyboard", SearchCriteria())["items"]
+        pair = items[:2]
+        for field, target in (
+            ("name", "左边"),
+            ("name", "右边这把"),
+            ("name", "第一个键盘"),
+            ("versionId", "左边那个"),
+        ):
+            with self.subTest(field=field, target=target):
+                exact = items[2] | {field: target}
+                visible = pair + [exact]
+                self.assertIs(_voice_target(target, visible, pair, "听" + target), exact)
+                self.assertIsNone(_voice_target(target, visible, pair, "听其他型号"))
+
+    def test_live_compare_verified_once_then_play_each_side_outside_page(self):
+        word = "第一个键盘和第二个键盘对比一下"
+        row = command(word, ["第1款", "第2款"])
+        criteria = SearchCriteria(layout="75%")
+        with patch.object(
+            self.catalog, "get_versions", wraps=self.catalog.get_versions
+        ) as get:
+            first, middle, done = self.stream_frames(None, word, row + row)
+        ids = [i["versionId"] for i in first["items"][:2]]
+        get.assert_called_once_with(ids, criteria)
+        expected = self.catalog.get_versions(ids, criteria) | {
+            "criteria": asdict(criteria)
+        }
+        action = dict(
+            kind="compare", result=expected, actionKey=f"compare:{ids[0]}:{ids[1]}:0"
+        )
+        self.assertIsNotNone(expected["difference"]["priceFen"])
+        self.assertEqual(middle, first | {"voiceAction": action})
+        self.assertEqual(done, middle | {"semanticPending": False})
+
+        for target, selected in (
+            ("左边", ids[0]),
+            ("右手边", ids[1]),
+            (ids[0].lower(), ids[0]),
+            (first["items"][1]["name"].replace(" ", ""), ids[1]),
+        ):
+            with self.subTest(target=target):
+                text = "听一下" + target
+                result = self.stream_frames(
+                    None, text, command(text, target), compareIds=ids, query="无匹配"
+                )[-1]
+                self.assertFalse(result["items"])
+                self.assertEqual(
+                    result["voiceAction"]["actionKey"], f"play:{selected}:0"
+                )
+
+    def test_visible_version_and_name_must_be_grounded_in_command(self):
+        item = self.catalog.by_id["K01"]
+        for word, guessed in (
+            ("听一下 ZXQ987", "K01"),
+            ("听一下 K010", "K01"),
+            ("听一下 AK01", "K01"),
+            ("听一下第一款", "K01"),
+            ("听一下 ZXQ987", item.name),
+            ("对比 K01 和 ZXQ987", ["K01", "K09"]),
+        ):
+            with self.subTest(word=word, guessed=guessed):
+                result = self.stream_frames(
+                    None, "K01，" + word, command(word, guessed)
+                )[-1]
+                self.assertEqual(result["voiceAction"]["kind"], "clarify")
+        for word, target in (
+            ("听一下 k 01", "K01"),
+            ("听" + item.name.replace(" ", ""), item.name),
+        ):
+            with self.subTest(word=word, target=target):
+                result = self.stream_frames(None, word, command(word, target))[-1]
+                self.assertEqual(result["voiceAction"]["versionId"], "K01")
+
+    def test_live_command_rebinds_after_criteria_change(self):
+        word = "听第一个"
+        rows = command(word, "头一个") + line("colors", ["黑"], "黑色")
+        _, before, after, done = self.stream_frames(None, "黑色，" + word, rows)
+        self.assertNotEqual(
+            before["items"][0]["versionId"], after["items"][0]["versionId"]
+        )
+        for frame in (before, after, done):
+            self.assertEqual(
+                frame["voiceAction"]["versionId"], frame["items"][0]["versionId"]
+            )
+
+    def test_latest_command_and_knowledge_share_one_snapshot_stream(self):
+        word = "第一个和第二个有什么区别"
+        text = f"{word}，什么是PBT"
+        rows = command(word, ["第1款", "第2款"]) + '{"q":"PBT"}'
+        first, compared, explained, done = self.stream_frames(
+            Knowledge(self.cards), text, rows
+        )
+        self.assertEqual(compared["voiceAction"]["kind"], "compare")
+        self.assertNotIn("knowledgeCard", compared)
+        self.assertEqual(explained["knowledgeCard"]["query"], "PBT")
+        self.assertEqual(explained["voiceAction"], compared["voiceAction"])
+        self.assertEqual(done, explained | {"semanticPending": False})
+        self.assertEqual(done["criteria"], first["criteria"])
+        self.assertNotIn("voiceCommand", done)
+        self.assertNotIn("knowledgeQuery", done)
+
+    def test_compare_cache_distinguishes_criteria_and_reuses_repeated_signature(self):
+        word = "对比第一和第二"
+        rows = (
+            command(word, ["1", "2"])
+            + line("colors", ["黑"], "黑色")
+            + line("colors", None, "取消黑色")
+        )
+        with patch.object(
+            self.catalog, "get_versions", wraps=self.catalog.get_versions
+        ) as get:
+            _, first, changed, again, done = self.stream_frames(
+                None, word + "，黑色，取消黑色", rows
+            )
+        self.assertEqual(get.call_count, 2)
+        self.assertNotEqual(first["voiceAction"], changed["voiceAction"])
+        self.assertEqual(again["voiceAction"], first["voiceAction"])
+        self.assertEqual(done, again | {"semanticPending": False})
+
+    def test_live_command_clarifies_unknown_ambiguous_or_invalid_references(self):
+        for target, pair in (
+            ("第99款", []),
+            ("第99款键盘", []),
+            ("键盘", []),
+            ("那个", []),
+            ("第一款键帽", []),
+            ("左边的", []),
+            ("右边轴体", ["K01", "K02"]),
+            ("ZXQ987", []),
+            ("左边", []),
+            ("右边", ["K01"]),
+            ("左边", ["K01", "ZXQ987"]),
+            ("左边", ["K01", "S01"]),
+            ("右侧", ["S01", "S02"]),
+            ("左边", ["K01", "K01"]),
+            (["第1款", "第1款"], []),
+            (["第一把", "第0款"], []),
+            (["第一把", "ZXQ987"], []),
+        ):
+            with self.subTest(target=target, pair=pair):
+                text = (
+                    "听一下" + target
+                    if isinstance(target, str)
+                    else "对比" + "和".join(target)
+                )
+                first, middle, done = self.stream_frames(
+                    None, text, command(text, target), compareIds=pair
+                )
+                message = (
+                    "未在当前候选里找到要试听的型号，请说页面序号或商品编号。"
+                    if isinstance(target, str)
+                    else "请指明当前列表中的两款不同商品进行对比。"
+                )
+                action = dict(kind="clarify", text=message, actionKey="clarify:0")
+                self.assertEqual(middle, first | {"voiceAction": action})
+                self.assertEqual(done, middle | {"semanticPending": False})
+
     def test_live_card_reuses_catalog_and_real_cross_category_retrieval(self):
         knowledge = Knowledge(self.cards)
         with (
             patch.object(knowledge, "retrieve", wraps=knowledge.retrieve) as retrieve,
             patch.object(self.catalog, "browse", wraps=self.catalog.browse) as browse,
         ):
-            first, middle, done = self.knowledge_frames(
+            first, middle, done = self.stream_frames(
                 knowledge, "什么是PBT", '{"q":"PBT"}\n{"q":"PBT"}'
             )
         retrieve.assert_awaited_once_with("PBT", "键盘", cross_category=True)
@@ -863,7 +1234,7 @@ class PreviewAPI(unittest.TestCase):
             )
 
     def test_new_query_replaces_card_even_without_hits(self):
-        frames = self.knowledge_frames(
+        frames = self.stream_frames(
             Knowledge(self.cards),
             "75配列是什么意思，什么是ZXQ987",
             '{"q":"75配列"}\n{"q":"ZXQ987"}',
@@ -885,7 +1256,7 @@ class PreviewAPI(unittest.TestCase):
             with self.subTest(invalid=invalid), patch.object(
                 knowledge, "retrieve", return_value=[row | invalid, row, self.cards[1]]
             ) as retrieve:
-                done = self.knowledge_frames(
+                done = self.stream_frames(
                     knowledge, "什么是PBT", '{"q":"PBT"}', category="switch"
                 )[-1]
                 retrieve.assert_awaited_once_with("PBT", "轴体", cross_category=True)
@@ -899,7 +1270,7 @@ class PreviewAPI(unittest.TestCase):
             patch.object(knowledge, "retrieve", side_effect=RuntimeError("私密正文")),
             self.assertLogs("backend.presentation.api", "WARNING") as logs,
         ):
-            first, empty, updated, done = self.knowledge_frames(
+            first, empty, updated, done = self.stream_frames(
                 knowledge, "预算改到450，98配列呢，白色", rows
             )
         (warning,) = logs.output

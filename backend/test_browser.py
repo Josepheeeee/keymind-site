@@ -1,5 +1,6 @@
 """用临时回环端口和独立浏览器上下文复测本地构建。"""
 
+import json
 import os
 import socket
 import subprocess
@@ -150,7 +151,7 @@ def check(browser, url, width):
 
     def fits(scene):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        for panel in page.locator("dialog[open], .voice-popover, .voice-knowledge-card, .voice-review").all():
+        for panel in page.locator("dialog[open], .voice-popover, .voice-knowledge-card, .voice-compare-card, .voice-review").all():
             assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), scene
         if os.getenv("KEYMIND_UI_SCREENSHOTS"):
             page.wait_for_timeout(220)
@@ -894,6 +895,202 @@ def check(browser, url, width):
     expect(knowledge).to_have_count(0)
     expect(hud).to_have_count(0)
     expect(cards).to_have_count(12)
+    # 重载以移除上一轮的 fetch 替身。仅模拟语义流与播放，候选和差异取自同一个本地目录。
+    page.reload()
+    expect(cards).to_have_count(12)
+    page.evaluate(mock_media)
+    cards.nth(2).get_by_text("＋ 对比").click()
+    cards.nth(3).get_by_text("＋ 对比").click()
+    picks = "JSON.parse(localStorage.getItem('keymind.v2')).picks"
+    assert page.evaluate(picks) == ["K03", "K04"]
+    live_ids = ["K01", "K02"]
+    versions = page.request.post(url + "/api/v1/catalog/versions", data={
+        "requestId": "voice-pair", "versionIds": live_ids, "compare": True,
+    }).json()
+    compare = dict(kind="compare", actionKey="compare:K01:K02:0", result={**versions, "criteria": {}})
+    overlay = page.locator(".voice-overlay-card")
+    live_pair = page.locator(".voice-overlay-card.voice-compare-card")
+    first_player = cards.first.locator('[data-listen="K01"]')
+
+    def live(text, segment, action, *, ids=None, card=None, criteria=None, missing_recording=False):
+        def snapshots(route):
+            body = route.request.post_data_json
+            meta = {k: body[k] for k in ("requestId", "criteriaRevision", "viewActionRevision", "category")}
+            result = page.request.post(url + "/api/v1/catalog/browse", data={
+                **meta, "criteria": criteria or {},
+            }).json()
+            result.update(criteria=criteria or {}, voiceAction=action)
+            if missing_recording:
+                result["items"][0].update(simulated=False, recording=None)
+            if card:
+                result["knowledgeCard"] = card
+            stream = ""
+            for pending in (True, False):
+                result["semanticPending"] = pending
+                stream += "event: snapshot\ndata: " + json.dumps(result) + "\n\n"
+            route.fulfill(content_type="text/event-stream", body=stream + "event: done\ndata: {}\n\n")
+
+        path = "**/catalog/preview/stream"
+        page.route(path, snapshots, times=1)
+        with page.expect_response(path) as response:
+            frame(text, segment, stable=True)
+        response.value.finished()
+        assert response.value.request.post_data_json.get("compareIds") == (ids or [])
+
+    def still_recording():
+        expect(hud).to_have_attribute("data-phase", "listening")
+        # 验证实际还有 PCM 发送，防止界面仍显示「正在听」但输入已静音。
+        assert page.evaluate("""() => {
+            const n = voiceSocket.frames.length;
+            meter.port.onmessage({data:{level:0.4,pcm:new Int16Array(1600).fill(42)}});
+            return !released && !voiceSocket.command && voiceSocket.frames.length === n + 1
+                && voiceSocket.frames[n] === 42;
+        }""")
+
+    def stop_live():
+        extra_previews = []
+
+        def track_preview(request):
+            if request.url.endswith("/catalog/preview/stream"):
+                extra_previews.append(request.url)
+
+        page.on("request", track_preview)
+        button("停录并确认")
+        page.evaluate("voiceSocket.emit({type:'finished'})")
+        expect(hud).to_have_count(0)
+        expect(overlay).to_have_count(0)
+        expect(guide).to_have_value("")
+        expect(page.locator(".float-dialog")).to_have_count(0)
+        page.remove_listener("request", track_preview)
+        assert not extra_previews
+
+    def playback(index, start):
+        item = versions["items"][index]
+        return dict(kind="play", versionId=item["versionId"], name=item["name"],
+                    actionKey=f"play:{item['versionId']}:{start}")
+
+    connect()
+    ready()
+    command = "听一下第一个键盘的声音"
+    live(command, 0, playback(0, 0))
+    expect(first_player).to_have_attribute("data-playing", "true")
+    still_recording()
+    first_player.click()
+    expect(first_player).to_have_attribute("data-playing", "false")
+    # 同一指令重复推送及停录，都不能再次播放或提交到导购。
+    live(command + "。", 0, playback(0, 0))
+    stop_live()
+    expect(first_player).to_have_attribute("data-playing", "false")
+
+    connect()
+    ready()
+    compare_text = "第一个键盘和第二个键盘对比一下"
+    live(compare_text, 0, compare)
+    expect(live_pair).to_be_visible()
+    expect(overlay).to_have_count(1)
+    expect(live_pair).to_contain_text("实时对比")
+    expect(live_pair).to_contain_text(f"价差 ¥{versions['difference']['priceFen'] / 100:g}")
+    if versions["difference"]["dba"] is not None:
+        expect(live_pair).to_contain_text(f"同条件声级差 {versions['difference']['dba']:g} dBA")
+    columns = live_pair.locator(".voice-compare-item")
+    expect(columns).to_have_count(2)
+    for index, item in enumerate(versions["items"]):
+        column = columns.nth(index)
+        expect(column).to_contain_text("左右"[index] + " · " + item["versionId"])
+        expect(column).to_contain_text(item["name"])
+        expect(column).to_contain_text(f"¥{item['subtotalFen'] / 100:g}")
+        expect(column).to_contain_text(item["layout"])
+        expect(column).to_contain_text(item["switchName"])
+    assert live_pair.evaluate("""el => {
+        const hud = el.nextElementSibling;
+        const a = el.getBoundingClientRect(), b = hud.getBoundingClientRect();
+        const [l,r] = [...el.querySelectorAll(".voice-compare-item")].map(c=>c.getBoundingClientRect());
+        return el.parentElement.matches(".command-dock") && hud.matches(".voice-popover")
+            && a.top >= 0 && a.bottom <= b.top && a.left === b.left && a.width === b.width
+            && l.top === r.top && l.right <= r.left;
+    }""")
+    still_recording()
+    fits("voice-compare")
+    assert page.evaluate(picks) == ["K03", "K04"]
+    start = len(compare_text) + 1
+    for index, text in enumerate(("听一下左边", "听一下右边")):
+        last_play = playback(index, start)
+        live(text, index + 1, last_play, ids=live_ids)
+        expect(live_pair.locator('[data-playing="true"]')).to_have_attribute("data-listen", live_ids[index])
+        expect(first_player).to_have_attribute("data-playing", "false")
+        still_recording()
+        start += len(text) + 1
+    # 新词卡接替对比，重复推送的旧词卡也不能抢回新对比的位置。
+    term = dict(query="ZXQ987", status="empty", items=[])
+    live("什么是ZXQ987", 3, last_play, ids=live_ids, card=term)
+    expect(knowledge).to_be_visible()
+    expect(overlay).to_have_count(1)
+    start += len("什么是ZXQ987，")
+    compare_again = dict(compare, actionKey=f"compare:K01:K02:{start}")
+    live(compare_text, 4, compare_again, card=term)
+    expect(live_pair).to_be_visible()
+    expect(overlay).to_have_count(1)
+    live_pair.get_by_text("写入手选").click()
+    expect(page.locator(".modal")).to_contain_text("K03 / K04")
+    page.keyboard.press("Escape")
+    assert page.evaluate(picks) == ["K03", "K04"]
+    live_pair.get_by_text("写入手选").click()
+    click("确认")
+    assert page.evaluate(picks) == live_ids
+    still_recording()
+    button("关闭对比卡")
+    expect(live_pair).to_have_count(0)
+    live(compare_text + "。", 4, compare_again)
+    clarification = "未在当前候选里找到要试听的型号，请说页面序号或商品编号。"
+    start += len(compare_text + "。，")
+    live("听一下左边", 5, dict(kind="clarify", text=clarification, actionKey=f"clarify:{start}"))
+    expect(hint).to_have_text(clarification)
+    expect(live_pair).to_have_count(0)
+    still_recording()
+    button("取消本轮")
+
+    # 新一轮的同一对比可以打开。停录不得再次发起临时对比或写入对话。
+    connect()
+    ready()
+    live(compare_text, 0, compare)
+    expect(live_pair).to_be_visible()
+    stop_live()
+    button("进入对比 →")
+    expect(page.locator(".pair")).to_contain_text("K02")
+    connect()
+    ready()
+    live("听一下右边", 0, playback(1, 0), ids=live_ids)
+    expect(page.locator('.pair [data-listen="K02"]')).to_have_attribute("data-playing", "true")
+    still_recording()
+    # 本轮手选发生换位，不能把原来指向右侧的动作重放到另一款。
+    click("⇄ 换位")
+    expect(page.locator(".pair small").first).to_have_text("K02")
+    live("听一下右边", 1, dict(kind="clarify", text=clarification, actionKey="clarify:6"))
+    expect(hint).to_have_text(clarification)
+    expect(page.locator('.pair [data-listen="K01"]')).to_have_attribute("data-playing", "false")
+    still_recording()
+    button("取消本轮")
+    click("⇄ 换位")
+    button("返回总览")
+    expect(page.locator(".float-dialog")).to_have_count(0)
+
+    connect()
+    ready()
+    live(command, 0, playback(0, 0), missing_recording=True)
+    expect(hint).to_have_text("暂无可用的同版录音，请从商品详情申请补录。")
+    still_recording()
+    button("取消本轮")
+
+    connect()
+    ready()
+    live("500以内，" + command, 0, playback(0, len("500以内，")), criteria={"maxFen": 50000})
+    expect(first_player).to_have_attribute("data-playing", "true")
+    expect(upper).to_contain_text("500")
+    still_recording()
+    stop_live()
+    page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2')).c.maxFen === 50000")
+    assert page.evaluate(picks) == live_ids
+    submit("恢复默认")
     features["semanticPreview"] = False
     page.reload()
     expect(cards).to_have_count(12)

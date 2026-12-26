@@ -129,12 +129,12 @@
   padding: 4px 16px 12px;
   font: 14px/1.55 var(--km-font-sans);
 }
-.voice-knowledge-card header {
+.voice-overlay-card header {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.voice-knowledge-card header span {
+.voice-overlay-card header > span {
   flex: none;
   padding: 3px 8px;
   border-radius: 16px;
@@ -142,7 +142,7 @@
   color: var(--km-accent-primary);
   font-size: 12px;
 }
-.voice-knowledge-card .dock-icon {
+.voice-overlay-card .dock-icon {
   margin-left: auto;
   margin-right: -8px;
   font-size: 22px;
@@ -158,6 +158,45 @@
 .voice-knowledge-card small {
   font: 12px/1.5 var(--km-font-mono);
   color: var(--km-text-muted);
+}
+.voice-compare-card header strong,
+.voice-compare-item p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+.voice-compare-card header strong {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.voice-compare-card header .accent {
+  flex: none;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+.voice-compare-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  row-gap: 3px;
+  border-top: var(--guide-edge);
+  padding-top: 8px;
+}
+.voice-compare-item {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  padding-right: 10px;
+}
+.voice-compare-item + .voice-compare-item {
+  border-left: var(--guide-edge);
+  padding: 0 0 0 10px;
+}
+.voice-compare-item p small {
+  font-family: var(--km-font-mono);
+  color: var(--km-accent-primary);
 }
 .command-dock .voice-popover {
   background: var(--km-bg-surface);
@@ -492,8 +531,10 @@
   background-color: var(--km-bg-surface);
   font-size: 20px;
 }
-.guide-product .km-sound:not(.is-playing) :is(.km-volume, .km-sound-note),
-.guide-product .km-listen-btn + .km-no-recording {
+:is(.guide-product, .voice-compare-item)
+  .km-sound:not(.is-playing)
+  :is(.km-volume, .km-sound-note),
+:is(.guide-product, .voice-compare-item) .km-listen-btn + .km-no-recording {
   display: none;
 }
 .guide-tradeoff {

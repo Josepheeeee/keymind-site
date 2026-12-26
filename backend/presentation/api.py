@@ -5,6 +5,7 @@ import time
 from collections import deque
 from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import asdict
+from string import ascii_lowercase, digits
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -14,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.application.guard import sanitize_tool_output
 from backend.domain.catalog import Category, SearchCriteria
-from backend.infrastructure.semantic_preview import PreviewSnapshot
+from backend.infrastructure.semantic_preview import PreviewSnapshot, VoiceCommand
 from backend.infrastructure.voice_trace import TRACE_ID
 
 TraceId = Annotated[str, Field(pattern=TRACE_ID)]
@@ -48,6 +49,7 @@ class Preview(Browse):
     transcript: str = Field(default="", max_length=2000)
     confirmedCriteria: SearchCriteria | None = None
     locked: list[str] = Field(default=[], max_length=16)
+    compareIds: list[str] = Field(default=[], max_length=2)
     isFinal: bool = False
 
 
@@ -85,6 +87,130 @@ class Feedback(Meta):
     versionId: str
     kind: Literal["missing", "playback", "correction"]
     detail: str = Field(max_length=500)
+
+
+_DIGITS = {char: i for i, char in enumerate("一二三四五六七八九", 1)}
+_CATEGORY_WORDS = {"键盘": "keyboard", "键帽": "keycap", "轴体": "switch", "轴": "switch"}
+
+
+def _reference_stem(target, category):
+    """仅对位置指代逐个去掉尾词，例如“左边的那把键盘”保留“左边”。"""
+    suffixes = ("的", "那个", "这个", "那款", "这款", "那把", "这把") + tuple(
+        noun
+        for noun, kind in _CATEGORY_WORDS.items()
+        if category is None or kind == category
+    )
+    while suffix := next((s for s in suffixes if target.endswith(s)), None):
+        target = target.removesuffix(suffix)
+    return target
+
+
+def _ordinal(target, category=None, limit=12):
+    stem = _reference_stem(target, category)
+    value = "1" if stem == "头一个" else stem.removeprefix("第")
+    if value.endswith(("款", "个", "把")):
+        value = value[:-1]
+    if value.isdecimal():
+        index = int(value)
+    else:
+        left, ten, right = value.replace("两", "二").partition("十")
+        if not ten:
+            index = _DIGITS.get(left, 0)
+        elif (left and left not in _DIGITS) or (right and right not in _DIGITS):
+            return 0
+        else:
+            index = _DIGITS.get(left, 1) * 10 + _DIGITS.get(right, 0)
+    return index if 1 <= index <= limit else 0
+
+
+def _compact(text):
+    return "".join(text.casefold().split())
+
+
+def _mentions(text, reference):
+    """核对显式编号或全名的原文边界，避免把 K010 中的 K01 当成有效指代。"""
+    alnum = ascii_lowercase + digits
+    end = 0
+    while (start := text.find(reference, end)) >= 0:
+        end = start + len(reference)
+        if start and reference[0] in alnum and text[start - 1] in alnum:
+            continue
+        if end < len(text) and reference[-1] in alnum and text[end] in alnum:
+            continue
+        return True
+    return False
+
+
+def _voice_target(target, items, compare_items, span_text):
+    """序号只查当前预览页，左右只查打开的双列，编号和全名可跨两处。"""
+    visible = {v["versionId"]: v for v in items + compare_items}
+    if not visible:
+        return None
+    word = _compact(span_text)
+    key = _compact(target)
+    ids = [v for k, v in visible.items() if k.casefold() == target.casefold()]
+    if ids:
+        return ids[0] if len(ids) == 1 and _mentions(word, key) else None
+    # 优先扣除更长的完整名称，避免短型号截获带后缀的长型号。
+    names = {k: _compact(v["name"]) for k, v in visible.items()}
+    matches = [visible[k] for k, name in names.items() if name == key]
+    if matches:
+        for longer in sorted(names.values(), key=len, reverse=True):
+            if len(longer) <= len(key):
+                break
+            word = word.replace(longer, " ")
+        return matches[0] if len(matches) == 1 and _mentions(word, key) else None
+    # 只有未命中编号和全名的目标才允许清洗，预览页和有效双列属于同一品类。
+    category = (items or compare_items)[0].get("category")
+    if key.startswith(("左", "右")):
+        side = _reference_stem(key, category)
+        if len(compare_items) != 2 or side[1:] not in ("", "边", "侧", "款", "手边"):
+            return None
+        return compare_items[0 if side[0] == "左" else 1]
+    index = _ordinal(key, category, len(items))
+    return items[index - 1] if index else None
+
+
+def _voice_action(catalog, command: VoiceCommand, items, criteria, request: Preview):
+    # 缺失、下架、重复或跨品类编号不构成可指代的双列。
+    pair = []
+    compare_ids = request.compareIds
+    if len(set(compare_ids)) == 2 and all(k in catalog.by_id for k in compare_ids):
+        left, right = (catalog.by_id[k] for k in compare_ids)
+        if left.category == right.category == request.category:
+            pair = [left.present(criteria), right.present(criteria)]
+
+    def resolve(target):
+        return _voice_target(target, items, pair, command["spanText"])
+
+    start = command["spanStart"]
+    if command["cmd"] == "play":
+        item = resolve(command["target"])
+        if item:
+            return {
+                "kind": "play",
+                "versionId": item["versionId"],
+                "name": item["name"],
+                "actionKey": f"play:{item['versionId']}:{start}",
+            }
+        message = "未在当前候选里找到要试听的型号，请说页面序号或商品编号。"
+    else:
+        a, b = map(resolve, command["targets"])
+        if (
+            a
+            and b
+            and a["versionId"] != b["versionId"]
+            and a["category"] == b["category"]
+        ):
+            ids = [a["versionId"], b["versionId"]]
+            result = catalog.get_versions(ids, criteria)
+            return {
+                "kind": "compare",
+                "actionKey": f"compare:{ids[0]}:{ids[1]}:{start}",
+                "result": result | {"criteria": asdict(criteria)},
+            }
+        message = "请指明当前列表中的两款不同商品进行对比。"
+    return {"kind": "clarify", "text": message, "actionKey": f"clarify:{start}"}
 
 
 async def _knowledge_card(knowledge, query, category):
@@ -258,6 +384,7 @@ def create(
         async def events():
             previous = result = None
             last_query = last_card = None
+            actions = {}
             snapshots = (
                 semantic_preview.stream_preview(
                     r.transcript,
@@ -279,6 +406,16 @@ def create(
                             r.category, previous, r.page, r.query
                         )
                     result = page | asdict(snapshot)
+                    command = result.pop("voiceCommand")
+                    if command:
+                        signature = json.dumps(
+                            (command, result["criteria"], r.compareIds)
+                        )
+                        if signature not in actions:
+                            actions[signature] = _voice_action(
+                                catalog, command, page["items"], snapshot.criteria, r
+                            )
+                        result["voiceAction"] = actions[signature]
                     query = result.pop("knowledgeQuery")
                     if query and query != last_query and active_knowledge is not None:
                         last_card = await _knowledge_card(

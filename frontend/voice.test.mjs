@@ -97,6 +97,94 @@ function streamingProbe() {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+test("实时试听、对比和澄清逐帧绘制，补齐默认值也不修改条件或占用撤销", async () => {
+  const { scheduler, calls, seen, frame } = streamingProbe();
+  const criteria = { maxFen: 50000 };
+  frame("500以内", true);
+  calls[0].emit({ criteria, semanticPending: false });
+  calls[0].resolve();
+  await flush();
+  const revision = scheduler.criteriaRevision;
+  const actions = [
+    [
+      "听第一个",
+      { kind: "play", versionId: "K01", name: "甲", actionKey: "play:K01:6" },
+    ],
+    [
+      "对比第一和第二",
+      {
+        kind: "compare",
+        actionKey: "compare:K01:K03:12",
+        result: {
+          criteria,
+          items: [{ versionId: "K01" }, { versionId: "K03" }],
+        },
+      },
+    ],
+    [
+      "听第99款",
+      {
+        kind: "clarify",
+        actionKey: "clarify:21",
+        text: "请说页面序号或商品编号。",
+      },
+    ],
+  ];
+  for (const [index, [text, voiceAction]] of actions.entries()) {
+    frame(text, true, index + 2);
+    const call = calls.at(-1);
+    for (const semanticPending of [true, false]) {
+      const result = {
+        criteria: { ...criteria, colors: [], minFen: null, requiredQty: 1 },
+        semanticPending,
+        voiceAction,
+      };
+      call.emit(result);
+      assert.equal(seen.at(-1), result);
+      assert.equal(scheduler.criteriaRevision, revision);
+      assert.deepEqual(scheduler.previous, [{}]);
+      assert.deepEqual(scheduler.active, criteria);
+    }
+    call.resolve();
+    await flush();
+  }
+  assert.deepEqual(scheduler.undo(), {});
+});
+
+test("未改筛选的动作仍可和预算追问同帧送达，纯动作停录只复用同轮定稿", async () => {
+  const { scheduler, calls, seen, frame } = streamingProbe();
+  const criteria = { layout: "75%" };
+  scheduler.begin(criteria, true);
+  frame("500左右，听一下第一个键盘的声音", true);
+  scheduler.prepareFinish();
+  const pending = scheduler.finalPreview(false);
+  const result = {
+    criteria: { ...criteria, minFen: null, requiredQty: 1 },
+    semanticPending: false,
+    hint: "请说明明确的预算区间。",
+    voiceAction: {
+      kind: "play",
+      versionId: "K01",
+      name: "甲",
+      actionKey: "play:K01:6",
+    },
+  };
+  calls[0].emit(result);
+  calls[0].resolve();
+  assert.equal(await pending, result);
+  assert.deepEqual(seen, [result]);
+  assert.equal(scheduler.criteriaRevision, 0);
+  assert.deepEqual(scheduler.previous, []);
+  assert.equal(scheduler.filtersChanged(), false);
+  assert.equal(await scheduler.finalPreview(false), result);
+  scheduler.segments.set(2, "嗯");
+  const unmatched = scheduler.finalPreview(false);
+  assert.equal(calls.length, 1);
+  assert.equal(await unmatched, undefined);
+  scheduler.manual({ layout: null });
+  assert.equal(scheduler.filtersChanged(), true);
+});
+
 test("实时知识卡逐帧绘制，追问与完成帧不改筛选修订号或占用撤销一步", async () => {
   const { scheduler, calls, seen, frame } = streamingProbe();
   const criteria = { layout: "75%" };
@@ -709,7 +797,10 @@ test("口语结束尾句只剥离口令和语气词，保留前面的条件", ()
     ["嗯， 就 是 这 么 多！", ""],
     ["好的，结 束 了。", ""],
     ["静音轴，好 了 就 这 样 吧 ！", "静音轴"],
-    ["450以内，为什么调大试听音量分贝没变，说完了。", "450以内，为什么调大试听音量分贝没变"],
+    [
+      "450以内，为什么调大试听音量分贝没变，说完了。",
+      "450以内，为什么调大试听音量分贝没变",
+    ],
   ])
     assert.equal(finishCommand(text), expected, text);
 });
