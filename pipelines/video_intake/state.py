@@ -284,8 +284,9 @@ class IntakeState:
             WHERE product_id=? AND fetch_status='done'""" + clause, (pid,))
         return Counter(r[0] for r in rows)
 
-    def deficits(self, pid, *, complete=False):
+    def deficits(self, pid, *, complete=False, reserved=()):
         counts = self.counts(pid, complete=complete)
+        counts.update(reserved)
         capacity = max(0, self.config.max_per_product - counts.total())
         return {k: min(capacity, max(0, self.config.target(k) - counts[k])) for k in TYPES}
 

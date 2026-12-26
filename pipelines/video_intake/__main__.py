@@ -35,6 +35,9 @@ def parser():
     cli.add_argument("--llm-budget-cny", type=float, help="本次运行的模型估算费用上限（元）")
     cli.add_argument("--platforms", nargs="+", choices=ALL_PLATFORMS, default=list(DEFAULT_PLATFORMS),
                      help="按顺序登录或采集，默认仅 bilibili，可选 douyin 和 xiaohongshu 补漏")
+    cli.add_argument("--download-workers", type=int, choices=range(1, 5), default=IntakeConfig.download_workers,
+                     help="CDN 音频下载与 FFmpeg 校验并发数（默认 %(default)s，建议 2–3），"
+                          "搜索与详情仍按单线程限速（B 站间隔 3–6 秒）")
     cli.add_argument("--cooldown", type=float, default=600, metavar="SECONDS", help="两遍间隔，默认 600 秒")
     cli.add_argument("--root", type=Path, default=intake_root(), metavar="PATH", help="覆盖原料根目录")
     return cli
@@ -78,7 +81,8 @@ def main(argv=None):
             or args.llm_budget_cny is not None) and not (args.with_derived or args.stage == "derive"):
         cli.error("派生选项需要 --stage derive 或 --with-derived")
     try:
-        config = IntakeConfig(root=args.root, cooldown=args.cooldown, platforms=tuple(args.platforms))
+        config = IntakeConfig(root=args.root, cooldown=args.cooldown, platforms=tuple(args.platforms),
+                              download_workers=args.download_workers)
     except ValueError as exc:
         cli.error(str(exc))
     if args.check_env:

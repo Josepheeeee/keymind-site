@@ -1,23 +1,24 @@
-"""只有 Fetch 接触视频平台。派生线程跨两遍独立消费 ASR 通知。"""
-from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+"""Fetch 串行搜源和补画面，独立线程池下载校验音轨。派生线程跨两遍消费 ASR 通知。"""
+from collections import Counter, defaultdict
+from concurrent.futures import ALL_COMPLETED, FIRST_COMPLETED, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from queue import Queue
 import random
 import tempfile
+from threading import Lock
 import time
 
 from .asr import Transcriber
 from .catalog import build_queries
 from .derived import DerivedWorker
 from .download import AudioCorruptError, Downloader
-from .matcher import Matcher, classify
+from .matcher import Matcher, classify, normalize
 from .ocr import OcrEngine, needs_ocr
 from .providers.base import CookieExpiredError, RiskControlError, SearchParseError
 from .report import export_snapshots
-from .schemas import Candidate, ErrorCode, IssueRecord, RawMeta, RETRYABLE, archive_fields
+from .schemas import Candidate, ErrorCode, IssueRecord, RawMeta, RETRYABLE, archive_fields, public_title
 from .state import atomic_json
 from .variants import VariantExtractor
 
@@ -25,17 +26,27 @@ from .variants import VariantExtractor
 class CircuitBreaker:
     def __init__(self, threshold=3):
         self.threshold = threshold
-        self.streak = 0
+        self._streaks = Counter()
+        self._lock = Lock()
+
+    @property
+    def streak(self):
+        with self._lock:
+            return self._streaks.total()
 
     @property
     def is_open(self):
         return self.streak >= self.threshold
 
-    def risk(self):
-        self.streak += 1
+    def risk(self, source="api"):
+        with self._lock:
+            self._streaks[source] += 1
 
-    def success(self):
-        self.streak = 0
+    def success(self, source="api"):
+        # 详情成功不能掩盖连续的下载风控，迟到的成功也不能解除本遍熔断。
+        with self._lock:
+            if self._streaks.total() < self.threshold:
+                self._streaks[source] = 0
 
 
 def _error(exc, stage):
@@ -81,6 +92,40 @@ class FetchWorker:
         self.attempted = set()
         self.last_request = set()
         self.details = {}
+        # 只有 Fetch 提交并回收 future。共享状态与 SQLite 共用可重入锁，
+        # 确保一个来源从预留转为已入库时既不漏计也不重复计数。
+        self.pending = set()
+        self.lock = self.state.lock
+        self.in_flight: dict[tuple[str, str], tuple[Candidate, list[str]]] = {}
+        self.shared_media: dict[tuple[str, str], Candidate] = {}
+
+    def _reserved(self, pid):
+        return (hit for hit, ids in self.in_flight.values() if pid in ids)
+
+    def _deficits(self, pid):
+        with self.lock:
+            return self.state.deficits(pid, reserved=(hit.video_type for hit in self._reserved(pid)))
+
+    def _has_title(self, pid, title):
+        normalized = normalize(public_title(title))
+        with self.lock:
+            return (any(normalize(hit.title) == normalized for hit in self._reserved(pid))
+                    or self.state.has_title(pid, title))
+
+    def _novel(self, pid, candidate):
+        with self.lock:
+            switches = self.state.typing_switches(pid)
+            for hit in self._reserved(pid):
+                if hit.video_type == "typing":
+                    switches.update(hit.switch_hints)
+            return bool(set(candidate.switch_hints) - switches)
+
+    def _blocked(self, platform):
+        with self.lock:
+            if platform in self.runner.expired:
+                return ErrorCode.COOKIE
+            if self.breakers[platform].is_open:
+                return ErrorCode.CIRCUIT
 
     def _issue(self, pid, platform, stage, code, detail="", query="", candidate=None):
         issue = IssueRecord(pid, platform, stage, code, self.pass_no, str(detail),
@@ -90,7 +135,8 @@ class FetchWorker:
         if stage == "ocr" and candidate:
             self.state.mark_status(candidate.key, ocr="needs_video" if code in RETRYABLE else "failed")
         if code in RETRYABLE and issue.query and stage != "ocr":
-            self.runner.retries[pid, platform].add(issue.query)
+            with self.lock:
+                self.runner.retries[pid, platform].add(issue.query)
 
     def _pace(self, platform):
         if platform in self.last_request:
@@ -99,30 +145,34 @@ class FetchWorker:
 
     def _call(self, pid, platform, stage, func, *, query="", candidate=None):
         breaker = self.breakers[platform]
-        if platform in self.runner.expired:
-            self._issue(pid, platform, stage, ErrorCode.COOKIE, query=query, candidate=candidate)
+        source = "download" if stage == "download" else "api"
+        if stage != "download" and not self._blocked(platform):
+            self._pace(platform)
+        # 在排队或限速等待期间，其他请求可能已触发熔断或登录失效。
+        blocked = self._blocked(platform)
+        if blocked:
+            self._issue(pid, platform, stage, blocked, query=query, candidate=candidate)
             return None
-        if breaker.is_open:
-            self._issue(pid, platform, stage, ErrorCode.CIRCUIT, query=query, candidate=candidate)
-            return None
-        self._pace(platform)
         try:
             result = func()
+            if stage == "download" and result is None:
+                raise RuntimeError("下载器未返回音轨")
         except Exception as exc:
             code = _error(exc, stage)
-            if code == ErrorCode.RISK:
-                breaker.risk()
-            else:
-                breaker.success()
-            if code == ErrorCode.COOKIE:
-                self.runner.expired.add(platform)
-            if code == ErrorCode.AUDIO:
-                self.runner.corrupt.add(candidate.key)
+            with self.lock:
+                if code == ErrorCode.RISK:
+                    breaker.risk(source)
+                else:
+                    breaker.success(source)
+                if code == ErrorCode.COOKIE:
+                    self.runner.expired.add(platform)
+                if code == ErrorCode.AUDIO:
+                    self.runner.corrupt.add(candidate.key)
             self._issue(pid, platform, stage, code, exc, query, candidate)
             if stage == "enrich" and code in (ErrorCode.PARSE, ErrorCode.TIMEOUT):
                 return getattr(exc, "partial", None) or candidate
             return None
-        breaker.success()
+        breaker.success(source)
         return result
 
     def _enrich(self, pid, candidate):
@@ -158,91 +208,95 @@ class FetchWorker:
         if not hits:
             self._issue(pid, platform, "search", ErrorCode.ZERO, query=query)
         for hit in hits:
+            gaps = self._deficits(pid)
+            if not any(gaps.values()) or self._blocked(platform):
+                break
             try:
                 if hit.platform != platform:
                     raise SearchParseError("候选来源和平台不一致")
                 hit = replace(hit, matched_query=query)
+                # 品牌横评也可能要先查详情。满桶时只保留可由详情补判为试听的“声音”卡。
+                if not gaps[classify(hit.title, hit.tags)] and not (
+                        gaps["typing"] and classify(hit.title, [*hit.tags, "打字音"]) == "typing"):
+                    continue
                 match = self.runner.matcher.match(product, hit)
-                if not match and self.runner.matcher.brand_roundup(product, hit):
+                if not match:
                     # 品牌横评往往只在章节或详情列型号。没有独立证据仍然拒绝。
+                    if not self.runner.matcher.brand_roundup(product, hit) or self._has_title(pid, hit.title):
+                        continue
                     detail = self._enrich(pid, hit)
                     if not detail:
-                        if self.breakers[platform].is_open or platform in self.runner.expired:
-                            break
                         continue
                     match = self.runner.matcher.match(product, detail)
-                if not match or self.state.has_title(pid, match.title):
-                    continue
-                gaps = self.state.deficits(pid)
-                # 搜索卡缺标签时“声音”可能暂归评测，给详情一次补充打字音证据的机会。
-                if not gaps[match.video_type] and not (
-                        gaps["typing"] and classify(match.title, [*match.tags, "打字音"]) == "typing"):
-                    continue
+                    if not match:
+                        continue
                 if match.is_compilation:
                     # 两遍所有平台的单品均优先于任何合集。
-                    self.runner.compilations[platform][match.key][pid] = self.runner.with_hints(match)
+                    if not self._has_title(pid, match.title):
+                        self.runner.compilations[platform][match.key][pid] = self.runner.with_hints(match)
                 else:
                     self._collect(match, [pid], deferred)
             except Exception as exc:
                 self._issue(pid, platform, "search", ErrorCode.PARSE, exc, query)
-            if self.breakers[platform].is_open or platform in self.runner.expired:
-                break
 
     def _product(self, product):
         pid = product.product_id
         queries = build_queries(product, self.pass_no)
         for platform in self.config.platforms:
-            if platform not in self.providers or platform in self.runner.expired:
+            if platform not in self.providers or self._blocked(platform) == ErrorCode.COOKIE:
                 continue
-            retries = sorted(self.runner.retries.pop((pid, platform), ()))
+            with self.lock:
+                retries = sorted(self.runner.retries.pop((pid, platform), ()))
             deferred = {}
             work = [(q, None) for q in retries]
             work.extend((q, k) for k, values in queries.items() for q in values if q not in retries)
             for query, bucket in work:
-                gaps = self.state.deficits(pid)
+                gaps = self._deficits(pid)
                 if not any(gaps.values()):
                     return
                 if bucket and not gaps[bucket]:
                     continue
-                if self.breakers[platform].is_open:
-                    self._issue(pid, platform, "search", ErrorCode.CIRCUIT, query=query)
+                blocked = self._blocked(platform)
+                if blocked:
+                    if blocked == ErrorCode.CIRCUIT:
+                        self._issue(pid, platform, "search", blocked, query=query)
                     break
                 try:
                     self._search(product, platform, query, bucket is None, deferred)
                 except Exception as exc:
                     self._issue(pid, platform, "search", _error(exc, "search"), exc, query)
-                if platform in self.runner.expired:
-                    break
             # 同一遍、同一平台的所有词均已尝试，再用相同轴或未标轴的单品补足。
             for candidate in deferred.values():
-                if (not self.state.deficits(pid)["typing"] or self.breakers[platform].is_open
-                        or platform in self.runner.expired):
+                if not self._deficits(pid)["typing"] or self._blocked(platform):
                     break
                 try:
                     self._collect(candidate, [pid])
                 except Exception as exc:
                     self._issue(pid, platform, "download", _error(exc, "download"), exc, candidate=candidate)
 
-    def _novel(self, pid, candidate):
-        return bool(set(candidate.switch_hints) - self.state.typing_switches(pid))
-
     def _collect(self, candidate, ids, deferred=None):
         key, platform = candidate.key, candidate.platform
-        ids = [pid for pid in ids if not self.state.has_title(pid, candidate.title)]
-        if not ids or key in self.runner.corrupt or key in self.runner.out_of_range:
-            return
+        with self.lock:
+            if key in self.runner.corrupt or key in self.runner.out_of_range:
+                return
         if self.state.fetched(key):
             if candidate.is_compilation:
+                meta = RawMeta.from_json(self.state.asset(key)["meta_json"])
                 changed = False
                 for pid in ids:
-                    changed |= self.state.link(key, pid)
+                    with self.lock:
+                        if self._deficits(pid)[meta.video_type] and not self._has_title(pid, meta.title):
+                            changed |= self.state.link(key, pid)
                 row = self.state.asset(key)
                 if changed and row["ocr_status"] == "pending":
                     self._schedule(RawMeta.from_json(row["meta_json"]), candidate)
             return
-        if key in self.attempted or platform in self.runner.expired:
+        if key in self.attempted or self._blocked(platform):
             return
         if deferred is not None and key in deferred:
+            return
+        ids = [pid for pid in ids if not self._has_title(pid, candidate.title)]
+        if not ids:
             return
         enriched = self._enrich(ids[0], candidate)
         if not enriched:
@@ -251,17 +305,50 @@ class FetchWorker:
         enriched = self.runner.with_hints(enriched)
         # 详情标签可能补全试听证据，复核时同时更新分桶和对应缺额。
         matches = {pid: match for pid in ids
-                   if (match := self.runner.matcher.match(self.runner.by_id[pid], enriched))
-                   and self.state.deficits(pid)[match.video_type]
-                   and not self.state.has_title(pid, match.title)}
-        if not matches:
-            return
-        ids = list(matches)
-        enriched = matches[ids[0]]
-        if deferred is not None and enriched.video_type == "typing" and not self._novel(ids[0], enriched):
-            deferred[key] = enriched
+                   if (match := self.runner.matcher.match(self.runner.by_id[pid], enriched))}
+        with self.lock:
+            ids = [pid for pid, match in matches.items() if self._deficits(pid)[match.video_type]
+                   and not self._has_title(pid, match.title)]
+            if not ids or self._blocked(platform):
+                return
+            enriched = matches[ids[0]]
+            if deferred is not None and enriched.video_type == "typing" and not self._novel(ids[0], enriched):
+                deferred[key] = enriched
+                return
+            self.in_flight[key] = (enriched, ids)
+        try:
+            self.pending.add(self.download_pool.submit(self._download, enriched, ids))
+        except Exception as exc:
+            with self.lock:
+                del self.in_flight[key]
+            self._issue(ids[0], platform, "download", ErrorCode.DOWNLOAD, exc, candidate=enriched)
             return
         self.attempted.add(key)
+        if len(self.pending) >= 2 * self.config.download_workers:
+            self._wait_downloads(FIRST_COMPLETED)
+
+    def _wait_downloads(self, until=ALL_COMPLETED):
+        done, self.pending = wait(self.pending, return_when=until)
+        for future in done:
+            future.result()
+
+    def _download(self, candidate, ids):
+        try:
+            meta = self._fetch_audio(candidate, ids)
+            with self.lock:
+                if meta:
+                    self.state.add(meta)
+                del self.in_flight[candidate.key]
+            if meta:
+                self._schedule(meta, candidate)
+        except Exception as exc:
+            with self.lock:
+                self.in_flight.pop(candidate.key, None)
+            self._issue(ids[0], candidate.platform, "download", _error(exc, "download"),
+                        exc, candidate=candidate)
+
+    def _fetch_audio(self, enriched, ids):
+        key, platform = enriched.key, enriched.platform
         directory = self.config.asset_dir(*key)
         self.config.runtime_dir.mkdir(parents=True, exist_ok=True)
         # 搜索卡常缺少时长，按完整解码结果复核后再发布，短片不占配额或进入转写。
@@ -273,7 +360,8 @@ class FetchWorker:
                 return
             low, high = self.config.durations[enriched.video_type]
             if not low <= audio.duration_sec <= high:
-                self.runner.out_of_range.add(key)
+                with self.lock:
+                    self.runner.out_of_range.add(key)
                 return
             directory.mkdir(parents=True, exist_ok=True)
             (work / audio.file).replace(directory / audio.file)
@@ -284,10 +372,17 @@ class FetchWorker:
                 native.unlink(missing_ok=True)
         meta = RawMeta.collected(enriched, ids[0], audio, self.pass_no)
         meta.product_ids = sorted(ids)
-        self.state.add(meta)
-        self._schedule(meta, enriched)
+        return meta
 
     def _schedule(self, meta, candidate):
+        # 不同商品对同一合集的轴体偏好可能不同，等两轮关联结束再做一次 OCR 判定。
+        if meta.is_compilation and len(self.runner.compilations[meta.platform].get(meta.key, ())) > 1:
+            with self.lock:
+                self.shared_media[meta.key] = candidate
+            return
+        self._enqueue(meta, candidate)
+
+    def _enqueue(self, meta, candidate):
         directory = self.config.asset_dir(*meta.key)
         if self.media is not None:
             self.media.put((meta.key, candidate))
@@ -295,13 +390,13 @@ class FetchWorker:
             cc = directory / (meta.subtitle.file or "native.srt")
             text = cc.read_text("utf-8-sig") if cc.exists() else ""
             if needs_ocr(meta, [self.runner.by_id[i] for i in meta.product_ids], text):
-                self._video(VideoRequest(meta.key, candidate))
+                self.jobs.put(VideoRequest(meta.key, candidate))
 
     def _fill_compilations(self):
         for platform in self.config.platforms:
             for prefer_new in (True, False):
                 for matches in self.runner.compilations[platform].values():
-                    ids = [pid for pid, c in matches.items() if self.state.deficits(pid)[c.video_type]
+                    ids = [pid for pid, c in matches.items() if self._deficits(pid)[c.video_type]
                            and (not prefer_new or c.video_type != "typing" or self._novel(pid, c))]
                     if ids:
                         try:
@@ -309,6 +404,15 @@ class FetchWorker:
                         except Exception as exc:
                             self._issue(ids[0], platform, "download", _error(exc, "download"), exc,
                                         candidate=matches[ids[0]])
+                # 新轴优先轮结束后，同一合集可直接给其余仍缺额的商品追加关联。
+                self._wait_downloads()
+            for key, candidate in self.shared_media.items():
+                meta = RawMeta.from_json(self.state.asset(key)["meta_json"])
+                try:
+                    self._enqueue(meta, candidate)
+                except Exception as exc:
+                    self._issue(meta.product_ids[0], platform, "ocr", ErrorCode.OCR, exc, candidate=candidate)
+            self.shared_media.clear()
 
     def _video(self, request):
         key = request.key
@@ -329,17 +433,22 @@ class FetchWorker:
         remaining = iter(products)
         self.jobs.put(next(remaining, _DRAIN))
         try:
-            with _providers(self.config, self.runner.providers) as self.providers:
+            with (_providers(self.config, self.runner.providers) as self.providers,
+                  ThreadPoolExecutor(max_workers=self.config.download_workers,
+                                     thread_name_prefix="intake-download") as self.download_pool):
                 while True:
                     job = self.jobs.get()
                     if job is None:
                         break
                     if job is _DRAIN:
+                        self._wait_downloads()
                         if self.pass_no == 2:
                             self._fill_compilations()
                         if self.media is None:
-                            break
-                        self.media.put(_DRAIN)
+                            # 下载池已停止投递，最后一批补画面请求排在退出信号前。
+                            self.jobs.put(None)
+                        else:
+                            self.media.put(_DRAIN)
                     elif isinstance(job, VideoRequest):
                         try:
                             self._video(job)

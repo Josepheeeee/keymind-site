@@ -1,11 +1,14 @@
 """直接核对仓库中的编号分母、固定试点和两遍检索词。"""
 from collections import Counter
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import os
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
+from pipelines.video_intake.__main__ import main, parser
 from pipelines.video_intake.catalog import (
     CATALOG_PATH, PILOT_IDS, build_queries, load_catalog, video_products,
 )
@@ -113,6 +116,27 @@ class CatalogTests(unittest.TestCase):
                        {"cooldown": -1}, {"risk_threshold": 0}):
             with self.subTest(params=params), self.assertRaises(ValueError):
                 IntakeConfig(**params)
+
+    def test_download_workers_config(self):
+        self.assertEqual(IntakeConfig().download_workers, 3)
+        for count in (1, 2, 4):
+            self.assertEqual(IntakeConfig(download_workers=count).download_workers, count)
+        for count in (0, 5, 1.5, True):
+            with self.subTest(count=count), self.assertRaises(ValueError):
+                IntakeConfig(download_workers=count)
+
+    def test_download_workers_cli(self):
+        cli = parser()
+        self.assertEqual(cli.parse_args([]).download_workers, 3)
+        for count in ("0", "5", "1.5"):
+            with self.subTest(count=count), redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                cli.parse_args(["--download-workers", count])
+        with redirect_stdout(io.StringIO()), patch(
+                "pipelines.video_intake.__main__.check_env", return_value=(True, [])) as check:
+            self.assertEqual(main(["--check-env", "--download-workers", "2"]), 0)
+        config = check.call_args.args[0]
+        self.assertEqual(config.download_workers, 2)
+        self.assertEqual(config.delays["bilibili"], (3, 6))
 
     def test_platform_selection_preserves_order_and_avoids_repeat_requests(self):
         self.assertEqual(IntakeConfig(platforms=("xiaohongshu",)).platforms, ("xiaohongshu",))

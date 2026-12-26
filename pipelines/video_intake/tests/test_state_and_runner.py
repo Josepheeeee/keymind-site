@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sqlite3
 import tempfile
-from threading import Event, get_ident
+from threading import Barrier, Event, Lock, get_ident
 import unittest
 from unittest.mock import patch
 import wave
@@ -62,12 +62,15 @@ class Media:
         self.overlap = False
         self.gpu_started, self.second_fetch = Event(), Event()
         self.threads = {}
+        self.lock = Lock()
         self.asr_errors = 0
 
     def fetch(self, c, directory):
-        self.threads["fetch"] = get_ident()
-        self.fetches.append(c.key)
-        if self.overlap and len(self.fetches) == 2:
+        with self.lock:
+            self.threads["fetch"] = get_ident()
+            self.fetches.append(c.key)
+            second = len(self.fetches) == 2
+        if self.overlap and second:
             if not self.gpu_started.wait(3):
                 raise TimeoutError("GPU 未并发启动")
             self.second_fetch.set()
@@ -144,6 +147,289 @@ class PipelineTests(unittest.TestCase):
                           if issue.query == query and issue.code == ErrorCode.ZERO},
                          {"KM0001", "KM0002"})
 
+    def test_download_pool_overlaps_serial_paced_search_and_enrich(self):
+        self.state.config = replace(self.config, download_workers=2, review_target=3, typing_target=2,
+                                    delays={"bilibili": (3, 6)})
+        hits = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(3)]
+        hits += [candidate("t1", "Rainy75 雪墨轴 试打"), candidate("t2", "Rainy75 公主轴 试打")]
+        # 两条音轨尚在下载时，Fetch 必须能开始下一个查询。
+        overlap = Barrier(3, timeout=5)
+        calls, downloads, delays = [], [], []
+        fetch = self.media.fetch
+
+        def search(query):
+            calls.append(("search", get_ident()))
+            if len(provider.queries) == 1:
+                return hits[:2]
+            overlap.wait()
+            return hits[2:]
+
+        def enrich(hit):
+            calls.append(("enrich", get_ident()))
+            return hit
+
+        def download(hit, directory):
+            downloads.append(get_ident())
+            if hit.source_id in ("r0", "r1"):
+                overlap.wait()
+            return fetch(hit, directory)
+
+        provider = Provider("bilibili", search)
+        provider.enrich = enrich
+        self.media.fetch = download
+        runner = self.runner(provider)
+        runner.sleep = lambda delay: delays.append((delay, get_ident()))
+        runner.run(self.one)
+        self.assertEqual([stage for stage, _ in calls], ["search", "enrich", "enrich", "search",
+                                                         "enrich", "enrich", "enrich"])
+        owner = calls[0][1]
+        self.assertEqual({thread for _, thread in calls}, {owner})
+        self.assertEqual(len(set(downloads)), 2)
+        self.assertNotIn(owner, downloads)
+        self.assertEqual(len(delays), len(calls) - 1)
+        self.assertTrue(all(3 <= delay <= 6 and thread == owner for delay, thread in delays))
+        self.assertEqual(self.state.issues(), [])
+        self.assertCountEqual(self.media.transcripts, [hit.key for hit in hits])
+
+    def test_reserved_titles_switches_and_quota_skip_leftover_details_and_queries(self):
+        self.state.config = replace(self.config, typing_target=2, max_per_product=6)
+        reviews = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(8)]
+        duplicate = candidate("copy", "ＲＡＩＮＹ 75，评测_0！")
+        typing = [candidate("t1", "Rainy75 雪墨轴 试打"), candidate("same", "Rainy75 雪墨轴 打字音"),
+                  candidate("t2", "Rainy75 公主轴 试打"), candidate("t3", "Rainy75 灰木轴 试打")]
+        provider = Provider("bilibili", [reviews[0], duplicate, *reviews[1:],
+                                         candidate("full", "WOBKEY 键盘横评"), *typing,
+                                         candidate("tail", "WOBKEY 键盘合集")])
+        enriched = []
+        release = Event()
+        fetch = self.media.fetch
+
+        def enrich(hit):
+            enriched.append(hit.key)
+            if hit.source_id == "t2":
+                release.set()
+            return hit
+
+        def download(hit, directory):
+            if not release.wait(5):
+                raise TimeoutError("未在下载完成前选到新轴")
+            return fetch(hit, directory)
+
+        provider.enrich, self.media.fetch = enrich, download
+        self.runner(provider).run(self.one)
+        self.assertEqual(len(provider.queries), 1)
+        self.assertEqual(enriched, [c.key for c in reviews[:4] + typing[:3]])
+        self.assertCountEqual(self.media.fetches, [c.key for c in reviews[:4] + typing[:3:2]])
+        self.assertEqual(self.state.counts("KM0001", complete=True), {"review": 4, "typing": 2})
+        self.assertEqual(self.state.issues(), [])
+
+    def _check_backfill(self, short):
+        self.state.config = replace(self.config, download_workers=4, typing_target=2)
+        reviews = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(5)]
+        typing = [candidate("t1", "Rainy75 雪墨轴 试打"), candidate("t2", "Rainy75 公主轴 试打")]
+        provider = Provider("bilibili", lambda q: reviews[:4] + typing if len(provider.queries) == 1
+                            else [reviews[4]])
+        reserved = Barrier(4, timeout=5)
+        fetch = self.media.fetch
+
+        def download(hit, directory):
+            if hit.source_id in {"r0", "r1", "r2", "r3"}:
+                reserved.wait()
+            audio = fetch(hit, directory)
+            if hit.source_id == "r0":
+                if short:
+                    return replace(audio, duration_sec=3)
+                raise TimeoutError("传输中断")
+            return audio
+
+        self.media.fetch = download
+        runner = self.runner(provider)
+        runner.run(self.one)
+        self.assertCountEqual(self.media.fetches, [hit.key for hit in reviews + typing])
+        self.assertCountEqual(self.media.transcripts, [hit.key for hit in reviews[1:] + typing])
+        self.assertEqual(self.state.counts("KM0001"), {"review": 4, "typing": 2})
+        self.assertFalse(self.config.asset_dir(*reviews[0].key).exists())
+        self.assertEqual(runner.out_of_range, {reviews[0].key} if short else set())
+        self.assertEqual([issue.code for issue in self.state.issues()], [] if short else [ErrorCode.TIMEOUT])
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_timeout_releases_reserved_quota_for_backfill(self):
+        self._check_backfill(short=False)
+
+    def test_out_of_range_releases_reserved_quota_for_backfill(self):
+        self._check_backfill(short=True)
+
+    def test_parallel_download_risk_stops_search_during_pacing_until_next_pass(self):
+        self.state.config = replace(self.config, risk_threshold=2, download_workers=2,
+                                    delays={"bilibili": (3, 6)}, cooldown=600)
+        hits = [candidate(f"risk{i}", f"Rainy75 评测 {i}") for i in range(2)]
+        resume, pacing, tripped = Event(), Event(), Event()
+        in_pass_one = []
+        fetch, record = self.media.fetch, self.state.record
+
+        def search(query):
+            if resume.is_set():
+                return [candidate("recovered")]
+            in_pass_one.append(query)
+            return hits
+
+        def download(hit, directory):
+            if hit.source_id == "recovered":
+                return fetch(hit, directory)
+            if not pacing.wait(5):
+                raise TimeoutError("Fetch 未进入下一次限速等待")
+            raise RiskControlError("412")
+
+        def watch(issue):
+            record(issue)
+            if sum(i.code == ErrorCode.RISK for i in self.state.issues()) == 2:
+                tripped.set()
+
+        def delay(seconds):
+            if seconds == 600:
+                resume.set()
+            elif not resume.is_set() and len(provider.queries) == 1 and len(delays) == 2:
+                pacing.set()
+                tripped.wait(5)
+            delays.append(seconds)
+
+        delays = []
+        provider = Provider("bilibili", search)
+        runner = self.runner(provider)
+        runner.sleep, self.media.fetch, self.state.record = delay, download, watch
+        runner.run(self.one)
+        self.assertTrue(tripped.is_set())
+        self.assertEqual(len(in_pass_one), 1)
+        self.assertEqual(self.read("coverage.json")["by_pass"], {"2": 1})
+        self.assertEqual(self.media.fetches, [("bilibili", "recovered")])
+        self.assertEqual(sum(i.code == ErrorCode.RISK for i in self.state.issues()), 2)
+
+    def test_download_trip_blocks_queued_jobs_even_after_late_success(self):
+        self.state.config = replace(self.config, risk_threshold=1, download_workers=2, cooldown=600)
+        hits = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(4)]
+        queued, tripped, resume = Event(), Event(), Event()
+        started = Barrier(2, timeout=5)
+        calls = []
+        fetch, record = self.media.fetch, self.state.record
+        provider = Provider("bilibili", lambda q: [] if resume.is_set() else hits)
+
+        def enrich(hit):
+            if hit.source_id == "r3":  # 第三条已经排队，前两条仍占着下载线程。
+                queued.set()
+                tripped.wait(5)
+            return hit
+
+        def download(hit, directory):
+            calls.append(hit.source_id)
+            if hit.source_id in ("r0", "r1"):
+                started.wait()
+            if hit.source_id == "r0" and queued.wait(5):
+                raise RiskControlError("-352")
+            if hit.source_id == "r1":
+                tripped.wait(5)
+            return fetch(hit, directory)
+
+        def watch(issue):
+            record(issue)
+            if issue.code == ErrorCode.RISK:
+                tripped.set()
+
+        provider.enrich, self.media.fetch, self.state.record = enrich, download, watch
+        runner = self.runner(provider)
+        runner.sleep = lambda delay: resume.set() if delay == 600 else None
+        runner.run(self.one)
+        self.assertTrue(tripped.is_set())
+        self.assertCountEqual(calls, ["r0", "r1"])
+        self.assertEqual(self.media.transcripts, [hits[1].key])
+        self.assertTrue(any(i.code == ErrorCode.CIRCUIT and i.source_id == "r2" for i in self.state.issues()))
+
+    def test_enrich_success_cannot_mask_repeated_cdn_risk_and_cookie_stops_both_passes(self):
+        self.state.config = replace(self.config, download_workers=1, platforms=("bilibili", "douyin"),
+                                    cooldown=600)
+        reviews = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(5)]
+        dy = candidate("dy", "Rainy75 试打", "douyin")
+        recorded = [Event() for hit in reviews]
+        record = self.state.record
+        resume = Event()
+        bili = Provider("bilibili", lambda q: [] if resume.is_set() else reviews)
+        douyin = Provider("douyin", [dy])
+        attempts = []
+
+        def watch(issue):
+            record(issue)
+            if issue.code == ErrorCode.RISK:
+                recorded[int(issue.source_id[1:])].set()
+
+        def enrich(hit):
+            index = int(hit.source_id[1:])
+            if index:
+                recorded[index - 1].wait(5)
+            return hit
+
+        def download(hit, directory):
+            attempts.append(hit.key)
+            if hit.platform == "douyin":
+                raise CookieExpiredError("过期")
+            raise RiskControlError("412")
+
+        bili.enrich, self.media.fetch, self.state.record = enrich, download, watch
+        runner = self.runner(bili, douyin)
+        runner.sleep = lambda delay: resume.set() if delay == 600 else None
+        runner.run(self.one)
+        self.assertCountEqual(attempts, [hit.key for hit in reviews[:3]] + [dy.key])
+        self.assertEqual(runner.expired, {"douyin"})
+        self.assertTrue(resume.is_set())
+        self.assertFalse(self.state.assets())
+
+    def test_fetch_only_shared_typing_compilation_requests_video_once_after_both_links(self):
+        first = candidate("solo", "Crush80 雪墨轴 试打")
+        shared = candidate("shared", "Rainy75 与 Crush80 雪墨轴 打字音合集")
+        provider = Provider("bilibili", [first, shared])
+        videos, owners = [], set()
+        fetch_video = self.media.fetch_video
+
+        def video(hit, directory):
+            meta = RawMeta.from_json(self.state.asset(hit.key)["meta_json"])
+            videos.append((get_ident(), meta.product_ids))
+            return fetch_video(hit, directory)
+
+        def enrich(hit):
+            owners.add(get_ident())
+            return hit
+
+        provider.enrich, self.media.fetch_video = enrich, video
+        self.runner(provider).run(self.catalog[:2], "fetch")
+        self.assertCountEqual(self.media.fetches, [first.key, shared.key])
+        self.assertEqual(self.media.videos, [shared.key])
+        self.assertIn(videos[0][0], owners)
+        self.assertEqual(videos[0][1], ["KM0001", "KM0002"])
+        self.runner().run(self.catalog[:2], "gpu")
+        self.assertEqual(self.media.ocr, [shared.key])
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_pass_two_failed_single_leaves_room_for_compilation_before_drain(self):
+        self.state.config = replace(self.config, download_workers=4)
+        shared = candidate("backup", "Rainy75 横评")
+        singles = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(4)]
+        provider = Provider("bilibili", lambda q: singles if q == "Rainy75" else [shared])
+        reserved = Barrier(4, timeout=5)
+        fetch = self.media.fetch
+
+        def download(hit, directory):
+            if not hit.is_compilation:
+                reserved.wait()
+            if hit.source_id == "r3":
+                raise RuntimeError("下载失败")
+            return fetch(hit, directory)
+
+        self.media.fetch = download
+        result = self.runner(provider).run(self.one)
+        self.assertEqual(result["by_pass"], {"2": 4})
+        self.assertEqual(self.state.counts("KM0001", complete=True), {"review": 4})
+        self.assertEqual(self.media.ocr, [shared.key])
+        self.assertEqual([i.code for i in self.state.issues()], [ErrorCode.DOWNLOAD])
+        self.assertEqual(verify(self.state, decode), [])
+
     def test_real_dual_queue_overlap_bucket_caps_and_repeat(self):
         self.media.overlap = True
         reviews = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(6)]
@@ -155,7 +441,7 @@ class PipelineTests(unittest.TestCase):
         self.assertNotEqual(self.media.threads["fetch"], self.media.threads["gpu"])
         self.assertEqual(self.state.counts("KM0001", complete=True), {"review": 4, "typing": 5})
         self.assertEqual(self.state.under_quota(self.one), [])
-        self.assertEqual(self.media.fetches, [c.key for c in reviews[:4] + typing[:5]])
+        self.assertCountEqual(self.media.fetches, [c.key for c in reviews[:4] + typing[:5]])
         self.assertEqual(self.state.issues(), [])
         self.assertEqual(coverage["by_pass"], {"1": 9})
         self.assertEqual(coverage["pilot"]["covered_products"], 1)
@@ -351,7 +637,7 @@ class PipelineTests(unittest.TestCase):
                 return [candidate(f"new{i}", f"Rainy75 评测 {i}") for i in range(4)]
             return [candidate("comp", "Rainy75 横评")]
         self.runner(Provider("bilibili", response)).run(self.one)
-        self.assertEqual(self.media.fetches, [("bilibili", f"new{i}") for i in range(4)])
+        self.assertCountEqual(self.media.fetches, [("bilibili", f"new{i}") for i in range(4)])
         self.assertEqual(self.state.deficits("KM0001"), {"review": 0, "typing": 5})
         self.assertEqual(self.read("coverage.json")["by_pass"], {"2": 4})
 
@@ -595,7 +881,7 @@ class PipelineTests(unittest.TestCase):
         other = candidate("other", "ＲＡＩＮＹ-75 评测！", "douyin")
         third = candidate("third", "Rainy75 拆解", "douyin")
         self.runner(Provider("bilibili", [first]), Provider("douyin", [other, third])).run(self.one)
-        self.assertEqual(self.media.fetches, [first.key, third.key])
+        self.assertCountEqual(self.media.fetches, [first.key, third.key])
         meta = RawMeta.from_json(self.state.asset(third.key)["meta_json"])
         with self.state.transaction() as db:
             self.state._publish(db, replace(meta, title=other.title))
@@ -625,7 +911,7 @@ class PipelineTests(unittest.TestCase):
         def response(q):
             return [new, other] if "sound test" in q else same
         self.runner(Provider("bilibili", response)).run(self.one)
-        self.assertEqual(self.media.fetches, [first.key, new.key, other.key, same[0].key])
+        self.assertCountEqual(self.media.fetches, [first.key, new.key, other.key, same[0].key])
         meta = RawMeta.from_json(self.state.asset(other.key)["meta_json"])
         self.assertEqual((meta.switch_hints, meta.color_hints), (["公主轴"], ["电泳白"]))
         self.assertEqual(meta.schema_version, "v3.2")
@@ -656,7 +942,7 @@ class PipelineTests(unittest.TestCase):
         provider = Provider("bilibili", hits)
         provider.enrich = lambda c: replace(c, pinned_comment="公主轴" if c.source_id == "2" else "雪墨轴")
         self.runner(provider).run(self.one)
-        self.assertEqual(self.media.fetches, [hits[0].key, hits[2].key])
+        self.assertCountEqual(self.media.fetches, [hits[0].key, hits[2].key])
 
     def test_full_review_bucket_allows_sound_card_reclassified_by_details(self):
         hits = [candidate(str(i), f"LEOBOG 冰魄轴 评测 {i}") for i in range(4)]

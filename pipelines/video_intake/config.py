@@ -30,6 +30,7 @@ class IntakeConfig:
         "review": (30, 2700), "typing": (10, 1200)})
     title_noise: str = TITLE_NOISE
     cleanup_video: bool = True
+    download_workers: int = 3
 
     def __post_init__(self):
         object.__setattr__(self, "root", Path(self.root))
@@ -42,6 +43,8 @@ class IntakeConfig:
             raise ValueError("评测目标 3–5，打字音目标 2–6，单款上限须覆盖两桶合计且最多 12")
         if self.risk_threshold < 1 or not math.isfinite(self.cooldown) or self.cooldown < 0:
             raise ValueError("熔断阈值或冷却时间非法")
+        if type(self.download_workers) is not int or not 1 <= self.download_workers <= 4:
+            raise ValueError("下载线程数必须是 1–4 的整数")
         for keys, bounds in ((self.platforms, self.delays), (TYPES, self.durations)):
             for key in keys:
                 lo, hi = bounds[key]
