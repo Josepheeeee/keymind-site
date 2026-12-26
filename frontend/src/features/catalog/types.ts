@@ -42,7 +42,21 @@ export type Highlight = {
   end: number;
   source: "explicit" | "inferred";
 };
+export type KnowledgeCardItem = {
+  title: string;
+  summary: string;
+  category: string;
+  sourceId: string;
+  passageId: string;
+};
+export type KnowledgeCard = {
+  query: string;
+  status: "ok" | "empty";
+  simulated?: boolean;
+  items: KnowledgeCardItem[];
+};
 export type Result = {
+  knowledgeCard?: KnowledgeCard | null;
   highlights?: Highlight[];
   semanticPending?: boolean;
   hint?: string | null;

@@ -15,6 +15,7 @@ import type {
   Category,
   Criteria,
   Result,
+  KnowledgeCard,
   Highlight,
   Message,
   FeatureFlags,
@@ -51,6 +52,7 @@ type ViewUI = {
 };
 type VoiceDraft = {
   preview?: Result;
+  knowledgeCard?: KnowledgeCard | null;
   highlights: Highlight[];
   semanticPending: boolean;
   draft?: Criteria;
@@ -65,6 +67,7 @@ type VoiceDraft = {
 };
 type AgentRun = { step: string; proposal?: Proposal };
 const idleVoice: VoiceDraft = {
+  knowledgeCard: null,
   highlights: [],
   semanticPending: false,
   final: "",
@@ -126,6 +129,7 @@ function useWorkspace() {
   const mic = useRef<SpeechAdapter | null>(null),
     clock = useRef<Skydive | null>(null);
   const confirmedHighlights = useRef<Highlight[]>([]);
+  const dismissedKnowledgeQuery = useRef<string | null>(null);
   const meta = () => ({
     requestId: id(),
     ...clock.current!.revisions(),
@@ -231,8 +235,16 @@ function useWorkspace() {
             JSON.stringify(previous[key as keyof Criteria]) !==
               JSON.stringify(result.criteria[key as keyof Criteria]),
         );
+        // 规则首帧没有词卡时保留上一张，同一问题的完成帧不能重新打开已关闭的卡。
+        let { knowledgeCard } = result;
+        if (knowledgeCard) {
+          if (knowledgeCard.query === dismissedKnowledgeQuery.current)
+            knowledgeCard = null;
+          else dismissedKnowledgeQuery.current = null;
+        }
         setVoice({
           draft,
+          ...(knowledgeCard !== undefined && { knowledgeCard }),
           locked: [...scheduler.locked],
           pulse,
           preview: result,
@@ -429,9 +441,14 @@ function useWorkspace() {
       void scheduler.refresh();
     }
   }
+  function dismissKnowledgeCard() {
+    dismissedKnowledgeQuery.current = voice.knowledgeCard?.query ?? null;
+    setVoice({ knowledgeCard: null });
+  }
   function endVoice() {
     mic.current?.stop();
     mic.current = null;
+    dismissedKnowledgeQuery.current = null;
     setVoice({ ...idleVoice, preview: undefined, draft: undefined });
     scheduler.rollback();
     display({ invalid: false, detail: undefined, toast: null });
@@ -788,6 +805,7 @@ function useWorkspace() {
     visibleAtStart.current = selection();
     commandNumber.current++;
     confirmedHighlights.current = [];
+    dismissedKnowledgeQuery.current = null;
     scheduler.begin(task.c, features.semanticPreview);
     display({ agent: false, detail: undefined, toast: null, invalid: false });
     setAgent({ proposal: undefined });
@@ -950,7 +968,16 @@ function useWorkspace() {
       previewing: !!(voice.preview || (draftList && view.input)),
     },
     viewDomain: { view, display, warn, post, retry },
-    voiceDomain: { voice, voiceActive, start, finish, toText, undo, endVoice },
+    voiceDomain: {
+      voice,
+      voiceActive,
+      start,
+      finish,
+      toText,
+      undo,
+      endVoice,
+      dismissKnowledgeCard,
+    },
     agentDomain: {
       agent,
       send,

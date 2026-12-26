@@ -47,6 +47,7 @@ class PreviewSnapshot:
     hint: str | None
     highlights: list[dict]
     semanticPending: bool = False
+    knowledgeQuery: str | None = None
 
 
 def _messages(category, text, base, locked):
@@ -61,8 +62,9 @@ def _messages(category, text, base, locked):
         "先读完整轮转写，每个字段只输出改口后的最终生效值，禁止先输出已作废的旧值或中间草稿。"
         "只提取相对 baseCriteria 的口述变更，跳过 lockedFields 和未提及项。"
         "区分筛选和术语追问，如“98配列呢”“我没看懂这个意思啊”“什么是TKL”。"
-        '问句及其回指的术语绝不输出 {"f":...}，只可输出 {"q":"术语或问题"}。'
-        "混合表达仍提取明确的筛选修改，例如“预算改到450，98配列呢”只改预算上限。"
+        '问句及其回指的术语绝不输出 {"f":...}。有术语追问时，最后单独输出一行'
+        '{"q":"最新追问的简短术语"}，不回答问题。例如“预算改到450，98配列呢”'
+        '先输出预算上限变更，再输出 {"q":"98配列"}。'
         "原词逐字复制，包含否定和取消词。明确表达用 e，可撤销推断用 i，明说优先。"
         "取消条件用 null，禁止混淆跨句取消与否定。取消无线用 null，不要无线用 wired_only。"
         "不支持排除色系，不要将排除项填入可选色系。单项优先和并列优先互斥。"
@@ -200,7 +202,8 @@ def _apply(data, snapshot, text, specs, locked, spans, touched):
     if not isinstance(data, dict):
         return
     if data.keys() == {"q"}:
-        # 术语追问只预留协议，不写入筛选、追问提示或高亮。
+        if isinstance(data["q"], str) and 1 <= len(q := data["q"].strip()) <= 120:
+            return replace(snapshot, knowledgeQuery=q)
         return
     if data.keys() == {"a"}:
         hint = data["a"]
@@ -369,17 +372,19 @@ class SemanticPreviewer:
     ):
         locked = frozenset(WIRE_TO_INTERNAL.get(k, k) for k in locked)
         snapshot, spans, evidence = _rules(transcript, base, category, locked)
-        if (
-            not self.enabled
-            or snapshot.hint == WIRELESS_HINT
-            or not _needs_model(evidence, spans)
-        ):
+        if not self.enabled or snapshot.hint == WIRELESS_HINT:
+            yield snapshot
+            return
+        needs_fields = _needs_model(evidence, spans)
+        if not needs_fields and evidence == transcript:
             yield snapshot
             return
         if snapshot.hint:
             # 预算端点仍待用户确认，不能让模型替用户选定。
             locked = locked.union(MONEY_WIRE)
         specs = SCHEMA_REGISTRY[category]
+        # 只为追问启流时，不允许借已解析的“75配列”中的“配列”改写条件。
+        model_specs = specs if needs_fields else {}
         # 手改、规则与通过校验的模型字段（含清除）均优先于旧值。
         touched = set(locked).union(spans)
         snapshot = replace(snapshot, semanticPending=True)
@@ -401,7 +406,7 @@ class SemanticPreviewer:
                             json.loads(line),
                             snapshot,
                             evidence,
-                            specs,
+                            model_specs,
                             locked,
                             spans,
                             touched,

@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import time
 from collections import deque
 from contextlib import aclosing, asynccontextmanager, suppress
@@ -11,11 +12,13 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.application.guard import sanitize_tool_output
 from backend.domain.catalog import Category, SearchCriteria
 from backend.infrastructure.semantic_preview import PreviewSnapshot
 from backend.infrastructure.voice_trace import TRACE_ID
 
 TraceId = Annotated[str, Field(pattern=TRACE_ID)]
+logger = logging.getLogger(__name__)
 
 
 class Strict(BaseModel):
@@ -84,6 +87,28 @@ class Feedback(Meta):
     detail: str = Field(max_length=500)
 
 
+async def _knowledge_card(knowledge, query, category):
+    label = {"keyboard": "键盘", "keycap": "键帽", "switch": "轴体"}[category]
+    try:
+        rows = await knowledge.retrieve(query, label, cross_category=True)
+        fields = ("title", "summary", "category", "sourceId", "passageId")
+        items = [
+            sanitize_tool_output({key: card[key] for key in fields})
+            for card in rows[:2]
+            if knowledge.valid(card)
+        ]
+        simulated = any(card.get("status") == "sample" for card in rows[:2])
+    except Exception as exc:
+        logger.warning("语音词卡检索降级 %s", type(exc).__name__)
+        items, simulated = [], False
+    return {
+        "query": query,
+        "status": "ok" if items else "empty",
+        "simulated": simulated,
+        "items": items,
+    }
+
+
 def create(
     catalog,
     orch,
@@ -95,6 +120,7 @@ def create(
     *,
     media_folder=None,
     semantic_preview=None,
+    knowledge=None,
 ):
     @asynccontextmanager
     async def lifespan(app):
@@ -105,6 +131,7 @@ def create(
                 await semantic_preview.aclose()
 
     app = FastAPI(lifespan=lifespan)
+    active_knowledge = knowledge or (orch.knowledge if orch else None)
     visits = deque()
     media = {
         url
@@ -185,8 +212,6 @@ def create(
 
     @app.get("/api/v1/knowledge/reference")
     def reference(sourceId: str, passageId: str):
-        from backend.application.guard import sanitize_tool_output
-
         card = passages.get((sourceId, passageId))
         if not card or not orch.knowledge.valid(card):
             raise HTTPException(404)
@@ -232,6 +257,7 @@ def create(
 
         async def events():
             previous = result = None
+            last_query = last_card = None
             snapshots = (
                 semantic_preview.stream_preview(
                     r.transcript,
@@ -246,13 +272,21 @@ def create(
             )
             async with aclosing(snapshots):
                 async for snapshot in snapshots:
-                    # 只更新提示、高亮或等待状态时，沿用同一请求的上次查询。
+                    # 只更新词卡、提示、高亮或等待状态时，沿用同一请求的上次查询。
                     if previous is None or snapshot.criteria != previous:
                         previous = snapshot.criteria
                         page = r.envelope() | catalog.browse(
                             r.category, previous, r.page, r.query
                         )
                     result = page | asdict(snapshot)
+                    query = result.pop("knowledgeQuery")
+                    if query and query != last_query and active_knowledge is not None:
+                        last_card = await _knowledge_card(
+                            active_knowledge, query, r.category
+                        )
+                        last_query = query
+                    if last_card is not None:
+                        result["knowledgeCard"] = last_card
                     data = json.dumps(result, ensure_ascii=False)
                     yield f"event: snapshot\ndata: {data}\n\n"
             if result is not None:

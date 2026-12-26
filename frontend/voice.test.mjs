@@ -97,6 +97,50 @@ function streamingProbe() {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+test("实时知识卡逐帧绘制，追问与完成帧不改筛选修订号或占用撤销一步", async () => {
+  const { scheduler, calls, seen, frame } = streamingProbe();
+  const criteria = { layout: "75%" };
+  frame("75配列", true);
+  calls[0].emit({ criteria, semanticPending: false });
+  calls[0].resolve();
+  await flush();
+  const revision = scheduler.criteriaRevision;
+  assert.deepEqual(scheduler.previous, [{}]);
+
+  const card = {
+    query: "98配列",
+    status: "ok",
+    simulated: true,
+    items: [
+      {
+        title: "98 配列",
+        summary: "保留数字区的紧凑布局。",
+        category: "键盘",
+        sourceId: "layout",
+        passageId: "98",
+      },
+    ],
+  };
+  frame("98配列呢。我没看懂这个意思啊", true, 2);
+  const call = calls[1];
+  call.emit({ criteria: { ...criteria }, semanticPending: true });
+  for (const semanticPending of [true, false]) {
+    call.emit({
+      criteria: { ...criteria },
+      semanticPending,
+      knowledgeCard: card,
+    });
+    assert.deepEqual(seen.at(-1).knowledgeCard, card);
+    assert.equal(seen.at(-1).semanticPending, semanticPending);
+    assert.deepEqual(scheduler.active, criteria);
+    assert.equal(scheduler.criteriaRevision, revision);
+    assert.deepEqual(scheduler.previous, [{}]);
+  }
+  call.resolve();
+  await flush();
+  assert.deepEqual(scheduler.undo(), {});
+});
+
 test("33d55a3f 脱敏回放：停顿只更新字幕，语义逐项补齐时不回跳、不重复入栈", async () => {
   const { scheduler, calls, seen, frame } = streamingProbe();
   const captions = [];

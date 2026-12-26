@@ -14,7 +14,8 @@
   font-family: var(--km-font-display);
   --guide-edge: var(--km-edge-soft);
 }
-.command-dock :is(.float-input-bar, .voice-popover, .float-dialog) {
+.command-dock
+  :is(.float-input-bar, .voice-popover, .voice-overlay-card, .float-dialog) {
   width: 100%;
   border: var(--guide-edge);
   background: var(--km-bg-float);
@@ -110,8 +111,55 @@
 .command-dock .dock-conversation.is-busy {
   background: var(--km-accent-busy);
 }
-.command-dock .voice-popover {
+.command-dock:has(.voice-overlay-card) {
+  max-height: calc(
+    var(--dock-viewport, 100dvh) - env(safe-area-inset-bottom) - 40px
+  );
+}
+.command-dock :is(.voice-popover, .voice-overlay-card) {
   width: min(100%, clamp(680px, 58vw, 840px));
+}
+.voice-overlay-card {
+  max-height: min(300px, calc(var(--dock-viewport, 100dvh) * 0.38));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border-radius: var(--km-radius-lg);
+  padding: 4px 16px 12px;
+  font: 14px/1.55 var(--km-font-sans);
+}
+.voice-knowledge-card header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.voice-knowledge-card header span {
+  flex: none;
+  padding: 3px 8px;
+  border-radius: 16px;
+  background: var(--km-accent-soft);
+  color: var(--km-accent-primary);
+  font-size: 12px;
+}
+.voice-knowledge-card .dock-icon {
+  margin-left: auto;
+  margin-right: -8px;
+  font-size: 22px;
+}
+.voice-knowledge-card p {
+  color: var(--km-text-secondary);
+}
+.voice-knowledge-card li + li {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--guide-edge);
+}
+.voice-knowledge-card small {
+  font: 12px/1.5 var(--km-font-mono);
+  color: var(--km-text-muted);
+}
+.command-dock .voice-popover {
   background: var(--km-bg-surface);
   color: var(--km-accent-primary);
   max-height: calc(var(--dock-viewport, 100dvh) - 48px);

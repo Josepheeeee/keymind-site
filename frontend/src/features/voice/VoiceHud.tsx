@@ -173,6 +173,50 @@ function VoiceChips() {
   );
 }
 
+function VoiceKnowledgeCard() {
+  const { features } = useTask();
+  const { voice, dismissKnowledgeCard } = useVoice();
+  const card = voice.knowledgeCard;
+  if (!card) return null;
+  const reviewed = !card.simulated && features.simulatedCatalog === false;
+  return (
+    <section
+      key={card.query}
+      className="voice-overlay-card voice-knowledge-card"
+      role="region"
+      aria-label="实时术语知识卡"
+    >
+      <header>
+        <span>站内词卡 · {reviewed ? "已审核" : "模拟词卡"}</span>
+        <strong>关于「{card.query}」</strong>
+        <button
+          type="button"
+          className="dock-icon"
+          aria-label="关闭知识卡"
+          onClick={dismissKnowledgeCard}
+        >
+          ×
+        </button>
+      </header>
+      {card.status === "empty" ? (
+        <p>站内词库暂未收录「{card.query}」的可靠依据。</p>
+      ) : (
+        <ul>
+          {card.items.map((item) => (
+            <li key={item.sourceId + ":" + item.passageId}>
+              <strong>{item.title}</strong>
+              <p>{item.summary}</p>
+              <small>
+                {item.sourceId} · {item.passageId}
+              </small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function VoiceHud() {
   const { voiceActive, voice, undo, toText, finish, endVoice } = useVoice();
   const { view } = useView();
@@ -199,7 +243,7 @@ export function VoiceHud() {
   const hint =
     voice.hint ||
     (voice.preview?.total === 0 && "没有匹配项，可放宽条件或撤销一步。");
-  return (
+  const popover = (
     <section
       className="voice-popover"
       data-phase={phase}
@@ -304,5 +348,11 @@ export function VoiceHud() {
         </button>
       </div>
     </section>
+  );
+  return (
+    <>
+      <VoiceKnowledgeCard />
+      {popover}
+    </>
   );
 }

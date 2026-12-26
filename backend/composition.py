@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 
 from backend.application.catalog import CatalogQueryUseCase
 from backend.infrastructure.config import load_config
+from backend.infrastructure.knowledge import Knowledge
+from backend.infrastructure.retrieval import Embeddings, Reranker
 from backend.infrastructure.semantic_preview import SemanticPreviewer
 from backend.infrastructure.speech_preview import preview_transcript
 from backend.infrastructure.store import (
@@ -20,6 +22,12 @@ def build():
     load_config()
     rev, items, cards = snapshot()
     catalog = CatalogQueryUseCase(rev, items)
+    knowledge = Knowledge(
+        cards,
+        Embeddings.configured(),
+        Reranker.configured(),
+        cache_dir=os.getenv("KEYMIND_VECTOR_CACHE", str(ROOT / ".local/vectors")),
+    )
     orch = speech = None
     if os.getenv("KEYMIND_MODEL") and os.getenv("KEYMIND_API_KEY"):
         from agentscope.credential import OpenAICredential
@@ -27,8 +35,6 @@ def build():
 
         from backend.application.orchestrator import Orchestrator
         from backend.infrastructure.agentscope_adapter import DispatchContext
-        from backend.infrastructure.knowledge import Knowledge
-        from backend.infrastructure.retrieval import Embeddings, Reranker
 
         base_url = os.getenv("KEYMIND_MODEL_URL")
         options = {}
@@ -48,14 +54,7 @@ def build():
             max_retries=0,
             **options,
         )
-        orch = Orchestrator(
-            catalog,
-            Knowledge(
-                cards, Embeddings.configured(), Reranker.configured(),
-                cache_dir=os.getenv("KEYMIND_VECTOR_CACHE", str(ROOT / ".local/vectors")),
-            ),
-            model, DispatchContext,
-        )
+        orch = Orchestrator(catalog, knowledge, model, DispatchContext)
     path = Path(
         os.getenv(
             "KEYMIND_ASR",
@@ -97,6 +96,7 @@ def build():
         traces,
         media_folder=directory(root, rev) if (root := release_root()) else None,
         semantic_preview=SemanticPreviewer(),
+        knowledge=knowledge,
     )
 
 

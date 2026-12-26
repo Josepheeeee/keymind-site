@@ -150,7 +150,7 @@ def check(browser, url, width):
 
     def fits(scene):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        for panel in page.locator("dialog[open], .voice-popover, .voice-review").all():
+        for panel in page.locator("dialog[open], .voice-popover, .voice-knowledge-card, .voice-review").all():
             assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), scene
         if os.getenv("KEYMIND_UI_SCREENSHOTS"):
             page.wait_for_timeout(220)
@@ -807,6 +807,19 @@ def check(browser, url, width):
                 body:JSON.stringify({requestId, criteriaRevision, viewActionRevision, category, criteria})
             });
             const result = await response.json();
+            const explain = body.transcript.endsWith("98配列呢");
+            if (explain) result.knowledgeCard = {
+                query:"98配列", status:"ok", simulated:true,
+                items:[
+                    {title:"紧凑配列", summary:"保留数字区，缩小分区间距。",
+                        category:"键盘", sourceId:"layout", passageId:"compact-98"},
+                    {title:"键帽兼容性", summary:"购买前核对键位尺寸。",
+                        category:"键帽", sourceId:"keycap", passageId:"x".repeat(100)}
+                ]
+            };
+            if (body.transcript.endsWith("什么是ZXQ987")) result.knowledgeCard = {
+                query:"ZXQ987", status:"empty", items:[]
+            };
             const highlights = [["colors","白色"],["numpad","不需要有小键盘"],["quiet","静音的"]]
                 .map(([field,spanText]) => {
                     const start = body.transcript.indexOf(spanText);
@@ -821,12 +834,13 @@ def check(browser, url, width):
                     send("event: done\\ndata: {}\\n\\n");
                     stream.close();
                 };
-                if (second) emit(true, []);
+                if (second || explain) emit(true, []);
                 else window.completePreview();
             }}));
         };
     }""")
-    frame("500块钱以内的键盘，75配列，白色，不需要有小键盘，静音的", stable=True)
+    conditions = "500块钱以内的键盘，75配列，白色，不需要有小键盘，静音的"
+    frame(conditions, stable=True)
     expect(cards).to_have_count(4)
     expect(marks).to_have_text(["白色", "不需要有小键盘", "静音的"])
     frame("嗯" * 1450 + "必须无线", 1, stable=True)
@@ -842,6 +856,43 @@ def check(browser, url, width):
     page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2')).c.wireless === 'must'")
     expect(cards).to_have_count(1)
     submit("恢复默认")
+    expect(cards).to_have_count(12)
+    # 新一轮追问只展示知识卡。关闭后等同一请求的终帧，再问未收录的词。
+    connect()
+    ready()
+    frame(conditions, stable=True)
+    expect(cards).to_have_count(4)
+    candidates = cards.evaluate_all("els => els.map(el => el.dataset.id)")
+    knowledge = page.get_by_role("region", name="实时术语知识卡")
+    frame("98配列呢", 1, stable=True)
+    expect(knowledge).to_be_visible()
+    expect(hud).to_contain_text("语义识别中")
+    for text in [
+        "站内词卡", "关于「98配列」", "紧凑配列", "保留数字区，缩小分区间距。",
+        "layout · compact-98", "键帽兼容性", "购买前核对键位尺寸。", "keycap · " + "x" * 100,
+    ]:
+        expect(knowledge).to_contain_text(text)
+    expect(knowledge).not_to_contain_text("已审核")
+    assert knowledge.evaluate("""el => {
+        const hud = el.nextElementSibling;
+        const a = el.getBoundingClientRect(), b = hud.getBoundingClientRect();
+        return el.parentElement.matches(".command-dock") && hud.matches(".voice-popover")
+            && a.top >= 0 && a.bottom <= b.top && a.left === b.left && a.width === b.width;
+    }""")
+    fits("voice-knowledge")
+    button("关闭知识卡")
+    expect(knowledge).to_have_count(0)
+    page.evaluate("completePreview()")
+    expect(hud).not_to_contain_text("语义识别中")
+    expect(knowledge).to_have_count(0)
+    frame("什么是ZXQ987", 2, stable=True)
+    expect(knowledge).to_contain_text("站内词库暂未收录「ZXQ987」的可靠依据。")
+    expect(hud).to_have_attribute("data-phase", "listening")
+    expect(chips.locator('[data-field="layout"]')).to_contain_text("75%")
+    assert cards.evaluate_all("els => els.map(el => el.dataset.id)") == candidates
+    button("取消本轮")
+    expect(knowledge).to_have_count(0)
+    expect(hud).to_have_count(0)
     expect(cards).to_have_count(12)
     features["semanticPreview"] = False
     page.reload()
