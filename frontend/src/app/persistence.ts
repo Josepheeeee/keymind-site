@@ -1,4 +1,4 @@
-import type { Task, Mode } from "../features/catalog/types";
+import type { Task } from "../features/catalog/types";
 import { id } from "../services/api";
 export const fresh = (): Task => ({
   category: "keyboard",
@@ -28,11 +28,10 @@ export function restore() {
   return fresh();
 }
 
-export function persist(mode: Mode, task: Task) {
-  if (mode === "normal") localStorage.setItem(key, JSON.stringify(task));
+export function persist(task: Task) {
+  localStorage.setItem(key, JSON.stringify(task));
 }
-export function persistScroll(mode: Mode, y: number) {
-  if (mode !== "normal") return;
+export function persistScroll(y: number) {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return;

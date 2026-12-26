@@ -67,7 +67,7 @@ def build():
     from backend.infrastructure.speech import Local, SpeechGateway
     from backend.infrastructure.voice_trace import TraceStore
 
-    traces = TraceStore() if os.getenv("KEYMIND_VOICE_LOG") == "1" else None
+    traces = TraceStore() if os.getenv("KEYMIND_VOICE_LOG", "1") != "0" else None
     provider = os.getenv("KEYMIND_ASR_PROVIDER", "local")
     if os.getenv("KEYMIND_VOICE", "1") != "0":
         try:

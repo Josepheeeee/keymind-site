@@ -86,4 +86,3 @@ export type Proposal = Result & {
   };
 };
 export type FeedbackKind = "missing" | "playback" | "correction";
-export type Mode = "normal" | "temporary";

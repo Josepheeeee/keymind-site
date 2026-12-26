@@ -4,11 +4,13 @@
 
 ## 本机实现与边界
 
-[装配入口](../../backend/composition.py) 选择唯一的 [SpeechAdapter](../../backend/infrastructure/speech.py)。本机 Zipformer 与[百炼适配器](../../backend/infrastructure/dashscope_asr.py) 都按会话创建独立流。GET /api/v1/features 的 voiceMode 为 local、cloud 或 null，voiceModel 为实际模型名或 null，voiceLog 表示普通模式是否启用调优记录。
+[装配入口](../../backend/composition.py) 选择唯一的 [SpeechAdapter](../../backend/infrastructure/speech.py)。本机 Zipformer 与[百炼适配器](../../backend/infrastructure/dashscope_asr.py) 都按会话创建独立流。GET /api/v1/features 的 voiceMode 为 local、cloud 或 null，voiceModel 为实际模型名或 null，voiceLog 表示服务端是否启用本机录音留存。
 
-网关核销绑定模式的一次性票据后并行监听断连、发送 PCM、读取识别事件。收到 cancel 或断连即关闭上游。正常 finish 等尾句与上游完成信号后才发 finished。前端仅在 final 识别尾部口令，剥离后仍检查换位与手选保护。出现故障保留转写，禁止跨通道重试。
+浏览器按 `connecting → listening → finishing` 切换。取得麦克风权限并加载 `pcm.js` 后立即采音。连接阶段仅缓冲最近 20 帧（16 kHz、16 位单声道，每帧 100 ms，共 64,000 字节），满时淘汰最旧帧。收到 `ready` 后开始计时，按序补发后实时发送。连接超时、取消或断连均立即丢弃缓冲并停止采音，迟到的事件无效。进入定稿即释放音轨，保留连接等待尾句。
 
-普通模式显式开启记录时，ready 携带随机 voiceTraceId。预览和正式请求可回传这一字段，服务端只查询 15 分钟内自身签发的记录，不用入参拼文件路径。请求重播不重复记录 Agent 结果。临时模式不分配记录，关联请求也拒绝写入。记录与删除见[维护手册](../上线与维护.md)。
+网关核销一次性票据后并行监听断连、发送 PCM、读取识别事件。收到 cancel 或断连即关闭上游。正常 finish 等尾句与上游完成信号后才发 finished。前端仅在 final 识别尾部口令，剥离后仍检查换位与手选保护。出现故障保留转写，禁止跨通道重试。
+
+测试阶段默认留存。网关成功核销票据后创建随机 32 位十六进制编号，`ready.voiceTraceId` 供预览和正式请求关联。只关联 15 分钟内本进程创建的记录，重播不重复记录 Agent 结果。收到 PCM 即写 WAV，按分段编号合并最终或最新转写，最近一次有效预览或核验更新条件摘要。元信息初始为 `recording`，结束为 `completed`，主动取消为 `cancelled`，异常断连、超时或上游失败为 `error`。取消及异常保留服务端已收到的音频和事件。只在浏览器缓冲、尚未送达的声音不会落盘。设置 `KEYMIND_VOICE_LOG=0` 后不创建记录，回听接口也不注册。清理见[维护手册](../上线与维护.md)。
 
 显式选择百炼时默认使用 `qwen-audio-3.1-asr-flash-streaming`。仅对该模型设置 [max_sentence_silence](https://help.aliyun.com/zh/model-studio/qwen-audio-asr-streaming-client-events) 为 300 ms。静音断句只产生分段定稿，整轮提交仍由停录或尾句口令控制。
 

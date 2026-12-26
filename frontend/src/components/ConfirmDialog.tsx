@@ -49,7 +49,8 @@ export function ConfirmDialog() {
       <h3>{dialog.title}</h3>
       {dialog.danger ? (
         <p className="danger my-4">
-          本机任务、对话、手选记录与购物车将被清除，删除后不可恢复。
+          {dialog.description ??
+            "本机任务、对话、手选记录与购物车将被清除，删除后不可恢复。"}
         </p>
       ) : (
         <div className="bar my-4 font-mono">

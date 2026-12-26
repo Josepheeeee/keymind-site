@@ -90,6 +90,6 @@
   <text x="664" y="23" text-anchor="middle" class="pill">✕ 取消本轮：恢复开麦前状态</text>
 
   <rect x="810" y="0" width="242" height="36" rx="8" fill="#e3ebdb" stroke="#849675"/>
-  <text x="931" y="23" text-anchor="middle" class="pill c-pine">🛡 临时模式：纯内存零留存</text>
+  <text x="931" y="23" text-anchor="middle" class="pill c-pine">测试录音可单独清理</text>
 </g>
 </svg>

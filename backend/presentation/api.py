@@ -2,14 +2,18 @@ import asyncio
 import json
 import time
 from collections import deque
-from typing import Literal
+from contextlib import suppress
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.domain.catalog import Category, SearchCriteria
+from backend.infrastructure.voice_trace import TRACE_ID
+
+TraceId = Annotated[str, Field(pattern=TRACE_ID)]
 
 
 class Strict(BaseModel):
@@ -18,13 +22,12 @@ class Strict(BaseModel):
 
 class Meta(Strict):
     requestId: str = Field(min_length=1, max_length=96)
-    mode: Literal["normal", "temporary"] = "normal"
     criteriaRevision: int = Field(default=0, ge=0)
     viewActionRevision: int = Field(default=0, ge=0)
 
     def envelope(self):
         return self.model_dump(
-            include={"requestId", "mode", "criteriaRevision", "viewActionRevision"}
+            include={"requestId", "criteriaRevision", "viewActionRevision"}
         )
 
 
@@ -36,7 +39,7 @@ class Browse(Meta):
 
 
 class Preview(Browse):
-    voiceTraceId: str | None = Field(default=None, max_length=32)
+    voiceTraceId: TraceId | None = None
     transcript: str = Field(default="", max_length=800)
     locked: list[str] = Field(default=[], max_length=16)
 
@@ -62,7 +65,7 @@ class Cancel(Meta):
 
 
 class Turn(Meta):
-    voiceTraceId: str | None = Field(default=None, max_length=32)
+    voiceTraceId: TraceId | None = None
     sessionId: str = Field(min_length=8, max_length=96)
     turnId: str = Field(min_length=1, max_length=96)
     message: str = Field(min_length=1, max_length=800)
@@ -100,6 +103,11 @@ def create(
             "http://" + req.headers.get("host", ""),
             "https://" + req.headers.get("host", ""),
         )
+
+    if traces:  # TEMP_TEST_ONLY: 上线前移除回听路由和注册入口。
+        from .voice_review_temp import install_voice_review
+
+        install_voice_review(app, traces, valid_origin)
 
     @app.middleware("http")
     async def check(request: Request, call_next):
@@ -192,7 +200,7 @@ def create(
 
     @app.post("/api/v1/feedback")
     def report(r: Feedback):
-        if r.mode == "temporary" or r.versionId not in catalog.by_id:
+        if r.versionId not in catalog.by_id:
             raise HTTPException(403)
         return r.envelope() | feedback(r.submissionId, r.versionId, r.kind, r.detail)
 
@@ -200,7 +208,7 @@ def create(
     async def ticket(r: Meta):
         if not speech:
             raise HTTPException(503)
-        return r.envelope() | speech.ticket(r.mode)
+        return r.envelope() | speech.ticket()
 
     @app.websocket("/api/v1/voice/stream")
     async def stream(ws: WebSocket):
@@ -209,8 +217,10 @@ def create(
         try:
             await speech.stream(ws)
         except Exception:
-            if ws.client_state.name == "CONNECTED":
-                await ws.close(1011)
+            # 浏览器发送 cancel 后可能先于服务端关闭连接，不能重复发关闭帧。
+            if ws.client_state.name == ws.application_state.name == "CONNECTED":
+                with suppress(WebSocketDisconnect):
+                    await ws.close(1011)
 
     @app.post("/api/v1/ag-ui/runs/{turn}/cancel")
     async def cancel(turn: str, r: Cancel):

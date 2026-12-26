@@ -1,12 +1,14 @@
 import asyncio
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from agentscope.message import ToolResultState
 from fastapi.testclient import TestClient
 
 from backend.application.guard import SequencingTracker, Session
-from backend.composition import app
+from backend.composition import build
 from backend.domain.catalog import SearchCriteria
 from backend.infrastructure.harness import (
     HarnessToolMiddleware,
@@ -159,12 +161,33 @@ class Voice(unittest.TestCase):
             SearchCriteria(minFen=45000, maxFen=55000),
         )
 
+    def test_preview_clears_hint_after_spoken_clarification(self):
+        base = SearchCriteria()
+        bounds = SearchCriteria(minFen=45000, maxFen=55000)
+        for text, expected in [
+            ("500左右，450到550", bounds),
+            ("预算无线，必须无线", SearchCriteria(wireless="must")),
+            ("预算无线，预算不限", base),
+            ("450到550，改到500，最高改到500", replace(bounds, maxFen=50000)),
+        ]:
+            with self.subTest(text=text):
+                self.assertEqual(preview_transcript(text, base, "keyboard"), (expected, None))
+        self.assertEqual(
+            preview_transcript("450到550，改到500", base, "keyboard")[1],
+            "要改预算下限还是上限？",
+        )
+        self.assertTrue(preview_transcript("500左右，必须无线", base, "keyboard")[1])
+        self.assertTrue(preview_transcript("450到550，500左右", base, "keyboard")[1])
+
     def test_socket(self):
-        with TestClient(app) as client:
+        with (
+            patch.dict("os.environ", KEYMIND_VOICE_LOG="0"),
+            TestClient(build()) as client,
+        ):
             if client.get("/api/v1/features").json()["voiceMode"] != "local":
                 self.skipTest("未安装本地模型")
             ticket = client.post(
-                "/api/v1/voice/ticket", json={"requestId": "one", "mode": "temporary"}
+                "/api/v1/voice/ticket", json={"requestId": "one"}
             ).json()
             with client.websocket_connect("/api/v1/voice/stream") as ws:
                 ws.send_json(ticket)

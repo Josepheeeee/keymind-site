@@ -57,7 +57,6 @@ class Rules(unittest.TestCase):
         app = create(catalog, None, None, preview, None, Path(__file__))
         meta = dict(
             requestId="request",
-            mode="temporary",
             criteriaRevision=2,
             viewActionRevision=3,
         )
@@ -80,6 +79,7 @@ class Rules(unittest.TestCase):
                     self.assertEqual(response.status_code, 200)
                     r = response.json()
                     self.assertEqual({k: r[k] for k in meta}, meta)
+                    self.assertNotIn("mode", r)
                     self.assertEqual(
                         (r["catalogSize"], r["checked"], r["total"]), (15, 15, 13)
                     )
@@ -93,6 +93,27 @@ class Rules(unittest.TestCase):
         result = catalog.recommend("keyboard", c)
         self.assertEqual([v["versionId"] for v in result["items"]], ["Other", "K01"])
         self.assertEqual(result["alternative"]["versionId"], "K02")
+
+    def test_feedback_requires_known_version(self):
+        saved = []
+
+        def save(*args):
+            saved.append(args)
+            return {"status": "pending"}
+
+        app = create(
+            query(product("K01", 40000)), None, None, None, save, Path(__file__)
+        )
+        data = dict(
+            requestId="test", submissionId="one", kind="missing", detail="缺录音"
+        )
+        with TestClient(app) as client:
+            for version, code in [("K01", 200), ("K99", 403)]:
+                response = client.post(
+                    "/api/v1/feedback", json=dict(data, versionId=version)
+                )
+                self.assertEqual(response.status_code, code)
+        self.assertEqual(saved, [("one", "K01", "missing", "缺录音")])
 
     def test_official(self):
         site = OfficialOffer("website", 49900)

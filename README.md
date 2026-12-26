@@ -127,7 +127,7 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 
 - **事实透明**：每一列绑定稳定 `versionId`，明确标示核价来源（官网 / 旗舰店）、核价日期与测量条件；轴体同时展示同版压力曲线。
 - **站内试听与分贝解耦**：点击即播、全站互斥播放；调整试听播放器音量仅影响听感，绝不改写实测 `dBA` 行，播放异常支持原位重试与一键反馈待核验。
-- **双模式状态保护**：普通模式同机同浏览器自动恢复任务与滚动位置（默认 90 天，支持长期保留/删除）；**临时模式**纯内存运行，退出即丢弃且零统计、零语音日志落盘。
+- **本机记录**。同一浏览器恢复任务、对话、手选、购物车和滚动位置，默认保留 90 天，支持长期保留与删除。测试期间服务端默认单独留存语音，可从「记录」回听和清理。设置 `KEYMIND_VOICE_LOG=0` 关闭留存与回听，公开前按[维护手册](docs/上线与维护.md)移除工具。
 
 ---
 
@@ -145,9 +145,9 @@ AI 导购不再占用固定侧栏挤压商品网格，而是以悬浮工作区�
 
 | 验证维度 | 覆盖内容 | 校验方式与当前基线 |
 | :--- | :--- | :--- |
-| **前端工程与双宽度回归** | TypeScript 类型检查、Prettier 格式、Vite 构建（350 模块）、1440×860 / 390×860 Chrome 全流程回归（总览/筛选/详情/D 版对比/临时模式/弹窗/模拟语音与试听） | `pnpm --dir frontend run build`（或 `npm.cmd --prefix frontend run build`）<br>`python -m backend.test_browser`（1440 / 390 双宽度通过） |
-| **核心筛选与语音状态机** | 1000 款目录边界筛选、静音优先、未知项隔离、Skydive 一步撤销与改口防覆盖 | `node --test tests/*.test.js frontend/*.test.mjs`（**36/36** 通过） |
-| **后端领域、Harness、RAG 与发布门禁** | 确定性核价、整包取整、Main/Query/RAG 并发与拒答、Pre/In/Post 护栏、共享 RRF 召回与 Phase 4 只读快照原子切换 | `python -m unittest discover -s backend -p "test_*.py"`（**49** 项运行：48 通过 / 1 条件跳过；本机有代理时需设 `NO_PROXY=127.0.0.1,localhost`） |
+| **前端工程与双宽度回归** | TypeScript 类型检查、Prettier 格式、Vite 构建、1440×860 / 390×860 Chrome 全流程回归（总览/筛选/详情/D 版对比/历史恢复与删除/测试回听/弹窗/模拟语音与试听） | `pnpm --dir frontend run build`（或 `npm.cmd --prefix frontend run build`）<br>`python -m backend.test_browser`（1440 / 390 双宽度通过） |
+| **核心筛选与语音状态机** | 1000 款目录边界筛选、静音优先、未知项隔离、首段缓冲、字幕高亮、Skydive 一步撤销与改口防覆盖 | `node --test tests/*.test.js frontend/*.test.mjs`（**46/46** 通过） |
+| **后端领域、语音、Harness、RAG 与发布门禁** | 确定性核价、整包取整、录音留存与回听、Main/Query/RAG 并发与拒答、Pre/In/Post 护栏、共享 RRF 召回与 Phase 4 只读快照原子切换 | `python -m unittest discover -s backend -p "test_*.py"`（本地 Zipformer 可用时 **64/64** 通过，代理环境设 `NO_PROXY=127.0.0.1,localhost`） |
 | **知识库评测与视频批采流水线** | 94 题跨品类 + 拒答 RAG 离线回归；B 站/扩展接收、字幕配对、音频去重与批次管理离线单测 | `python -m backend.knowledge_eval`（RRF / RRF+Rerank **81/81 + 13/13**）<br>`python -m unittest discover -s pipelines/video_intake -p "test_*.py"`（**38/38** 通过） |
 | **真模型与云端冒烟（显式触发）** | DeepSeek Flash 四项模拟目录场景（V03/V05/V06/V07）、DashScope `text-embedding-v4` 向量及百炼流式收音（`qwen-audio-3.1-asr-flash-streaming`） | `backend/smoke_live.py` / `backend/smoke_cloud.py`<br>（详见 [CI/CD 工作流](.github/workflows/ci.yml)） |
 

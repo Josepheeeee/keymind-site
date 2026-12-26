@@ -27,52 +27,63 @@ def preview_transcript(text, base, category, locked=()):
     text = text.replace("预算无限", "预算不限").replace("必须无限", "必须无线")
     text = re.sub(r"(?<=\d)[~～](?=\d)", "到", text)
     edits = {}
-    if re.search(r"\d+左右", text):
-        return base, "请说明明确的预算区间。"
-    if "预算无线" in text:
-        return base, "请说明是“预算不限”还是“必须无线”。"
+    # 每次预览都会重放整轮转写。保留未解答的歧义，允许后续明确的口述消除提示。
+    budget_hint = wireless_hint = None
     for part in re.split("[，,。；]", text):
         if re.search(r"(?:是不是|是否|什么|为什么|怎么|区别)", part) and not re.search(
             r"(?:预算|改到|改成|改为|以内|以下|以上|不超过|至少|最低|最高)", part
         ):
             continue
+        if "预算无线" in part:
+            wireless_hint = "请说明是“预算不限”还是“必须无线”。"
+            part = part.replace("预算无线", "")
         if "预算不限" in part or "取消预算" in part:
+            budget_hint = wireless_hint = None
             edits.update(minFen=None, maxFen=None)
         if re.search("取消(最低|下限)", part):
             edits["minFen"] = None
         if re.search("取消(最高|上限)", part):
             edits["maxFen"] = None
         for m in re.finditer(
-            r"(?:(最低|最高|下限|上限|预算|不超过|至少|不对|改到|改成|改为)(?:改到|改成|为|是)?)?(\d+)元?(?:(?:到|至|-)(\d+)元?)?(以内|以下|以上|起|颗|%)?",
+            r"(?:(最低|最高|下限|上限|预算|不超过|至少|不对|改到|改成|改为)(?:的?(?:改到|改成|改为|为|是))?)?"
+            r"(\d+)元?(?:(?:到|至|-)(\d+)元?)?(以内|以下|以上|起|颗|%|左右)?",
             part,
         ):
             prefix, num, end, suffix = m.groups()
-            if suffix == "颗" and category == "switch":
+            if suffix == "左右":
+                budget_hint = "请说明明确的预算区间。"
+            elif suffix == "颗" and category == "switch":
                 if not part[:m.start()].endswith(("每包", "1包")):
                     edits["requiredQty"] = int(num)
             elif suffix == "%" and category == "keyboard":
                 edits["layout"] = num + "%"
             elif end:
+                budget_hint = None
                 edits.update(minFen=int(num) * 100, maxFen=int(end) * 100)
             elif suffix in ("以上", "起") or prefix in ("最低", "下限", "至少"):
+                budget_hint = None
                 edits["minFen"] = int(num) * 100
             elif prefix or suffix in ("以内", "以下") or m[0].endswith("元"):
                 if (
-                    base.minFen != None
-                    and base.maxFen != None
+                    edits.get("minFen", base.minFen) is not None
+                    and edits.get("maxFen", base.maxFen) is not None
                     and prefix in ("改成", "改到", "改为")
                     and not suffix
                 ):
-                    return base, "要改预算下限还是上限？"
+                    budget_hint = "要改预算下限还是上限？"
+                    continue
+                budget_hint = None
                 edits["maxFen"] = int(num) * 100
         if category == "keyboard":
             if "无线" in part:
+                wireless_hint = None
                 edits["wireless"] = (
                     None
                     if re.search("取消无线|无线不限|去掉无线|不用无线", part)
                     else "must"
                 )
             if re.search("仅有线|只要有线|纯有线|不要无线", part):
+                wireless_hint = None
                 edits["wireless"] = "wired_only"
             if "数字区" in part:
                 edits["numpad"] = (
@@ -84,6 +95,8 @@ def preview_transcript(text, base, category, locked=()):
                 edits["layout"] = None
         if "静音轴" in part:
             edits["quiet"] = None if "取消静音轴" in part else True
+    if budget_hint or wireless_hint:
+        return base, budget_hint or wireless_hint
     prefs = [
         p
         for p, words in [("quiet", "安静|静音优先"), ("price", "便宜|省钱|低价")]

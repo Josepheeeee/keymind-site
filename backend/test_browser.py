@@ -9,12 +9,131 @@ import urllib.request
 from pathlib import Path
 
 
+# TEMP_TEST_ONLY 上线前随回听抽屉移除本函数和调用。
+def check_voice_review(page, fits, width):
+    """回听只读写本页的模拟记录，绝不清理维护者的本机录音。"""
+    from playwright.sync_api import expect
+
+    path = "/api/v1/dev/voice-traces"
+    traces = [
+        dict(
+            traceId=f"{index:032x}",
+            createdAt=f"2026-12-26T02:0{5-index}:00Z",
+            durationMs=7000 if index == 1 else 1500,
+            provider="cloud",
+            model="qwen-audio-3.1-asr-flash-streaming",
+            status=status,
+            transcript=text,
+            criteriaSummary="≤ 450 元 · 必须无线" if index == 1 else "",
+            hasAudio=index <= 2,
+        )
+        for index, (status, text) in enumerate([
+            ("completed", "预算四百五以内，必须无线，还想要安静一点的键盘。"),
+            ("cancelled", "要数字区"),
+            ("error", ""),
+            ("recording", "五百以内"),
+        ], 1)
+    ]
+
+    def review(route):
+        target = route.request.url.split(path)[1]
+        if route.request.method == "GET":
+            if target.endswith("/audio"):
+                route.fulfill(path="frontend/public/demo-typing.wav", content_type="audio/wav")
+            else:
+                route.fulfill(json={"items": traces})
+            return
+        assert route.request.method == "DELETE"
+        matches = [t for t in traces if not target or target == "/" + t["traceId"]]
+        assert matches
+        if any(t["status"] == "recording" for t in matches):
+            route.fulfill(status=409)
+            return
+        for trace in matches:
+            traces.remove(trace)
+        route.fulfill(json={"deleted": len(matches)})
+
+    page.route("**" + path + "**", review)
+    drawer = page.get_by_role("dialog", name="录音回听", exact=True)
+    rows = drawer.locator(".voice-review-item")
+    modal = page.locator("dialog.modal")
+
+    def open_review():
+        page.get_by_label("本机记录").click()
+        page.get_by_role("button", name="录音回听（测试）").click()
+        expect(drawer).to_contain_text("测试阶段临时工具 · 上线前移除")
+        expect(rows).to_have_count(4)
+
+    open_review()
+    expect(drawer).to_have_css("width", f"{min(width, 460)}px")
+    for index, status in enumerate(["已完成", "已取消", "异常", "录音中"]):
+        expect(rows.nth(index)).to_contain_text(status)
+    first = traces[0]
+    expect(rows.first.locator("time")).to_have_attribute("datetime", first["createdAt"])
+    for detail in ["00:07", "cloud", first["model"], first["transcript"], first["criteriaSummary"]]:
+        expect(rows.first).to_contain_text(detail)
+    expect(rows.nth(2)).to_contain_text("未识别出有效文字")
+    players = drawer.locator("audio[controls]")
+    expect(players).to_have_count(2)
+    expect(players.first).to_have_attribute("src", f"{path}/{first['traceId']}/audio")
+    fits("voice-review")
+    page.keyboard.press("Escape")
+    expect(drawer).to_have_count(0)
+    if width == 1440:
+        open_review()
+        page.mouse.click(4, 4)
+        expect(drawer).to_have_count(0)
+
+    # 同版键音与回听共用互斥播放控制。此处使用模拟媒体事件，不播放声音。
+    product = page.locator('article [data-listen="K01"]')
+    product.click()
+    expect(product).to_have_attribute("data-playing", "true")
+    open_review()
+    players.first.evaluate("audio => audio.play()")
+    expect(product).to_have_attribute("data-playing", "false")
+    players.last.evaluate("audio => audio.play()")
+    assert players.evaluate_all("list => list.map(a => a.paused)") == [True, False]
+
+    remove = rows.first.get_by_role("button", name="删除", exact=True)
+    remove.click()
+    expect(modal.locator("button.danger")).to_have_text("确认删除")
+    page.keyboard.press("Escape")
+    expect(modal).to_have_count(0)
+    expect(rows).to_have_count(4)
+    remove.click()
+    modal.get_by_role("button", name="确认删除").click()
+    expect(rows).to_have_count(3)
+    assert first not in traces
+    expect(rows.first).to_contain_text("要数字区")
+
+    # 冲突时保留所有录音，模拟录制结束后刷新并重新确认。
+    clear = drawer.get_by_role("button", name="一键清空全部录音")
+    clear.click()
+    modal.get_by_role("button", name="确认删除").click()
+    expect(drawer.get_by_role("alert")).to_contain_text("录音正在进行")
+    expect(rows).to_have_count(3)
+    traces[-1]["status"] = "completed"
+    drawer.get_by_role("button", name="刷新列表").click()
+    expect(rows.last).to_contain_text("已完成")
+    expect(drawer.get_by_role("alert")).to_have_count(0)
+    clear.click()
+    expect(modal.locator("button.danger")).to_have_text("确认删除")
+    assert len(traces) == 3
+    modal.get_by_role("button", name="确认删除").click()
+    expect(drawer).to_contain_text("暂无录音")
+    expect(rows).to_have_count(0)
+    assert not traces
+    drawer.get_by_role("button", name="关闭录音回听").click()
+    expect(drawer).to_have_count(0)
+
+
 def check(browser, url, width):
     from playwright.sync_api import expect
 
     page = browser.new_page(viewport={"width": width, "height": 860})
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("dialog", lambda dialog: (errors.append(dialog.type), dialog.dismiss()))
     page.route("**/api/v1/media/test/*", lambda route: route.fulfill(
         content_type="image/svg+xml", body='<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"/>'))
     page.goto(url)
@@ -31,18 +150,24 @@ def check(browser, url, width):
 
     def fits(scene):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        for dialog in page.locator("dialog[open]").all():
-            assert dialog.evaluate("el => el.scrollWidth <= el.clientWidth")
+        for panel in page.locator("dialog[open], .voice-popover, .voice-review").all():
+            assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), scene
         if os.getenv("KEYMIND_UI_SCREENSHOTS"):
             page.wait_for_timeout(220)
             page.screenshot(path=f".local/ui/{width}-{scene}.png")
 
+    def scroll_to(y):
+        # 等待实际滚动事件，避免在浏览器派发 scroll 之前就断言存储状态。
+        page.evaluate("""y => {
+            window.observedScrollY = null;
+            window.addEventListener("scroll", () => {
+                window.observedScrollY = scrollY;
+            }, {once: true});
+            scrollTo(0, y);
+        }""", y)
+        page.wait_for_function("y => window.observedScrollY === y", arg=y)
+
     fits("catalog")
-    page.evaluate("scrollTo(0, 240)")
-    page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2'))?.y === 240")
-    page.reload()
-    page.wait_for_function("scrollY === 240")
-    page.evaluate("scrollTo(0, 0)")
     feedback = []
 
     def report(route):
@@ -83,6 +208,12 @@ def check(browser, url, width):
     expect(page.locator(".empty")).to_be_visible()
     click("↺ 恢复默认")
     expect(cards).to_have_count(12)
+    # 主动操作已创建任务，滚动只保存阅读位置。
+    scroll_to(240)
+    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).y") == 240
+    page.reload()
+    page.wait_for_function("scrollY === 240")
+    scroll_to(0)
     cards.nth(0).get_by_text("＋ 对比").click()
     cards.nth(1).get_by_text("＋ 对比").click()
     button("进入对比 →")
@@ -95,30 +226,31 @@ def check(browser, url, width):
     expect(page.locator(".matrix")).to_contain_text("声级不可比")
     expect(page.locator(".row").filter(has_text="声级 dBA")).to_contain_text("未知")
     fits("compare")
+
+    def age_task(days):
+        return page.evaluate("""days => {
+            const task = JSON.parse(localStorage.getItem("keymind.v2"));
+            task.at = Date.now() - days * 86400000;
+            localStorage.setItem("keymind.v2", JSON.stringify(task));
+            return task.at;
+        }""", days)
+
+    # 恢复不会续期，长期保留时跨过 90 天仍能恢复手选与对比页。
+    saved_at = age_task(89)
     page.reload()
     expect(page.locator(".pair")).to_contain_text("K04")
-    page.wait_for_timeout(300)
-    before = page.evaluate("localStorage.getItem('keymind.v2')")
+    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).at") == saved_at
     page.get_by_label("本机记录").click()
-    click("临时模式")
-    expect(cards).to_have_count(12)
-    cards.nth(4).get_by_text("＋ 对比").click()
-    page.get_by_label("查看 K01").click()
-    expect(page.get_by_text("反馈资料")).to_be_disabled()
-    click("关闭详情 ×")
-    after = page.evaluate("localStorage.getItem('keymind.v2')")
-    import json
-
-    assert after == before, {
-        k: (v, json.loads(after).get(k))
-        for k, v in json.loads(before).items()
-        if v != json.loads(after).get(k)
-    }
-    with page.expect_request("**/ag-ui/runs/exit/cancel") as exit_request:
-        page.get_by_label("本机记录").click()
-        click("退出临时模式")
-    assert exit_request.value.post_data_json["mode"] == "temporary"
+    expect(page.get_by_text("临时模式")).to_have_count(0)
+    expect(page.locator(".temp-banner")).to_have_count(0)
+    expect(page.get_by_text("录音回听（测试）")).to_have_count(0)
+    page.get_by_label("长期保留").check()
+    age_task(91)
+    page.reload()
     expect(page.locator(".pair")).to_contain_text("K04")
+    page.get_by_label("本机记录").click()
+    expect(page.get_by_label("长期保留")).to_be_checked()
+    page.get_by_label("本机记录").click()
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     button("返回总览")
     button("智能导购对话")
@@ -206,7 +338,7 @@ def check(browser, url, width):
     page.route("**/api/v1/catalog/versions", recordings)
     page.reload()
     expect(page.locator("article audio")).to_have_count(2)
-    page.evaluate("""() => {
+    mock_media = """() => {
         const media = HTMLMediaElement.prototype;
         Object.defineProperty(media, "paused", {get(){return !this.active}});
         media.play = async function(){
@@ -219,7 +351,8 @@ def check(browser, url, width):
             this.dispatchEvent(new Event("pause"));
         };
         media.load = () => {};
-    }""")
+    }"""
+    page.evaluate(mock_media)
     expect(cards.first.locator("img")).to_have_attribute("src", "/api/v1/media/test/K01.png")
     assert page.evaluate("Array.from(document.querySelectorAll('audio')).every(a=>a.paused)")
     cards.first.locator(".picture").click()
@@ -281,50 +414,141 @@ def check(browser, url, width):
     expect(history_pair.locator("audio").last).to_have_attribute("src", "/sample/K02")
     button("收起对话浮窗")
     # 无麦克风和网络依赖，检查真实 React 发送路径及云端提示。
-    page.route(
-        "**/api/v1/features",
-        lambda route: route.fulfill(
-            json=dict(
-                voice=True,
-                simulatedCatalog=True,
-                agent=True,
-                voiceMode="cloud",
-                voiceModel="qwen-audio-3.1-asr-flash-streaming",
-                voiceLog=True,
-            )
-        ),
+    features = dict(
+        voice=True, simulatedCatalog=True, agent=True, voiceMode="cloud",
+        voiceModel="qwen-audio-3.1-asr-flash-streaming", voiceLog=False,
     )
-    page.route("**/api/v1/voice/ticket", lambda route: route.fulfill(json={}))
+    page.route("**/api/v1/features", lambda route: route.fulfill(json=features))
+    page.route("**/api/v1/voice/ticket", lambda route: route.fulfill(json={"ticket": "test"}))
     page.add_init_script("""
-    navigator.mediaDevices.getUserMedia=async()=>({getTracks:()=>[]});
+    navigator.mediaDevices.getUserMedia=async()=>{
+        window.released=false;
+        return {getTracks:()=>[{stop(){window.released=true}}]};
+    };
     window.AudioContext=class {
+        state="running";
         audioWorklet={addModule:async()=>{}};
         createMediaStreamSource(){return {connect(){}}}
-        close(){}
+        close(){this.state="closed"}
     };
     window.AudioWorkletNode=class {constructor(){window.meter=this} port={};connect(){}};
     window.WebSocket=class {
+        static OPEN=1;
         readyState=1;
+        bufferedAmount=0;
+        revision=0;
+        frames=[];
         constructor(){window.voiceSocket=this;queueMicrotask(()=>this.onopen())}
         emit(data){this.onmessage({data:JSON.stringify(data)})}
         send(data){
-            if(data==='finish'){window.stopped=true;return}
-            this.emit({type:'ready'});
-            if(data!=='cancel' && !window.previewTest)
-                this.emit({type:'final',revision:1,segmentId:0,text:'450以内，为什么调大试听音量分贝没变，说完了。',isFinal:true});
+            if(data instanceof ArrayBuffer) this.frames.push(new Int16Array(data)[0]);
+            else if(data==='finish' || data==='cancel') this.command=data;
+            else this.auth=JSON.parse(data);
         }
-        close(){}
+        close(){this.readyState=3}
     }
     """)
+    hud = page.locator(".voice-popover")
+    track = hud.locator(".voice-track")
+    timer = track.locator("time")
+    rec = track.locator(".voice-rec")  # TEMP_TEST_ONLY 留存徽章
+    final = hud.locator(".voice-final")
+    partial = hud.locator(".voice-partial")
+    hint = hud.locator(".voice-inline-hint")
+    marks = final.locator("mark")
+    chips = hud.locator(".voice-chips")
+
+    def connect():
+        page.evaluate("window.voiceSocket=null")
+        button("语音筛选")
+        page.wait_for_function("window.voiceSocket?.auth?.ticket === 'test'")
+        expect(hud).to_have_attribute("data-phase", "connecting")
+        expect(track).to_contain_text("正在连接")
+        expect(hud).to_contain_text("提前开口会自动缓冲")
+
+    def ready():
+        msg = {"type": "ready"}
+        if features["voiceLog"]:
+            msg["voiceTraceId"] = "a" * 32
+        page.evaluate("msg => voiceSocket.emit(msg)", msg)
+        expect(hud).to_have_attribute("data-phase", "listening")
+        expect(track).to_contain_text("正在听")
+
+    def frame(text, segment=0, *, stable=False):
+        page.evaluate("""([text,segmentId,isFinal]) => voiceSocket.emit({
+            type:isFinal?'final':'partial', revision:++voiceSocket.revision,
+            text, segmentId, isFinal
+        })""", [text, segment, stable])
+
+    def finish_command(text):
+        connect()
+        ready()
+        frame(text + "，说完了。", stable=True)
+        page.wait_for_function("voiceSocket.command==='finish' && window.released")
+        expect(hud).to_have_attribute("data-phase", "finishing")
+        expect(track).to_contain_text("正在定稿")
+
     page.reload()
-    expect(page.locator(".temp-banner").first).to_contain_text("qwen-audio-3.1-asr-flash-streaming")
-    page.evaluate("window.previewTest=true")
-    page.get_by_role("button", name="语音筛选").click()
-    page.wait_for_function("window.voiceSocket")
-    page.evaluate("voiceSocket.emit({type:'partial',revision:1,segmentId:0,text:'500以内',isFinal:false})")
-    expect(page.locator(".voice-popover em")).to_have_text("500以内")
-    expect(page.locator(".voice-hint")).to_contain_text("500")
-    expect(page.locator(".voice-subtitle mark")).to_have_text("500以内")
+    expect(page.locator(".voice-provider")).to_contain_text(features["voiceModel"])
+    # TEMP_TEST_ONLY 对照关闭与开启留存的页面提示、回听入口和 REC 徽章。
+    expect(page.locator(".voice-provider")).not_to_contain_text("自动留存")
+    connect()
+    expect(rec).to_have_count(0)
+    ready()
+    expect(rec).to_have_count(0)
+    button("取消本轮")
+    assert page.evaluate("window.released && voiceSocket.command==='cancel'")
+    features["voiceLog"] = True
+    page.reload()
+    expect(page.locator(".voice-provider")).to_contain_text("自动留存")
+    expect(cards).to_have_count(12)
+    page.evaluate(mock_media)
+    check_voice_review(page, fits, width)
+
+    # 连接阶段已经采音，未收到 ready 时不发送 PCM，也不开始计时。
+    connect()
+    expect(rec).to_contain_text("自动留存·测试")  # TEMP_TEST_ONLY
+    page.evaluate("""() => {
+        for (const n of [1,2])
+            meter.port.onmessage({data:{level:0.5,pcm:new Int16Array(1600).fill(n)}});
+    }""")
+    page.wait_for_timeout(1100)
+    expect(timer).to_have_text("00:00")
+    assert page.evaluate("voiceSocket.frames") == []
+    fits("voice-connecting")
+    ready()
+    assert page.evaluate("voiceSocket.frames") == [1, 2]
+    expect(timer).not_to_have_text("00:00")
+    # TEMP_TEST_ONLY 动态偏好会关闭 REC 脉冲。
+    expect(rec).to_contain_text("REC 留存中")
+    assert rec.evaluate("el => el.getAnimations({subtree:true}).length > 0")
+    page.emulate_media(reduced_motion="reduce")
+    assert rec.evaluate("el => el.getAnimations({subtree:true}).length === 0")
+    page.emulate_media(reduced_motion="no-preference")
+    frame("500左右")
+    expect(hint).to_contain_text("请说明明确的预算区间")
+    frame("预算无线")
+    expect(hint).to_contain_text("预算不限")
+    expect(hint).to_contain_text("必须无线")
+    fits("voice-hint")
+    frame("1以内")
+    expect(page.locator(".empty")).to_be_visible()
+    expect(hint).to_contain_text("匹配")
+    frame("500以内")
+    expect(hint).to_have_count(0)
+    expect(partial).to_have_text("500以内")
+    expect(partial.locator("mark")).to_have_count(0)
+    frame("500以内", stable=True)
+    expect(marks).to_have_text("500以内")
+    frame("必须无线", 1)
+    expect(hud.locator(".voice-hint")).to_contain_text("匹配 310 款")
+    expect(final).to_contain_text("500以内")
+    expect(final).to_have_css("color", "rgb(30, 47, 29)")
+    expect(final).to_have_css("font-style", "normal")
+    expect(partial).to_have_text("必须无线")
+    expect(partial).to_have_css("color", "rgb(112, 128, 110)")
+    expect(partial).to_have_css("font-style", "italic")
+    expect(chips).to_contain_text("必须无线")
     if os.getenv("KEYMIND_UI_SCREENSHOTS"):
         page.evaluate("""async () => {
             for(let i=0;i<28;i++) {
@@ -332,19 +556,60 @@ def check(browser, url, width):
                 await new Promise(done=>setTimeout(done,100));
             }
         }""")
-        fits("wave")
+    fits("wave")
     expect(cards).to_have_count(12)
+    frame("必须无线", 1, stable=True)
+    expect(marks.last).to_contain_text("无线")
+    wireless = chips.locator('[data-field="wireless"]')
+    wireless.get_by_role("button", name="移除连接").click()
+    expect(wireless.get_by_label("已手动锁定")).to_be_visible()
+    expect(wireless).not_to_contain_text("必须无线")
+    with page.expect_response(
+        lambda r: r.url.endswith("/catalog/preview")
+        and r.request.post_data_json["transcript"].endswith("还是必须无线")
+    ) as repeated:
+        frame("还是必须无线", 2)
+    response = repeated.value
+    assert response.request.post_data_json["locked"] == ["wireless"]
+    assert response.json()["criteria"]["wireless"] is None
+    expect(marks).to_have_text("500以内")
+    expect(wireless).not_to_contain_text("必须无线")
     button("调整条件")
     page.get_by_label("最高", exact=True).fill("410")
-    expect(page.locator(".voice-hint").get_by_label("已手动锁定")).to_be_visible()
-    page.evaluate("voiceSocket.emit({type:'final',revision:2,segmentId:0,text:'450以内',isFinal:true})")
-    expect(page.locator(".voice-popover")).to_contain_text("450以内")
+    expect(chips.locator('[data-field="maxFen"]').get_by_label("已手动锁定")).to_be_visible()
+    frame("450以内", 2, stable=True)
+    expect(final).to_contain_text("450以内")
+    expect(marks).to_have_count(0)
     expect(page.locator(".chips")).to_contain_text("410")
     click("收起 ×")
     fits("voice")
     click("取消本轮")
     expect(cards).to_have_count(12)
-    page.evaluate("window.previewTest=false")
+    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).c") == {}
+    # 同轮跨句保留原区间，真正说明端点后才改价、清除歧义。
+    connect()
+    ready()
+    lower = chips.locator('[data-field="minFen"]')
+    upper = chips.locator('[data-field="maxFen"]')
+    frame("450到550", stable=True)
+    expect(marks).to_have_text("450到550")
+    frame("改到500", 1, stable=True)
+    expect(hint).to_contain_text("要改预算下限还是上限？")
+    expect(lower).to_contain_text("450")
+    expect(upper).to_contain_text("550")
+    expect(marks).to_have_text("450到550")
+    frame("最高改到500", 2, stable=True)
+    expect(upper).to_contain_text("500")
+    expect(lower).to_contain_text("450")
+    expect(marks).to_have_text("最高改到500")
+    expect(hint).to_have_count(0)
+    button("取消本轮")
+    connect()
+    ready()
+    frame("450~550，75%，静音轴，数字区，安静，便宜，不要无线", stable=True)
+    expect(marks).to_have_text(["450~550", "75%", "静音轴", "数字区", "安静", "便宜"])
+    page.keyboard.press("Escape")
+    expect(hud).to_have_count(0)
     expect(page.get_by_text("百炼云端", exact=False)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     requests = []
@@ -354,12 +619,13 @@ def check(browser, url, width):
             requests.append(r.post_data_json) if r.url.endswith("/ag-ui/run") else None
         ),
     )
-    page.get_by_role("button", name="语音筛选").click()
-    page.wait_for_function("window.stopped===true")
+    finish_command("450以内，为什么调大试听音量分贝没变")
+    fits("voice-finishing")
     assert not requests
     with page.expect_request("**/ag-ui/run"):
         page.evaluate("voiceSocket.emit({type:'finished'})")
     assert [r["message"] for r in requests] == ["450以内，为什么调大试听音量分贝没变"]
+    assert "mode" not in requests[0] and requests[0]["voiceTraceId"] == "a" * 32
     expect(page.locator(".float-messages")).to_contain_text("已核查", timeout=20000)
     expect(page.get_by_text("停止", exact=True)).to_have_count(0, timeout=20000)
     # 文字和语音共用页面序号、双列指代和购物车。未接通真实麦克风。
@@ -372,13 +638,7 @@ def check(browser, url, width):
         expect(guide).to_have_value("")
 
     def speak(text):
-        page.evaluate("window.previewTest=true; window.stopped=false; window.voiceSocket=null")
-        button("语音筛选")
-        page.wait_for_function("window.voiceSocket")
-        page.evaluate("""text => voiceSocket.emit({
-            type:'final',revision:1,segmentId:0,text:text+'，说完了。',isFinal:true
-        })""", text)
-        page.wait_for_function("window.stopped===true")
+        finish_command(text)
         page.evaluate("voiceSocket.emit({type:'finished'})")
         expect(guide).to_be_visible()
 
@@ -453,12 +713,67 @@ def check(browser, url, width):
     expect(page.locator('.pair [data-listen="K01"]')).to_have_attribute("data-playing", "true")
     submit("把左边加入购物车")
     expect(page.locator(".pair").get_by_label("K01 已加入购物车")).to_be_disabled()
+    page.reload()
+    expect(page.get_by_label("购物车 2", exact=True)).to_be_visible()
+    expect(page.locator(".pair small").first).to_have_text("K01")
+    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).cart.map(i=>i.versionId)") == ["K07", "K01"]
+    saved = page.evaluate("localStorage.getItem('keymind.v2')")
     page.get_by_label("本机记录").click()
-    click("临时模式")
+    click("删除记录")
+    page.keyboard.press("Escape")
+    expect(page.locator(".modal")).to_have_count(0)
+    assert page.evaluate("localStorage.getItem('keymind.v2')") == saved
+    page.get_by_label("本机记录").click()
+    click("删除记录")
+    click("确认删除")
     expect(page.get_by_label("购物车 0", exact=True)).to_be_visible()
+    expect(page.locator(".pick-strip")).to_have_count(0)
+    expect(cards).to_have_count(12)
+    assert page.evaluate("localStorage.getItem('keymind.v2')") is None
+    scroll_to(240)
+    assert page.evaluate("localStorage.getItem('keymind.v2')") is None
+    page.reload()
+    expect(cards).to_have_count(12)
+    expect(page.get_by_label("购物车 0", exact=True)).to_be_visible()
+    assert page.evaluate("localStorage.getItem('keymind.v2')") is None
     cards.nth(2).get_by_label("K03 加入购物车").click()
     expect(page.get_by_label("购物车 1", exact=True)).to_be_visible()
-    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).cart.map(i=>i.versionId)") == ["K07","K01"]
+    expired_at = age_task(91)
+    scroll_to(120)
+    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).at") == expired_at
+    page.reload()
+    expect(cards).to_have_count(12)
+    expect(page.get_by_label("购物车 0", exact=True)).to_be_visible()
+    assert page.evaluate("localStorage.getItem('keymind.v2')") is None
+    # 先说约数再澄清时，定稿也按明确区间落地，不把「左右」误作双列指代。
+    connect()
+    ready()
+    frame("500左右", stable=True)
+    expect(hint).to_contain_text("请说明明确的预算区间")
+    frame("450到550", 1, stable=True)
+    expect(hint).to_have_count(0)
+    expect(marks).to_have_text("450到550")
+    button("停录并确认")
+    page.wait_for_function("voiceSocket.command==='finish'")
+    page.evaluate("voiceSocket.emit({type:'finished'})")
+    page.wait_for_function("""() => {
+        const criteria = JSON.parse(localStorage.getItem('keymind.v2'))?.c;
+        return criteria?.minFen === 45000 && criteria.maxFen === 55000;
+    }""")
+    click("轴体")
+    expect(cards).to_have_count(3)
+    connect()
+    ready()
+    frame("87颗", stable=True)
+    expect(marks).to_have_text("87颗")
+    expect(chips.locator('[data-field="requiredQty"]')).to_contain_text("87")
+    button("停录并确认")
+    expect(hud).to_have_attribute("data-phase", "finishing")
+    assert page.evaluate("voiceSocket.command==='finish' && window.released")
+    page.evaluate("voiceSocket.emit({type:'finished'})")
+    page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2')).c.requiredQty===87")
+    click("键盘")
+    expect(cards).to_have_count(12)
     page.evaluate("() => {navigator.mediaDevices.getUserMedia=async()=>{throw new Error('no microphone')}}")
     button("语音筛选")
     expect(page.locator(".toast")).to_contain_text("请改用文字")

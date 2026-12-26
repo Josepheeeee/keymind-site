@@ -1,9 +1,8 @@
-import { useTask, useView } from "../../app/store";
+import { useView } from "../../app/store";
 import { PickButton } from "../catalog/ProductCard";
 import { CompareMatrix } from "./CompareMatrix";
 import { Overlay } from "../../components/ConfirmDialog";
 export function DetailDrawer() {
-  const { temporary } = useTask();
   const {
     view: { detail },
     display,
@@ -20,7 +19,6 @@ export function DetailDrawer() {
       <div className="actions mt-4">
         <PickButton item={detail} />
         <button
-          disabled={temporary}
           onClick={() =>
             display({
               feedback: {

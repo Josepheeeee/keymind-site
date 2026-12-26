@@ -51,7 +51,7 @@ flowchart LR
 
 当前 v2.0 服务端以下状态保存在单进程内存中，**部署 Uvicorn 时必须固定单工作进程（`--workers 1`）**：
 
-1. **AG-UI 会话与续读状态**（[composition.py](../../backend/composition.py) / `Orchestrator`）：`(sessionId, mode, turnId)` 正式提交去重、SSE 事件队列与 `cursor` 断线续读、以及 `/api/v1/ag-ui/runs/{turn}/cancel` 取消信号均在进程内存维护。多进程会导致续读或取消路由到无状态的另一进程。
+1. **AG-UI 会话与续读状态**（[composition.py](../../backend/composition.py) / `Orchestrator`）：`(sessionId, turnId)` 正式提交去重、SSE 事件队列与 `cursor` 断线续读、以及 `/api/v1/ag-ui/runs/{turn}/cancel` 取消信号均在进程内存维护。多进程会导致续读或取消路由到无状态的另一进程。
 2. **一次性语音票据与并发配额**（[speech.py](../../backend/infrastructure/speech.py)）：`POST /api/v1/voice/ticket` 签发的 30 秒一次性票据（`pop` 消费）和 `asyncio.Semaphore(3)` 并发语音槽位保存在进程内。多进程会导致 `/voice/ticket` 与 `/voice/stream` 命中不同进程而报 `1008` 鉴权关闭。
 3. **POST 限流窗口**（[api.py](../../backend/presentation/api.py)）：进程内 `deque` 滑动窗口限制 60 秒最多 480 次 `POST` 请求（超限返回 `429`）。
 4. **快照启动锁定**（[store.py](../../backend/infrastructure/store.py)）：服务启动时加载 `current.json` 指向的 `catalog.db`（`?mode=ro&immutable=1`）并校验 SHA-256 与媒体文件，**运行期不热切换目录快照**；执行 `switch` 或 `rollback` 后必须重启服务进程，只有 `revoked.json` 撤销清单在检索与引用回查时实时合并生效。
@@ -147,7 +147,7 @@ server {
 | `KEYMIND_ASR_VOCABULARY_ID` | 非敏感 | 空（首轮按前缀创建/复用） | 切换云端 ASR 模型时须同步更换或清空热词表 ID |
 | `DASHSCOPE_API_KEY` | **机密** | 空 | 百炼云端 ASR 与 `text-embedding-v*` 共用凭据 |
 | `KEYMIND_ASR` | 非敏感 | 本机默认 Zipformer 模型目录 | `local` 模式下指向含 `tokens.txt` 与三个 int8 ONNX 文件的目录 |
-| `KEYMIND_VOICE_LOG` | 非敏感 | `0`（关闭） | **生产强制保持 `0`**；仅本机显式调优且获使用者同意时可设为 `1`（临时模式始终禁写） |
+| `KEYMIND_VOICE_LOG` | 非敏感 | `1`（默认开启） | 只有显式 `0` 关闭，联调需事先告知并获同意。**生产和 CI 固定 `0`**，上线前[移除回听工具](../上线与维护.md)，确认 `voiceLog=false` 且回听路由不可访问 |
 
 **密钥安全红线**：禁止将任何 API Key 写入前端构建（`VITE_*`）、HTML、日志、CLI 启动参数或版本库；禁止在 CI 普通 PR 流程中注入生产或付费模型凭据。
 
@@ -182,7 +182,7 @@ flowchart TD
   3. 运行 `python -m unittest discover -s demo/experiments -v`，防止归档实验脚本回归破坏。
 - **Job 3 · `browser-e2e`**（依赖前两项通过）：
   1. 下载 `frontend-dist` 产物，执行 `python -m backend.seed`，安装 Playwright 与 Chrome。
-  2. 设置 `KEYMIND_UI_SCREENSHOTS=1` 运行 `python -m backend.test_browser`，验证 1440 × 860 与 390 × 860 双宽度下总览、筛选、双列对比、手选保护、临时模式、模拟导购、模拟语音与媒体试听。
+  2. 设置 `KEYMIND_UI_SCREENSHOTS=1` 运行 `python -m backend.test_browser`，验证 1440 × 860 与 390 × 860 双宽度下总览、筛选、双列对比、手选保护、本机任务恢复和删除、模拟回听、模拟导购、模拟语音与媒体试听。
   3. 仅在失败时上传 `.local/ui/` 截图，便于快速定位视觉或布局回归。
 
 ### 5.2 手动真模型冒烟（`workflow_dispatch`）

@@ -64,34 +64,37 @@ class SpeechGateway:
         self.tickets = {}
         self.slots = asyncio.Semaphore(3)
 
-    def ticket(self, mode):
+    def ticket(self):
         now = time.monotonic()
-        self.tickets = {k: v for k, v in self.tickets.items() if v[0] > now}
+        self.tickets = {k: v for k, v in self.tickets.items() if v > now}
         key = secrets.token_urlsafe()
-        self.tickets[key] = (now + 30, mode)
+        self.tickets[key] = now + 30
         return {"ticket": key}
 
     async def stream(self, ws):
         await ws.accept()
         async with asyncio.timeout(100):
             auth = await asyncio.wait_for(ws.receive_json(), 5)
-            expiry, mode = self.tickets.pop(auth.get("ticket"), (0, None))
-            if (
-                expiry < time.monotonic()
-                or mode != auth.get("mode")
-                or self.slots.locked()
-            ):
+            expiry = self.tickets.pop(auth.get("ticket"), 0)
+            if expiry < time.monotonic() or self.slots.locked():
                 await ws.close(1008)
                 return
             async with self.slots:
-                engine = self.provider.open()
-                trace = self.traces.begin(mode) if self.traces else None
+                trace = (
+                    self.traces.begin(self.provider.mode, self.provider.model)
+                    if self.traces
+                    else None
+                )
+                engine = None
+                status = "error"
                 try:
-                    await self.duplex(ws, auth["requestId"], engine, trace)
+                    engine = self.provider.open()
+                    status = await self.duplex(ws, auth["requestId"], engine, trace)
                 finally:
                     if trace:
-                        trace.close()
-                    await asyncio.to_thread(engine.close)
+                        trace.close(status)
+                    if engine:
+                        await asyncio.to_thread(engine.close)
                 if ws.client_state.name == "CONNECTED":
                     await ws.close()
 
@@ -103,11 +106,14 @@ class SpeechGateway:
 
         async def receive():
             # 独立监听取消，建连、发送和等待尾句时均可中断。
+            received = 0
             while True:
                 wait_seconds = 30 if started.is_set() else 25
                 msg = await asyncio.wait_for(ws.receive(), wait_seconds)
-                if msg["type"] == "websocket.disconnect" or msg.get("text") == "cancel":
-                    return
+                if msg["type"] == "websocket.disconnect":
+                    return "error"
+                if msg.get("text") == "cancel":
+                    return "cancelled"
                 if not started.is_set() or finishing:
                     raise ValueError("录音状态无效")
                 if msg.get("text") == "finish":
@@ -116,6 +122,12 @@ class SpeechGateway:
                     pcm = msg.get("bytes")
                     if not pcm or len(pcm) % 2 or len(pcm) > BLOCK:
                         raise ValueError("音频帧无效")
+                    received += len(pcm)
+                    if received > MAX_BYTES:
+                        raise ValueError("录音过长")
+                    # 收到即留存，取消或上游故障时不丢尚未发给引擎的队尾。
+                    if trace:
+                        trace.audio(pcm)
                     frames.put_nowait(pcm)
 
         async def send():
@@ -132,10 +144,6 @@ class SpeechGateway:
                     await asyncio.to_thread(engine.finish)
                     return
                 size += len(pcm)
-                if size > MAX_BYTES:
-                    raise ValueError("录音过长")
-                if trace:
-                    trace.audio(pcm)
                 await asyncio.to_thread(engine.send, pcm)
 
         async def publish():
@@ -181,6 +189,7 @@ class SpeechGateway:
                 return reader.result()
             await upstream
             await ws.send_json({"type": "finished"})
+            return "completed"
         finally:
             reader.cancel()
             upstream.cancel()

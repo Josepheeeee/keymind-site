@@ -43,7 +43,7 @@ function ComposerIcon({
 export function CompareDock() {
   const { task, features } = useTask();
   const { view, display } = useView();
-  const { listening, start } = useVoice();
+  const { voiceActive, start } = useVoice();
   const { agent, send } = useAgent();
   const input = useRef<HTMLInputElement>(null);
   const dock = useRef<HTMLElement>(null);
@@ -106,7 +106,7 @@ export function CompareDock() {
   return (
     <footer ref={dock} className="command-dock" aria-label="导购输入">
       <AgentDrawer />
-      {listening ? (
+      {voiceActive ? (
         <VoiceHud />
       ) : (
         <form

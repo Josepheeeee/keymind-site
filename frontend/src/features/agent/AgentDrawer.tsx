@@ -129,6 +129,6 @@ function Replies() {
 
 export function AgentDrawer() {
   const { view } = useView();
-  const { listening } = useVoice();
-  return view.agent && !listening ? <Replies /> : null;
+  const { voiceActive } = useVoice();
+  return view.agent && !voiceActive ? <Replies /> : null;
 }

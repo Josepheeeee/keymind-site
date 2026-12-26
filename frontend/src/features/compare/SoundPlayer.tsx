@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { useTask, useView } from "../../app/store";
+import { useView } from "../../app/store";
 import type { Item } from "../catalog/types";
 import { notifyAudio, releaseAudio, takeAudio } from "./playback";
 import "./sound.css";
 export { playKeyboard } from "./playback";
 
 export function SoundPlayer({ item }: { item: Item }) {
-  const { temporary } = useTask();
   const { display } = useView();
   const audio = useRef<HTMLAudioElement>(null);
   const player = useRef<HTMLAudioElement | null>(null);
@@ -126,7 +125,7 @@ export function SoundPlayer({ item }: { item: Item }) {
         {!recording && (
           <span className="km-no-recording">
             暂无同版录音
-            {item.category && !temporary && (
+            {item.category && (
               <button
                 className="link"
                 type="button"
@@ -179,7 +178,6 @@ export function SoundPlayer({ item }: { item: Item }) {
           {!demo && (
             <button
               type="button"
-              disabled={temporary}
               onClick={() =>
                 display({ feedback: { versionId, kind: "playback" } })
               }

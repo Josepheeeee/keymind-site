@@ -24,7 +24,7 @@ export function CartButton({ item }: { item: Item }) {
 }
 
 export function ShoppingCart() {
-  const { task, update, temporary } = useTask();
+  const { task, update } = useTask();
   const { view, display } = useView();
   if (!view.cartOpen) return null;
   const cart = task.cart ?? [];
@@ -36,9 +36,7 @@ export function ShoppingCart() {
         <button onClick={close}>关闭购物车 ×</button>
       </div>
       <p className="note">
-        {temporary
-          ? "临时模式，退出后清空。"
-          : "保存在当前浏览器，随本机任务一起清除。"}
+        保存在当前浏览器，随本机任务一起清除。
         仅供选购记录，参考价为加入时的快照，不能下单。
       </p>
       {cart.length === 0 ? (

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useTask, useView } from "../app/store";
+import { useView } from "../app/store";
 import { id } from "../services/api";
 import { Overlay } from "./ConfirmDialog";
 import type { FeedbackKind } from "../features/catalog/types";
@@ -10,11 +10,10 @@ export function FeedbackModal() {
     display,
     warn,
   } = useView();
-  const { temporary } = useTask();
   const [submissionId, renew] = useState(id);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
-  if (!feedback || temporary) return null;
+  if (!feedback) return null;
   const close = () => display({ feedback: undefined });
   return (
     <Overlay title="反馈资料" close={close}>

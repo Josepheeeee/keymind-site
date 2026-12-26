@@ -1,0 +1,95 @@
+/* TEMP_TEST_ONLY: 上线前随录音回听抽屉移除。 */
+dialog.drawer:has(.voice-review) {
+  width: min(460px, 100vw);
+  background: #fdfcf8;
+  overscroll-behavior: contain;
+  animation: voice-review-slide var(--km-duration) var(--km-ease-out);
+}
+@keyframes voice-review-slide {
+  from {
+    transform: translateX(100%);
+  }
+}
+dialog.drawer:has(.voice-review) .inside {
+  padding-top: 0;
+}
+.voice-review header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: 12px;
+  padding: 20px 0 16px;
+  background: #fdfcf8;
+  border-bottom: var(--km-line);
+}
+.voice-review h2,
+.voice-review-item strong {
+  color: var(--km-accent-primary);
+}
+.voice-review-badge,
+.voice-review-status {
+  justify-self: start;
+  background: var(--km-warn-bg);
+  color: var(--km-warn-text);
+  font-size: 0.86rem;
+  border-radius: 7px;
+  padding: 4px 9px;
+}
+.voice-review .bar {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.voice-review-delete {
+  margin-left: auto;
+}
+.voice-review-delete:enabled {
+  color: var(--km-danger-text);
+}
+.voice-review-item {
+  padding: 18px 0;
+  border-bottom: var(--km-line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.voice-review-item time {
+  font-weight: 650;
+}
+.voice-review-status {
+  font-weight: 500;
+  border-radius: 999px;
+}
+.voice-review-status[data-status="completed"] {
+  background: var(--km-accent-soft);
+  color: var(--km-accent-primary);
+}
+.voice-review-status[data-status="cancelled"] {
+  background: var(--km-bg-subtle);
+  color: var(--km-text-secondary);
+}
+.voice-review-status[data-status="error"] {
+  background: var(--km-danger-bg);
+  color: var(--km-danger-text);
+}
+.voice-review-source {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--km-text-secondary);
+}
+.voice-review-source b {
+  font: 0.9rem var(--km-font-mono);
+  flex: none;
+}
+.voice-review audio {
+  width: 100%;
+  height: 42px;
+}
+.voice-review-item p {
+  white-space: pre-wrap;
+}
+.voice-review-item strong {
+  font-size: 0.9rem;
+  font-weight: 550;
+}

@@ -1,7 +1,5 @@
-import type { Mode } from "../features/catalog/types";
 export const id = () => crypto.randomUUID();
 export type Meta = {
-  mode: Mode;
   requestId: string;
   criteriaRevision: number;
   viewActionRevision: number;

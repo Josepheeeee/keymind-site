@@ -241,8 +241,8 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         self.server.fake = "fenced"
         with tempfile.TemporaryDirectory() as folder:
             traces = TraceStore(Path(folder))
-            trace = traces.begin("normal")
-            trace.close()
+            trace = traces.begin("local", "Zipformer")
+            trace.close("completed")
             with (
                 patch(
                     "backend.infrastructure.voice_trace.TraceStore", return_value=traces
@@ -270,11 +270,13 @@ class Integration(unittest.IsolatedAsyncioTestCase):
                         criteria=dict(maxFen=50000, wireless="must"),
                     ),
                 )
-                for mode in ("normal", "normal", "temporary"):
+                for cursor in (0, 1):
                     response = client.post(
-                        "/api/v1/ag-ui/run", json=dict(request, mode=mode)
+                        "/api/v1/ag-ui/run", json=dict(request, cursor=cursor)
                     )
                     self.assertIn("RUN_FINISHED", response.text)
+            meta = json.loads((trace.path / "meta.json").read_text(encoding="utf8"))
+            self.assertEqual(meta["criteriaSummary"], "≤ 450 元 · 必须无线")
             record = json.loads(
                 (trace.path / "turn_trace.jsonl").read_text(encoding="utf8")
             )
@@ -304,7 +306,7 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(names.count("ui.propose"), 1)
         self.assertNotIn("K01", self.server.selection["versionIds"])
 
-    async def test_cancel_invalidates_handles_and_clears_temporary(self):
+    async def test_cancel_only_matching_session_and_turn(self):
         started = asyncio.Event()
         released = asyncio.Event()
 
@@ -322,7 +324,6 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         orch = Orchestrator(self.catalog, self.knowledge, None, Waiting)
         turn = Turn(
             requestId="a",
-            mode="temporary",
             sessionId="session-a",
             turnId="a",
             message="查款",
@@ -330,15 +331,15 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         )
         run = orch.start(turn)
         await asyncio.wait_for(started.wait(), 1)
-        orch.cancel(
-            Cancel(
-                requestId="b", mode="temporary", sessionId="session-a", reason="exit"
-            ),
-            "a",
-        )
+        cancel = Cancel(requestId="b", sessionId="session-a", reason="stop")
+        orch.cancel(cancel, "b")
+        orch.cancel(cancel.model_copy(update={"sessionId": "session-b"}), "a")
+        self.assertFalse(run.guard.cancelled)
+        orch.cancel(cancel, "a")
         with self.assertRaises(asyncio.CancelledError):
             await run.task
         run.emit("ui.patch", {"status": "ok"})
         self.assertTrue(released.is_set())
-        self.assertFalse(orch.runs or orch.sessions)
+        self.assertTrue(run.guard.cancelled)
+        self.assertIs(orch.start(turn), run)
         self.assertEqual(len(run.events), 1)

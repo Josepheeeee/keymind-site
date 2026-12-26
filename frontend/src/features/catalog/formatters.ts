@@ -86,3 +86,9 @@ export function activeFields(criteria: Criteria) {
       value != null && String(value) && !(key === "requiredQty" && value === 1),
   );
 }
+export function clearField(field: string): Criteria {
+  if (field === "requiredQty") return { requiredQty: 1 };
+  if (field === "colors" || field === "equalPriorityGroups")
+    return { [field]: [] };
+  return { [field]: null };
+}

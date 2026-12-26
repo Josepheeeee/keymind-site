@@ -8,7 +8,7 @@ export function CatalogGrid() {
     useTask();
   const { category } = task;
   const { view, display } = useView();
-  const { listening } = useVoice();
+  const { voiceActive } = useVoice();
   const compare = task.compare;
   function pageTo(page: number) {
     update({ page });
@@ -42,7 +42,7 @@ export function CatalogGrid() {
                 aria-label="搜索品牌、型号或编号"
                 maxLength={100}
                 value={task.query ?? ""}
-                disabled={listening}
+                disabled={voiceActive}
                 onChange={(e) => update({ query: e.target.value, page: 1 })}
               />
             </label>
@@ -137,7 +137,7 @@ export function CatalogGrid() {
               />
             ))}
           </div>
-          {!listening && !previewing && (
+          {!voiceActive && !previewing && (
             <div className="flex items-center justify-center gap-4 my-6 font-mono">
               <button
                 disabled={task.page === 1}

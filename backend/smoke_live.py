@@ -33,7 +33,6 @@ def run_case(client, case):
         "requestId": uuid4().hex,
         "sessionId": uuid4().hex,
         "turnId": uuid4().hex,
-        "mode": "normal",
         "pageSnapshot": page,
         "message": prompts[case],
         "criteriaRevision": 1,

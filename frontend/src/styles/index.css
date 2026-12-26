@@ -195,13 +195,13 @@
   border: var(--km-line);
   border-radius: 16px;
 }
-.temp-banner,
+.voice-provider,
 .note {
   font-size: 0.8rem;
   color: var(--km-text-secondary);
   margin-top: 8px;
 }
-.temp-banner {
+.voice-provider {
   text-align: center;
 }
 .pick-strip {

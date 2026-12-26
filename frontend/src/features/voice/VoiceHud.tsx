@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { useVoice, useView } from "../../app/store";
+import { useTask, useVoice, useView } from "../../app/store";
 import type { Criteria } from "../catalog/types";
-import { activeFields, describe } from "../catalog/formatters";
+import type { VoicePhase } from "../../voice";
+import { transcriptMarks } from "./transcript";
+import {
+  activeFields,
+  clearField,
+  describe,
+  fields,
+} from "../catalog/formatters";
 
 // 高亮依据服务端已生效的条件，仅标记最后一次提及，半句与锁定字段不冒充识别结果。
 function Transcript({
@@ -13,36 +20,7 @@ function Transcript({
   draft: Criteria;
   locked: string[];
 }) {
-  const patterns: [keyof Criteria, RegExp][] = [
-    [
-      "maxFen",
-      /(?:最高(?:改到)?|不超过|上限)?[零一二两三四五六七八九十百千万元块\d.]+(?:以内|以下)|(?:最高(?:改到)?|不超过|上限)[零一二两三四五六七八九十百千万元块\d.]+/g,
-    ],
-    ["minFen", /[零一二两三四五六七八九十百千万元块\d.]+(?:以上|起)/g],
-    [
-      "wireless",
-      draft.wireless === "must"
-        ? /(?:必须|一定要|要)?无线/g
-        : /(?:仅|只要)?有线/g,
-    ],
-    ["quiet", /(?:必须|要)?静音轴/g],
-    ["numpad", /(?:独立)?数字区/g],
-    ["layout", /(?:60|65|75|98|100)%|TKL/gi],
-  ];
-  const matches = patterns
-    .flatMap(([field, regex]) => {
-      if (!draft[field] || locked.includes(field)) return [];
-      const match = [...text.matchAll(regex)].at(-1);
-      if (
-        !match ||
-        /取消|不要|去掉|不$/.test(
-          text.slice(Math.max(0, match.index - 2), match.index),
-        )
-      )
-        return [];
-      return [{ field, index: match.index, word: match[0] }];
-    })
-    .sort((a, b) => a.index - b.index);
+  const matches = transcriptMarks(text, draft, locked);
   let last = 0;
   const fragments = matches.flatMap(({ field, index, word }) => {
     if (index < last) return [];
@@ -67,13 +45,8 @@ function Transcript({
 }
 
 // 只保留近几秒的电平，不收集音频样本。
-function VoiceTrack({
-  level,
-  finishing,
-}: {
-  level: number;
-  finishing: boolean;
-}) {
+function VoiceTrack({ level, phase }: { level: number; phase: VoicePhase }) {
+  const { features } = useTask();
   const latest = useRef(level);
   const [envelope, setEnvelope] = useState<number[]>(() => Array(96).fill(0));
   const [seconds, setSeconds] = useState(0);
@@ -81,20 +54,28 @@ function VoiceTrack({
     latest.current = level;
   }, [level]);
   useEffect(() => {
-    if (finishing) return;
+    if (phase !== "listening") return;
     const start = performance.now();
     const timer = window.setInterval(() => {
       setEnvelope((samples) => [...samples.slice(1), latest.current]);
       setSeconds(Math.floor((performance.now() - start) / 1000));
     }, 100);
     return () => window.clearInterval(timer);
-  }, [finishing]);
+  }, [phase]);
   const time = [Math.floor(seconds / 60), seconds % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
   return (
     <div className="voice-track">
-      <span>{finishing ? "正在定稿…" : "正在听"}</span>
+      <span role="status">
+        {
+          {
+            connecting: "正在连接…",
+            listening: "正在听",
+            finishing: "正在定稿…",
+          }[phase]
+        }
+      </span>
       <svg
         viewBox="0 0 384 28"
         preserveAspectRatio="none"
@@ -117,13 +98,62 @@ function VoiceTrack({
           );
         })}
       </svg>
+      {/* TEMP_TEST_ONLY 上线前随回听工具移除留存徽章 */}
+      {features.voiceLog && phase !== "finishing" && (
+        <span className="voice-rec">
+          {phase === "connecting" ? "自动留存·测试" : "REC 留存中（测试）"}
+        </span>
+      )}
       <time>{time}</time>
     </div>
   );
 }
 
+function VoiceChips() {
+  const { criteria, manual } = useTask();
+  const { voice } = useVoice();
+  const active = activeFields(criteria);
+  const keys = new Set([...active.map(([field]) => field), ...voice.locked]);
+  if (!keys.size) return null;
+  return (
+    <div className="voice-chips" aria-label="本轮筛选条件">
+      {[...keys].map((field) => {
+        const locked = voice.locked.includes(field);
+        const current = active.find(([key]) => key === field);
+        return (
+          <span
+            className={"voice-chip" + (locked ? " is-locked" : "")}
+            key={field}
+            data-field={field}
+          >
+            {locked && (
+              <span aria-label="已手动锁定" title="已手动锁定">
+                🔒
+              </span>
+            )}
+            {current
+              ? describe(field, current[1])
+              : fields[field] + " · 已重置"}
+            {current && !locked && (
+              <button
+                type="button"
+                aria-label={"移除" + fields[field]}
+                title="移除并锁定本轮条件"
+                disabled={voice.phase === "finishing"}
+                onClick={() => manual(clearField(field))}
+              >
+                ×
+              </button>
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 export function VoiceHud() {
-  const { listening, voice, undo, toText, finish, endVoice } = useVoice();
+  const { voiceActive, voice, undo, toText, finish, endVoice } = useVoice();
   const { view } = useView();
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -131,7 +161,7 @@ export function VoiceHud() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [voice.final, voice.partial]);
   useEffect(() => {
-    if (!listening || view.dialog || view.feedback || view.detail) return;
+    if (!voiceActive || view.dialog || view.feedback || view.detail) return;
     const escape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
@@ -142,29 +172,46 @@ export function VoiceHud() {
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [listening, view.dialog, view.feedback, view.detail, endVoice]);
-  if (!listening) return null;
-  const active = activeFields(voice.draft ?? {})
-    .map(([field, value]) => describe(field, value))
-    .join(" · ");
-  const text = [voice.final, voice.partial].filter(Boolean).join("，");
+  }, [voiceActive, view.dialog, view.feedback, view.detail, endVoice]);
+  const { phase } = voice;
+  if (!phase) return null;
+  const hint =
+    voice.hint ||
+    (voice.preview?.total === 0 && "没有匹配项，可放宽条件或撤销一步。");
   return (
-    <section className="voice-popover" aria-label="语音筛选浮窗">
-      <VoiceTrack level={voice.level} finishing={voice.finishing} />
+    <section
+      className="voice-popover"
+      data-phase={phase}
+      aria-label="语音筛选浮窗"
+    >
+      <VoiceTrack level={voice.level} phase={phase} />
       <div className="voice-main">
         <div className="voice-subtitle" ref={transcript} aria-live="polite">
-          <em>
-            {text ? (
-              <Transcript
-                text={text}
-                draft={voice.draft ?? {}}
-                locked={voice.locked}
-              />
-            ) : (
-              "请说出你的选购需求…"
-            )}
-          </em>
-          {!voice.finishing && <i aria-hidden="true" />}
+          {phase === "connecting" ? (
+            <span className="voice-connecting">
+              正在连接麦克风与识别服务，马上就绪（提前开口会自动缓冲）…
+            </span>
+          ) : (
+            <>
+              {voice.final && (
+                <span className="voice-final">
+                  <Transcript
+                    text={voice.final}
+                    draft={voice.draft ?? {}}
+                    locked={voice.locked}
+                  />
+                </span>
+              )}
+              {voice.final && voice.partial && "，"}
+              <em className="voice-partial">
+                {voice.partial ||
+                  (!voice.final &&
+                    phase === "listening" &&
+                    "请说出你的选购需求…")}
+                {phase === "listening" && <i aria-hidden="true" />}
+              </em>
+            </>
+          )}
         </div>
         <button
           type="button"
@@ -199,7 +246,7 @@ export function VoiceHud() {
           className="dock-icon dock-primary"
           aria-label="停录并确认"
           title="停录并确认"
-          disabled={voice.finishing}
+          disabled={phase !== "listening"}
           onClick={finish}
         >
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden>
@@ -214,19 +261,19 @@ export function VoiceHud() {
           </svg>
         </button>
       </div>
+      {hint && (
+        <p className="voice-inline-hint" role="status">
+          {hint}
+        </p>
+      )}
+      <VoiceChips />
       <div className="voice-actions">
         <span className="voice-hint" aria-live="polite">
-          {voice.preview?.total === 0 ? (
-            "没有匹配项，可放宽条件"
-          ) : voice.locked.length ? (
-            <span aria-label="已手动锁定">已锁定 · {active || "不限"}</span>
-          ) : (
-            [voice.preview && "匹配 " + voice.preview.total + " 款", active]
-              .filter(Boolean)
-              .join(" · ") || "说「说完了」确认"
-          )}
+          {voice.preview
+            ? "匹配 " + voice.preview.total + " 款"
+            : phase === "listening" && "说「说完了」确认"}
         </span>
-        <button type="button" onClick={undo} disabled={voice.finishing}>
+        <button type="button" onClick={undo} disabled={phase !== "listening"}>
           撤销一步
         </button>
         <button type="button" onClick={endVoice}>

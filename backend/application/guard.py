@@ -110,7 +110,6 @@ class SequencingTracker:
     cancelled: bool = False
     pending_switch: bool = False
     failed: set = field(default_factory=set)
-    temporary: bool = False
     diagnostics: list[str] = field(default_factory=list)
     facts: list[dict] = field(default_factory=list)
     passages: list[dict] = field(default_factory=list)
@@ -119,8 +118,7 @@ class SequencingTracker:
         reason = str(exc) if isinstance(exc, VerificationError) else type(exc).__name__
         entry = f"{role}/{tool}/{stage} {reason}"
         self.diagnostics.append(entry)
-        if not self.temporary:
-            logging.getLogger("keymind.harness").warning("%s", entry)
+        logging.getLogger("keymind.harness").warning("%s", entry)
 
     def current(self):
         if (

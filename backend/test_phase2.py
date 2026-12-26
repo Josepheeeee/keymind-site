@@ -55,10 +55,12 @@ class Facts(unittest.TestCase):
         mixed["criteria"] = asdict(c)
         self.assertIn("无法比较声级", summarize(tracker, mixed, None))
 
-    def test_temporary_diagnostics_never_log_or_echo(self):
-        guard = SequencingTracker(Session(), 0, 0, "a", temporary=True)
-        with self.assertNoLogs("keymind.harness"):
+    def test_diagnostics_log_only_safe_message(self):
+        guard = SequencingTracker(Session(), 0, 0, "a")
+        with self.assertLogs("keymind.harness") as logs:
             guard.diagnose("MainAgent", "reply", "执行", ValueError("私人内容"))
+        self.assertIn("MainAgent/reply/执行 ValueError", logs.output[0])
+        self.assertNotIn("私人内容", logs.output[0])
         self.assertNotIn("私人内容", str(guard.diagnostics))
 
 

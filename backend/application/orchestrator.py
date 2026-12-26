@@ -60,8 +60,7 @@ class Orchestrator:
         self.runs = {}
 
     def start(self, r):
-        key = (r.sessionId, r.mode)
-        runkey = (*key, r.turnId)
+        runkey = (r.sessionId, r.turnId)
         now = time.monotonic()
         for k, v in list(self.runs.items()):
             if v.finished and now - v.created > 900:
@@ -75,41 +74,24 @@ class Orchestrator:
             return old
         if len(self.runs) >= 512:
             raise ValueError("请求过多")
-        self.sessions = {
-            k: s for k, s in self.sessions.items() if any(i[:2] == k for i in self.runs)
-        }
-        s = self.sessions.setdefault(key, Session())
+        sessions = {session for session, _ in self.runs}
+        self.sessions = {k: s for k, s in self.sessions.items() if k in sessions}
+        s = self.sessions.setdefault(r.sessionId, Session())
         if r.criteriaRevision < s.criteria or r.viewActionRevision < s.view:
             raise ValueError("页面已更新，请重新确认具体型号")
-        for k, run in self.runs.items():
-            if k[:2] == key:
+        for (session, _), run in self.runs.items():
+            if session == r.sessionId:
                 run.stop()
         s.loops.last.clear()
         s.view, s.criteria = r.viewActionRevision, r.criteriaRevision
-        run = Run(
-            r,
-            SequencingTracker(
-                s,
-                s.view,
-                s.criteria,
-                self.catalog.revision,
-                temporary=r.mode == "temporary",
-            ),
-        )
+        run = Run(r, SequencingTracker(s, s.view, s.criteria, self.catalog.revision))
         self.runs[runkey] = run
         run.task = asyncio.create_task(self.execute(run))
         return run
 
     def cancel(self, r, turn):
-        key = (r.sessionId, r.mode)
-        for k, run in list(self.runs.items()):
-            if k[:2] == key and (
-                k[2] == turn or r.reason == "exit" and r.mode == "temporary"
-            ):
-                run.stop()
-                if r.reason == "exit" and r.mode == "temporary":
-                    self.runs.pop(k)
-                    self.sessions.pop(key, None)
+        if run := self.runs.get((r.sessionId, turn)):
+            run.stop()
 
     async def execute(self, run):
         r = run.request

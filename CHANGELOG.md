@@ -4,6 +4,10 @@
 
 ## 未发布
 
+- [语音筛选](docs/PRD.md)区分连接、收音和定稿。等待识别服务时缓冲最近两秒，收到就绪信号后开始计时。定稿与增量分层展示，支持条件高亮、点 × 锁定移除、歧义与零匹配提示。
+- 顶栏「记录」统一管理本机任务。移除会话模式切换，保留 90 天恢复、长期保留和确认删除。语音测试默认在服务端本机保存录音、转写与核验信息，取消或异常也保留已收到的内容。显式设置 `KEYMIND_VOICE_LOG=0` 可关闭。
+- **录音回听抽屉是测试阶段临时工具，上线前移除**。可在「记录」中回放、刷新、单删或清空，回放与商品键音互斥。[清理步骤](docs/上线与维护.md)与浏览器任务删除独立。
+
 - 重构[视频采集流水线 V2](pipelines/video_intake/__main__.py)（拆分为 `source.py`、`audio.py`、`extract.py`、`bdown.mjs` 与 95 项离线测试），将旧版 V1 脚本及 V2 方案复验记录归档至 [video_intake_v1](docs/archive/video_intake_v1/README.md) 与 [video_intake_v2](docs/archive/video_intake_v2/README.md)，并将[商品视频批量采集方案](docs/technical/11-商品视频批量采集方案.md)更新为跨平台原料解耦采集 V3 方案（仅文档定稿，待新机落地）。
 
 - 优化[向量与重排客户端](backend/infrastructure/retrieval.py)连接池复用（同事件循环与传输层复用 `httpx.AsyncClient`）并将百炼 `text-embedding-v*` 批量编码改为 4 并发批次。78 条词卡冷启动编码由 `32.06s` 降至 `3.33s`（进入 4s 超时窗口内），94 题 `text-embedding-v4` 全量检索 `P50 / P90 / P95 / P99` 由 `1623.9 / 2119.5 / 2329.6 / 2585.6 ms` 降至 `378.9 / 665.9 / 799.6 / 1876.5 ms`（`Top-1` 与拒答均保持 `81/81`、`13/13`，降级 0）。

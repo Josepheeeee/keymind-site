@@ -7,19 +7,12 @@ import { DetailDrawer } from "../features/compare/DetailDrawer";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FeedbackModal } from "../components/FeedbackModal";
 import { ToastBanner } from "../components/ToastBanner";
+import { VoiceReviewEntry } from "../features/voice-review/VoiceReviewDrawer"; // TEMP_TEST_ONLY
 
 function Header() {
-  const {
-    task,
-    temporary,
-    update,
-    switchCategory,
-    switchMode,
-    removeHistory,
-    features,
-  } = useTask();
+  const { task, update, switchCategory, removeHistory, features } = useTask();
   const { display } = useView();
-  const { listening } = useVoice();
+  const { voiceActive } = useVoice();
   function toggleCompare() {
     display({ side: undefined, agent: false });
     update({ compare: !task.compare });
@@ -64,43 +57,33 @@ function Header() {
               <circle cx="12" cy="12" r="9" />
               <path d="M12 6v6l4 2" />
             </svg>
-            <span>{temporary ? "临时" : "记录"}</span>
+            <span>记录</span>
           </summary>
           <div className="panel grid gap-3">
-            {!temporary && (
-              <>
-                <small>本机记录默认保留 90 天</small>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={task.keep}
-                    onChange={(e) => update({ keep: e.target.checked })}
-                  />{" "}
-                  长期保留
-                </label>
-                <button
-                  onClick={(e) => {
-                    e.currentTarget.closest("details")!.open = false;
-                    removeHistory();
-                  }}
-                >
-                  删除记录
-                </button>
-              </>
-            )}
+            <small>本机任务默认保留 90 天</small>
+            <label>
+              <input
+                type="checkbox"
+                checked={task.keep}
+                onChange={(e) => update({ keep: e.target.checked })}
+              />{" "}
+              长期保留
+            </label>
             <button
               onClick={(e) => {
                 e.currentTarget.closest("details")!.open = false;
-                switchMode();
+                removeHistory();
               }}
             >
-              {temporary ? "退出临时模式" : "临时模式"}
+              删除记录
             </button>
+            {/* TEMP_TEST_ONLY 上线前移除 */}
+            {features.voiceLog && <VoiceReviewEntry />}
           </div>
         </details>
         <button
           className="head-compare"
-          disabled={task.picks.length !== 2 || listening}
+          disabled={task.picks.length !== 2 || voiceActive}
           onClick={toggleCompare}
           aria-label={task.compare ? "返回总览" : "进入对比 →"}
         >
@@ -126,20 +109,17 @@ function Header() {
 }
 
 function AppShell() {
-  const { task, temporary, features, pair, changePicks } = useTask();
+  const { task, features, pair, changePicks } = useTask();
   const { view } = useView();
   return (
     <>
       <Header />
       {features.voice && (
-        <p className="temp-banner">
+        <p className="voice-provider">
           {features.voiceMode === "cloud" ? "语音将发送至百炼云端" : "本地识别"}{" "}
           · {features.voiceModel}
-          {features.voiceLog && !temporary && " · 本机记录已开启"}
+          {features.voiceLog && " · 测试期间自动留存录音和转写"}
         </p>
-      )}
-      {temporary && (
-        <p className="temp-banner">临时模式 · 退出后丢弃本轮任务和购物车</p>
       )}
       {(task.picks.length > 0 || task.chosen) && (
         <section className="pick-strip" aria-label="手选栏">
