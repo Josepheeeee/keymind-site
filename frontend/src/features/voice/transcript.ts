@@ -1,6 +1,11 @@
-import type { Criteria } from "../catalog/types";
+import type { Criteria, Highlight } from "../catalog/types";
 
-type Mark = { field: keyof Criteria; index: number; word: string };
+type Mark = {
+  field: string;
+  index: number;
+  word: string;
+  source?: Highlight["source"];
+};
 const negated =
   /(?:取消|去掉|移除|删除|放弃|不用|不要|不想|不必|不需要?|不考虑|不是|不选|不|别|无需|没有|没)(?:一下)?(?:再)?(?:要|用|选|考虑|限制|要求)?(?:预算|配列|连接)?$/;
 const amount = String.raw`[零一二两三四五六七八九十百千万\d]+(?:\.\d+)?`;
@@ -22,7 +27,35 @@ export function transcriptMarks(
   text: string,
   draft: Criteria,
   locked: string[],
-) {
+  highlights?: Highlight[],
+): Mark[] {
+  if (highlights?.length) {
+    // 后端使用 Unicode 码点，现有渲染器使用 JS 字符串偏移。只接纳定稿范围内的原词。
+    const points = Array.from(text);
+    return highlights
+      .flatMap(({ field, start, end, spanText, source }) => {
+        if (
+          locked.includes(field) ||
+          !Number.isInteger(start) ||
+          !Number.isInteger(end) ||
+          start < 0 ||
+          end <= start ||
+          end > points.length
+        )
+          return [];
+        const word = points.slice(start, end).join("");
+        if (word !== spanText) return [];
+        return [
+          {
+            field,
+            index: points.slice(0, start).join("").length,
+            word,
+            source,
+          },
+        ];
+      })
+      .sort((a, b) => a.index - b.index);
+  }
   const latest = new Map<string, Mark>();
   function add(
     field: keyof Criteria,

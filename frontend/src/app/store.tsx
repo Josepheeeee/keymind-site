@@ -6,7 +6,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { api, id, features as getFeatures } from "../services/api";
+import { api, id, postStream, features as getFeatures } from "../services/api";
 import { stream } from "../services/agui";
 import { restore, fresh, persist, persistScroll, forget } from "./persistence";
 import type {
@@ -15,13 +15,14 @@ import type {
   Category,
   Criteria,
   Result,
+  Highlight,
   Message,
   FeatureFlags,
   Proposal,
   FeedbackKind,
 } from "../features/catalog/types";
 import { valid, money } from "../features/catalog/formatters";
-import { isFilter, resolveCommand } from "./commands";
+import { isFilter, resetFilter, resolveCommand } from "./commands";
 import { playKeyboard } from "../features/compare/SoundPlayer";
 import { Skydive, SpeechAdapter, type VoicePhase } from "../voice";
 
@@ -45,6 +46,8 @@ type ViewUI = {
 };
 type VoiceDraft = {
   preview?: Result;
+  highlights: Highlight[];
+  semanticPending: boolean;
   draft?: Criteria;
   final: string;
   partial: string;
@@ -57,6 +60,8 @@ type VoiceDraft = {
 };
 type AgentRun = { step: string; proposal?: Proposal };
 const idleVoice: VoiceDraft = {
+  highlights: [],
+  semanticPending: false,
   final: "",
   partial: "",
   level: 0,
@@ -152,8 +157,11 @@ function useWorkspace() {
   }
   if (!clock.current) {
     const scheduler = new Skydive({
-      cancel,
-      warn: (hint) => setVoice({ hint }),
+      cancel: () => {
+        cancel();
+        if (mic.current) setVoice({ semanticPending: false });
+      },
+      warn: (hint) => setVoice({ hint, semanticPending: false }),
       level: (level, onset) => setVoice({ level, onset }),
       subtitle: () => {
         const pending = mic.current?.pendingSegment;
@@ -165,19 +173,24 @@ function useWorkspace() {
           partial: pending == null ? "" : scheduler.segments.get(pending) || "",
         });
       },
-      preview: (transcript, criteria, locked, signal) =>
-        post(
-          "catalog/preview",
-          {
-            category: current.current.category,
-            criteria,
-            transcript,
-            query: current.current.query,
-            locked,
-            voiceTraceId: mic.current?.traceId,
-          },
+      preview: (transcript, criteria, locked, signal, rev, isFinal, emit) => {
+        const body = {
+          category: current.current.category,
+          criteria,
+          transcript,
+          query: current.current.query,
+          locked,
+          voiceTraceId: mic.current?.traceId,
+        };
+        if (!emit) return post("catalog/preview", body, signal);
+        return postStream(
+          "catalog/preview/stream",
+          { ...body, isFinal },
+          { requestId: id(), ...rev },
           signal,
-        ),
+          emit,
+        );
+      },
       paint: (result) => {
         const previous = scheduler.previous.at(-1) ?? scheduler.base;
         const pulse = Object.keys(result.criteria ?? {}).filter(
@@ -191,7 +204,9 @@ function useWorkspace() {
           locked: [...scheduler.locked],
           pulse,
           preview: result,
-          hint: "",
+          hint: result.hint ?? "",
+          highlights: result.highlights ?? [],
+          semanticPending: result.semanticPending ?? false,
         });
       },
     });
@@ -456,6 +471,16 @@ function useWorkspace() {
     if (!playKeyboard(playback.versionId))
       warn("暂无可用的同版录音，请从商品详情申请补录。");
   }, [view.playback]);
+  function confirmFilter(message: string, result: Result) {
+    if (result.hint) {
+      display({ input: message });
+      return warn(result.hint);
+    }
+    scheduler.criteriaRevision++;
+    setCatalog({ list: result });
+    update({ c: result.criteria, page: 1, compare: false });
+    scrollTo(0, 0);
+  }
   function localCommand(
     message: string,
     spoken: boolean,
@@ -470,12 +495,7 @@ function useWorkspace() {
       visible.offset,
     );
     const localFilter = isFilter(message);
-    if (
-      !command &&
-      !localFilter &&
-      !/^(恢复默认|重置筛选|清空筛选)[。！]?$/.test(message)
-    )
-      return false;
+    if (!command && !localFilter && !resetFilter.test(message)) return false;
     cancel();
     const token = ++commandNumber.current;
     const unchanged = () => token === commandNumber.current;
@@ -556,14 +576,7 @@ function useWorkspace() {
     })
       .then((result) => {
         if (!unchanged()) return;
-        if (result.hint) {
-          display({ input: message });
-          return warn(result.hint);
-        }
-        scheduler.criteriaRevision++;
-        setCatalog({ list: result });
-        update({ c: result.criteria, page: 1, compare: false });
-        scrollTo(0, 0);
+        confirmFilter(message, result);
       })
       .catch(() => {
         if (unchanged()) warn("筛选失败，请重试。");
@@ -716,12 +729,14 @@ function useWorkspace() {
   async function start() {
     visibleAtStart.current = selection();
     commandNumber.current++;
-    scheduler.begin(task.c);
+    scheduler.begin(task.c, features.semanticPreview);
     display({ agent: false, detail: undefined, toast: "", invalid: false });
     setAgent({ proposal: undefined });
     setVoice({ ...idleVoice, phase: "connecting", draft: task.c });
     const adapter = (mic.current = new SpeechAdapter((phase) => {
-      if (mic.current === adapter) setVoice({ phase });
+      if (mic.current !== adapter) return;
+      if (phase === "finishing") scheduler.interrupt();
+      setVoice({ phase });
     }));
     const fail = () => {
       if (mic.current !== adapter) return;
@@ -734,10 +749,37 @@ function useWorkspace() {
       await adapter.open(
         auth,
         scheduler,
-        () => {
+        async () => {
           if (mic.current !== adapter) return;
-          const text = scheduler.transcript(),
-            safe = scheduler.positionSafe();
+          const text = scheduler.transcript();
+          const visible = visibleAtStart.current!;
+          // 停录只确认同一轮的完整快照，保留语义字段和手动锁；指令、问答仍交给原有入口。
+          if (
+            features.semanticPreview &&
+            text &&
+            text.length <= 800 &&
+            scheduler.positionSafe() &&
+            isFilter(text, true) &&
+            !resolveCommand(text, visible.rows, visible.pair, visible.offset)
+          ) {
+            const result = await scheduler.finalPreview();
+            if (mic.current !== adapter) return;
+            if (!result) {
+              toText();
+              return warn("预览未完成，请核对文字后重试。");
+            }
+            if (
+              result.hint ||
+              isFilter(text) ||
+              result.highlights?.length ||
+              scheduler.locked.size
+            ) {
+              endVoice();
+              display({ input: "" });
+              return confirmFilter(text, result);
+            }
+          }
+          const safe = scheduler.positionSafe();
           endVoice();
           if (!safe)
             return warn(

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTask, useVoice, useView } from "../../app/store";
-import type { Criteria } from "../catalog/types";
+import type { Criteria, Highlight } from "../catalog/types";
 import type { VoicePhase } from "../../voice";
 import { transcriptMarks } from "./transcript";
 import {
@@ -15,14 +15,16 @@ function Transcript({
   text,
   draft,
   locked,
+  highlights,
 }: {
   text: string;
   draft: Criteria;
   locked: string[];
+  highlights: Highlight[];
 }) {
-  const matches = transcriptMarks(text, draft, locked);
+  const matches = transcriptMarks(text, draft, locked, highlights);
   let last = 0;
-  const fragments = matches.flatMap(({ field, index, word }) => {
+  const fragments = matches.flatMap(({ field, index, word, source }) => {
     if (index < last) return [];
     const start = last;
     last = index + word.length;
@@ -30,6 +32,8 @@ function Transcript({
       text.slice(start, index),
       <mark
         key={index}
+        data-source={source}
+        title={source === "inferred" ? "根据语境推断" : undefined}
         className={field === "wireless" ? "wireless-word" : undefined}
       >
         {word}
@@ -120,6 +124,11 @@ function VoiceChips() {
       {[...keys].map((field) => {
         const locked = voice.locked.includes(field);
         const current = active.find(([key]) => key === field);
+        const inferred =
+          !locked &&
+          voice.highlights.some(
+            (mark) => mark.field === field && mark.source === "inferred",
+          );
         return (
           <span
             className={"voice-chip" + (locked ? " is-locked" : "")}
@@ -134,6 +143,7 @@ function VoiceChips() {
             {current
               ? describe(field, current[1])
               : fields[field] + " · 已重置"}
+            {inferred && <small>推断</small>}
             {current && !locked && (
               <button
                 type="button"
@@ -199,6 +209,7 @@ export function VoiceHud() {
                     text={voice.final}
                     draft={voice.draft ?? {}}
                     locked={voice.locked}
+                    highlights={voice.highlights}
                   />
                 </span>
               )}
@@ -272,6 +283,7 @@ export function VoiceHud() {
           {voice.preview
             ? "匹配 " + voice.preview.total + " 款"
             : phase === "listening" && "说「说完了」确认"}
+          {voice.semanticPending && " · 语义识别中"}
         </span>
         <button type="button" onClick={undo} disabled={phase !== "listening"}>
           撤销一步

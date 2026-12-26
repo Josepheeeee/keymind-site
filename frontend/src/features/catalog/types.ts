@@ -35,7 +35,17 @@ export type Item = {
   verifiedAt?: string;
   [key: string]: unknown;
 };
+export type Highlight = {
+  field: string;
+  spanText: string;
+  start: number;
+  end: number;
+  source: "explicit" | "inferred";
+};
 export type Result = {
+  highlights?: Highlight[];
+  semanticPending?: boolean;
+  hint?: string | null;
   tradeoff?: string;
   items: Item[];
   total: number;
@@ -69,6 +79,7 @@ export type Task = {
 };
 
 export type FeatureFlags = {
+  semanticPreview?: boolean;
   simulatedCatalog?: boolean;
   catalogRevision?: string;
   agent: boolean;

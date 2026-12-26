@@ -1,0 +1,592 @@
+"""主站语音预览回归。模型流只经 MockTransport，不访问外网。"""
+
+import asyncio
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+from fastapi.testclient import TestClient
+
+from backend.application.catalog import CatalogQueryUseCase
+from backend.domain.catalog import SearchCriteria
+from backend.infrastructure import semantic_preview as semantic
+from backend.infrastructure.speech_preview import preview_transcript
+from backend.infrastructure.store import LOCAL, read_db
+from backend.infrastructure.voice_trace import TraceStore
+from backend.presentation.api import create
+
+
+def event(content):
+    data = {"choices": [{"delta": {"content": content}}]}
+    return ("data: " + json.dumps(data, ensure_ascii=False) + "\r\n\r\n").encode()
+
+
+def line(field, value, word, source="e"):
+    return (
+        json.dumps({"f": field, "v": value, "w": word, "s": source}, ensure_ascii=False)
+        + "\n"
+    )
+
+
+def model(handler, url="", api_key="offline", **options):
+    with patch.dict(
+        "os.environ",
+        KEYMIND_API_KEY=api_key,
+        KEYMIND_MODEL="deepseek-flash",
+        KEYMIND_MODEL_URL=url,
+        KEYMIND_SEMANTIC_PREVIEW="1",
+    ):
+        return semantic.SemanticPreviewer(
+            transport=httpx.MockTransport(handler), **options
+        )
+
+
+def reply(content):
+    return model(
+        lambda _: httpx.Response(200, content=event(content) + b"data: [DONE]\n\n")
+    )
+
+
+async def collect(service, text, category="keyboard", base=None, **options):
+    base = base or SearchCriteria()
+    return [s async for s in service.stream_preview(text, base, category, **options)]
+
+
+class Rules(unittest.TestCase):
+    def test_schema_and_shared_preference(self):
+        from backend.infrastructure import semantic_schema, speech_preview
+
+        self.assertIs(semantic.SchemaRetriever, semantic_schema.SchemaRetriever)
+        self.assertIs(semantic.from_wire, semantic_schema.from_wire)
+        self.assertIs(semantic.PREFERENCE, speech_preview.PREFERENCE)
+        for category, name in (("keycap", "material"), ("switch", "requiredQty")):
+            self.assertIn(name, semantic_schema.SCHEMA_REGISTRY[category])
+
+    def test_spoken_layouts(self):
+        for layout, words in {
+            "60%": ("60配列", "61键"),
+            "65%": ("65配列", "68键"),
+            "75%": ("75配列", "75%"),
+            "TKL": ("87键", "tkl"),
+            "98%": ("98配列",),
+            "100%": ("100配列", "全尺寸", "104键", "108键"),
+            None: ("975配列", "40%"),
+        }.items():
+            for word in words:
+                with self.subTest(word=word):
+                    c, _ = preview_transcript(word, SearchCriteria(), "keyboard")
+                    self.assertEqual(c.layout, layout)
+                    self.assertIsNone(c.maxFen)
+
+    def test_same_turn_ambiguity_and_negation(self):
+        c, hint = preview_transcript(
+            "450到550，静音轴，必须无线，75配列，改到500", SearchCriteria(), "keyboard"
+        )
+        self.assertEqual(hint, "要改预算下限还是上限？")
+        self.assertEqual(
+            c,
+            SearchCriteria(
+                minFen=45000, maxFen=55000, quiet=True, wireless="must", layout="75%"
+            ),
+        )
+        c, _ = preview_transcript("不要静音轴，纯有线", SearchCriteria(), "keyboard")
+        self.assertEqual(c, SearchCriteria(quiet=False, wireless="wired_only"))
+
+    def test_unrepresentable_budget_and_knowledge_question(self):
+        for text in ("预算" + "9" * 500 + ".5元", "TKL有独立数字区吗？"):
+            with self.subTest(text=text[:25]):
+                self.assertEqual(
+                    preview_transcript(text, SearchCriteria(), "keyboard")[0],
+                    SearchCriteria(),
+                )
+
+    def test_native_retrieval(self):
+        index = semantic.SchemaRetriever()
+        for category, word, name in (
+            ("keyboard", "办公室别吵", "quiet"),
+            ("keyboard", "适合女生用", "colors"),
+            ("keyboard", "全尺寸", "layout"),
+            ("keyboard", "纯有线", "wireless"),
+            ("switch", "需求颗数", "requiredQty"),
+            ("keycap", "pbt", "material"),
+        ):
+            with self.subTest(word=word):
+                self.assertEqual(index.retrieve(category, word, top_k=1), [name])
+        self.assertNotIn("layout", index.retrieve("keycap", "全尺寸"))
+        self.assertNotIn("quiet", index.retrieve("keycap", "宿舍用"))
+
+    def test_money_wire(self):
+        self.assertEqual(semantic.from_wire("minYuan", 0), ("minFen", 0))
+        self.assertEqual(semantic.from_wire("maxYuan", 1.125), ("maxFen", 112))
+        self.assertEqual(semantic.from_wire("maxYuan", None), ("maxFen", None))
+        for field, value in [
+            ("minFen", 1200),
+            ("maxFen", 1200),
+            ("maxYuan", -1),
+            ("minYuan", True),
+            ("maxYuan", "400"),
+            ("maxYuan", float("nan")),
+            ("maxYuan", float("inf")),
+            ("maxYuan", 1e308),
+        ]:
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                semantic.from_wire(field, value)
+
+
+class ClientLifecycle(unittest.TestCase):
+    def test_independent_runs_rebuild_client(self):
+        service = reply(line("quiet", True, "宿舍用", "i"))
+
+        async def preview():
+            done = (await collect(service, "宿舍用"))[-1]
+            self.assertTrue(done.criteria.quiet)
+            return service._client
+
+        first = asyncio.run(preview())
+        second = asyncio.run(preview())
+        self.assertIsNot(first, second)
+        asyncio.run(service.aclose())
+
+    def test_release_previous_client_on_its_own_loop(self):
+        service = reply(line("quiet", True, "宿舍用", "i"))
+        with asyncio.Runner() as old, asyncio.Runner() as current:
+            old.run(collect(service, "宿舍用"))
+            first = service._client
+            current.run(collect(service, "宿舍用"))
+            self.assertIsNot(first, service._client)
+            old.run(asyncio.sleep(0))
+            self.assertTrue(first.is_closed)
+            self.assertFalse(service._client.is_closed)
+            current.run(service.aclose())
+
+
+class Streaming(unittest.IsolatedAsyncioTestCase):
+    async def test_closed_client_is_replaced_in_same_loop(self):
+        service = reply(line("quiet", True, "宿舍用", "i"))
+        self.addAsyncCleanup(service.aclose)
+        await collect(service, "宿舍用")
+        previous = service._client
+        await previous.aclose()
+        done = (await collect(service, "宿舍用"))[-1]
+        self.assertIsNot(service._client, previous)
+        self.assertTrue(done.criteria.quiet)
+
+    async def test_malformed_sse_packets_do_not_hide_later_fields(self):
+        malformed = (
+            None,
+            42,
+            [],
+            {"choices": {}},
+            {"choices": [None]},
+            {"choices": [{"delta": "invalid"}]},
+            {"choices": [{"delta": {"content": ["invalid"]}}]},
+        )
+        data = b"".join(
+            b"data: " + json.dumps(packet).encode() + b"\n\n" for packet in malformed
+        )
+        data += event(line("quiet", True, "宿舍用", "i"))
+        service = model(lambda _: httpx.Response(200, content=data))
+        done = (await collect(service, "500以内，宿舍用"))[-1]
+        self.assertEqual(done.criteria, SearchCriteria(maxFen=50000, quiet=True))
+        self.assertFalse(done.semanticPending)
+
+    async def test_unexpected_programming_error_propagates(self):
+        def broken(_):
+            raise KeyError("unexpected")
+
+        with self.assertRaises(KeyError):
+            await collect(model(broken), "宿舍用")
+
+    async def test_upstream_stream_error_keeps_verified_fields(self):
+        data = (
+            event(line("quiet", True, "宿舍用", "i"))
+            + b'data: {"error":"private-body"}\n\n'
+        )
+        service = model(lambda _: httpx.Response(200, content=data))
+        with self.assertLogs(semantic.__name__, "WARNING") as logs:
+            done = (await collect(service, "500以内，宿舍用"))[-1]
+        self.assertEqual(done.criteria, SearchCriteria(maxFen=50000, quiet=True))
+        self.assertFalse(done.semanticPending)
+        self.assertIn("StreamError", logs.output[0])
+        self.assertNotIn("private-body", logs.output[0])
+
+    async def test_http_error_logs_only_type_and_status(self):
+        secret = "sk-mock-private"
+        transcript = "500以内，办公室别吵"
+        for status in (401, 429, 500):
+
+            def handler(request, status=status):
+                self.assertEqual(request.headers["Authorization"], "Bearer " + secret)
+                return httpx.Response(
+                    status, text="private-body " + secret + transcript
+                )
+
+            service = model(
+                handler,
+                url="https://mock.invalid/v1?token=private-query",
+                api_key=secret,
+            )
+            with self.subTest(status=status):
+                with self.assertLogs(semantic.__name__, "WARNING") as logs:
+                    done = (await collect(service, transcript))[-1]
+                self.assertFalse(done.semanticPending)
+                self.assertEqual(done.criteria, SearchCriteria(maxFen=50000))
+                self.assertEqual(len(logs.records), 1)
+                warning = logs.output[0]
+                self.assertIn("HTTPStatusError", warning)
+                self.assertIn(str(status), warning)
+                for token in (
+                    secret,
+                    "Bearer",
+                    "Authorization",
+                    "mock.invalid",
+                    "private-query",
+                    "private-body",
+                    "办公室别吵",
+                    "500以内",
+                ):
+                    self.assertNotIn(token, warning)
+
+    async def test_disabled_or_already_consumed(self):
+        def fail(_):
+            self.fail("不应发起模型调用")
+
+        for overrides in (
+            {"KEYMIND_MODEL": ""},
+            {"KEYMIND_API_KEY": ""},
+            {"KEYMIND_SEMANTIC_PREVIEW": "0"},
+        ):
+            env = {"KEYMIND_API_KEY": "offline", "KEYMIND_MODEL": "mock"} | overrides
+            with patch.dict("os.environ", env, clear=True):
+                service = semantic.SemanticPreviewer(
+                    transport=httpx.MockTransport(fail)
+                )
+                self.assertFalse(service.enabled)
+                (result,) = await collect(service, "预算499.5元，宿舍用")
+                self.assertEqual(result.criteria.maxFen, 49950)
+                self.assertFalse(result.semanticPending)
+        service = model(fail)
+        for text in (
+            "",
+            "呃，然后还有就是",
+            "うん。",
+            "五百",
+            "500",
+            "先等等",
+            "TKL是不是没有独立数字区？",
+            "75%是什么配列？",
+            "500以内，必须无线",
+            "五百元以内，75配列，静音轴，数字区",
+        ):
+            with self.subTest(text=text):
+                (result,) = await collect(service, text)
+                self.assertFalse(result.semanticPending)
+
+    async def test_progressive_utf8_ndjson_and_grounding(self):
+        text = "🎹五百元以内，办公室别吵，适合女生用，办公室别吵"
+        calls = []
+        first = line("quiet", True, "办公室别吵", "i")
+        second = line("colors", ["粉", "白色"], "适合女生用", "i")
+
+        class Fragments(httpx.AsyncByteStream):
+            async def __aiter__(self):
+                chunk = event(first[:-3])
+                pos = chunk.index("办".encode()) + 1
+                yield chunk[:pos]
+                yield chunk[pos:] + b": ping\n\ndata: broken\n\n"
+                yield event(first[-3:] + "broken\n" + second.rstrip())
+                yield b"data: [DONE]\n\n"
+
+        def handler(request):
+            calls.append(request)
+            return httpx.Response(200, stream=Fragments())
+
+        stream = model(handler).stream_preview(text, SearchCriteria(), "keyboard")
+        baseline = await anext(stream)
+        self.assertTrue(baseline.semanticPending)
+        self.assertEqual(baseline.criteria, SearchCriteria(maxFen=50000))
+        self.assertFalse(calls)
+        quiet, colors, done = [s async for s in stream]
+        self.assertTrue(quiet.criteria.quiet)
+        self.assertEqual(quiet.criteria.colors, [])
+        self.assertEqual(colors.criteria.colors, ["粉色", "白色"])
+        self.assertTrue(colors.semanticPending)
+        self.assertFalse(done.semanticPending)
+        self.assertEqual(done.criteria, colors.criteria)
+        marks = {m["field"]: m for m in done.highlights}
+        self.assertEqual(marks["quiet"]["start"], text.rindex("办公室别吵"))
+        self.assertEqual(marks["quiet"]["source"], "inferred")
+        self.assertEqual(marks["maxFen"]["source"], "explicit")
+        for mark in marks.values():
+            self.assertEqual(text[mark["start"] : mark["end"]], mark["spanText"])
+        (request,) = calls
+        self.assertEqual(str(request.url), "https://api.deepseek.com/chat/completions")
+        body = json.loads(request.content)
+        self.assertEqual(body["thinking"], {"type": "disabled"})
+        self.assertTrue(body["stream"])
+        self.assertEqual(body["temperature"], 0)
+        self.assertIn("最终生效值", body["messages"][0]["content"])
+        self.assertEqual(request.extensions["timeout"]["connect"], 3.0)
+
+    async def test_wire_bounds_locked_and_invalid_fields(self):
+        calls = []
+
+        def handler(request):
+            calls.append(json.loads(request.content))
+            rows = (
+                line("minYuan", 400.25, "高于400.25")
+                + line("maxYuan", 499.5, "低于499.5")
+                + line("minFen", 1, "高于400.25")
+                + line("maxYuan", False, "低于499.5")
+                + line("layout", "61键", "高于400.25")
+                + line("quiet", "yes", "宿舍用")
+                + line("numpad", True, "没有说过")
+                + line("colors", ["黄"], "宿舍用")
+                + line("material", "PBT", "宿舍用")
+                + line("requiredQty", 15, "宿舍用")
+                + line("quiet", True, "宿舍用", "bad")
+                + line("wireless", "must", "宿舍用")
+                + '{"a":"请确认配色"}'
+            )
+            return httpx.Response(200, content=event(rows))
+
+        service = model(handler)
+        base = SearchCriteria(minFen=20099, maxFen=50000, layout="75%")
+        text = "高于400.25，低于499.5，宿舍用"
+        results = await collect(service, text, base=base, locked=["layout", "wireless"])
+        self.assertEqual(
+            results[-1].criteria,
+            SearchCriteria(minFen=40025, maxFen=49950, layout="75%"),
+        )
+        self.assertEqual(results[-1].hint, "请确认配色")
+        results = await collect(
+            service, text, base=base, locked=["minFen", "maxFen", "layout", "wireless"]
+        )
+        self.assertTrue(all(s.criteria == base and not s.highlights for s in results))
+        payload = json.loads(calls[-1]["messages"][1]["content"])
+        self.assertEqual(payload["baseCriteria"]["minYuan"], 200.99)
+        self.assertIn("maxYuan", payload["lockedFields"])
+        self.assertNotIn("Fen", str(calls))
+
+    async def test_catalog_aliases_and_switch_pack(self):
+        names = list("黑白灰红粉蓝绿紫橙棕金")
+        rows = line("colors", names, "配色") + line("layout", "68键", "小配列")
+        done = (await collect(reply(rows), "喜欢这些配色和小配列"))[-1]
+        self.assertEqual(done.criteria.colors, [name + "色" for name in names])
+        self.assertEqual(done.criteria.layout, "65%")
+        rows = line("requiredQty", 35, "35颗") + line("quiet", False, "麻将音", "i")
+        done = (await collect(reply(rows), "需要87颗，每包35颗，麻将音", "switch"))[-1]
+        self.assertEqual(done.criteria, SearchCriteria(requiredQty=87, quiet=False))
+        done = (await collect(reply(rows), "每包35颗，麻将音", "switch"))[-1]
+        self.assertEqual(done.criteria.requiredQty, 1)
+        rows = line("material", "pbt", "PBT") + line("colors", ["蓝"], "蓝色")
+        done = (await collect(reply(rows), "PBT蓝色", "keycap"))[-1]
+        self.assertEqual(done.criteria, SearchCriteria(material="PBT", colors=["蓝色"]))
+
+    async def test_no_superseded_values_or_cross_segment_wireless_override(self):
+        text = "500以内必须无线。，不对，改到450，取消无线。，不要红色。"
+        rows = (
+            line("maxYuan", 500, "500以内")
+            + line("wireless", "must", "必须无线")
+            + line("wireless", "wired_only", "取消无线")
+            + line("colors", ["红"], "不要红色")
+        )
+        frames = await collect(reply(rows), text, base=SearchCriteria(wireless="must"))
+        self.assertTrue(frames[0].semanticPending)
+        for frame in frames:
+            self.assertEqual(frame.criteria, SearchCriteria(maxFen=45000))
+
+    async def test_negation_does_not_leak_into_next_clause(self):
+        service = reply(line("colors", ["白"], "白色"))
+        result = (await collect(service, "不要无线，选白色"))[-1]
+        self.assertEqual(
+            result.criteria, SearchCriteria(wireless="wired_only", colors=["白色"])
+        )
+        result = (await collect(service, "安静，白色，便宜"))[-1]
+        self.assertEqual(result.criteria.colors, ["白色"])
+        self.assertEqual(result.criteria.equalPriorityGroups, [["quiet", "price"]])
+
+    async def test_dashscope_ambiguity_and_precedence(self):
+        def handler(request):
+            body = json.loads(request.content)
+            self.assertIs(body["enable_thinking"], False)
+            self.assertNotIn("thinking", body)
+            self.assertEqual(request.url.path, "/compatible-mode/v1/chat/completions")
+            rows = (
+                '{"a":"要哪种配色？"}\n'
+                + line("maxYuan", 500, "低于500")
+                + line("quiet", True, "宿舍用", "i")
+            )
+            return httpx.Response(200, content=event(rows))
+
+        service = model(
+            handler, url="https://dashscope.aliyuncs.com/compatible-mode/v1/"
+        )
+        done = (await collect(service, "低于500，宿舍用，不要静音轴"))[-1]
+        self.assertEqual(done.hint, "要哪种配色？")
+        self.assertEqual(done.criteria, SearchCriteria(maxFen=50000, quiet=False))
+
+    async def test_rule_ambiguity_cannot_be_decided_by_model(self):
+        rows = line("maxYuan", 500, "改到500") + line("quiet", True, "宿舍用", "i")
+        done = (await collect(reply(rows), "450到550，改到500，宿舍用"))[-1]
+        self.assertEqual(
+            done.criteria, SearchCriteria(minFen=45000, maxFen=55000, quiet=True)
+        )
+        self.assertEqual(done.hint, "要改预算下限还是上限？")
+        base = SearchCriteria(numpad=True)
+        rows = line("wireless", "must", "预算无线") + line("numpad", None, "取消数字区")
+        done = (await collect(reply(rows), "预算无线，取消数字区要求", base=base))[-1]
+        self.assertEqual(done.criteria, base)
+        self.assertIn("预算不限", done.hint)
+
+    async def test_hard_timeout_keeps_validated_lines_and_closes_stream(self):
+        class Heartbeats(httpx.AsyncByteStream):
+            closed = False
+
+            async def __aiter__(self):
+                yield event(line("quiet", True, "宿舍用", "i"))
+                for _ in range(100):
+                    await asyncio.sleep(0.01)
+                    yield b": ping\n\n"
+                yield event(line("colors", ["白"], "白色"))
+
+            async def aclose(self):
+                self.closed = True
+
+        for final in (True, False):
+            upstream = Heartbeats()
+            service = model(
+                lambda _, stream=upstream: httpx.Response(200, stream=stream),
+                provisional_timeout=2 if final else 0.06,
+                final_timeout=0.06 if final else 2,
+            )
+            with self.assertLogs(semantic.__name__, "WARNING") as logs:
+                async with asyncio.timeout(0.8):
+                    done = (
+                        await collect(service, "500以内，宿舍用，白色", is_final=final)
+                    )[-1]
+            self.assertIn("TimeoutError", logs.output[0])
+            self.assertEqual(done.criteria, SearchCriteria(maxFen=50000, quiet=True))
+            self.assertFalse(done.semanticPending)
+            self.assertTrue(upstream.closed)
+
+    async def test_network_error_preserves_rules(self):
+        def fail(_):
+            raise httpx.ConnectError("offline")
+
+        with self.assertLogs(semantic.__name__, "WARNING") as logs:
+            done = (await collect(model(fail), "办公室别吵，必须无线"))[-1]
+        self.assertIn("ConnectError", logs.output[0])
+        self.assertNotIn("offline", logs.output[0])
+        self.assertFalse(done.semanticPending)
+        self.assertEqual(done.criteria, SearchCriteria(wireless="must"))
+
+    async def test_reuse_transport_until_shutdown(self):
+        class Transport(httpx.MockTransport):
+            closed = False
+
+            async def aclose(self):
+                self.closed = True
+
+        transport = Transport(
+            lambda _: httpx.Response(200, content=b"data: [DONE]\n\n")
+        )
+        with patch.dict(
+            "os.environ",
+            KEYMIND_API_KEY="offline",
+            KEYMIND_MODEL="mock",
+            KEYMIND_SEMANTIC_PREVIEW="1",
+        ):
+            service = semantic.SemanticPreviewer(transport=transport)
+        for text in ("宿舍用", "宿舍用，白色"):
+            await collect(service, text)
+            self.assertFalse(transport.closed)
+        await service.aclose()
+        self.assertTrue(transport.closed)
+
+
+class PreviewAPI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        rev, items, _ = read_db(LOCAL / "sample.db")
+        cls.catalog = CatalogQueryUseCase(rev, items)
+
+    def test_stream_and_trace_real_catalog(self):
+        service = reply(line("colors", ["白"], "白色"))
+        with tempfile.TemporaryDirectory() as folder:
+            traces = TraceStore(Path(folder))
+            trace = traces.begin("local", "mock")
+            trace.close("finished")
+            app = create(
+                self.catalog,
+                None,
+                None,
+                preview_transcript,
+                None,
+                Path(__file__),
+                traces,
+                semantic_preview=service,
+            )
+            body = {
+                "requestId": "one",
+                "criteriaRevision": 7,
+                "viewActionRevision": 5,
+                "category": "keyboard",
+                "transcript": "白色，75配列",
+                "isFinal": True,
+            }
+            with TestClient(app) as client:
+                self.assertTrue(
+                    client.get("/api/v1/features").json()["semanticPreview"]
+                )
+                fast = client.post("/api/v1/catalog/preview", json=body).json()
+                self.assertEqual(fast["criteria"]["layout"], "75%")
+                self.assertEqual(fast["highlights"][0]["spanText"], "75配列")
+                response = client.post(
+                    "/api/v1/catalog/preview/stream",
+                    json=body | {"voiceTraceId": trace.id},
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["X-Accel-Buffering"], "no")
+            self.assertIn("text/event-stream", response.headers["content-type"])
+            frames = response.text.strip().split("\n\n")
+            self.assertEqual(frames.pop(), "event: done\ndata: {}")
+            prefix = "event: snapshot\ndata: "
+            self.assertTrue(all(f.startswith(prefix) for f in frames))
+            first, middle, last = [json.loads(f[len(prefix) :]) for f in frames]
+            self.assertTrue(first["semanticPending"] and middle["semanticPending"])
+            self.assertFalse(last["semanticPending"])
+            self.assertEqual(
+                (
+                    last["requestId"],
+                    last["criteriaRevision"],
+                    last["viewActionRevision"],
+                ),
+                ("one", 7, 5),
+            )
+            self.assertGreater(first["total"], last["total"])
+            self.assertGreater(last["total"], 0)
+            self.assertTrue(
+                all(
+                    v["colorFamily"] == "白色" and v["layout"] == "75%"
+                    for v in last["items"]
+                )
+            )
+            records = (trace.path / "turn_trace.jsonl").read_text("utf8").splitlines()
+            self.assertEqual(len(records), 1)
+            self.assertEqual(
+                json.loads(records[0])["versions"],
+                [v["versionId"] for v in last["items"]],
+            )
+
+    def test_direct_create_without_semantic_service(self):
+        app = create(self.catalog, None, None, preview_transcript, None, Path(__file__))
+        with TestClient(app) as client:
+            self.assertFalse(client.get("/api/v1/features").json()["semanticPreview"])
+            body = {"requestId": "one", "category": "keyboard", "transcript": "87键"}
+            result = client.post("/api/v1/catalog/preview", json=body).json()
+            self.assertEqual(result["criteria"]["layout"], "TKL")
+            self.assertEqual(result["highlights"], [])

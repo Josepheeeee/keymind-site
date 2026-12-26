@@ -226,6 +226,11 @@
 .voice-subtitle .wireless-word {
   background: #c7e5d9;
 }
+.voice-subtitle mark[data-source="inferred"] {
+  background: #f5eaca;
+  text-decoration: underline dashed #856223;
+  text-underline-offset: 0.18em;
+}
 .voice-inline-hint {
   background: #fff1d8;
   color: #804600;
@@ -261,6 +266,14 @@
   padding-inline: 10px;
 }
 .voice-chip [aria-label="已手动锁定"] {
+  font-size: 11px;
+}
+.voice-chip small {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  color: #6e4d13;
+  background: #f5eaca;
   font-size: 11px;
 }
 .voice-chip button {

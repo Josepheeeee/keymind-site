@@ -15,7 +15,9 @@ type Hooks = {
     locked: string[],
     signal: AbortSignal,
     rev: Revisions,
-  ) => Promise<Result & { hint?: string }>;
+    isFinal: boolean,
+    emit?: (snapshot: Result) => void,
+  ) => Promise<Result | void>;
   paint: (result: Result) => void;
   subtitle: (text: string) => void;
   warn: (text: string) => void;
@@ -52,6 +54,9 @@ export class Skydive {
   controller?: AbortController;
   hooks: Hooks;
   generation = 0;
+  semanticPreview = false;
+  private isFinal = false;
+  private settled?: { text: string; revision: number; result: Result };
   constructor(hooks: Hooks) {
     this.hooks = hooks;
   }
@@ -61,8 +66,11 @@ export class Skydive {
       viewActionRevision: this.viewActionRevision,
     };
   }
-  begin(criteria: Criteria) {
+  begin(criteria: Criteria, semanticPreview = false) {
     this.interrupt();
+    this.semanticPreview = semanticPreview;
+    this.isFinal = false;
+    this.settled = undefined;
     this.base = criteria;
     this.active = criteria;
     this.startView = this.viewActionRevision;
@@ -106,6 +114,7 @@ export class Skydive {
     this.last = frame.revision;
     if (this.segments.get(frame.segmentId) === frame.text && !frame.isFinal)
       return;
+    this.isFinal = frame.isFinal;
     this.segments.set(frame.segmentId, frame.text);
     this.hooks.subtitle(this.transcript());
     this.interrupt();
@@ -144,38 +153,68 @@ export class Skydive {
       keys.map((key) => [key, fieldValue(this.active, key)]),
     );
   }
-  async refresh() {
+  // 停录前的最后一段可能仍在识别，只有相同全文和修订号的定稿可直接提交。
+  async finalPreview() {
+    if (
+      this.settled?.text === this.transcript() &&
+      this.settled.revision === this.criteriaRevision
+    )
+      return this.settled.result;
+    return this.refresh(true);
+  }
+  async refresh(isFinal = this.isFinal) {
     this.interrupt();
     const token = this.generation;
-    const revision = this.criteriaRevision;
-    this.controller = new AbortController();
-    try {
-      const locked = this.lockedValues([...this.locked]);
-      const result = await this.hooks.preview(
-        this.transcript(),
-        { ...this.base, ...locked },
-        [...this.locked],
-        this.controller.signal,
-        this.revisions(),
-      );
-      if (token !== this.generation || revision !== this.criteriaRevision)
-        return;
-      if (result.hint) {
-        this.hooks.warn(result.hint);
-        return;
-      }
+    const text = this.transcript();
+    let revision = this.criteriaRevision;
+    const current = () =>
+      token === this.generation && revision === this.criteriaRevision;
+    let latest: Result | undefined;
+    let changed = false;
+    const paint = (result: Result) => {
+      if (!current()) return;
       if (
         result.criteria &&
         changedFields(result.criteria, this.active).length > 0
       ) {
-        this.previous.push(this.active);
+        // 一个请求只产生一次撤销记录，各快照更新自己的修订号。
+        if (!changed) this.previous.push(this.active);
+        changed = true;
         this.active = result.criteria;
-        this.criteriaRevision++;
+        revision = ++this.criteriaRevision;
       }
+      latest = result;
       this.hooks.paint(result);
-      return result;
+    };
+    this.controller = new AbortController();
+    try {
+      const base = { ...this.base, ...this.lockedValues([...this.locked]) };
+      const result = await this.hooks.preview(
+        text,
+        base,
+        [...this.locked],
+        this.controller.signal,
+        this.revisions(),
+        isFinal,
+        this.semanticPreview ? paint : undefined,
+      );
+      if (!current()) return;
+      if (result) {
+        if (
+          result.hint &&
+          (!result.criteria || !changedFields(base, result.criteria).length)
+        ) {
+          this.hooks.warn(result.hint);
+          return;
+        }
+        paint(result);
+      }
+      if (latest?.semanticPending) return;
+      if (isFinal && latest && this.semanticPreview)
+        this.settled = { text, revision, result: latest };
+      return latest;
     } catch {
-      if (token === this.generation) this.hooks.warn("预览未完成，请重试。");
+      if (current()) this.hooks.warn("预览未完成，请重试。");
     }
   }
   positionSafe() {
@@ -186,6 +225,7 @@ export class Skydive {
   }
   rollback() {
     this.interrupt();
+    this.settled = undefined;
     this.criteriaRevision++;
     return this.base;
   }

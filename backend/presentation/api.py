@@ -2,7 +2,8 @@ import asyncio
 import json
 import time
 from collections import deque
-from contextlib import suppress
+from contextlib import aclosing, asynccontextmanager, suppress
+from dataclasses import asdict
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
@@ -11,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.domain.catalog import Category, SearchCriteria
+from backend.infrastructure.semantic_preview import PreviewSnapshot
 from backend.infrastructure.voice_trace import TRACE_ID
 
 TraceId = Annotated[str, Field(pattern=TRACE_ID)]
@@ -42,6 +44,7 @@ class Preview(Browse):
     voiceTraceId: TraceId | None = None
     transcript: str = Field(default="", max_length=800)
     locked: list[str] = Field(default=[], max_length=16)
+    isFinal: bool = False
 
 
 class Versions(Meta):
@@ -81,9 +84,26 @@ class Feedback(Meta):
 
 
 def create(
-    catalog, orch, speech, preview, feedback, dist, traces=None, *, media_folder=None
+    catalog,
+    orch,
+    speech,
+    preview,
+    feedback,
+    dist,
+    traces=None,
+    *,
+    media_folder=None,
+    semantic_preview=None,
 ):
-    app = FastAPI()
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            if semantic_preview is not None:
+                await semantic_preview.aclose()
+
+    app = FastAPI(lifespan=lifespan)
     visits = deque()
     media = {
         url
@@ -143,6 +163,7 @@ def create(
             voiceMode=speech.provider.mode if speech else None,
             voiceModel=speech.provider.model if speech else None,
             voiceLog=bool(traces),
+            semanticPreview=bool(semantic_preview and semantic_preview.enabled),
         )
 
     @app.api_route("/api/v1/media/{revision}/{name:path}", methods=["GET", "HEAD"])
@@ -174,19 +195,69 @@ def create(
     def browse(r: Browse):
         return r.envelope() | catalog.browse(r.category, r.criteria, r.page, r.query)
 
+    def rule_snapshot(r):
+        if semantic_preview is not None:
+            return semantic_preview.preview_sync(
+                r.transcript, r.criteria, r.category, r.locked
+            )
+        c, hint = preview(r.transcript, r.criteria, r.category, r.locked)
+        return PreviewSnapshot(
+            criteria=c, hint=hint, highlights=[], semanticPending=False
+        )
+
+    def record_preview(r, result):
+        if traces and r.voiceTraceId and (trace := traces.lookup(r)):
+            trace.preview(r, result)
+
     @app.post("/api/v1/catalog/preview")
     def fast(r: Preview):
-        c, hint = preview(r.transcript, r.criteria, r.category, r.locked)
-        from dataclasses import asdict
-
+        snapshot = rule_snapshot(r)
         result = (
             r.envelope()
-            | catalog.browse(r.category, c, r.page, r.query)
-            | dict(criteria=asdict(c), hint=hint)
+            | catalog.browse(r.category, snapshot.criteria, r.page, r.query)
+            | {
+                "criteria": asdict(snapshot.criteria),
+                "hint": snapshot.hint,
+                "highlights": snapshot.highlights,
+            }
         )
-        if traces and (trace := traces.lookup(r)):
-            trace.preview(r, result)
+        record_preview(r, result)
         return result
+
+    @app.post("/api/v1/catalog/preview/stream")
+    async def preview_stream(r: Preview):
+        async def offline():
+            yield rule_snapshot(r)
+
+        async def events():
+            previous = result = None
+            snapshots = (
+                semantic_preview.stream_preview(
+                    r.transcript, r.criteria, r.category, r.locked, is_final=r.isFinal
+                )
+                if semantic_preview is not None
+                else offline()
+            )
+            async with aclosing(snapshots):
+                async for snapshot in snapshots:
+                    # 只更新提示、高亮或等待状态时，沿用同一请求的上次查询。
+                    if previous is None or snapshot.criteria != previous:
+                        previous = snapshot.criteria
+                        page = r.envelope() | catalog.browse(
+                            r.category, previous, r.page, r.query
+                        )
+                    result = page | asdict(snapshot)
+                    data = json.dumps(result, ensure_ascii=False)
+                    yield f"event: snapshot\ndata: {data}\n\n"
+            if result is not None:
+                record_preview(r, result)
+            yield "event: done\ndata: {}\n\n"
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"X-Accel-Buffering": "no"},
+        )
 
     @app.post("/api/v1/catalog/versions")
     def versions(r: Versions):

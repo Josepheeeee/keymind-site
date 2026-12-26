@@ -4,6 +4,7 @@ from urllib.parse import urlsplit
 
 from backend.application.catalog import CatalogQueryUseCase
 from backend.infrastructure.config import load_config
+from backend.infrastructure.semantic_preview import SemanticPreviewer
 from backend.infrastructure.speech_preview import preview_transcript
 from backend.infrastructure.store import (
     ROOT,
@@ -95,6 +96,7 @@ def build():
         ROOT / "frontend/dist",
         traces,
         media_folder=directory(root, rev) if (root := release_root()) else None,
+        semantic_preview=SemanticPreviewer(),
     )
 
 

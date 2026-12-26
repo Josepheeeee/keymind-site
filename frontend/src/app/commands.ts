@@ -4,16 +4,24 @@ type Command =
   | { kind: "compare"; items: Item[] }
   | { kind: "cart" | "play"; item: Item }
   | { kind: "clarify"; text: string };
-export function isFilter(text: string) {
+export const resetFilter = /^(恢复默认|重置筛选|清空筛选)[。！]?$/;
+const nonFilterIntent =
+  /区别|差别|对比|推荐|选一|选两|帮我选|分贝|音量|解释|为什么|什么|怎么|哪|吗|呢|[?？]|购物车|加购|试听|听听|声音|左右|知识|顺便/;
+// “比较”既能发起对比，也能修饰程度。语义模式只拦截指令用法。
+const comparisonRequest =
+  /(?:^|[，,。；]|帮我|请|想)比较|比较(?:一下|这|那|第|两|$)/;
+const offlineExclusion = /适合|比较/;
+export function isFilter(text: string, semantic = false) {
   // 数字后的「左右」表示约数。这里只判断意图，服务端仍用原话追问或解析补充的区间。
   const intent = text
     .replace(/\s/g, "")
     .replace(/([0-9零一二两三四五六七八九十百千])元?左右/g, "$1元");
+  if (resetFilter.test(intent) || nonFilterIntent.test(intent)) return false;
+  if (semantic) return !comparisonRequest.test(intent);
+  if (offlineExclusion.test(intent)) return false;
   return (
+    /(?:^|\D)(?:61|68|87|104|108)键|全尺寸/.test(intent) ||
     /以内|以下|以上|预算|最[高低]|[上下]限|无线|有线|数字区|静音轴|[0-9零一二两三四五六七八九十百千](元|颗|到|至|起|%|[~～-]\d)|不超过|至少|改到|改为|改成|配列|TKL|优先|安静|便宜|省钱|低价/i.test(
-      intent,
-    ) &&
-    !/比较|区别|差别|对比|推荐|选一|选两|帮我选|分贝|音量|解释|为什么|什么|怎么|哪|吗|呢|[?？]|购物车|加购|试听|听听|声音|左右|知识|顺便|适合/.test(
       intent,
     )
   );

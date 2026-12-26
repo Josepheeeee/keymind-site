@@ -2,6 +2,292 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Skydive, SpeechAdapter, finishCommand } from "./src/voice.ts";
 import { transcriptMarks } from "./src/features/voice/transcript.ts";
+import { isFilter } from "./src/app/commands.ts";
+import * as api from "./src/services/api.ts";
+
+test("SSE 在 UTF-8 和换行中间切块仍逐帧绘制，每帧核对请求版本", async (t) => {
+  const envelope = {
+    requestId: "a",
+    criteriaRevision: 7,
+    viewActionRevision: 2,
+  };
+  const signal = new AbortController().signal;
+  let stream;
+  const response = new Response(
+    new ReadableStream({
+      start(c) {
+        stream = c;
+      },
+    }),
+  );
+  t.mock.method(globalThis, "fetch", async (path, options) => {
+    assert.equal(path, "/api/v1/catalog/preview/stream");
+    assert.deepEqual(JSON.parse(options.body), { ...envelope, isFinal: true });
+    assert.equal(options.signal, signal);
+    return response;
+  });
+  const seen = [];
+  const pending = api.postStream(
+    "catalog/preview/stream",
+    { isFinal: true },
+    envelope,
+    signal,
+    (r) => seen.push(r.hint),
+  );
+  const frame = (hint, meta = envelope) =>
+    "event: snapshot\r\ndata: " +
+    JSON.stringify({ ...meta, hint }) +
+    "\r\n\r\n";
+  const encode = (text) => new TextEncoder().encode(text);
+  for (const byte of encode(": heartbeat\n\n" + frame("🎧办公室")))
+    stream.enqueue(Uint8Array.of(byte));
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(seen, ["🎧办公室"]);
+  stream.enqueue(
+    encode(frame("定稿") + "event: done\ndata: {}\n\n" + frame("迟到")),
+  );
+  await pending;
+  assert.deepEqual(seen, ["🎧办公室", "定稿"]);
+  for (const stale of [
+    { requestId: "b" },
+    { criteriaRevision: 6 },
+    { viewActionRevision: 1 },
+  ]) {
+    globalThis.fetch.mock.mockImplementation(
+      async () => new Response(frame("旧请求", { ...envelope, ...stale })),
+    );
+    await assert.rejects(
+      api.postStream("catalog/preview/stream", {}, envelope, signal, () =>
+        assert.fail(),
+      ),
+      /版本/,
+    );
+  }
+});
+
+function streamingProbe() {
+  const calls = [],
+    seen = [];
+  const scheduler = new Skydive({
+    cancel() {},
+    subtitle() {},
+    warn: () => assert.fail(),
+    paint: (r) => seen.push(r),
+    preview: (text, criteria, locked, signal, rev, isFinal, emit) =>
+      new Promise((resolve) =>
+        calls.push({
+          text,
+          criteria,
+          locked,
+          signal,
+          rev,
+          isFinal,
+          emit,
+          resolve,
+        }),
+      ),
+  });
+  scheduler.begin({}, true);
+  return { scheduler, calls, seen };
+}
+
+test("规则、语义和完成帧依次绘制，复用最终结果且一次撤销整条预览", async () => {
+  const { scheduler, calls, seen } = streamingProbe();
+  scheduler.frame({
+    segmentId: 1,
+    revision: 1,
+    text: "500以内",
+    isFinal: false,
+  });
+  await Promise.resolve();
+  assert.equal(calls[0].isFinal, false);
+  scheduler.frame({
+    segmentId: 1,
+    revision: 2,
+    text: "办公室别吵，500以内",
+    isFinal: true,
+  });
+  await Promise.resolve();
+  assert.ok(calls[0].signal.aborted);
+  calls[0].emit({ criteria: { maxFen: 1 } });
+  calls[0].resolve();
+  const call = calls[1];
+  assert.equal(call.isFinal, true);
+  const rule = { criteria: { maxFen: 50000 }, semanticPending: true };
+  const inferred = { ...rule, criteria: { ...rule.criteria, quiet: true } };
+  const final = { ...inferred, semanticPending: false };
+  call.emit(rule);
+  assert.deepEqual(seen, [rule]);
+  call.emit(inferred);
+  call.emit(final);
+  call.resolve();
+  await Promise.resolve();
+  assert.deepEqual(seen, [rule, inferred, final]);
+  assert.deepEqual(scheduler.active, final.criteria);
+  assert.deepEqual(await scheduler.finalPreview(), final);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(scheduler.undo(), {});
+});
+
+test("流式预览在插话、手改、取消或修订号失配后丢弃晚到的字段", async () => {
+  for (const stop of ["onset", "manual", "cancel", "revision"]) {
+    const { scheduler, calls, seen } = streamingProbe();
+    const pending = scheduler.refresh();
+    const { signal, emit, resolve } = calls[0];
+    emit({ criteria: { maxFen: 50000 }, semanticPending: true });
+    if (stop === "onset") scheduler.interrupt();
+    if (stop === "manual") scheduler.manual({ maxFen: 41000 });
+    if (stop === "cancel") scheduler.rollback();
+    if (stop === "revision") scheduler.criteriaRevision++;
+    if (stop !== "revision") assert.ok(signal.aborted);
+    emit({ criteria: { maxFen: 90000 }, semanticPending: false });
+    resolve();
+    await pending;
+    assert.equal(seen.length, 1);
+    if (stop === "manual") assert.equal(scheduler.active.maxFen, 41000);
+  }
+});
+
+test("服务端高亮按码点切片，保留推断来源且跳过锁定或不匹配的原文", () => {
+  const text = "🎧办公室别吵，白色";
+  const quiet = {
+    field: "quiet",
+    spanText: "办公室别吵",
+    start: 1,
+    end: 6,
+    source: "inferred",
+  };
+  const color = {
+    field: "colors",
+    spanText: "白色",
+    start: 7,
+    end: 9,
+    source: "explicit",
+  };
+  const marks = (locked = []) =>
+    transcriptMarks(text, { quiet: true, colors: ["白色"] }, locked, [
+      color,
+      quiet,
+      { ...quiet, spanText: "别吵" },
+      { ...color, end: 90 },
+    ]);
+  assert.deepEqual(
+    marks().map(({ index, word, source }) => [
+      text.slice(index, index + word.length),
+      source,
+    ]),
+    [
+      ["办公室别吵", "inferred"],
+      ["白色", "explicit"],
+    ],
+  );
+  assert.deepEqual(
+    marks(["quiet"]).map((m) => m.word),
+    ["白色"],
+  );
+  assert.deepEqual(
+    transcriptMarks("500以内", { maxFen: 50000 }, [], []).map((m) => m.word),
+    ["500以内"],
+  );
+});
+
+test("语义定稿接受口语筛选，问答和操作仍走原有分流", () => {
+  for (const text of ["适合女生用", "敲起来比较响", "办公室别吵"])
+    assert.equal(isFilter(text, true), true);
+  for (const text of [
+    "无线是什么",
+    "帮我推荐适合女生用的",
+    "为什么分贝没变",
+    "试听左款",
+    "对比第一款和第二款",
+    "加入购物车",
+    "恢复默认",
+    "重置筛选。",
+    "清空筛选！",
+  ])
+    assert.equal(isFilter(text, true), false);
+});
+
+test("语义定稿通用接受声明式用途和程度描述，离线仍按原规则判断", () => {
+  for (const text of [
+    "适合办公用",
+    "适合宿舍用",
+    "适合宿舍的白色键盘",
+    "适合男生用",
+    "适合女生用",
+    "适合办公用的无线键盘",
+    "按起来比较轻",
+    "手感比较安静",
+  ]) {
+    assert.equal(isFilter(text, true), true, text);
+    assert.equal(isFilter(text), false, text);
+  }
+});
+
+test("语义定稿仍拦截用途咨询、推荐和比较指令", () => {
+  for (const text of [
+    "哪款适合办公",
+    "这款适合女生用吗",
+    "帮我选适合宿舍的",
+    "适合办公室的有哪些？",
+    "比较第一款和第二款",
+    "帮我比较适合办公的两款键盘",
+    "有线和无线比较一下",
+  ])
+    assert.equal(isFilter(text, true), false, text);
+});
+
+test("离线定稿识别口语配列及真实键数，不把任意数字当配列", () => {
+  for (const text of [
+    "75配列",
+    "87键",
+    "68 键",
+    "61键",
+    "104键",
+    "108键",
+    "全尺寸",
+  ])
+    assert.equal(isFilter(text), true, text);
+  for (const text of ["987键", "87键是什么意思", "帮我推荐全尺寸键盘"])
+    assert.equal(isFilter(text), false, text);
+});
+
+test("断流后保留已绘制字段，但不能把未完成快照用于停录提交", async () => {
+  const { scheduler, calls, seen } = streamingProbe();
+  const warnings = [];
+  scheduler.hooks.warn = (hint) => warnings.push(hint);
+  const final = scheduler.finalPreview();
+  const snapshot = { criteria: { quiet: true }, semanticPending: true };
+  calls[0].emit(snapshot);
+  calls[0].resolve(Promise.reject(new Error("流提前结束")));
+  assert.equal(await final, undefined);
+  assert.deepEqual(seen, [snapshot]);
+  assert.equal(warnings.length, 1);
+});
+
+test("离线预览提示保留上一次有效条件，同句已解析的区间仍可绘制", async () => {
+  const calls = [],
+    warnings = [],
+    seen = [];
+  const scheduler = new Skydive({
+    cancel() {},
+    warn: (hint) => warnings.push(hint),
+    paint: (r) => seen.push(r.criteria),
+    preview: async (...args) => {
+      assert.equal(args[6], undefined);
+      return calls.shift();
+    },
+  });
+  scheduler.begin({});
+  const range = { minFen: 45000, maxFen: 55000 };
+  calls.push({ criteria: range, hint: "要改预算下限还是上限？" });
+  await scheduler.refresh();
+  calls.push({ criteria: {}, hint: "请说明是“预算不限”还是“必须无线”。" });
+  await scheduler.refresh();
+  assert.deepEqual(seen, [range]);
+  assert.equal(warnings.at(-1), "请说明是“预算不限”还是“必须无线”。");
+});
+
 test("预览与提交统一锁定默认值，服务端补齐默认字段不产生额外撤销步骤", async () => {
   const scheduler = new Skydive({
     cancel() {},
