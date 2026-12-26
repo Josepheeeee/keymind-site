@@ -5,7 +5,7 @@ import sys
 
 from .catalog import PILOT_IDS, load_catalog, video_products
 from .config import IntakeConfig, intake_root
-from .report import export_snapshots, verify
+from .report import check_env, export_snapshots, verify
 from .runner import Runner
 from .schemas import sanitize_detail
 from .state import IntakeState
@@ -15,6 +15,7 @@ def parser():
     cli = argparse.ArgumentParser(prog="python -m pipelines.video_intake",
                                   description="KeyMind V3.1 国内三平台视频原料采集")
     action = cli.add_mutually_exclusive_group()
+    action.add_argument("--check-env", action="store_true", help="离线检查 CUDA、依赖、模型及登录文件")
     action.add_argument("--login", action="store_true", help="在专用 Chromium 配置中扫码登录")
     action.add_argument("--pilot", action="store_true", help="固定 14 款试点")
     action.add_argument("--all", action="store_true", help="采集全部 976 款（先通过试点验收）")
@@ -59,6 +60,10 @@ def main(argv=None):
         config = IntakeConfig(root=args.root, cooldown=args.cooldown)
     except ValueError as exc:
         cli.error(str(exc))
+    if args.check_env:
+        ready, lines = check_env(config)
+        print(*lines, sep="\n")
+        return int(not ready)
     if args.login:
         from .browser import BrowserSession
         with BrowserSession(config) as browser:

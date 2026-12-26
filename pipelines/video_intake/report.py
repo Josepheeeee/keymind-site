@@ -1,13 +1,90 @@
-"""由 SQLite 导出可重建快照。校验不改写原料或问题账本。"""
+"""只读环境诊断、快照导出与离线原料校验。"""
 from collections import Counter
 import hashlib
+from importlib import metadata
 import json
 import math
+from pathlib import Path
+import shutil
+import sys
+import warnings
 
 from .catalog import PILOT_IDS
 from .config import TYPES
 from .schemas import IssueRecord, OcrCard, RawMeta, VoiceInfo, require, sanitize_detail
 from .state import atomic_json, atomic_write
+
+
+def _cuda_info():
+    import torch
+
+    if not torch.cuda.is_available():
+        raise RuntimeError(f"torch {torch.__version__}，CUDA 不可用")
+    return f"{torch.__version__} / CUDA {torch.version.cuda} / {torch.cuda.get_device_name(0)}"
+
+
+def _chromium_path():
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as playwright:
+        return Path(playwright.chromium.executable_path)
+
+
+def _has_cookies(config, platform):
+    from .browser import _belongs_to
+    from .download import _cookie_jar
+
+    # 畸形 Netscape 文件的警告和异常可能包含原始行，不能带入诊断输出。
+    try:
+        with warnings.catch_warnings(action="ignore"):
+            jar = _cookie_jar(config.cookie_file(platform))
+        return any(c.value and _belongs_to(c.domain, platform) for c in jar)
+    except (OSError, ValueError):
+        return False
+
+
+def check_env(config) -> tuple[bool, list[str]]:
+    """只读检查本机 GPU 运行条件。Cookie 仅提示是否已导出，不验证在线会话。"""
+    from .asr import CUDA_MODELS
+    from .download import resolve_ffmpeg
+
+    checks = [(sys.version_info >= (3, 11), f"Python {sys.version.split()[0]}（需 3.11+）")]
+    # 读发行包元数据，避免导入时检查更新、下载模型或初始化第三方日志。
+    for dist in ("torchaudio", "yt-dlp", "playwright", "bilibili-api-python", "httpx",
+                 "imageio-ffmpeg", "f2", "funasr", "modelscope", "rapidocr-onnxruntime"):
+        name = dist.replace("-", "_") if dist != "bilibili-api-python" else "bilibili_api"
+        try:
+            checks.append((True, f"{name} {metadata.version(dist)}"))
+        except metadata.PackageNotFoundError:
+            checks.append((False, f"{name} 未安装（{dist}）"))
+    try:
+        checks.append((True, f"torch / CUDA {_cuda_info()}"))
+    except Exception as exc:
+        checks.append((False, f"torch / CUDA {sanitize_detail(exc)}"))
+    for name, resolve in (("ffmpeg", resolve_ffmpeg), ("Chromium", _chromium_path)):
+        try:
+            path = resolve()
+            checks.append((bool(shutil.which(str(path))), f"{name} {path}"))
+        except Exception as exc:
+            checks.append((False, f"{name} {sanitize_detail(exc)}"))
+    for name, (_, resources) in CUDA_MODELS.items():
+        directory = config.root / "models" / name
+        missing = []
+        for filename in ("model.pt", "config.yaml", *resources):
+            path = directory / filename
+            try:
+                if path.is_file() and path.stat().st_size:
+                    continue
+            except OSError:
+                pass
+            missing.append(filename)
+        detail = f" 缺失、为空或不可读的文件有 {', '.join(missing)}" if missing else ""
+        checks.append((not missing, f"模型 {directory}{detail}"))
+    lines = [("[通过] " if ok else "[失败] ") + text for ok, text in checks]
+    for platform in config.platforms:
+        status = "已有 Cookie（未联网验证）" if _has_cookies(config, platform) else "待执行 --login"
+        lines.append(f"[提示] {platform} {status}")
+    return all(ok for ok, _ in checks), lines
 
 
 def _scope(ids, index):
@@ -66,7 +143,7 @@ def export_snapshots(state, products):
 
 
 def _verify_asset(state, row, decode):
-    from .asr import parse_srt, validate_srt
+    from .asr import bgm_covers_speech, parse_srt, validate_srt
     meta = RawMeta.from_json(row["meta_json"])
     require(meta.key == (row["platform"], row["source_id"]) and meta.video_type == row["video_type"]
             and meta.collected_pass == row["collected_pass"], "数据库字段与元数据不一致")
@@ -89,8 +166,9 @@ def _verify_asset(state, row, decode):
     sub = meta.subtitle
     timeline = directory / "timeline.srt"
     speech = round(math.fsum(b - a for a, b in voice.voice_spans), 6)
-    if meta.video_type == "typing" and speech < 1.5:
-        require(sub.source == "none" and not timeline.exists(), "短口播打字音不应生成字幕")
+    if meta.video_type == "typing" and (speech < 1.5 or sub.source == "none"):
+        require(speech < 1.5 or bgm_covers_speech(voice.voice_spans, voice.bgm_spans), "打字音存在未转写的口播")
+        require(sub.source == "none" and not timeline.exists(), "无字幕打字音不应保留字幕")
     else:
         require(sub.file and sub.source not in ("pending", "none"), "缺少字幕")
         data = timeline.read_bytes()

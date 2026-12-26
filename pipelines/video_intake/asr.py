@@ -8,6 +8,13 @@ import subprocess
 from .schemas import Product, RawMeta, SubtitleMeta, VoiceInfo
 
 SEACO_MODEL = "iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch"
+# ModelScope 仓库和各模型在权重、配置之外使用的本地资源。
+CUDA_MODELS = {
+    "seaco-paraformer": (SEACO_MODEL, ("am.mvn", "seg_dict", "tokens.json")),
+    "fsmn-vad": ("iic/speech_fsmn_vad_zh-cn-16k-common-pytorch", ("am.mvn",)),
+    "ct-punc": ("iic/punc_ct-transformer_cn-en-common-vocab471067-large",
+                ("jieba_usr_dict", "tokens.json")),
+}
 RATE = 16000
 Cue = tuple[float, float, str]  # 秒
 _CLOCK = re.compile(r"([0-9]{2,}):([0-5][0-9]):([0-5][0-9]),([0-9]{3})")
@@ -20,11 +27,7 @@ def prepare_cuda_models(root: Path):
     """联网安装步骤，需要操作者单独执行。离线工作线程永远不调用。"""
     from modelscope.hub.snapshot_download import snapshot_download
 
-    for name, model_id in {
-        "seaco-paraformer": SEACO_MODEL,
-        "fsmn-vad": "iic/speech_fsmn_vad_zh-cn-16k-common-pytorch",
-        "ct-punc": "iic/punc_ct-transformer_cn-en-common-vocab471067-large",
-    }.items():
+    for name, (model_id, _) in CUDA_MODELS.items():
         snapshot_download(model_id, local_dir=str(root / "models" / name))
 
 
@@ -115,6 +118,17 @@ def estimate_bgm(samples) -> list[list[float]]:
                 spans.append([start / RATE, i / RATE])
             start = None
     return spans
+
+
+def bgm_covers_speech(speech, music):
+    """两条时间线已排序并合并。所有疑似口播都必须完整落在背景音内。"""
+    index = 0
+    for start, end in speech:
+        while index < len(music) and music[index][1] <= start:
+            index += 1
+        if index == len(music) or music[index][0] > start or music[index][1] < end:
+            return False
+    return bool(speech)
 
 
 def _decode_pcm(path):
@@ -258,10 +272,9 @@ class Transcriber:
         bgm = list(self.bgm_detector(samples))
         timeline = directory / "timeline.srt"
         native = directory / "native.srt"
-        if meta.video_type == "typing" and round(speech_sec, 6) < 1.5:
-            timeline.unlink(missing_ok=True)
-            subtitle = SubtitleMeta("none")
-        else:
+        short_typing = meta.video_type == "typing" and round(speech_sec, 6) < 1.5
+        cues = []
+        if not short_typing:
             cc = ""
             if meta.platform == "bilibili" and native.is_file():
                 try:
@@ -273,6 +286,12 @@ class Transcriber:
             else:
                 source = self.backend.source
                 cues = self._recognize(samples, speech, build_hotwords(products), bgm, duration)
+        music = _merge(bgm, duration)
+        # FSMN 可能把持续纯音当作讲话。仅在成功识别却没有文本时使用背景音证据。
+        if short_typing or (meta.video_type == "typing" and not cues and bgm_covers_speech(speech, music)):
+            timeline.unlink(missing_ok=True)
+            subtitle = SubtitleMeta("none")
+        else:
             text = format_srt(cues)
             if not validate_srt(text, duration):
                 raise ValueError("未生成有效时间线字幕")
@@ -281,7 +300,6 @@ class Transcriber:
             temp.write_bytes(data)
             temp.replace(timeline)
             subtitle = SubtitleMeta(source, timeline.name, len(cues), hashlib.sha256(data).hexdigest())
-        music = _merge(bgm, duration)
         music_sec = math.fsum(b - a for a, b in music)
         voice = VoiceInfo(self.backend.engine, duration, min(1.0, speech_sec / duration),
                           min(1.0, music_sec / duration), speech, music)

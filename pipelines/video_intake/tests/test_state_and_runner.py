@@ -361,6 +361,20 @@ class PipelineTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             IssueRecord("KM0001", "douyin", "search", "unknown", 1)
 
+    def test_verify_typing_without_text_requires_full_bgm_overlap_for_long_vad(self):
+        item = candidate("tone", "Rainy75 打字音")
+        self.runner(Provider("bilibili", [item])).run(self.one)
+        directory = self.config.asset_dir(*item.key)
+        path = directory / "voice.json"
+        voice = VoiceInfo("fsmn-vad", 40, 0.05, 0.1, [[1, 3]], [[0, 4]])
+        path.write_text(voice.to_json(), encoding="utf-8")
+        self.assertEqual(verify(self.state, decode), [])
+        (directory / "timeline.srt").write_bytes(b"stale")
+        self.assertTrue(verify(self.state, decode))
+        (directory / "timeline.srt").unlink()
+        path.write_text(replace(voice, bgm_spans=[[2, 6]]).to_json(), encoding="utf-8")
+        self.assertTrue(verify(self.state, decode))
+
     def test_verify_detects_corruption_without_rewriting_evidence(self):
         hit = candidate("audit", stream_url="https://cdn.test/?token=secret", xsec_token="secret")
         self.runner(Provider("bilibili", [hit])).run(self.one)

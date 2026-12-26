@@ -19,11 +19,12 @@
 - [ ] 先选 3–5 款覆盖键盘、轴体、键帽的真实小样，按版本收集官方价、同版图片、站内录音、实测 dBA、适用曲线与审核摘录。按[维护手册](上线与维护.md)在本机准备 `frozen.json`、`evidence.json` 和 `knowledge.json`。
 - [ ] 运行 `python -m backend.release check .local/intake/frozen.json .local/intake/evidence.json .local/intake/knowledge.json`，再用独立副本制造缺价、错版录音和虚构样本，验证 V09 逐项阻断并定位版本。
 
-**[商品视频采集 V3.1](technical/11-商品视频批量采集方案.md)**　阶段一代码与离线测试已实现。真实采集与全量放行待验证。
+**[商品视频采集 V3.1](technical/11-商品视频批量采集方案.md)**　阶段一代码与本机 GPU 环境已通过离线验证。待扫码登录和固定试点，全量未放行。
 
 - [x] 归档 [V2 代码](archive/video_intake_v2/code/) 与[复验记录](archive/video_intake_v2/README.md)。保留原始文件，旧测试以 `.disabled` 隔离。
 - [x] 完成 [V3.1 阶段一代码](../pipelines/video_intake/)和[离线测试](../pipelines/video_intake/tests/)，覆盖三平台响应解析、型号排异、分桶配额、共享合集、原始音轨与字幕、VAD/BGM、按需 OCR、SQLite WAL、双队列、熔断与增量补采。
-- [ ] 在 Windows 上准备 `.venv_intake`、CUDA PyTorch、运行依赖、模型与专用 Chromium，完成三平台登录。原料根目录默认 `E:\keymind_intake_v3`。
+- [x] 在 Windows 仓库外配置 `$HOME\.venv_intake`、CUDA 12.6 版 PyTorch 与 torchaudio、[运行依赖](../pipelines/video_intake/requirements.txt)和 Playwright Chromium。`E:\keymind_intake_v3\models\` 三套模型的 31 个文件通过大小与 SHA-256 校验。RTX 3070 Ti 上已验证本地转写、静音与纯音处理，FFmpeg 解码、抽帧、RapidOCR 和 `--check-env` 通过。
+- [ ] 运行 `--login` 完成 B 站、抖音、小红书三平台扫码登录，逐站导出专用 Cookie。
 - [ ] 按[试点放行条件](technical/11-商品视频批量采集方案.md)验证固定 14 款。三平台各至少落盘 1 条合格原料，热门款尽量按两桶补齐。任何 0 命中都须人工在三平台逐一手搜并留档确认客观无片，排除搜源、解析、扩词等管线缺陷导致的漏抓。确认防串款准确、`--verify` 全过、熔断与幂等验证通过。
 - [ ] 试点放行后，以全量 976 款为分母，两遍自动采集并集中补漏后有效覆盖率目标为 **≥ 85%**（至少 830 款各有 1 条合格原料）。剩余客观无片或停产款逐款留档原因，不阻断转入阶段二、三。采集覆盖率不等于通过 V09 首发门禁。
 

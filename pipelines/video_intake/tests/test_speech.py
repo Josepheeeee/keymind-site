@@ -112,6 +112,36 @@ class SpeechTests(unittest.TestCase):
         self.backend.recognize.return_value = ("口播", "")
         self.assertEqual(self.transcribe()[0].source, "asr_sensevoice")
 
+    def test_typing_tone_with_empty_asr_preserves_both_timelines(self):
+        # 真实 440 Hz AAC 样本，FSMN 误判为口播，SeACo 返回空文本。
+        self.meta.video_type = "typing"
+        self.backend.detect.return_value = [(0.2, 2.98)]
+        self.backend.recognize.return_value = ("", "")
+        self.transcriber.bgm_detector = lambda samples: [[0, 3]]
+        self.timeline.write_bytes(b"stale")
+        subtitle, voice = self.transcribe()
+        self.assertEqual(subtitle.source, "none")
+        self.assertEqual(voice.voice_spans, [[0.2, 2.98]])
+        self.assertEqual(voice.bgm_spans, [[0, 3]])
+        self.assertFalse(self.timeline.exists())
+        self.backend.recognize.return_value = ("保留真实口播", "")
+        self.assertEqual(self.transcribe()[0].line_count, 1)
+
+    def test_empty_asr_does_not_hide_reviews_or_uncovered_speech(self):
+        self.backend.detect.return_value = [(0.2, 2.98), (4, 6)]
+        self.backend.recognize.return_value = ("", "")
+        self.transcriber.bgm_detector = lambda samples: [[0, 10]]
+        with self.assertRaises(ValueError):
+            self.transcribe()
+        self.meta.video_type = "typing"
+        self.transcriber.bgm_detector = lambda samples: [[0, 3], [4.1, 6]]
+        with self.assertRaises(ValueError):
+            self.transcribe()
+        self.backend.recognize.side_effect = RuntimeError("推理失败")
+        self.transcriber.bgm_detector = lambda samples: [[0, 10]]
+        with self.assertRaises(RuntimeError):
+            self.transcribe()
+
     def test_cuda_model_preparation_separate_from_local_inference(self):
         hub = Mock()
         torch = Mock()
@@ -136,8 +166,17 @@ class SpeechTests(unittest.TestCase):
             self.assertIn("Rainy75", recognizer.generate.call_args.kwargs["hotword"])
             for call in funasr.AutoModel.call_args_list:
                 self.assertTrue(call.kwargs["local_files_only"])
+                self.assertFalse(call.kwargs["check_latest"])
+                self.assertTrue(call.kwargs["disable_pbar"])
+                self.assertTrue(call.kwargs["disable_update"])
+                self.assertEqual(call.kwargs["device"], "cuda:0")
                 self.assertTrue(Path(call.kwargs["model"]).is_dir())
             self.assertTrue(funasr.AutoModel.call_args.kwargs["punc_model"].endswith("ct-punc"))
+            vad.generate.return_value = [{"key": "silent", "value": []}]
+            self.meta.video_type = "typing"
+            recognizer.reset_mock()
+            self.assertEqual(self.transcribe()[0].source, "none")
+            recognizer.generate.assert_not_called()
             hub.snapshot_download.assert_not_called()
             torch.cuda.is_available.return_value = False
             self.assertIsInstance(asr._load_backend(self.directory), asr._SenseVoice)

@@ -57,6 +57,19 @@ class DownloadTests(unittest.TestCase):
     def commands(self):
         return [call.args[0] for call in self.process.call_args_list]
 
+    def test_imageio_ffmpeg_input_stream_keeps_aac_instead_of_output_pcm(self):
+        # FFmpeg 9.0.2，360p MP4 的第 0 路是视频。null 输出已经解码为 PCM。
+        result = subprocess.CompletedProcess([], 0, "", (
+            "  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), "
+            "48000 Hz, stereo, fltp, 128 kb/s (default)\n"
+            "Output #0, null, to 'pipe:':\n"
+            "  Stream #0:0(und): Audio: pcm_s16le, 48000 Hz, stereo, s16, 1536 kb/s (default)\n"
+        ))
+        self.assertEqual(download._audio_info(result), ("aac", 48000, 2))
+        result.stderr = result.stderr[result.stderr.index("Output #"):]
+        with self.assertRaises(download.AudioCorruptError):
+            download._audio_info(result)
+
     def test_original_bilibili_audio_and_cc(self):
         meta = self.downloader.fetch(self.bili, self.raw)
         self.assertEqual(meta.file, "audio.m4a")
@@ -137,7 +150,10 @@ class DownloadTests(unittest.TestCase):
             cfg = json.loads(path.read_text("utf-8"))["douyin"]
             self.assertEqual(cfg["cookie"], "sessionid=cookie-fixture")
             self.assertEqual(cfg["url"], self.direct.url)
-            folder = Path(cfg["path"]) / "douyin" / "author"
+            self.assertEqual((cfg["mode"], cfg["interval"], cfg["max_retries"]), ("one", "all", 1))
+            for key in ("music", "cover", "desc", "lyric"):
+                self.assertIs(cfg[key], False)
+            folder = Path(cfg["path"]) / "douyin" / "one" / "author"
             folder.mkdir(parents=True)
             (folder / "123.mp4").write_bytes(b"video")
             (folder / "cover.jpg").write_bytes(b"cover")

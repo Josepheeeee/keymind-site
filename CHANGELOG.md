@@ -4,7 +4,8 @@
 
 ## 未发布
 
-- 实现[商品视频采集 V3.1 阶段一](docs/technical/11-商品视频批量采集方案.md)与[离线测试](pipelines/video_intake/tests/)。B 站、抖音和小红书按型号与评测、打字音两类配额采集，原始音轨和本地字幕处理可分开运行。支持共享合集、按需 OCR、平台熔断和断点补采。Windows GPU 环境与 14 款实采仍待验证。
+- 实现[商品视频采集 V3.1 阶段一](docs/technical/11-商品视频批量采集方案.md)与[离线测试](pipelines/video_intake/tests/)。B 站、抖音和小红书按型号与评测、打字音两类配额采集，原始音轨和本地字幕处理可分开运行。支持共享合集、按需 OCR、平台熔断和断点补采。
+- 新增只读诊断 `--check-env`，分开报告 GPU 环境和三平台登录文件。修复持续纯音被 VAD 误判为口播、空识别结果导致打字音处理失败的问题。本机 `.venv_intake`、CUDA PyTorch、运行依赖、Chromium 和 `E:\keymind_intake_v3\models\` 已通过本地验证。三平台扫码登录与固定 14 款试点尚未执行。
 - 将 [V2 代码](docs/archive/video_intake_v2/code/)归档，旧测试已加 `.disabled` 后缀。保留 [V2 复验记录](docs/archive/video_intake_v2/README.md)与 [V1 脚本](docs/archive/video_intake_v1/README.md)。
 
 - 优化[向量与重排客户端](backend/infrastructure/retrieval.py)连接池复用（同事件循环与传输层复用 `httpx.AsyncClient`）并将百炼 `text-embedding-v*` 批量编码改为 4 并发批次。78 条词卡冷启动编码由 `32.06s` 降至 `3.33s`（进入 4s 超时窗口内），94 题 `text-embedding-v4` 全量检索 `P50 / P90 / P95 / P99` 由 `1623.9 / 2119.5 / 2329.6 / 2585.6 ms` 降至 `378.9 / 665.9 / 799.6 / 1876.5 ms`（`Top-1` 与拒答均保持 `81/81`、`13/13`，降级 0）。
