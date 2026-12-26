@@ -28,12 +28,10 @@
 
 ### 2026-12-27 预览环境（preview11）真人语音实测新增问题
 
-> 来源：2026-12-27 部署 `preview11-voice-live-actions` 后真人开麦实测暴露的两项体验与状态 Bug，待修复并回归。
+> 来源：2026-12-27 部署 `preview11-voice-live-actions` 后真人开麦实测暴露的两项体验与状态 Bug，已完成离线与双宽度浏览器回归修复（待重新部署预览机并真人复测）。
 
-- [ ] **实时对比卡缺少商品照片（视觉/信息缺失）**。[VoiceCompareCard](../frontend/src/features/voice/VoiceHud.tsx) 当前仅展示了型号、价格、声级、3 项规格与试听控件，未展示左右两款商品的缩略实物图/示意图（可复用目录卡片或对比列的图片渲染组件），用户在语音对比时缺少直观外观参照。
-- [ ] **同轮继续追加筛选时，早期已执行的「试听」与「对比」指令被重新绑定并重复触发（高优 Bug）**。实测在一轮录音中先说“播放第一个的声音”或“对比第一和第二”，随后继续说新的筛选条件时，系统仍会再次播放第一款或重新弹出对比卡。根因：整轮 `transcript` 会把早期的试听/对比话术继续送给语义流，模型仍会输出旧指令（`spanStart=0`）；新筛选改变候选顺序后，`K01` 变为新候选 `Kxx`，而 [api.py](../backend/presentation/api.py) 生成的 `actionKey` 包含变化后的 `versionId`（`play:{versionId}:{spanStart}` / `compare:{id1}:{id2}:{spanStart}`），导致 [store.tsx](../frontend/src/app/store.tsx) 的 `executedVoiceActions` / `dismissedCompareKey` 误判为新指令并再次播放或弹卡（此外若 ASR 修订旧片段使 `spanStart` 轻微偏移也会失效）。后续修复方向：
-  1. 指令去重与“已执行/已关闭”状态应按“该条指令在转写中的语义槽位/消费水位（consumed cursor）”判断，而非随新候选 `versionId` 漂移重放；
-  2. 一旦旧指令之后出现新的筛选变更或用户已关闭对比卡，历史已消费指令不得因后续筛选刷新重新绑定新序号商品或重新触发播放/弹卡。
+- [x] **实时对比卡缺少商品照片（视觉/信息缺失）**。在 [VoiceHud.tsx](../frontend/src/features/voice/VoiceHud.tsx) 的 `VoiceCompareCard` 中复用 [ProductArt.tsx](../frontend/src/features/catalog/ProductArt.tsx) 与 [composer.css](../frontend/src/features/compare/composer.css) 5 行 `subgrid` 排版，支持同版实物图、模拟键盘示意图（含播放敲击动画）及键帽/轴体示意图；Chrome 1440 / 390 px 验收通过，左右图片与文字严格对齐且无溢出。
+- [x] **同轮继续追加筛选时，早期已执行的「试听」与「对比」指令被重新绑定并重复触发（高优 Bug）**。在 [api.py](../backend/presentation/api.py) 与 [semantic_preview.py](../backend/infrastructure/semantic_preview.py) 新增可选 `commandOffset` 及 `spanStart / spanEnd` 契约，服务端在 `_apply` 直接忽略 `spanStart < commandOffset` 的历史指令；在 [voice.ts](../frontend/src/voice.ts) 与 [store.tsx](../frontend/src/app/store.tsx) 实现按转写段与 Unicode 码点锚定的消费水位（仅在 `play` / `compare` 执行时推进、缺录音同样消费、`clarify` 不推进，ASR 改短自动夹紧段末）。新增后端 5 项、前端 5 项及双视口浏览器全链路回归（连续换序 `K01 → K06 → K108 → K169` 无重放、对比卡不重弹不篡改、同轮再说新指令正常触发）。
 
 ### 2026-12-26 预览环境真人语音实测问题汇总与明日待办
 

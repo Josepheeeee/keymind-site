@@ -159,6 +159,9 @@
   font: 12px/1.5 var(--km-font-mono);
   color: var(--km-text-muted);
 }
+.voice-compare-card {
+  max-height: min(460px, calc(var(--dock-viewport, 100dvh) * 0.56));
+}
 .voice-compare-card header strong,
 .voice-compare-item p {
   display: flex;
@@ -185,14 +188,28 @@
 }
 .voice-compare-item {
   display: grid;
-  grid-row: span 4;
+  grid-row: span 5;
   grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   padding-right: 10px;
 }
 .voice-compare-item + .voice-compare-item {
   border-left: var(--guide-edge);
   padding: 0 0 0 10px;
+}
+.voice-compare-item > .km-art {
+  aspect-ratio: 9 / 4;
+  max-height: 176px;
+  margin-bottom: 4px;
+  border-radius: var(--km-radius-sm);
+  background: var(--km-bg-subtle);
+}
+/* 只收窄模拟键盘画布的上下留白，实物图仍完整显示。 */
+.voice-compare-item .km-keyboard:only-child {
+  top: 50%;
+  height: auto;
+  transform: translateY(-50%);
 }
 .voice-compare-item p small {
   font-family: var(--km-font-mono);

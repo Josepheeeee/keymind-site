@@ -68,6 +68,14 @@ async def collect(service, text, category="keyboard", base=None, **options):
 
 
 class Rules(unittest.TestCase):
+    def test_command_offset_defaults_to_zero_and_respects_transcript_limit(self):
+        request = dict(requestId="one", category="keyboard")
+        self.assertEqual(Preview(**request).commandOffset, 0)
+        self.assertEqual(Preview(**request, commandOffset=2000).commandOffset, 2000)
+        for offset in (-1, 2001):
+            with self.assertRaises(ValueError):
+                Preview(**request, commandOffset=offset)
+
     def test_three_minute_voice_limits(self):
         self.assertEqual(MAX_BYTES, 180 * 16000 * 2)
         for schema, field, kwargs in (
@@ -262,7 +270,7 @@ class Streaming(unittest.IsolatedAsyncioTestCase):
                     if isinstance(target, str)
                     else {"cmd": "compare", "targets": target}
                 )
-                expected.update(spanStart=0, spanText=text)
+                expected.update(spanStart=0, spanEnd=len(text), spanText=text)
                 self.assertEqual(first, semantic.PreviewSnapshot(base, None, [], True))
                 self.assertEqual(update, replace(first, voiceCommand=expected))
                 self.assertEqual(done, replace(update, semanticPending=False))
@@ -300,7 +308,11 @@ class Streaming(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(first.criteria, SearchCriteria(maxFen=50000))
         self.assertEqual([m["spanText"] for m in first.highlights], ["500以内"])
         expected = dict(
-            cmd="play", target="第1款", spanStart=text.index(word), spanText=word
+            cmd="play",
+            target="第1款",
+            spanStart=text.index(word),
+            spanEnd=len(text),
+            spanText=word,
         )
         self.assertEqual(action, replace(first, voiceCommand=expected))
         self.assertEqual(done, replace(action, semanticPending=False))
@@ -313,7 +325,8 @@ class Streaming(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(frames[1].criteria, confirmed)
         for frame in frames[1:]:
             self.assertEqual(
-                frame.voiceCommand, expected | {"spanStart": text.rfind(word)}
+                frame.voiceCommand,
+                expected | {"spanStart": text.rfind(word), "spanEnd": len(text)},
             )
             self.assertFalse(frame.highlights)
 
@@ -939,9 +952,91 @@ class PreviewAPI(unittest.TestCase):
             versionId=item["versionId"],
             name=item["name"],
             actionKey=f"play:{item['versionId']}:{text.index(word)}",
+            spanStart=text.index(word),
+            spanEnd=len(text),
         )
         self.assertEqual(middle, first | {"voiceAction": action})
         self.assertEqual(done, middle | {"semanticPending": False})
+
+    def test_consumed_play_allows_new_color_and_drops_stale_confirmed_filters(self):
+        play = "听一下第一个键盘的声音"
+        frames = self.stream_frames(
+            None,
+            f"{play}，要白色的",
+            command(play, "第1款") + line("colors", ["白色"], "白色"),
+            confirmedCriteria={"colors": ["黑色"], "quiet": True},
+            commandOffset=len(play),
+            isFinal=True,
+        )
+        self.assertFalse(any("voiceAction" in frame for frame in frames))
+        first, changed, done = frames
+        self.assertNotEqual(
+            first["items"][0]["versionId"], done["items"][0]["versionId"]
+        )
+        self.assertTrue(changed["criteria"]["quiet"])
+        self.assertEqual(done["criteria"]["colors"], ["白色"])
+        self.assertIsNone(done["criteria"]["quiet"])
+        self.assertFalse(done["semanticPending"])
+
+    def test_consumed_compare_skips_lookup_but_allows_later_play(self):
+        compare = "第一个和第二个对比一下"
+        text = f"{compare}，500以内"
+        rows = command(compare, ["1", "2"])
+        play = "听一下第一个键盘的声音"
+        with patch.object(
+            self.catalog, "get_versions", wraps=self.catalog.get_versions
+        ) as get:
+            frames = self.stream_frames(None, text, rows, commandOffset=len(compare))
+            for frame in frames:
+                self.assertNotIn("voiceAction", frame)
+                self.assertEqual(frame["criteria"]["maxFen"], 50000)
+            _, played, done = self.stream_frames(
+                None,
+                f"{text}，{play}",
+                rows + command(play, "1"),
+                commandOffset=len(compare),
+            )
+        get.assert_not_called()
+        self.assertEqual(
+            played["voiceAction"]["versionId"], played["items"][0]["versionId"]
+        )
+        self.assertEqual(played["voiceAction"]["spanStart"], len(text) + 1)
+        self.assertEqual(done, played | {"semanticPending": False})
+
+    def test_repeated_play_uses_last_span_and_tracks_later_fields_in_same_stream(self):
+        play = "听一下第一个键盘的声音"
+        text = f"{play}，要白色的，{play}"
+        _, before, after, done = self.stream_frames(
+            None,
+            text,
+            command(play, "第1款") + line("colors", ["白色"], "白色"),
+            confirmedCriteria={"colors": ["黑色"]},
+            commandOffset=len(play),
+        )
+        self.assertNotEqual(
+            before["items"][0]["versionId"], after["items"][0]["versionId"]
+        )
+        for frame in (before, after, done):
+            action = frame["voiceAction"]
+            self.assertEqual(action["spanStart"], text.rfind(play))
+            self.assertEqual(action["spanEnd"], len(text))
+            self.assertEqual(action["versionId"], frame["items"][0]["versionId"])
+
+    def test_clarification_can_be_completed_at_same_unicode_offset(self):
+        prefix = "🎧听第一个"
+        partial = "对比第一个"
+        for word, targets, kind in (
+            (partial, ["1", "那个"], "clarify"),
+            (partial + "和第二个", ["1", "2"], "compare"),
+        ):
+            text = prefix + word + "。"
+            done = self.stream_frames(
+                None, text, command(word, targets), commandOffset=len(prefix)
+            )[-1]
+            action = done["voiceAction"]
+            self.assertEqual(action["kind"], kind)
+            self.assertEqual(action["spanStart"], len(prefix))
+            self.assertEqual(action["spanEnd"], len(prefix + word))
 
     def test_command_only_does_not_rebind_or_drop_confirmed_filters_on_completion(self):
         word = "听第一个"
@@ -1068,7 +1163,11 @@ class PreviewAPI(unittest.TestCase):
             "criteria": asdict(criteria)
         }
         action = dict(
-            kind="compare", result=expected, actionKey=f"compare:{ids[0]}:{ids[1]}:0"
+            kind="compare",
+            result=expected,
+            actionKey=f"compare:{ids[0]}:{ids[1]}:0",
+            spanStart=0,
+            spanEnd=len(word),
         )
         self.assertIsNotNone(expected["difference"]["priceFen"])
         self.assertEqual(middle, first | {"voiceAction": action})
@@ -1193,7 +1292,13 @@ class PreviewAPI(unittest.TestCase):
                     if isinstance(target, str)
                     else "请指明当前列表中的两款不同商品进行对比。"
                 )
-                action = dict(kind="clarify", text=message, actionKey="clarify:0")
+                action = dict(
+                    kind="clarify",
+                    text=message,
+                    actionKey="clarify:0",
+                    spanStart=0,
+                    spanEnd=len(text),
+                )
                 self.assertEqual(middle, first | {"voiceAction": action})
                 self.assertEqual(done, middle | {"semanticPending": False})
 

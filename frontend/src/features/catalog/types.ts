@@ -55,10 +55,15 @@ export type KnowledgeCard = {
   simulated?: boolean;
   items: KnowledgeCardItem[];
 };
-export type VoiceAction =
-  | { kind: "play"; versionId: string; name: string; actionKey: string }
-  | { kind: "compare"; actionKey: string; result: Result }
-  | { kind: "clarify"; text: string; actionKey: string };
+export type VoiceAction = {
+  actionKey: string;
+  spanStart?: number;
+  spanEnd?: number;
+} & (
+  | { kind: "play"; versionId: string; name: string }
+  | { kind: "compare"; result: Result }
+  | { kind: "clarify"; text: string }
+);
 export type Result = {
   knowledgeCard?: KnowledgeCard | null;
   voiceAction?: VoiceAction | null;

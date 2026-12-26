@@ -54,6 +54,8 @@ function changedFields(previous: Criteria, next: Criteria) {
 type PreviewRequest = {
   isFinal: boolean;
   text: string;
+  segments: Map<number, string>;
+  consumedEnd?: number;
   revision: number;
   controller: AbortController;
   promise?: Promise<Result | undefined>;
@@ -77,6 +79,11 @@ export class Skydive {
   private timer?: ReturnType<typeof setTimeout>;
   private pending?: () => void;
   private inflight?: PreviewRequest;
+  private commandAnchor?: {
+    segmentId: number;
+    offset: number;
+    atEnd: boolean;
+  };
   private settled?: { text: string; revision: number; result: Result };
   constructor(hooks: Hooks) {
     this.hooks = hooks;
@@ -100,6 +107,7 @@ export class Skydive {
     this.startView = this.viewActionRevision;
     this.locked.clear();
     this.segments.clear();
+    this.commandAnchor = undefined;
     this.previous = [];
     this.last = -1;
   }
@@ -154,10 +162,75 @@ export class Skydive {
   transcript() {
     return Array.from(this.segments.values()).join("，");
   }
+  private reviseCommand(segmentId: number, previous: string, text?: string) {
+    const anchor = this.commandAnchor;
+    if (
+      !anchor?.atEnd ||
+      anchor.segmentId !== segmentId ||
+      !text ||
+      text === previous
+    )
+      return;
+    // 段末随整句修订移动。开始追加新内容后，边界固定在续说前的位置。
+    if (text.startsWith(previous)) anchor.atEnd = false;
+    else anchor.offset = Array.from(text).length;
+  }
+  consumeCommand(spanEnd: number) {
+    // 在途增量可能已改写字幕，服务端的码点区间只对应发出请求时的分段。
+    let offset = spanEnd;
+    for (const [segmentId, text] of this.inflight?.segments ?? this.segments) {
+      const length = Array.from(text).length;
+      if (offset > length) {
+        offset -= length + 1;
+        continue;
+      }
+      const previous = this.commandAnchor;
+      if (
+        offset > 0 &&
+        (!previous ||
+          segmentId > previous.segmentId ||
+          (segmentId === previous.segmentId && offset > previous.offset))
+      ) {
+        this.commandAnchor = { segmentId, offset, atEnd: offset === length };
+        if (this.inflight) this.inflight.consumedEnd = spanEnd;
+        this.reviseCommand(segmentId, text, this.segments.get(segmentId));
+      }
+      return;
+    }
+  }
+  commandOffset() {
+    const anchor = this.commandAnchor;
+    if (!anchor) return 0;
+    let start = 0;
+    for (const [segmentId, text] of this.segments) {
+      if (segmentId > anchor.segmentId) return start;
+      const length = Array.from(text).length;
+      if (segmentId === anchor.segmentId)
+        return start + Math.min(anchor.offset, length);
+      start += length + 1;
+    }
+    // 空定稿可能撤掉最后一段，此时全文末尾没有分隔符。
+    return Math.max(0, start - 1);
+  }
+  commandConsumed(spanStart: number) {
+    // 字幕改短后，同一条流的后续帧仍使用原请求坐标。
+    return (
+      spanStart < this.commandOffset() ||
+      spanStart < (this.inflight?.consumedEnd ?? 0)
+    );
+  }
+  hasCommandTail() {
+    const offset = this.commandOffset();
+    return (
+      offset > 0 &&
+      !fillerOnly(Array.from(this.transcript()).slice(offset).join(""))
+    );
+  }
   frame(frame: Frame) {
     if (frame.revision <= this.last) return;
     this.last = frame.revision;
     const previous = this.segments.get(frame.segmentId) ?? "";
+    this.reviseCommand(frame.segmentId, previous, frame.text);
     this.isFinal = frame.isFinal;
     if (frame.isFinal && !frame.text.trim())
       this.segments.delete(frame.segmentId);
@@ -248,6 +321,7 @@ export class Skydive {
     const request: PreviewRequest = {
       isFinal,
       text,
+      segments: new Map(this.segments),
       revision: this.criteriaRevision,
       controller: new AbortController(),
     };
@@ -330,6 +404,7 @@ export class Skydive {
   }
   rollback() {
     this.interrupt();
+    this.commandAnchor = undefined;
     this.confirmed = this.base;
     this.settled = undefined;
     this.criteriaRevision++;

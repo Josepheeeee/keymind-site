@@ -97,6 +97,87 @@ function streamingProbe() {
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
+test("指令水位按码点和分段累计，续筛不重放，重复说同一句可再次消费", () => {
+  const { scheduler } = streamingProbe();
+  const play = "听一下第一个键盘的声音";
+  const prefix = "🎧，" + play;
+  scheduler.segments.set(0, prefix);
+  assert.equal(scheduler.commandOffset(), 0);
+  const end = Array.from(prefix).length;
+  scheduler.consumeCommand(end);
+  scheduler.segments.set(2, "要白色的");
+  assert.equal(scheduler.commandOffset(), end);
+  scheduler.segments.set(3, play + "，500以内");
+  const start = Array.from(prefix + "，要白色的，").length;
+  assert.ok(start >= scheduler.commandOffset());
+  scheduler.consumeCommand(start + play.length);
+  scheduler.consumeCommand(end);
+  assert.equal(scheduler.commandOffset(), start + play.length);
+  scheduler.segments.set(2, "白色");
+  assert.equal(scheduler.commandOffset(), start + play.length - 2);
+});
+
+test("转写改短时水位夹到段末，改长后仍挡住旧指令并放行下一段", () => {
+  const { scheduler } = streamingProbe();
+  const play = "听一下第一个键盘的声音";
+  scheduler.segments.set(0, "请帮" + play);
+  scheduler.consumeCommand(2 + play.length);
+  scheduler.segments.set(0, play);
+  scheduler.segments.set(1, "第一个和第二个对比一下");
+  assert.equal(scheduler.commandOffset(), play.length);
+  const longer = "请帮我" + play;
+  scheduler.segments.set(0, longer);
+  assert.ok(scheduler.commandOffset() > longer.indexOf(play));
+  assert.ok(scheduler.commandOffset() <= longer.length);
+  scheduler.consumeCommand(scheduler.transcript().length);
+  assert.equal(scheduler.commandOffset(), scheduler.transcript().length);
+});
+
+test("原段末尾直接续说时，水位不越过新指令起点", () => {
+  const { scheduler } = streamingProbe();
+  const first = "听一下左边";
+  scheduler.segments.set(0, first);
+  scheduler.consumeCommand(first.length);
+  scheduler.segments.set(0, first + "听一下右边");
+  assert.equal(scheduler.commandOffset(), first.length);
+});
+
+test("同段先改短再续说，已消费边界停在修订后的原句末尾", () => {
+  const { scheduler, frame } = streamingProbe();
+  const first = "听一下左边";
+  const second = "听一下右边";
+  frame("请帮我" + first);
+  scheduler.consumeCommand(3 + first.length);
+  frame(first);
+  assert.equal(scheduler.commandOffset(), first.length);
+  frame(first + second);
+  assert.equal(scheduler.commandOffset(), first.length);
+  scheduler.consumeCommand(first.length + second.length);
+  assert.equal(scheduler.commandOffset(), first.length + second.length);
+  scheduler.rollback();
+});
+
+test("在途预览按发出时的分段定位，转写已缩短也能消费，取消或新开麦清零", async () => {
+  const { scheduler, calls, frame } = streamingProbe();
+  const play = "听一下左边";
+  frame("请先帮我试试" + play, true);
+  scheduler.hooks.paint = ({ voiceAction }) =>
+    scheduler.consumeCommand(voiceAction.spanEnd);
+  frame(play);
+  calls[0].emit({ voiceAction: { spanEnd: calls[0].text.length } });
+  assert.equal(scheduler.commandOffset(), play.length);
+  assert.equal(scheduler.commandConsumed(calls[0].text.indexOf(play)), true);
+  scheduler.rollback();
+  calls[0].resolve();
+  await flush();
+  assert.equal(scheduler.commandOffset(), 0);
+  scheduler.consumeCommand(play.length);
+  assert.equal(scheduler.commandOffset(), play.length);
+  scheduler.begin({}, true);
+  scheduler.segments.set(1, play);
+  assert.equal(scheduler.commandOffset(), 0);
+});
+
 test("实时试听、对比和澄清逐帧绘制，补齐默认值也不修改条件或占用撤销", async () => {
   const { scheduler, calls, seen, frame } = streamingProbe();
   const criteria = { maxFen: 50000 };

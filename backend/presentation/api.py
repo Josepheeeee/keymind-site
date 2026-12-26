@@ -47,6 +47,7 @@ class Browse(Meta):
 class Preview(Browse):
     voiceTraceId: TraceId | None = None
     transcript: str = Field(default="", max_length=2000)
+    commandOffset: int = Field(default=0, ge=0, le=2000)
     confirmedCriteria: SearchCriteria | None = None
     locked: list[str] = Field(default=[], max_length=16)
     compareIds: list[str] = Field(default=[], max_length=2)
@@ -184,10 +185,12 @@ def _voice_action(catalog, command: VoiceCommand, items, criteria, request: Prev
         return _voice_target(target, items, pair, command["spanText"])
 
     start = command["spanStart"]
+    span = {"spanStart": start, "spanEnd": command["spanEnd"]}
     if command["cmd"] == "play":
         item = resolve(command["target"])
         if item:
             return {
+                **span,
                 "kind": "play",
                 "versionId": item["versionId"],
                 "name": item["name"],
@@ -205,12 +208,18 @@ def _voice_action(catalog, command: VoiceCommand, items, criteria, request: Prev
             ids = [a["versionId"], b["versionId"]]
             result = catalog.get_versions(ids, criteria)
             return {
+                **span,
                 "kind": "compare",
                 "actionKey": f"compare:{ids[0]}:{ids[1]}:{start}",
                 "result": result | {"criteria": asdict(criteria)},
             }
         message = "请指明当前列表中的两款不同商品进行对比。"
-    return {"kind": "clarify", "text": message, "actionKey": f"clarify:{start}"}
+    return {
+        **span,
+        "kind": "clarify",
+        "text": message,
+        "actionKey": f"clarify:{start}",
+    }
 
 
 async def _knowledge_card(knowledge, query, category):
@@ -393,6 +402,7 @@ def create(
                     r.locked,
                     is_final=r.isFinal,
                     confirmed=r.confirmedCriteria,
+                    command_offset=r.commandOffset,
                 )
                 if semantic_preview is not None
                 else offline()

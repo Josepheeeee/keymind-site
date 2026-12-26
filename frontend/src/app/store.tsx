@@ -7,6 +7,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { api, id, postStream, features as getFeatures } from "../services/api";
 import { isProposal, stream } from "../services/agui";
 import { restore, fresh, persist, persistScroll, forget } from "./persistence";
@@ -16,7 +17,6 @@ import type {
   Category,
   Criteria,
   Result,
-  VoiceAction,
   KnowledgeCard,
   Highlight,
   Message,
@@ -58,7 +58,6 @@ type VoiceDraft = {
   knowledgeCard?: KnowledgeCard | null;
   compareCard?: { actionKey: string; result: Result } | null;
   overlayKind?: "knowledge" | "compare" | null;
-  playback?: Extract<VoiceAction, { kind: "play" }>;
   highlights: Highlight[];
   semanticPending: boolean;
   draft?: Criteria;
@@ -76,7 +75,6 @@ const idleVoice: VoiceDraft = {
   knowledgeCard: null,
   compareCard: null,
   overlayKind: null,
-  playback: undefined,
   highlights: [],
   semanticPending: false,
   final: "",
@@ -141,13 +139,11 @@ function useWorkspace() {
   const dismissedKnowledgeQuery = useRef<string | null>(null);
   const lastKnowledgeCard = useRef<KnowledgeCard | null>(null);
   const executedVoiceActions = useRef<Set<string>>(new Set());
-  const dismissedCompareKey = useRef<string | null>(null);
   const activeCompareIds = useRef<string[]>([]);
   function resetVoiceActions() {
     dismissedKnowledgeQuery.current = null;
     lastKnowledgeCard.current = null;
     executedVoiceActions.current.clear();
-    dismissedCompareKey.current = null;
     activeCompareIds.current = [];
   }
   const meta = () => ({
@@ -187,7 +183,7 @@ function useWorkspace() {
     }).catch(() => {});
   }
   if (!clock.current) {
-    const scheduler = new Skydive({
+    const scheduler: Skydive = new Skydive({
       cancel: () => {
         cancel();
         if (mic.current) setVoice({ semanticPending: false });
@@ -230,6 +226,7 @@ function useWorkspace() {
             isFinal,
             confirmedCriteria: confirmed,
             compareIds: activeCompareIds.current,
+            commandOffset: scheduler.commandOffset(),
           },
           { requestId: id(), ...rev },
           signal,
@@ -281,27 +278,35 @@ function useWorkspace() {
           lastKnowledgeCard.current = knowledgeCard;
           patch.knowledgeCard = knowledgeCard;
         }
-        const repeat =
+        // 换候选会改变旧指令的键，改短转写又可能让新指令复用旧键。
+        // 有原文区间时按位置去重，澄清和旧版响应仍按键去重。
+        const seen =
           action && executedVoiceActions.current.has(action.actionKey);
+        const repeat =
+          action?.kind === "clarify" || action?.spanStart == null
+            ? seen
+            : scheduler.commandConsumed(action.spanStart) ||
+              (action.spanEnd == null && seen);
         if (!repeat || result.hint) patch.hint = result.hint ?? "";
-        if (action) {
-          if (!repeat) {
-            executedVoiceActions.current.add(action.actionKey);
-            if (action.kind === "play") patch.playback = action;
-            if (action.kind === "clarify") patch.hint = action.text;
-          }
-          if (
-            action.kind === "compare" &&
-            action.actionKey !== dismissedCompareKey.current
-          ) {
-            patch.compareCard = {
-              actionKey: action.actionKey,
-              result: action.result,
-            };
-            if (!repeat) patch.overlayKind = "compare";
-          }
+        if (!action || repeat) return setVoice(patch);
+        executedVoiceActions.current.add(action.actionKey);
+        if (action.kind === "clarify")
+          return setVoice({ ...patch, hint: action.text });
+        if (action.kind === "compare") {
+          if (action.result.items.length !== 2) return setVoice(patch);
+          patch.compareCard = action;
+          patch.overlayKind = "compare";
         }
-        setVoice(patch);
+        // 在下一帧前注册本帧播放器，并同步当前卡的左右编号。
+        flushSync(() => setVoice(patch));
+        if (action.kind === "play") {
+          if (!mic.current) return;
+          if (action.spanEnd != null) scheduler.consumeCommand(action.spanEnd);
+          if (!playKeyboard(action.versionId))
+            return setVoice({ hint: missingRecording });
+          return;
+        }
+        if (action.spanEnd != null) scheduler.consumeCommand(action.spanEnd);
       },
     });
     scheduler.criteriaRevision = scheduler.viewActionRevision = Date.now();
@@ -330,15 +335,6 @@ function useWorkspace() {
     task.picks,
     scheduler,
   ]);
-  // 等本帧的候选和对比播放器注册完毕，采音与传帧照常进行。
-  useEffect(() => {
-    if (
-      voice.playback &&
-      mic.current &&
-      !playKeyboard(voice.playback.versionId)
-    )
-      setVoice({ hint: missingRecording });
-  }, [voice.playback]);
   useEffect(() => {
     getFeatures()
       .then((features) => setCatalog({ features }))
@@ -525,7 +521,6 @@ function useWorkspace() {
     setVoice({ knowledgeCard: null, overlayKind: null });
   }
   function dismissCompareCard() {
-    dismissedCompareKey.current = voice.compareCard?.actionKey ?? null;
     setVoice({ compareCard: null, overlayKind: null });
   }
   function endVoice() {
@@ -927,7 +922,9 @@ function useWorkspace() {
             const needsFinal =
               filterOnly ||
               (executedVoiceActions.current.size > 0 &&
-                scheduler.filtersChanged());
+                (scheduler.filtersChanged() ||
+                  // 末段条件和结束口令同时到达时，这段还没有单独预览过。
+                  (adapter.commanded && scheduler.hasCommandTail())));
             const result = await scheduler.finalPreview(needsFinal);
             if (mic.current !== adapter) return;
             const handled = executedVoiceActions.current.size > 0;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTask, useVoice, useView } from "../../app/store";
 import type { Criteria, Highlight } from "../catalog/types";
 import type { VoicePhase } from "../../voice";
+import { ProductArt } from "../catalog/ProductArt";
 import { SoundPlayer } from "../compare/SoundPlayer";
 import { transcriptMarks } from "./transcript";
 import {
@@ -264,7 +265,7 @@ function VoiceCompareCard() {
       </header>
       <div className="voice-compare-columns">
         {items.map((item, index) => {
-          const specs = Object.entries(groups[item.category])
+          const specs = Object.entries(groups[item.category] ?? {})
             .filter(([field]) => field !== "name" && field !== "quiet")
             .slice(0, 3)
             .map(([field, title]) => title + " " + label(item[field]));
@@ -274,6 +275,7 @@ function VoiceCompareCard() {
               key={item.versionId}
               data-version={item.versionId}
             >
+              {item.category && <ProductArt item={item} />}
               <p>
                 <small>
                   {index ? "右" : "左"} · {item.versionId}

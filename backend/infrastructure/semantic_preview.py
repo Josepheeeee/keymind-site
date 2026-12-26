@@ -48,6 +48,7 @@ class VoiceCommand(TypedDict):
     target: NotRequired[str]
     targets: NotRequired[list[str]]
     spanStart: int
+    spanEnd: int
     spanText: str
 
 
@@ -218,7 +219,17 @@ def _with_confirmed(snapshot, confirmed, specs, touched):
     return replace(snapshot, criteria=criteria)
 
 
-def _apply(data, snapshot, text, specs, locked, spans, touched, raw_text=None):
+def _apply(
+    data,
+    snapshot,
+    text,
+    specs,
+    locked,
+    spans,
+    touched,
+    raw_text=None,
+    command_offset: int = 0,
+):
     if not isinstance(data, dict):
         return
     if (cmd := data.get("cmd")) in ("play", "compare"):
@@ -230,9 +241,10 @@ def _apply(data, snapshot, text, specs, locked, spans, touched, raw_text=None):
         if not isinstance(word, str) or not word.strip():
             return
         start = transcript.rfind(word)
-        if start < 0 or (
-            snapshot.voiceCommand and start < snapshot.voiceCommand["spanStart"]
-        ):
+        # 同一请求沿用发出时的水位。只忽略已执行的指令，筛选仍按全文重算。
+        if start < 0 or start < command_offset:
+            return
+        if snapshot.voiceCommand and start < snapshot.voiceCommand["spanStart"]:
             return
         targets = [data.get("target")] if cmd == "play" else data.get("targets")
         if (
@@ -241,7 +253,9 @@ def _apply(data, snapshot, text, specs, locked, spans, touched, raw_text=None):
             or not all(isinstance(t, str) and 1 <= len(t.strip()) <= 80 for t in targets)
         ):
             return
-        command = VoiceCommand(cmd=cmd, spanStart=start, spanText=word)
+        command = VoiceCommand(
+            cmd=cmd, spanStart=start, spanEnd=start + len(word), spanText=word
+        )
         if cmd == "play":
             command["target"] = targets[0].strip()
         else:
@@ -414,7 +428,15 @@ class SemanticPreviewer:
                 yield line
 
     async def stream_preview(
-        self, transcript, base, category, locked=(), *, is_final=False, confirmed=None
+        self,
+        transcript,
+        base,
+        category,
+        locked=(),
+        *,
+        is_final=False,
+        confirmed=None,
+        command_offset: int = 0,
     ):
         locked = frozenset(WIRE_TO_INTERNAL.get(k, k) for k in locked)
         snapshot, spans, evidence = _rules(transcript, base, category, locked)
@@ -457,6 +479,7 @@ class SemanticPreviewer:
                             spans,
                             touched,
                             raw_text=transcript,
+                            command_offset=command_offset,
                         )
                     except (ValueError, RecursionError):
                         continue

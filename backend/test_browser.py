@@ -341,9 +341,11 @@ def check(browser, url, width):
     expect(page.locator("article audio")).to_have_count(2)
     mock_media = """() => {
         const media = HTMLMediaElement.prototype;
+        window.playCount = 0;
         Object.defineProperty(media, "paused", {get(){return !this.active}});
         media.play = async function(){
             if(window.failPlay) throw new Error("mock");
+            window.playCount++;
             this.active = true;
             this.dispatchEvent(new Event("play"));
         };
@@ -912,14 +914,16 @@ def check(browser, url, width):
     live_pair = page.locator(".voice-overlay-card.voice-compare-card")
     first_player = cards.first.locator('[data-listen="K01"]')
 
-    def live(text, segment, action, *, ids=None, card=None, criteria=None, missing_recording=False):
+    def live(text, segment, action, *, ids=None, card=None, criteria=None, missing_recording=False,
+             stable=True, finish=False):
         def snapshots(route):
             body = route.request.post_data_json
             meta = {k: body[k] for k in ("requestId", "criteriaRevision", "viewActionRevision", "category")}
             result = page.request.post(url + "/api/v1/catalog/browse", data={
                 **meta, "criteria": criteria or {},
             }).json()
-            result.update(criteria=criteria or {}, voiceAction=action)
+            result.update(criteria=criteria or {})
+            result["voiceAction"] = action(result, body["transcript"]) if callable(action) else action
             if missing_recording:
                 result["items"][0].update(simulated=False, recording=None)
             if card:
@@ -933,9 +937,33 @@ def check(browser, url, width):
         path = "**/catalog/preview/stream"
         page.route(path, snapshots, times=1)
         with page.expect_response(path) as response:
-            frame(text, segment, stable=True)
+            frame(text, segment, stable=stable)
+            if finish:
+                page.evaluate("voiceSocket.emit({type:'finished'})")
         response.value.finished()
-        assert response.value.request.post_data_json.get("compareIds") == (ids or [])
+        sent = response.value.request.post_data_json
+        assert sent.get("compareIds") == (ids or [])
+        return sent
+
+    def hold_final_frame():
+        # 将下一次模拟响应拆成两帧，允许在完成帧之前暂停试听或关闭卡片。
+        page.evaluate("""() => {
+            const fetch = window.fetch;
+            window.fetch = async (url, options) => {
+                if (!url.endsWith("/catalog/preview/stream")) return fetch(url, options);
+                window.fetch = fetch;
+                const response = await fetch(url, options);
+                const frames = (await response.text()).split("\\n\\n");
+                return new Response(new ReadableStream({start(stream) {
+                    const send = s => stream.enqueue(new TextEncoder().encode(s));
+                    send(frames.shift() + "\\n\\n");
+                    window.completePreview = () => {
+                        send(frames.join("\\n\\n"));
+                        stream.close();
+                    };
+                }}));
+            };
+        }""")
 
     def still_recording():
         expect(hud).to_have_attribute("data-phase", "listening")
@@ -996,6 +1024,7 @@ def check(browser, url, width):
     expect(columns).to_have_count(2)
     for index, item in enumerate(versions["items"]):
         column = columns.nth(index)
+        expect(column.locator(".km-art svg")).to_be_visible()
         expect(column).to_contain_text("左右"[index] + " · " + item["versionId"])
         expect(column).to_contain_text(item["name"])
         expect(column).to_contain_text(f"¥{item['subtotalFen'] / 100:g}")
@@ -1004,10 +1033,19 @@ def check(browser, url, width):
     assert live_pair.evaluate("""el => {
         const hud = el.nextElementSibling;
         const a = el.getBoundingClientRect(), b = hud.getBoundingClientRect();
-        const [l,r] = [...el.querySelectorAll(".voice-compare-item")].map(c=>c.getBoundingClientRect());
+        const columns = [...el.querySelectorAll(".voice-compare-item")];
+        const [l,r] = columns.map(c=>c.getBoundingClientRect());
+        const aligned = [".km-art", "p:first-of-type", "p:last-of-type", ":scope > small", ".km-listen-btn"]
+            .every(selector => {
+                const [x,y] = columns.map(c=>c.querySelector(selector).getBoundingClientRect());
+                return x.top === y.top && x.width > 0 && y.width > 0 && x.height > 0 && y.height > 0
+                    && x.left >= l.left && x.right <= l.right && y.left >= r.left && y.right <= r.right
+                    && x.top >= a.top && Math.max(x.bottom, y.bottom) <= a.bottom;
+            });
         return el.parentElement.matches(".command-dock") && hud.matches(".voice-popover")
             && a.top >= 0 && a.bottom <= b.top && a.left === b.left && a.width === b.width
-            && l.top === r.top && l.right <= r.left;
+            && l.top === r.top && l.right <= r.left && aligned
+            && columns.every(c=>c.scrollWidth <= c.clientWidth);
     }""")
     still_recording()
     fits("voice-compare")
@@ -1017,6 +1055,8 @@ def check(browser, url, width):
         last_play = playback(index, start)
         live(text, index + 1, last_play, ids=live_ids)
         expect(live_pair.locator('[data-playing="true"]')).to_have_attribute("data-listen", live_ids[index])
+        expect(columns.nth(index).locator(".km-art")).to_have_attribute("data-typing", "true")
+        expect(columns.nth(1 - index).locator(".km-art")).to_have_attribute("data-typing", "false")
         expect(first_player).to_have_attribute("data-playing", "false")
         still_recording()
         start += len(text) + 1
@@ -1087,9 +1127,134 @@ def check(browser, url, width):
     expect(first_player).to_have_attribute("data-playing", "true")
     expect(upper).to_contain_text("500")
     still_recording()
+    first_player.click()
+    expect(first_player).to_have_attribute("data-playing", "false")
     stop_live()
+    expect(first_player).to_have_attribute("data-playing", "false")
     page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2')).c.maxFen === 50000")
     assert page.evaluate(picks) == live_ids
+    submit("恢复默认")
+    # 故意模拟服务端仍把旧原话绑定在最新候选上，独立验证前端的消费水位。
+    def play_first(result, text):
+        start = text.rindex(command)
+        item = result["items"][0]
+        return dict(kind="play", versionId=item["versionId"], name=item["name"],
+                    actionKey=f"play:{item['versionId']}:{start}",
+                    spanStart=start, spanEnd=start + len(command))
+
+    def compare_first(result, text):
+        start = text.rindex(compare_text)
+        left, right = result["items"][:2]
+        # 左侧模拟同版实物图，右侧保留模拟键盘示意图。
+        items = [dict(left, photo=f"/api/v1/media/test/{left['versionId']}.png"), right]
+        return dict(kind="compare", actionKey=f"compare:{items[0]['versionId']}:{items[1]['versionId']}:{start}",
+                    result={**result, "items": items}, spanStart=start, spanEnd=start + len(compare_text))
+
+    def expect_paused(first_id, count):
+        expect(cards.first).to_have_attribute("data-id", first_id)
+        expect(hud).not_to_contain_text("语义识别中")
+        expect(page.locator('[data-playing="true"]')).to_have_count(0)
+        assert page.evaluate("playCount") == count
+
+    connect()
+    ready()
+    before = page.evaluate("playCount")
+    hold_final_frame()
+    live(command, 0, play_first)
+    expect(hud).to_contain_text("语义识别中")
+    expect(first_player).to_have_attribute("data-playing", "true")
+    first_player.click()
+    expect(first_player).to_have_attribute("data-playing", "false")
+    page.evaluate("completePreview()")
+    expect_paused("K01", before + 1)
+    # 模拟库白色首款仍是 K01，黑色再限价和配列才能连续三次切换首款。
+    black = {"colors": ["黑色"]}
+    sent = live("要黑色的", 1, play_first, criteria=black)
+    expect(chips.locator('[data-field="colors"]')).to_contain_text("黑色")
+    expect_paused("K06", before + 1)
+    assert sent["commandOffset"] == len(command)
+    sent = live(compare_text, 2, compare_first, criteria=black)
+    expect(live_pair).to_be_visible()
+    assert sent["commandOffset"] == len(command)
+    pair_end = len(sent["transcript"])
+    black_ids = ["K06", "K95"]
+    expect(columns.first.locator(".km-art img")).to_have_attribute("src", "/api/v1/media/test/K06.png")
+    expect(columns.first.locator(".km-art img")).to_be_visible()
+    expect(columns.last.locator(".km-art svg")).to_be_visible()
+    budget = {**black, "maxFen": 50000}
+    sent = live("500以内", 3, compare_first, criteria=budget, ids=black_ids)
+    expect(upper).to_contain_text("500")
+    expect_paused("K108", before + 1)
+    assert sent["commandOffset"] == pair_end
+    for index, version in enumerate(black_ids):
+        expect(columns.nth(index)).to_have_attribute("data-version", version)
+    # K06 已不在候选里，左右指代仍应使用打开的对比卡。
+    side = "听一下左边"
+    start = len(sent["transcript"]) + 1
+    left = dict(kind="play", versionId="K06", name=columns.first.locator("strong").inner_text(),
+                actionKey=f"play:K06:{start}", spanStart=start, spanEnd=start + len(side))
+    live(side, 4, left, criteria=budget, ids=black_ids)
+    left_player = live_pair.locator('[data-listen="K06"]')
+    expect(left_player).to_have_attribute("data-playing", "true")
+    left_player.click()
+    expect_paused("K108", before + 2)
+    button("关闭对比卡")
+    narrowed = {**budget, "layout": "75%"}
+    sent = live("75配列", 5, compare_first, criteria=narrowed)
+    expect_paused("K169", before + 2)
+    expect(live_pair).to_have_count(0)
+    assert sent["commandOffset"] == left["spanEnd"]
+    live(command, 6, play_first, criteria=narrowed)
+    latest_player = cards.first.locator('[data-listen="K169"]')
+    expect(latest_player).to_have_attribute("data-playing", "true")
+    latest_player.click()
+    still_recording()
+    stop_live()
+    expect(latest_player).to_have_attribute("data-playing", "false")
+    assert page.evaluate("playCount") == before + 3
+    saved = page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).c")
+    assert all(saved[key] == value for key, value in narrowed.items())
+    submit("恢复默认")
+
+    # 澄清不能消费尚未说完的指令，同一片段补全后可开卡；用户关卡后完成帧不能重开。
+    connect()
+    ready()
+    partial_compare = "对比第一个"
+    full_compare = partial_compare + "和第二个"
+    live(partial_compare, 0, dict(kind="clarify", text=clarification, actionKey="clarify:0",
+                                  spanStart=0, spanEnd=len(partial_compare)))
+    expect(hint).to_have_text(clarification)
+    hold_final_frame()
+    sent = live(full_compare, 0, dict(compare, spanStart=0, spanEnd=len(full_compare)))
+    assert sent["commandOffset"] == 0
+    expect(hud).to_contain_text("语义识别中")
+    expect(live_pair).to_be_visible()
+    button("关闭对比卡")
+    page.evaluate("completePreview()")
+    expect(hud).not_to_contain_text("语义识别中")
+    expect(live_pair).to_have_count(0)
+    stop_live()
+
+    # 改短前后两次真实指令的全文起点恰好相同，不能只靠 actionKey 去重。
+    connect()
+    ready()
+    prefix = "我想买一款机械键盘先帮我"
+    assert len(prefix) == len(command) + 1
+    live(prefix + command, 0, play_first, stable=False)
+    expect(first_player).to_have_attribute("data-playing", "true")
+    first_player.click()
+    live(command, 0, None)
+    expect(first_player).to_have_attribute("data-playing", "false")
+    sent = live(command, 1, play_first)
+    assert sent["commandOffset"] == len(command)
+    expect(first_player).to_have_attribute("data-playing", "true")
+    first_player.click()
+    # 末段筛选与结束口令同时定稿，不能因本轮已有动作而跳过确认。
+    sent = live("要黑色的，说完了", 2, None, criteria=black, finish=True)
+    assert sent["commandOffset"] == len(command) * 2 + 1
+    expect(hud).to_have_count(0)
+    expect(cards.first).to_have_attribute("data-id", "K06")
+    assert page.evaluate("JSON.parse(localStorage.getItem('keymind.v2')).c.colors") == ["黑色"]
     submit("恢复默认")
     features["semanticPreview"] = False
     page.reload()
