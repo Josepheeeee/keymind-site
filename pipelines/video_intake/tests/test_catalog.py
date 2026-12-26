@@ -1,0 +1,108 @@
+"""直接核对仓库中的编号分母、固定试点和两遍检索词。"""
+from collections import Counter
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from pipelines.video_intake.catalog import (
+    CATALOG_PATH, PILOT_IDS, build_queries, load_catalog, video_products,
+)
+from pipelines.video_intake.config import IntakeConfig
+
+
+class CatalogTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.products = load_catalog()
+        cls.by_id = {p.product_id: p for p in cls.products}
+
+    def test_full_catalog_and_video_scope(self):
+        self.assertEqual([p.product_id for p in self.products],
+                         [f"KM{i:04d}" for i in range(1, 1089)])
+        self.assertEqual(Counter(p.category for p in self.products),
+                         {"键盘": 819, "轴体": 157, "键帽": 112})
+        targets = video_products(self.products)
+        self.assertEqual(len(targets), 976)
+        self.assertEqual({p.category for p in targets}, {"键盘", "轴体"})
+        self.assertEqual(self.by_id["KM0820"].model, "MX Red (红轴)")
+        self.assertEqual(self.by_id["KM1088"].brand, "Jelly Key")
+
+    def test_fixed_pilot_ids_and_models(self):
+        expected = {
+            "KM0001": "Rainy 75", "KM0031": "F87 Pro", "KM0033": "F99 Pro",
+            "KM0034": "F108", "KM0042": "AK980", "KM0119": "LT84",
+            "KM0125": "Hi75", "KM0456": "QK75N", "KM0507": "Odin75",
+            "KM0508": "Odin V2", "KM0515": "AM Compact Touch", "KM0757": "HD088F",
+            "KM0904": "冰魄轴", "KM0949": "磁玉轴 (Magnetic Jade)",
+        }
+        self.assertEqual(tuple(expected), PILOT_IDS)
+        self.assertEqual({pid: self.by_id[pid].model for pid in PILOT_IDS}, expected)
+
+    def test_pilot_and_full_acceptance_gates_stay_in_sync(self):
+        docs = CATALOG_PATH.parent
+        total = len(video_products(self.products))
+        minimum = (total * 85 + 99) // 100
+        for path, heading in ((docs / "TASKS.md", "商品视频采集 V3.1"),
+                              (docs / "technical/11-商品视频批量采集方案.md", "## 7. 试点放行")):
+            with self.subTest(path=path.name):
+                gate = path.read_text("utf-8").split(heading, 1)[1].split("<details>", 1)[0]
+                self.assertNotIn("14/14", gate)
+                self.assertRegex(gate, rf"{len(PILOT_IDS)} 款.*三平台.*手搜.*客观无片")
+                self.assertRegex(gate, rf"{total} 款.*有效覆盖率.*≥\s*85%.*{minimum} 款")
+
+    def test_bom_and_invalid_category_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "catalog.csv"
+            text = CATALOG_PATH.read_text(encoding="utf-8-sig")
+            path.write_text(text, encoding="utf-8-sig")
+            self.assertEqual(load_catalog(path), self.products)
+            path.write_text(text.replace("键盘,WOBKEY", "轴体,WOBKEY", 1), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_catalog(path)
+            path.write_text("\n".join(text.splitlines()[:-1]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                load_catalog(path)
+
+    def test_standard_and_alias_queries(self):
+        first = build_queries(self.by_id["KM0507"], 1)
+        self.assertIn("KBDFans Odin75 评测", first["review"])
+        self.assertIn("KBDFans Odin75 打字音", first["typing"])
+        for product_id, review, typing in (
+            ("KM0001", "Rainy75", "WOBKEY Rainy75 打字音"),
+            ("KM0507", "Odin 75", "Odin 75 sound test"),
+            ("KM0757", "B.O.W HD 088F 评测", "航世 HD 088F 打字音"),
+            ("KM0949", "佳达隆 Magnetic Jade 评测", "Magnetic Jade 打字音"),
+            ("KM0031", "AULA 键盘 横评", "狼蛛 键盘 打字音合集"),
+        ):
+            with self.subTest(product_id=product_id):
+                expanded = build_queries(self.by_id[product_id], 2)
+                self.assertIn(review, expanded["review"])
+                self.assertIn(typing, expanded["typing"])
+        for product in video_products(self.products):
+            standard, expanded = (build_queries(product, n) for n in (1, 2))
+            for kind in ("review", "typing"):
+                self.assertTrue(expanded[kind], product.product_id)
+                self.assertFalse(set(standard[kind]).intersection(expanded[kind]), product.product_id)
+                self.assertEqual(len(expanded[kind]), len(set(expanded[kind])))
+        with self.assertRaises(ValueError):
+            build_queries(self.products[0], 3)
+
+    def test_configuration_roots_and_policy(self):
+        with patch.dict(os.environ, KEYMIND_INTAKE_ROOT=""):
+            config = IntakeConfig()
+            self.assertEqual(config.root, Path(r"E:\keymind_intake_v3"))
+        with patch.dict(os.environ, KEYMIND_INTAKE_ROOT="env-root"):
+            self.assertEqual(IntakeConfig().root, Path("env-root"))
+            self.assertEqual(IntakeConfig(root="cli-root").root, Path("cli-root"))
+        self.assertEqual(config.platforms, ("bilibili", "douyin", "xiaohongshu"))
+        self.assertEqual(config.delays, {"bilibili": (3, 6), "douyin": (6, 12), "xiaohongshu": (6, 12)})
+        self.assertEqual(config.risk_threshold, 3)
+        self.assertEqual((config.target("review"), config.target("typing"), config.max_per_product), (4, 2, 8))
+        IntakeConfig(review_target=5, typing_target=3, delays={p: (0, 0) for p in config.platforms})
+        for params in ({"review_target": 2}, {"review_target": 6}, {"typing_target": 1},
+                       {"typing_target": 4}, {"max_per_product": 5}, {"max_per_product": 9},
+                       {"cooldown": -1}, {"risk_threshold": 0}):
+            with self.subTest(params=params), self.assertRaises(ValueError):
+                IntakeConfig(**params)

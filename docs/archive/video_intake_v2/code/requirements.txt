@@ -1,0 +1,5 @@
+numpy
+onnxruntime
+imageio-ffmpeg
+sherpa-onnx
+rapidocr-onnxruntime

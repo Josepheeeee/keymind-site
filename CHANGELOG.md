@@ -4,7 +4,8 @@
 
 ## 未发布
 
-- 重构[视频采集流水线 V2](pipelines/video_intake/__main__.py)（拆分为 `source.py`、`audio.py`、`extract.py`、`bdown.mjs` 与 95 项离线测试），将旧版 V1 脚本及 V2 方案复验记录归档至 [video_intake_v1](docs/archive/video_intake_v1/README.md) 与 [video_intake_v2](docs/archive/video_intake_v2/README.md)，并将[商品视频批量采集方案](docs/technical/11-商品视频批量采集方案.md)更新为跨平台原料解耦采集 V3 方案（仅文档定稿，待新机落地）。
+- 实现[商品视频采集 V3.1 阶段一](docs/technical/11-商品视频批量采集方案.md)与[离线测试](pipelines/video_intake/tests/)。B 站、抖音和小红书按型号与评测、打字音两类配额采集，原始音轨和本地字幕处理可分开运行。支持共享合集、按需 OCR、平台熔断和断点补采。Windows GPU 环境与 14 款实采仍待验证。
+- 将 [V2 代码](docs/archive/video_intake_v2/code/)归档，旧测试已加 `.disabled` 后缀。保留 [V2 复验记录](docs/archive/video_intake_v2/README.md)与 [V1 脚本](docs/archive/video_intake_v1/README.md)。
 
 - 优化[向量与重排客户端](backend/infrastructure/retrieval.py)连接池复用（同事件循环与传输层复用 `httpx.AsyncClient`）并将百炼 `text-embedding-v*` 批量编码改为 4 并发批次。78 条词卡冷启动编码由 `32.06s` 降至 `3.33s`（进入 4s 超时窗口内），94 题 `text-embedding-v4` 全量检索 `P50 / P90 / P95 / P99` 由 `1623.9 / 2119.5 / 2329.6 / 2585.6 ms` 降至 `378.9 / 665.9 / 799.6 / 1876.5 ms`（`Top-1` 与拒答均保持 `81/81`、`13/13`，降级 0）。
 - 为[知识检索评测工具](backend/knowledge_eval.py)补充 `Top-1 / Top-2 / Top-3` 与 `P50 / P90 / P95 / P99` 统计，并新增显式 `--live`、`--rerank`、`--eval-file` 与 `--no-cache` 参数（默认仍保持纯离线零费用回归），支持用独立留出集检验真实向量效果、防止针对 `eval.tsv` 过拟合。
