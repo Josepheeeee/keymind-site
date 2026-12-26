@@ -32,20 +32,26 @@
 
 #### 一、真人语音实测暴露的体验问题与缺失能力
 
-- [ ] **语音中追问术语被误当成筛选条件覆盖旧条件（高优 Bug）**。在已筛 `75%` 后随口追问“98配列呢。我没看懂这个意思啊”，因短句未带“什么/是不是/吗”，未被 `QUESTION` 拦截，导致筛选条件从 `75%` 被静默改成 `98%`。需结合上下文与“……呢 / 没看懂”等追问语境区分科普提问与筛选改口。
-- [ ] **语音条上方同层实时知识卡（新需求）**。在语音录制过程中问“75配列是什么意思 / 98配列呢 / 什么是 TKL”时，期望在语音进度条上方弹出与当前浮窗同层的轻量化实时知识检索卡片（展示对应词卡摘要与出处），而非等到停录后才在独立对话抽屉里回答。
-- [ ] **语音中实时执行「试听」指令（未实现）**。录音中说出“我想听一下第一个键盘的声音 / 我要听一下第一个声音”时，当前仅作为转写进入筛选预览，不会直接定位并播放对应候选试听（目前只在停录提交后走 [commands.ts](../frontend/src/app/commands.ts)）。
-- [ ] **语音中实时执行「对比」指令（未实现）**。录音中说出“帮我拿第一个键盘和第二个键盘对比一下”时，当前不会直接唤起双列对比，同样只在停录提交后触发。
-- [ ] **语音「排序」能力（未实现）**。说出“从低到高排 / 从低到高排列”等排序意图时，当前 [catalog.py](../backend/domain/catalog.py) `SearchCriteria`、规则/语义解析及前端排序状态尚未打通语音排序。
-- [ ] **结束口令自然口语覆盖不足**。说出“就这么多”“结束了”未触发停录提交；当前 [voice.ts](../frontend/src/voice.ts) `finishCommand` 仅覆盖“说完了 / 结束语音 / 就这些 / 就是这些”，需评估补齐自然结束尾句并防句中误触。
-- [ ] **规则层裸价格误触预算上限（已记录，暂缓收紧）**。吐槽或旁白中提到“变成 109 块”时，[speech_preview.py](../backend/infrastructure/speech_preview.py) 命中 `数字 + 块/元` 直接覆写 `maxFen` 导致候选归零；后续按语境收紧裸价格触发条件。
-- [ ] **键盘轴体手感类型（如“线性轴”）未纳入筛选字段**。两轮实测均高频说出“线性轴”，当前键盘筛选仅有 `quiet`（静音轴）而无线性/段落/点击轴类字段，需结合 [商品详细参数采集规范](商品详细参数采集规范.md) 决定是否纳入筛选契约。
+- [x] **语音中追问术语被误当成筛选条件覆盖旧条件（高优 Bug）**。在 [speech_preview.py](../backend/infrastructure/speech_preview.py) 与 [semantic_preview.py](../backend/infrastructure/semantic_preview.py) 扩展“……呢”“我没看懂”等追问语境遮罩与提示词约束，并在 [commands.ts](../frontend/src/app/commands.ts) 放行混合追问但拦截纯追问；“75配列，98配列呢。我没看懂这个意思啊”已锁定保留 `75%` 不覆写。离线回归见 [backend/test_semantic_preview.py](../backend/test_semantic_preview.py) 与 [frontend/voice.test.mjs](../frontend/voice.test.mjs)；真人实机仍待验收。
+- [x] **语音条上方同层实时知识卡（新需求）**。复用 [semantic_preview.py](../backend/infrastructure/semantic_preview.py) 同一次 NDJSON 流（`{"q":"..."}`），在 [api.py](../backend/presentation/api.py) 直连 `Knowledge.retrieve()`（Qdrant 向量 + BM25 + 别名 + 加权 RRF，不二次调用 `RAGAgent`），于 [VoiceHud.tsx](../frontend/src/features/voice/VoiceHud.tsx) 语音条正上方同层展示 1–2 条词卡摘要与出处（模拟/已审核标记、无据提示、关闭去重、不改筛选与撤销栈）。离线单测及 Chrome 1440 / 390 px 验收通过；云端真模型触发准确率仍待真人实测。
+- [x] **语音中实时执行「试听」指令**。复用单次 NDJSON 流（`{"cmd":"play","target":"...","w":"..."}`），由 [api.py](../backend/presentation/api.py) 按当前预览页序号、可见双列左右、编号或唯一全名确定性绑定（核对原文边界并兼容“第一个键盘”“左边那个”等口语尾词），在 [store.tsx](../frontend/src/app/store.tsx) 按 `actionKey` 去重直接播放且**保持麦克风持续采音**（不静音/不断帧），缺录音或目标不明时内联提示。离线单测及 Chrome 1440 / 390 px 验收通过（验证持续发送 PCM 帧）；真机浏览器 AEC 效果与云端模型准确率待真人实测。
+- [x] **语音中实时执行「对比」指令**。复用单次 NDJSON 流（`{"cmd":"compare","targets":[...],"w":"..."}`），服务端复核两款同品类不同版本与差价/声级差，在 [VoiceHud.tsx](../frontend/src/features/voice/VoiceHud.tsx) 与知识卡共用的语音条正上方浮层卡呈现左右双列、核心规格与卡内试听；绝不静默覆盖手选，仅点击「写入手选」并确认后替换，且完成帧保留已确认筛选避免序号漂移。离线单测及 Chrome 1440 / 390 px 验收通过；真机实测待验收。
+- [x] **语音「排序」能力**。在 [catalog.py](../backend/domain/catalog.py)、[semantic_schema.py](../backend/infrastructure/semantic_schema.py) 与 [CatalogGrid.tsx](../frontend/src/features/catalog/CatalogGrid.tsx) 打通 5 档排序（新增 `price_desc` 高价优先；键盘/轴体 5 档、键帽 3 档），沿用 E19 Schema 驱动解析无新增正则。离线单测与前端构建通过；真人多说法实测待验收。
+- [x] **结束口令自然口语覆盖不足**。在 [voice.ts](../frontend/src/voice.ts) `finishCommand` 补齐“就这么多 / 就是这么多 / 结束了 / 先这样 / 好了就这样 / 就这样吧 / 就这样”，保留句中、否定、假设、疑问与“预算就这么多 / 钱就这么多”防误触测试。离线 46 项前端语音单测通过；真人连说待验收。
+- [ ] **规则层裸价格误触预算上限（已确认本轮暂缓，未改动）**。吐槽或旁白中提到“变成 109 块”时，[speech_preview.py](../backend/infrastructure/speech_preview.py) 命中 `数字 + 块/元` 直接覆写 `maxFen` 导致候选归零；本轮未修改，后续按语境再评估收紧。
+- [ ] **键盘轴体手感类型（如“线性轴”）（待做）**。两轮实测均高频说出“线性轴”，当前键盘筛选仅有 `quiet`（静音轴）而无线性/段落/点击轴类字段。已明确暂不在模拟库阶段实现，待真实商品数据采集核验完成后，随[商品详细参数采集规范](商品详细参数采集规范.md)与[商品混合召回](technical/10-商品混合召回现状与后续计划.md)一并推进。
 
 #### 二、本轮工程与验证尚未完成项
 
-- [ ] **Phase B-2 前端状态层深度重构**。将 950+ 行的 [store.tsx](../frontend/src/app/store.tsx) 拆解为无 React 依赖的 `WorkspaceController` 与独立高频 `VoiceLevelStore`（基于 `useSyncExternalStore` 按切片订阅），消除开麦 10 Hz 电平更新引发的整树重渲染，并基于 Phase B-1 已就绪的 `api / agui / playback` seam 补齐状态机集成单测。
 - [ ] **3 分钟录音上限满时长真人实测**。已实测 122 秒正常完结且改口响应流畅；仍需真人实录跨过 `02:40` 倒计时轻提示至 `03:00` 上限，确认前端提示与服务端 `180s / 200s` 边界衔接无异常。
-- [ ] **GitHub 远端分支推送与 PR 合入**。当前本地分支 `codex/e19-semantic-skydive` 已累计验证通过的 Phase A、Phase B-1 与语音防回跳提交（未 push），待确认后推送远端并走 CI 审查。
+- [ ] **GitHub 远端分支推送与 PR 合入**。当前本地分支 `codex/e19-semantic-skydive` 已累计验证通过的 Phase A、Phase B-1、语音防回跳及本轮 3 批语音优化提交（未 push、未发布），待用户授权后推送远端并走 CI 审查。
+
+<details>
+<summary>已归档 / 取消的工程备选方案</summary>
+
+- **（已取消归档）Phase B-2 前端状态层深度重构**：原计划将 [store.tsx](../frontend/src/app/store.tsx) 拆解为无 React 依赖的 `WorkspaceController` 与独立 `VoiceLevelStore`（`useSyncExternalStore`）。鉴于当前商品总览分页仅渲染 12 张卡、10 Hz 电平更新实测无明显卡顿，经 2026-12-26 讨论决定取消该项重构并归档，避免过度工程化。
+
+</details>
 
 ### 商品检索与同版数据（2026-12-25 续做）
 
