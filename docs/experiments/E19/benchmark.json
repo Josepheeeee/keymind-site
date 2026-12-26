@@ -1,0 +1,384 @@
+[
+  {
+    "id": "REAL-01",
+    "category": "keyboard",
+    "tags": ["replay","revision"],
+    "frames": [
+      {"segmentId":0,"revision":1,"text":"帮","isFinal":false,"timestampMs":0},
+      {"segmentId":0,"revision":2,"text":"帮我","isFinal":false,"timestampMs":200.271},
+      {"segmentId":0,"revision":3,"text":"帮我看一下","isFinal":false,"timestampMs":901.058},
+      {"segmentId":0,"revision":4,"text":"帮我看一下，我要9","isFinal":false,"timestampMs":1608.189},
+      {"segmentId":0,"revision":5,"text":"帮我看一下，我要975片","isFinal":false,"timestampMs":2297.817},
+      {"segmentId":0,"revision":6,"text":"帮我看一下，我要975片列","isFinal":false,"timestampMs":3111.396},
+      {"segmentId":0,"revision":7,"text":"帮我看一下我要975配列，呃","isFinal":false,"timestampMs":4015.199},
+      {"segmentId":0,"revision":8,"text":"帮我看一下我要975配列，呃的一个","isFinal":false,"timestampMs":4504.068},
+      {"segmentId":0,"revision":9,"text":"帮我看一下我要975配列，呃的一个键盘","isFinal":false,"timestampMs":5204.733},
+      {"segmentId":0,"revision":10,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要","isFinal":false,"timestampMs":6005.554},
+      {"segmentId":0,"revision":11,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴","isFinal":false,"timestampMs":6701.845},
+      {"segmentId":0,"revision":12,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要","isFinal":false,"timestampMs":7401.213},
+      {"segmentId":0,"revision":13,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是百分之","isFinal":false,"timestampMs":8199.615},
+      {"segmentId":0,"revision":14,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是百分之，然后","isFinal":false,"timestampMs":9504.717},
+      {"segmentId":0,"revision":15,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是75%，然后还有就是","isFinal":false,"timestampMs":10402.045},
+      {"segmentId":0,"revision":16,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是75%，然后还有就是呃","isFinal":false,"timestampMs":11006.008},
+      {"segmentId":0,"revision":17,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是75%，然后还有就是呃我要定","isFinal":false,"timestampMs":11709.286},
+      {"segmentId":0,"revision":18,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是75%，然后还有就是呃我要低于500块","isFinal":false,"timestampMs":12511.014},
+      {"segmentId":0,"revision":19,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是75%，然后还有就是呃我要低于500块，然后","isFinal":false,"timestampMs":13104.829},
+      {"segmentId":0,"revision":20,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是75%，然后还有就是呃我要低于500块，然后还有就是","isFinal":false,"timestampMs":13912.135},
+      {"segmentId":0,"revision":21,"text":"帮我看一下我要有75配列呃的一个键盘，然后需要是线性轴，然后需要是75%，然后还有就是呃我要低于500块，然后还有就是。","isFinal":true,"timestampMs":14632.936},
+      {"segmentId":1,"revision":22,"text":"嗯","isFinal":false,"timestampMs":15237.472},
+      {"segmentId":1,"revision":23,"text":"うん。","isFinal":true,"timestampMs":16111.933},
+      {"segmentId":2,"revision":24,"text":"呃","isFinal":false,"timestampMs":17209.933},
+      {"segmentId":2,"revision":25,"text":"呃小","isFinal":false,"timestampMs":17315.188},
+      {"segmentId":2,"revision":26,"text":"呃小500块","isFinal":false,"timestampMs":18009.766},
+      {"segmentId":2,"revision":27,"text":"呃，小于500块","isFinal":false,"timestampMs":18708.833},
+      {"segmentId":2,"revision":28,"text":"呃，小于500块。","isFinal":true,"timestampMs":18790.3},
+      {"segmentId":3,"revision":29,"text":"呃","isFinal":false,"timestampMs":19999.097},
+      {"segmentId":3,"revision":30,"text":"呃。","isFinal":true,"timestampMs":20691.097},
+      {"segmentId":4,"revision":31,"text":"呃","isFinal":false,"timestampMs":22512.541},
+      {"segmentId":4,"revision":32,"text":"呃，还有就是","isFinal":false,"timestampMs":23508.554},
+      {"segmentId":4,"revision":33,"text":"呃还有就是我","isFinal":false,"timestampMs":24309.462},
+      {"segmentId":4,"revision":34,"text":"呃还有就是我要写","isFinal":false,"timestampMs":24921.481},
+      {"segmentId":4,"revision":35,"text":"呃还有就是我要写金英","isFinal":false,"timestampMs":25609.24},
+      {"segmentId":4,"revision":36,"text":"呃，还有就是我要是静音轴。","isFinal":true,"timestampMs":26330.07},
+      {"segmentId":5,"revision":37,"text":"然后","isFinal":false,"timestampMs":26835.857},
+      {"segmentId":5,"revision":38,"text":"然后是","isFinal":false,"timestampMs":27033.579},
+      {"segmentId":5,"revision":39,"text":"然后是五","isFinal":false,"timestampMs":27754.836},
+      {"segmentId":5,"revision":40,"text":"然后是用无线的","isFinal":false,"timestampMs":28540.059},
+      {"segmentId":5,"revision":41,"text":"然后是用无线的。","isFinal":true,"timestampMs":28701.238}
+    ],
+    "expected": {"layout":"75%","switchType":"linear","maxFen":50000,"quiet":true,"wireless":"must"}
+  },
+  {
+    "id": "KB-01",
+    "category": "keyboard",
+    "tags": [],
+    "text": "低于500块的75配列键盘",
+    "expected": {"maxFen":50000,"layout":"75%"}
+  },
+  {
+    "id": "KB-02",
+    "category": "keyboard",
+    "tags": [],
+    "text": "小于500块，87键线性轴",
+    "expected": {"maxFen":50000,"layout":"TKL","switchType":"linear"}
+  },
+  {
+    "id": "KB-03",
+    "category": "keyboard",
+    "tags": [],
+    "text": "价格高于200元，少于600块，段落轴",
+    "expected": {"minFen":20000,"maxFen":60000,"switchType":"tactile"}
+  },
+  {
+    "id": "KB-04",
+    "category": "keyboard",
+    "tags": [],
+    "text": "预算区间300到450元，75%点击轴",
+    "expected": {"minFen":30000,"maxFen":45000,"layout":"75%","switchType":"clicky"}
+  },
+  {
+    "id": "KB-05",
+    "category": "keyboard",
+    "tags": ["negation"],
+    "text": "红色键盘不要静音轴",
+    "expected": {"colors":["红"],"quiet":false}
+  },
+  {
+    "id": "KB-06",
+    "category": "keyboard",
+    "tags": ["negation"],
+    "text": "不要点击轴不要无线",
+    "expected": {"excludeSwitchTypes":["clicky"],"wireless":"wired_only"}
+  },
+  {
+    "id": "KB-07",
+    "category": "keyboard",
+    "tags": ["negation"],
+    "text": "不要红色，要蓝色带数字区",
+    "expected": {"excludeColors":["红"],"colors":["蓝"],"numpad":true}
+  },
+  {
+    "id": "KB-08",
+    "category": "keyboard",
+    "tags": ["vague"],
+    "text": "敲起来比较响的键盘",
+    "inferred": ["quiet","switchType"],
+    "expected": {"quiet":false,"switchType":"clicky"}
+  },
+  {
+    "id": "KB-09",
+    "category": "keyboard",
+    "tags": ["vague"],
+    "text": "喜欢麻将音",
+    "inferred": ["quiet","switchType"],
+    "expected": {"quiet":false,"switchType":"linear"}
+  },
+  {
+    "id": "KB-10",
+    "category": "keyboard",
+    "tags": ["vague"],
+    "text": "闷响的键盘",
+    "inferred": ["switchType"],
+    "expected": {"switchType":"linear"}
+  },
+  {
+    "id": "KB-11",
+    "category": "keyboard",
+    "tags": ["vague"],
+    "text": "适合女生用",
+    "inferred": ["colors"],
+    "expected": {"colors":["粉","白"]}
+  },
+  {
+    "id": "KB-12",
+    "category": "keyboard",
+    "tags": ["vague"],
+    "text": "办公室别吵到同事",
+    "inferred": ["quiet"],
+    "expected": {"quiet":true}
+  },
+  {
+    "id": "KB-13",
+    "category": "keyboard",
+    "tags": ["vague"],
+    "text": "轻巧便携的无线键盘",
+    "inferred": ["layout"],
+    "expected": {"layout":"65%","wireless":"must"}
+  },
+  {
+    "id": "KB-14",
+    "category": "keyboard",
+    "tags": ["vague"],
+    "text": "打瓦低延迟",
+    "inferred": ["rapidTrigger","pollingRateHz"],
+    "expected": {"rapidTrigger":true,"pollingRateHz":8000}
+  },
+  {
+    "id": "KB-15",
+    "category": "keyboard",
+    "tags": ["high_dim"],
+    "text": "铝坨坨Gasket带旋钮",
+    "expected": {"caseMaterial":"铝","mountStructure":"Gasket","knob":true}
+  },
+  {
+    "id": "KB-16",
+    "category": "keyboard",
+    "tags": ["high_dim"],
+    "text": "打瓦要磁轴RT 8K回报率",
+    "expected": {"switchType":"magnetic","rapidTrigger":true,"pollingRateHz":8000}
+  },
+  {
+    "id": "KB-17",
+    "category": "keyboard",
+    "tags": ["high_dim"],
+    "text": "前高17.5毫米，电池6000mAh，带屏幕和热插拔",
+    "expected": {"frontHeightMm":17.5,"batteryMah":6000,"screen":true,"hotSwap":true}
+  },
+  {
+    "id": "KB-18",
+    "category": "keyboard",
+    "tags": ["high_dim"],
+    "text": "要PC定位板，PBT键帽，原厂高度，带RGB和VIA",
+    "expected": {"plateMaterial":"PC","keycapMaterial":"PBT","keycapProfile":"Cherry","backlight":"RGB","qmkVia":true}
+  },
+  {
+    "id": "KB-19",
+    "category": "keyboard",
+    "tags": ["negation","revision","barge_in"],
+    "frames": [
+      {"segmentId":0,"revision":1,"text":"500以内必须无线","isFinal":false,"timestampMs":0},
+      {"segmentId":0,"revision":2,"text":"500以内必须无线，不对改到4","isFinal":false,"timestampMs":260},
+      {"segmentId":0,"revision":3,"text":"500以内必须无线，不对改到450取消无线","isFinal":false,"timestampMs":330},
+      {"segmentId":0,"revision":4,"text":"500以内必须无线，不对改到450取消无线，不要红色","isFinal":true,"timestampMs":385}
+    ],
+    "clears": ["wireless"],
+    "expected": {"maxFen":45000,"excludeColors":["红"]}
+  },
+  {
+    "id": "KB-20",
+    "category": "keyboard",
+    "tags": ["revision","negation","barge_in"],
+    "frames": [
+      {"segmentId":0,"revision":1,"text":"500以内必须无线。","isFinal":true,"timestampMs":0},
+      {"segmentId":1,"revision":2,"text":"不对，改到450，取消无线。","isFinal":true,"timestampMs":60},
+      {"segmentId":2,"revision":3,"text":"不要红色。","isFinal":true,"timestampMs":120}
+    ],
+    "clears": ["wireless"],
+    "expected": {"maxFen":45000,"excludeColors":["红"]}
+  },
+  {
+    "id": "KB-21",
+    "category": "keyboard",
+    "tags": ["lock","revision"],
+    "frames": [
+      {"segmentId":0,"revision":1,"text":"500以内，必须无线","isFinal":false,"timestampMs":0},
+      {"segmentId":0,"revision":2,"text":"500以内，必须无线，加个旋钮","isFinal":true,"timestampMs":300}
+    ],
+    "baseCriteria": {"maxFen":32000},
+    "lockedFields": ["maxFen","wireless"],
+    "expected": {"maxFen":32000,"knob":true}
+  },
+  {
+    "id": "KB-22",
+    "category": "keyboard",
+    "tags": ["negation","revision"],
+    "text": "取消无线要求，改成静音轴",
+    "baseCriteria": {"wireless":"must"},
+    "clears": ["wireless"],
+    "expected": {"quiet":true}
+  },
+  {
+    "id": "KB-23",
+    "category": "keyboard",
+    "tags": ["filler"],
+    "frames": [
+      {"segmentId":0,"revision":1,"text":"呃","isFinal":false,"timestampMs":0},
+      {"segmentId":0,"revision":2,"text":"呃，然后","isFinal":false,"timestampMs":300},
+      {"segmentId":0,"revision":3,"text":"呃，然后还有就是","isFinal":true,"timestampMs":700}
+    ],
+    "expected": {}
+  },
+  {
+    "id": "KB-24",
+    "category": "keyboard",
+    "tags": ["filler"],
+    "frames": [
+      {"segmentId":0,"revision":1,"text":"嗯","isFinal":false,"timestampMs":0},
+      {"segmentId":0,"revision":2,"text":"嗯，呃。","isFinal":true,"timestampMs":260}
+    ],
+    "expected": {}
+  },
+  {
+    "id": "KB-25",
+    "category": "keyboard",
+    "tags": ["revision"],
+    "frames": [
+      {"segmentId":0,"revision":1,"text":"75配列，不要静音轴","isFinal":false,"timestampMs":0},
+      {"segmentId":0,"revision":2,"text":"87键，静音轴","isFinal":true,"timestampMs":350}
+    ],
+    "expected": {"layout":"TKL","quiet":true}
+  },
+  {
+    "id": "KB-26",
+    "category": "keyboard",
+    "tags": ["high_dim"],
+    "text": "想要茶轴和白色，价格优先",
+    "expected": {"switchName":"茶轴","colors":["白"],"preference":"price"}
+  },
+  {
+    "id": "SW-01",
+    "category": "switch",
+    "tags": [],
+    "text": "87颗线性静音轴",
+    "expected": {"requiredQty":87,"switchType":"linear","quiet":true}
+  },
+  {
+    "id": "SW-02",
+    "category": "switch",
+    "tags": ["vague"],
+    "text": "轻触发力厂润轴",
+    "inferred": ["actuationForceGf"],
+    "expected": {"actuationForceGf":35,"factoryLubed":true}
+  },
+  {
+    "id": "SW-03",
+    "category": "switch",
+    "tags": ["high_dim"],
+    "text": "触发力40gf，触底力55gf，预行程1.8mm，总行程3.6mm",
+    "expected": {"actuationForceGf":40,"bottomOutForceGf":55,"preTravelMm":1.8,"totalTravelMm":3.6}
+  },
+  {
+    "id": "SW-04",
+    "category": "switch",
+    "tags": ["vague"],
+    "text": "PA66轴壳，音色清脆的段落轴",
+    "inferred": ["soundProfile"],
+    "expected": {"housingMaterial":"PA66","soundProfile":"crisp","switchType":"tactile"}
+  },
+  {
+    "id": "SW-05",
+    "category": "switch",
+    "tags": ["negation"],
+    "text": "要100颗，不要点击轴，150块以内",
+    "expected": {"requiredQty":100,"excludeSwitchTypes":["clicky"],"maxFen":15000}
+  },
+  {
+    "id": "KC-01",
+    "category": "keycap",
+    "tags": ["high_dim"],
+    "text": "Cherry原厂高度PBT二色键帽",
+    "expected": {"profile":"Cherry","material":"PBT","legendProcess":"二色注塑"}
+  },
+  {
+    "id": "KC-02",
+    "category": "keycap",
+    "tags": ["negation"],
+    "text": "不要ABS，要透光的白色键帽",
+    "expected": {"excludeMaterials":["ABS"],"translucent":true,"colors":["白"]}
+  },
+  {
+    "id": "KC-03",
+    "category": "keycap",
+    "tags": ["negation"],
+    "text": "XDA高度热升华，基础包，不要黑色",
+    "expected": {"profile":"XDA","legendProcess":"热升华","coverage":"基础包","excludeColors":["黑"]}
+  },
+  {
+    "id": "KC-04",
+    "category": "keycap",
+    "tags": ["negation"],
+    "text": "低于200元，PBT不透光",
+    "expected": {"maxFen":20000,"material":"PBT","translucent":false}
+  },
+  {
+    "id": "MS-01",
+    "category": "mouse",
+    "tags": [],
+    "text": "小于300块无线轻量化抓握鼠标最好60克以内",
+    "expected": {"maxFen":30000,"wireless":"must","gripStyle":"claw","weightMaxG":60}
+  },
+  {
+    "id": "MS-02",
+    "category": "mouse",
+    "tags": ["negation","vague"],
+    "text": "不要黑色要白色安静一点办公用",
+    "inferred": ["silentClick"],
+    "expected": {"excludeColors":["黑"],"colors":["白"],"silentClick":true}
+  },
+  {
+    "id": "MS-03",
+    "category": "mouse",
+    "tags": [],
+    "text": "打FPS要8K回报率右手人体工学",
+    "expected": {"pollingRateHz":8000,"shape":"right_ergo"}
+  },
+  {
+    "id": "MS-04",
+    "category": "mouse",
+    "tags": [],
+    "text": "对称鼠标，趴握，至少1600DPI",
+    "expected": {"shape":"symmetric","gripStyle":"palm","dpiMin":1600}
+  },
+  {
+    "id": "MS-05",
+    "category": "mouse",
+    "tags": ["negation"],
+    "text": "不要无线，指握，静音微动",
+    "expected": {"wireless":"wired_only","gripStyle":"fingertip","silentClick":true}
+  },
+  {
+    "id": "MS-06",
+    "category": "mouse",
+    "tags": ["vague"],
+    "text": "轻量化鼠标，低延迟，重量优先",
+    "inferred": ["weightMaxG","pollingRateHz"],
+    "expected": {"weightMaxG":65,"pollingRateHz":8000,"preference":"weight"}
+  },
+  {
+    "id": "MS-07",
+    "category": "mouse",
+    "tags": [],
+    "text": "左手人体工学，蓝色，预算100到250元",
+    "expected": {"shape":"left_ergo","colors":["蓝"],"minFen":10000,"maxFen":25000}
+  }
+]
