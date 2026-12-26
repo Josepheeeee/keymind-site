@@ -1,46 +1,118 @@
-# E19 · 边说边筛的语义补丁与原文高亮
+# E19 v2 · 逐字段语义预览与万字段检索
 
-本机实验，未接入站点。围绕 [V04 改口](../../PRD.md) 对照三条路径。先看 [Skydive 固定源码与迁移依据](SKYDIVE_ANALYSIS.md)，再用相同转写检查快慢结果、证据和用量。
+对应 [V04 改口](../../PRD.md)，仅在实验目录运行，未接入商品查询或页面。调度依据见 [Skydive 源码剖析](SKYDIVE_ANALYSIS.md)。本轮根据文末 v1 杭州实测的金额错位、坐标偏差和超时问题，改用元、原词证据与有时限的流式响应。
 
-| 组别 | 可以立即显示什么 | 何时发起模型请求 |
-| --- | --- | --- |
-| A · `rule` | [显式词表和预算规则](rules.py)命中的条件 | 从不。鼠标没有启用基线 |
-| B · `hybrid` | 同 A。即使有语义请求，也先发规则结果 | 有未消费内容、否定、歧义或整类未启用规则时，语义结果补充或纠正 |
-| C · `pure_llm` | 等待语义结果 | 每份符合调度条件的快照，线上路径不调用规则提取器 |
+## 离线复现
 
-## 本机复现
-
-在仓库根目录使用项目 Python 3.12 和已有的 `httpx`。默认离线，无需模型、音频、密钥或原始日志。
+在仓库根目录用项目 Python 3.12 和已有的 `httpx`。默认不联网，无需音频、密钥或原始日志。
 
 ```powershell
 $env:PYTHONUTF8='1'
 .venv/Scripts/python -m unittest discover -s docs/experiments/E19 -v
-.venv/Scripts/python -m docs.experiments.E19.evaluate
-.venv/Scripts/python -m docs.experiments.E19.evaluate --groups hybrid,pure_llm --cases REAL-01,KB-19,MS-01
+.venv/Scripts/python -m docs.experiments.E19.evaluate --groups rule,hybrid,pure_llm
+foreach ($scale in 0,1000,10000) {
+    foreach ($mode in '--stream','--no-stream') {
+        .venv/Scripts/python -m docs.experiments.E19.evaluate --groups hybrid --schema-scale $scale --top-k 20 $mode
+    }
+}
 ```
 
-每次在已忽略的 `.local/experiments/E19/runs/<时间戳>/` 输出 `report.md` 和 `report.json`。用 `--out-dir` 可指定独立目录，同名报告会覆盖。JSON 中 `groups.<组名>.cases[].events` 按发布顺序保存文本快照、修订、阶段、结果和相对时间，`telemetry` 记录整例调用，`spanAudit` 记录校验前后的差异。
+[43 条标注](benchmark.json)覆盖键盘 27 条、轴体 5 条、键帽 4 条、鼠标 7 条。REAL-01 的 41 帧含 6 次定稿，原文保留“975配列”“写金英”等误识和后续修订。首帧为 0，末帧为 28701.238 ms，不含绝对时间、录音或会话标识。用 `--cases REAL-01,KB-19,MS-01` 可只测选定案例。
 
-[43 条标注](benchmark.json)含键盘 27 条、轴体 5 条、键帽 4 条和鼠标 7 条。REAL-01 保留 41 帧原文、分段、修订、定稿标记与相对首帧的事件时间，精确到 0.001 ms。末帧在 28701.238 ms。保留“975配列”“写金英”“うん。”等原始识别，不含绝对时间、录音、会话标识或设备信息。
+每次在已忽略的 `.local/experiments/E19/runs/<时间戳>/` 生成 `report.md` 和 `report.json`。指定 `--out-dir` 时同名报告会被覆盖。JSON 中 `groups.<组名>.cases[]` 含请求字段及字节数 `requests`、逐次发布快照 `events`、独立召回结果 `schemaProbe`、定位审计 `spanAudit` 和整例耗时 `telemetry`。
 
-**离线只检验实现与标注能否对上。** B/C 的 `MockClient` 共用 Schema 词例、单位和通用扫描器模拟模型，不读取题号或答案。按原始帧间隔推进虚拟时钟，规则按 0 ms、每次模拟推理按 120 ms，输入输出分别按紧凑 JSON 的 UTF-8 字节数除以 3 向上取整。不能据此估算线上胜率、账单或真实首屏时延。
+## 本机六组对照
 
-本轮整例 A/B/C 分别通过 16、43、43 条。REAL-01 三组均得到 75%、线性轴、预算上限 50000 分、静音和必须无线。A/B 在第 10 帧首次识别到配列，距首帧 6005.554 ms。C 在第 5、6 帧用完首段试探额度，第 21 帧定稿后才得到首份有效条件，距首帧 14752.936 ms。该例 B/C 各调用 6/10 次。单独看这条长输入，避免少数长停顿被大量单帧用例掩盖。
+原生三组整例与实际条件均为 A 16/43、B 43/43、C 43/43。下表是 2026-12-26 本机 `hybrid --stream --top-k 20` 的一轮结果，召回时间使用本机计时器。三个规模分别再跑 `--no-stream`，均为 43/43。
 
-## 杭州 ECS 真实对照
+| 全库字段 | 整例 | Recall@20 | 末版召回 P50 / P95 ms | 每次送模字段均值 / 峰值 | 平均提示字节 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 43/43 | 43/43 | 旁路 | 21.86 / 27 | 2496 |
+| 1,000 | 43/43 | 43/43 | 0.090 / 0.176 | 26.58 / 30 | 2932 |
+| 10,000 | 43/43 | 43/43 | 0.382 / 1.091 | 27.26 / 30 | 2977 |
 
-在**包含本实验的独立仓库副本**根目录执行，使用 Linux 虚拟环境。常规部署包不含实验目录。先由环境注入 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`，脚本不读 `.env`。若使用项目已有的 DeepSeek 环境变量，改用 `--api-key-env KEYMIND_API_KEY`。该参数只传变量名。每次 `--live` 会按真实帧间隔把选定的脱敏转写、活动 Schema、基线和锁交给供应商，可能计费。可先在命令末尾追加 `--cases KB-08,KB-20,MS-01` 冒烟。
+万字段建库与建索引共 302.403 ms，只建一次。按这轮实际发起的 43 个请求计算，召回 P50/P95 为 0.367 / 1.429 ms。原生品类均不超过 40 个字段，旁路时取该品类全量，报告中的 0 代表未执行检索。
+
+**模型时延为模拟值。** 离线 `MockClient` 仅从本次选中的 Schema 词例、单位和[通用规则](rules.py)生成 NDJSON，不读取标注。虚拟时钟按原始帧间隔推进，规则耗时记 0，双字段在 40、80 ms 发布，120 ms 结算。B 组三种规模都在 37 条产生语义字段的用例上测得首字段 P50/P95 为流式 40/40 ms、非流式 120/120 ms。两者完整定稿均为 120/120 ms。离线 token 按紧凑 UTF-8 字节数除以 3 向上取整。真实模型的速度、准确率和费用仍需单独测量。
+
+## 协议与调度
+
+- A `rule` 仅用已开启的显式基线，鼠标不启用。B `hybrid` 先发规则结果，在否定、歧义、未消费内容或新品类时再补语义。C `pure_llm` 线上只使用模型。三组共用 `SemanticResult(criteria, highlights, ambiguities, tokens, latencyMs)`。其中 `criteria` 表示相对基线的补丁，报告分别记录 `criteriaPatch` 与生效全集 `criteria`。
+- [客户端](parsers.py)按 SSE 物理行解析增量，再按模型内容中的换行切分 NDJSON。每行独立消费，无变化时允许空输出。例如“预算 499.5 元，办公室别吵”可返回以下两行，歧义单独用 `{"a":"请确认预算上限"}`。
+
+```jsonl
+{"f":"maxYuan","v":499.5,"w":"499.5 元","s":"e"}
+{"f":"quiet","v":true,"w":"别吵","s":"i"}
+```
+
+- 模型输入和输出的金额均为 `minYuan/maxYuan`，包括基线和锁。后端拒绝负数、非有限数、布尔值、字符串和模型返回的分字段，按 `round(v * 100)` 转为 `minFen/maxFen`。取消用 `null`。低于 500 记录阈值 50000，沿用实验的上下限口径。不要无线为 `wired_only`，取消无线为清除。
+- `e/i` 分别映射到 `explicit/inferred`。后端在原文按 Unicode 码点定位左闭右开区间。唯一精确命中记 `exact`，重复词取最后一次精确出现记 `repaired`，无证据、未入选或类型非法记 `rejected`。不做模糊改写。围栏标记忽略，坏行单独记 `malformed`。未来前端按快照渲染 `field/spanText/start/end/source`，点击 × 对应手动清除并锁定。性别配色、音色偏好等推断仅为可撤回假设。
+- [调度器](scheduler.py)对累计帧按段覆盖并用中文逗号拼接。临时请求尾沿防抖 180 ms，每段最多两次，忙时只留一个最新槽。有效定稿立即按全文重算。每行发布前均核对转写修订、手改修订和锁，插话、手改与新定稿取消旧流。默认连接上限 3 秒，整次试探/定稿时限为 2.5/5 秒，持续心跳也不能延长总时限。失败保留同一快照已验证字段与规则，记录 `fallback` 和错误。
+
+## 检索与判分
+
+[注册表](schema.py)在四品类原始 64 项上声明类型、枚举、单位、别名、推断及排除关系。新增字段或品类只需追加声明。[检索器](schema_retriever.py)用纯 Python BM25 倒排、中文 1–3 字片段、英数词与完整别名和推断短语匹配。未启用在线向量服务。增加合成测量项后，万字段池含键盘 4002、鼠标 3987、轴体 1008、键帽 1003 项。这些干扰项仅供压测。可用 `build_scaled_category("mouse", 10000)` 单独构造一个万字段品类。
+
+1. `--schema-scale 0` 按原生品类大小决定是否旁路，1000 和 10000 强制检索。固定约 10 个核心字段放入 system，基线词表优先，按声明顺序补齐。其余放 user 的 `fields`，默认 K=18。正反条件成对，基线与锁定字段优先，超过 K 也保留。固定前缀便于服务端缓存，尚未测缓存命中率。
+2. 每例回放结束后用末版全文独立查询，选完才检查预期、清除、推断和锁定等字段是否全部覆盖。Recall@K 统计核心加动态槽全中的用例比例，另报剔除两条无标注填充例的 41 条结果。实际送模字段和 `promptBytes` 按请求平均，含取消，字节数取两条消息的紧凑 UTF-8 JSON，不含 HTTP 头。
+3. 实际条件正确率只比生效全集。整例另核对补丁、来源、原文切片与错误，显式清除必须有 `null`。显式 F1 按字段名与值微平均。否定、修订、鼠标统计子集整例通过率。模糊命中要求全部预期推断值正确。来源正确率按预期和实际推断字段并集计算。填充例出现模型调用、规则命中或高亮即为误触发。
+4. `firstUsefulMs` 从首帧计到首个非空条件，`firstSemanticMs` 记录首次有效语义字段所在请求的等待时间，草稿从请求开始、定稿从到帧开始。流式逐行发布 `semantic_stream`，非流式只发 `semantic`。最后有效定稿到完整成功结算为 `finalToResultMs`，超时不填零。分位数使用最近秩，比较时同时看样本数和失败数。
+
+## 杭州 ECS 万字段流式实测 · 2026-12-26（v2）
+
+在杭州 ECS 上对同一套 43 条用例（含真实 41 帧录音 `REAL-01` 与零代码鼠标 7 题）统一开启 **`hybrid` + 万字段动态检索（`--schema-scale 10000 --top-k 20`）+ 短超时（2.5s / 5.0s）**，分别完成 `deepseek-flash`（流式与非流式对照）以及百炼 `qwen-flash / qwen-turbo / qwen-plus` 实测（完整原始报告保存在本机忽略目录 `.local/experiments/E19/ecs-runs/v2-*`）：
+
+| 实测指标（`hybrid`，10,000 字段 `K=20`） | **DeepSeek-Flash（流式 · 推荐）** | DeepSeek-Flash（非流式） | Qwen-Plus（流式） | Qwen-Flash（流式） | Qwen-Turbo（流式） |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 整例通过 | **93.0% (40/43)** | **93.0% (40/43)** | 81.4% (35/43) | 41.9% (18/43) | 16.3% (7/43)* |
+| 实际条件正确率 | **95.3% (41/43)** | **95.3% (41/43)** | 88.4% (38/43) | 62.8% (27/43) | 37.2% (16/43)* |
+| 预算元转分准确（12 题） | **100.0% (12/12)** | **100.0% (12/12)** | **100.0% (12/12)** | **100.0% (12/12)** | —* |
+| 显式字段微 F1 | **98.5% (196/199)** | **98.5% (196/199)** | 95.0% (190/200) | 75.1% (130/173) | 67.1%* |
+| 否定 / 改口修订 | **91.7% (11/12)** / 83.3% (5/6) | **91.7% (11/12)** / 83.3% (5/6) | 83.3% (10/12) / **100.0% (6/6)** | 33.3% (4/12) / 50.0% (3/6) | 0% / 16.7%* |
+| 模糊映射命中 | **90.9% (10/11)** | **90.9% (10/11)** | 81.8% (9/11) | 81.8% (9/11) | 0.0%* |
+| 零代码鼠标（整例 / 实际条件） | **100.0% (7/7) / 100.0%** | **100.0% (7/7) / 100.0%** | 71.4% (5/7) / 85.7% | 0.0% (0/7) / 0.0% | 0.0%* |
+| 高亮原文对齐 / 直接定位 | **100% (446/446) / 100%** | **100% (206/206) / 100%** | 100% (415/415) / 99.0% | 100% (421/421) / 98.6% | 100%* |
+| 拒绝高亮 / 拒绝字段 / 异常行 | **0 / 0 / 0** | **0 / 0 / 0** | 2 / 2 / 0 | 3 / 3 / 0 | 0 / 0 / 0 |
+| Schema Recall@20（10,000 字段） | **100.0% (43/43)** | **100.0% (43/43)** | **100.0% (43/43)** | **100.0% (43/43)** | **100.0% (43/43)** |
+| 召回耗时 P50 / P95 (ms) | **0.75 / 3.18** | 0.86 / 2.85 | 0.92 / 2.41 | 0.82 / 3.63 | 0.87 / 2.42 |
+| 首次有效 P50 / P95 (ms) | **1.8 / 725.7** | 1.8 / 772.0 | 1.5 / 1273.1 | 3.9 / **523.7** | 0.4 / 2.1* |
+| 首语义字段 P50 / P95 (ms) | **467.9 / 725.7** | 554.6 / 842.9 | 890.2 / 1766.5 | **408.8 / 523.7** | —* |
+| 定稿至结果 P50 / P95 (ms) | **523.9 / 767.9** | 530.2 / 765.3 | 1650.1 / 2622.1 | 602.7 / 798.6 | 0.5 / 2.1* |
+| 模型调用 / 取消 / 超时 / 错误 | **43 / 3 / 0 / 0** | 43 / 4 / 0 / 0 | 43 / 4 / 0 / 0 | 43 / 4 / 0 / 0 | 43 / 2 / 0 / 41 (`HTTP 404`) |
+| 真实总 Token（入 / 出） | **33,631** (31,491 / 2,140) | 35,252 (33,012 / 2,240) | 34,801 (32,754 / 2,047) | 35,373 (33,349 / 2,024) | 0 |
+| `REAL-01` 整例 / 首语义 / 定稿耗时 | **通过 / 466.3 ms / 0.54 ms** | 通过 / 598.3 ms / 0.64 ms | 通过 / — / 0.44 ms | 通过 / 578.4 ms / 0.43 ms | 未通过* |
+
+> \*注：`qwen-turbo` 在当前百炼兼容接口上 41 次请求均返回 `HTTP 404`（仅余规则回退），不参与模型排名；ECS 单机建万字段索引耗时约 667–705 ms（启动时建一次），送模字段均值恒为 27.26（峰值 30）、提示均值 2,977 字节。
+
+**核心结论**：
+
+1. **首选落地组合：`hybrid` + `deepseek-flash` + SSE NDJSON 流式 + 万字段动态检索（Core Pin + Top-20）**。整例通过从 v1 的 69.8%（30/43）跃升至 **93.0%（40/43）**，实际条件正确率达 **95.3%（41/43）**，零代码鼠标 **7/7（100%）**，超时和错误全部清零（0/0）。仅余 3 条未严过用例中，`SW-04` 实际条件全对（仅 `soundProfile` 标注为 `explicit`），真正语义偏差仅 2 条：`KB-09`（“麻将音”漏掉 `quiet=False`）和 `KB-20`（“取消无线”输出 `wired_only` 而非 `null`）。
+2. **时延大幅下降且流式收益明确**：与 v1 `deepseek-flash hybrid`（定稿 P50 2980 ms / P95 30230 ms）相比，v2 定稿至结果降至 **P50 523.9 ms / P95 767.9 ms**（P50 提速 5.7×，P95 提速 39×）；同模型开启 `--stream` 后，首语义字段 P50 从 554.6 ms 降至 **467.9 ms**（快 **86.7 ms / -15.6%**），P95 从 842.9 ms 降至 **725.7 ms**（快 **117.1 ms / -13.9%**）。
+3. **v2 协议修复已获线上验证**：`minYuan/maxYuan` + 后端确定性元转分让全部可用模型预算题 **12/12（100%）** 命中（彻底根治 v1 Qwen 100 倍单位错）；原词定位让 `deepseek-flash` 直接定位达 **100%（212/212）**，异常行归零；但 `qwen-flash` 虽首字段最快（408.8 ms），在否定（4/12）与零代码鼠标（0/7）上语义理解仍明显不足，`qwen-plus` 精度较佳（88.4% 实际条件、6/6 改口全对）但定稿 P50 1650 ms 约为 `deepseek-flash` 的 3.1 倍。
+
+## 杭州 ECS 复测命令
+
+在有 E19 的独立仓库副本根目录运行。常规部署包不含实验目录。只从环境读取 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`，不加载 `.env`。如使用项目已有 DeepSeek 密钥，在相应命令加 `--api-key-env KEYMIND_API_KEY`。以下 Bash 命令会把选定的匿名转写、筛选状态与活动 Schema 发送给供应商，可能计费。先去掉 `--live` 可验证参数。可追加 `--cases KB-08,KB-19,MS-01` 做小样本验证。
 
 ```bash
-.venv/bin/python -m docs.experiments.E19.evaluate --live --provider deepseek --model deepseek-flash --api-key-env DEEPSEEK_API_KEY --groups rule,hybrid,pure_llm
-.venv/bin/python -m docs.experiments.E19.evaluate --live --provider dashscope --base-url https://dashscope.aliyuncs.com/compatible-mode/v1 --model qwen-flash --api-key-env DASHSCOPE_API_KEY --groups rule,hybrid,pure_llm
+for model in deepseek-flash qwen-flash qwen-turbo qwen-plus; do
+  provider=dashscope
+  if [ "$model" = deepseek-flash ]; then provider=deepseek; fi
+  for mode in --stream --no-stream; do
+    .venv/bin/python -m docs.experiments.E19.evaluate --live --provider "$provider" \
+      --model "$model" "$mode" --groups rule,hybrid,pure_llm --schema-scale 10000 \
+      --top-k 20 --provisional-timeout 2.5 --final-timeout 5
+  done
+done
 ```
 
-[客户端](parsers.py)使用异步 Chat Completions、JSON 对象输出和 `temperature=0`。DeepSeek 按[非思考模式](https://api-docs.deepseek.com/guides/thinking_mode/)发送 `thinking.type=disabled`。百炼按[思考开关](https://help.aliyun.com/en/model-studio/deep-thinking)和[结构化输出说明](https://help.aliyun.com/zh/model-studio/json-mode)发送 `enable_thinking=false`，可换用账号已开通的 `qwen-turbo` 或 `qwen-plus`。其他兼容服务用 `--provider custom --base-url <根地址> --model <模型名> --api-key-env <变量名>`，客户端追加 `/chat/completions`。缺密钥退出 2，当前请求或结构失败会记入报告并退出 1，不以模拟结果补齐。
+对照 v1 时把 `--schema-scale` 改为 0。服务端参数参考 [DeepSeek Chat Completions](https://api-docs.deepseek.com/api/create-chat-completion/) 和 [百炼 OpenAI 兼容接口](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)。固定 `temperature=0`，分别发送 `thinking.type=disabled` 和 `enable_thinking=false`。只汇总收到的 usage，取消和未报用量的请求仍可能计费。缺密钥退出 2，发生请求错误退出 1 并保留报告。自定义兼容服务用 `--provider custom --base-url <根地址> --model <模型名> --api-key-env <变量名>`。
 
-### 2026-12-26 杭州 ECS 实测结果（DeepSeek Flash vs 百炼 Qwen Flash）
+重点比对预算单位、来源误标、首次有效与首字段的差距、超时后保留的内容和实际 token。复核 REAL-01 早期误识、KB-19～22 改口与手改、MS 系列和未写入词表的盲测。接入前核对[商品契约](../../../backend/domain/catalog.py)与真实候选绘制 P95。回退只需撤销本次实验文件与两处索引的变更。
 
-在杭州 ECS 上使用同一套 43 条用例（含真实 41 帧 `REAL-01` 与零代码鼠标 7 题）分别对 `deepseek-flash` 与 `qwen-flash` 跑完三组真实 `--live` 对照（完整报告保存在本机忽略目录 `.local/experiments/E19/ecs-runs/`）：
+## v1 历史基线 · 2026-12-26 杭州 ECS 实测
+
+以下数据使用 v1 的单对象、分单位与模型坐标协议。此前在杭州 ECS 上使用同一套 43 条用例（含真实 41 帧 `REAL-01` 与零代码鼠标 7 题）分别对 `deepseek-flash` 与 `qwen-flash` 跑完三组真实 `--live` 对照（完整报告保存在本机忽略目录 `.local/experiments/E19/ecs-runs/`）：
 
 | 实测指标 | A · `rule` | DeepSeek `hybrid` | DeepSeek `pure_llm` | Qwen-Flash `hybrid` | Qwen-Flash `pure_llm` |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -59,27 +131,3 @@ $env:PYTHONUTF8='1'
 | `REAL-01` 整例 / 首次有效 / 定稿耗时 | 通过 / 6007 ms / 0.5 ms | **通过 / 6008 ms / 0.5 ms** | 通过 / 16244 ms / 2886 ms | 通过 / 6007 ms / 0.4 ms | 未通过 / 3014 ms / 1325 ms |
 
 > \*注：DeepSeek `hybrid` 本次 13 条未通过中有 **8 条源于上游单次 30s `ReadTimeout`**（拉高了 P95）；DeepSeek `pure_llm` 7 条未通过中有 **4 条实际条件值完全正确**（`KB-08 / KB-12 / SW-04 / MS-01` 仅差 `inferred/explicit` 来源标注），按实际筛选条件值正确率达 **40/43（93.0%）**，含零代码鼠标 **7/7 条件全对**。
-
-**关键实证发现（指导后续接入选型）**：
-
-1. **架构方向：`hybrid`（通用显式快路径 + Skydive 合并槽位语义补全）+ 改进试探/超时控制最优**：
-   - 在 `REAL-01` 真实长语音中，`hybrid` 第 6 秒就亮出首条有效条件、最终定稿只要 `0.5 ms`、且总 Token 比 `pure_llm` 省 **36%**；`pure_llm` 首段试探额度过早被早期误识耗尽，拖到第 16.2 秒才出首个有效条件。
-   - 同时 `pure_llm` 证明了 DeepSeek Flash 在几十维 Schema 和零代码新品类（鼠标）上的真实语义理解能力极强（实际条件正确率 **93.0%**），且通过后端“唯一原词重定位”机制把模型原始 `62.8%` 的中文字符下标精准修复到了 **100.0%（129/129）**。
-2. **模型选型与重要工程教训**：
-   - **优先 DeepSeek Flash（配更短单次超时如 6–8s + 规则兜底防阻塞）**；
-   - **`qwen-flash` 虽快 2 倍（P50 `898 ms`），但当前直接要求输出「分（×100）」导致全线预算差 100 倍（输出 `500` 而非 `50000`），且否定与复杂 JSON 结构错误多**——这直接印证了另一条关键工程原则：**LLM 协议层金额应统一输出「元」，由后端确定性 `× 100` 转整数分**（改完单位后可再补测 `qwen-plus` / `qwen-turbo` / `qwen-flash`）。
-
-## 扩展与接入
-
-- 只在 [SCHEMA_REGISTRY](schema.py) 增加一个 `CategorySchema` 或一个 `FieldSpec`。字段声明类型、中文含义、枚举、单位倍率、显式词例 `aliases`、推断假设 `hints` 和可选排除字段 `exclude`。提示仅渲染当前品类。默认不开启 A 组，开启后也只消费 `baseline=True` 的字段。测试临时声明 101 字段的第五类桌垫，无需改变解析器、调度器或高亮协议。
-- [调度器](scheduler.py)按全轮递增的 `revision` 接收累计帧，同段覆盖、各定稿用中文逗号连接。跳过语气词和未完成数字，草稿尾沿防抖 180 ms，每段最多两次。忙时仅存最新一份。有效定稿抢占并重算全文，手改推进 `criteriaRevision`。自动预览不占用手改版本。
-- 三组均返回 `SemanticResult(criteria, highlights, ambiguities, tokens, latencyMs)`。`criteria` 是相对基线的补丁，模型 JSON 和报告用 `criteriaPatch` 表示，报告的 `criteria` 是生效全集。金额以分记，原话“低于 500”与“500 以内”都记录阈值 50000，不模拟严格开区间。不要无线为 `wired_only`，取消无线为 `null`，不要静音轴为 `false`，不要点击轴写入 `excludeSwitchTypes`。
-- 每个补丁字段含清除都须有证据。例如“比较响”可同时指向 `quiet=false` 和 `switchType=clicky`，前者证据为 `{"field":"quiet","spanText":"比较响","start":0,"end":3,"source":"inferred"}`。按原文 Unicode 码点左闭右开取值。仅当原词唯一时修复错误偏移，歧义坐标或无证据字段被丢弃。未来前端按快照及来源展示，用 `Array.from(text)` 处理码点。点击 × 对应 `manual({字段名: None})`，删除并锁定，禁止语音补回。人群配色、音色与延迟等映射只作为可撤回假设。
-
-## 如何读分
-
-1. 整例核对生效全集、补丁、来源、证据和错误。标注 `expected` 为全集，扣除锁和未改基线后补入 `clears` 指定的显式清除，重复确认基线时可用 `expectedPatch` 补充。显式 F1 按字段名和值微平均，错误值同时造成误报和漏报。显式完全匹配仅统计有显式目标的用例。否定、修订和鼠标按子集整例通过率计算。
-2. 模糊命中要求该例全部预期推断值正确，来源独立核对。推断标记分母为预期与实际推断字段并集，分子要求值和 `inferred` 都正确。另报所有发布事件的精确切片命中率、校验前命中率、重定位和拒绝数。填充例只要发起模型、命中规则或产生高亮就算误触发。
-3. 首次有效从首帧到首个非空未锁补丁，可能仍需后续纠正。定稿至结果从最后一次有效定稿到完整处理结束，B 等待必要的语义复核。无结果不填零，分位数用最近秩并列出样本数。模型次数按发起计，取消另列，线上 token 只汇总已收到的 usage，取消仍可能计费。
-
-下一步对两种模型轮换组序，复核 REAL-01 的首段额度、KB-19～22 的迟到写入与手改、MS 系列的误推断和 token 增量。另取未写入词表的真人说法做盲测。接入前需对照[真实商品契约](../../../backend/domain/catalog.py)核验字段支持、未知值和单位，另测改口到正确候选绘制的 P95。回退仅需撤出 E19 目录和两处文档链接，站点无运行时依赖。

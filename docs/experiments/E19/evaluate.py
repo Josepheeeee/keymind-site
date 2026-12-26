@@ -7,10 +7,13 @@ import math
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
+from statistics import mean
+from time import perf_counter
 
 from .parsers import GROUPS, PROVIDERS, LiveClient, MockClient, SemanticParser, aligned
 from .scheduler import Clock, SkydiveSemanticScheduler
 from .schema import SCHEMA_REGISTRY
+from .schema_retriever import SchemaRetriever, build_scaled_registry
 
 HERE = Path(__file__).resolve().parent
 RUNS = HERE.parents[2] / ".local/experiments/E19/runs"
@@ -59,14 +62,39 @@ def frames_for(case):
     ]
 
 
-async def replay(case, group, client=None):
+def schema_probe(case, transcript, retriever):
+    """独立探针覆盖全部题目，包括规则直达和填充词。选完字段后才读取标注。"""
+    selection = retriever.retrieve(
+        case["category"], transcript, case.get("baseCriteria"), case.get("lockedFields", ())
+    )
+    targets = set()
+    for key in ("expected", "expectedPatch", "inferred", "clears", "baseCriteria", "lockedFields"):
+        targets.update(case.get(key, ()))
+    return {
+        "fields": list(selection.schema.fields),
+        "expectedFields": sorted(targets),
+        "missingFields": sorted(targets.difference(selection.schema.fields)),
+        "retrievalMs": selection.retrievalMs,
+        "bypassed": selection.bypassed,
+    }
+
+
+def average(requests, key):
+    return round(mean(r[key] for r in requests), 3) if requests else None
+
+
+async def replay(case, group, client=None, *, stream=True, retriever=None):
     live = client is not None
     clock = Clock() if live else ReplayClock()
+    if retriever is None:
+        retriever = SchemaRetriever(SCHEMA_REGISTRY)
     parser = SemanticParser(
         SCHEMA_REGISTRY[case["category"]],
         group,
         client or MockClient(clock.sleep, MOCK_MS),
         now=clock.now,
+        retriever=retriever,
+        stream=stream,
     )
     events = []
 
@@ -75,6 +103,7 @@ async def replay(case, group, client=None):
             dict(
                 revision=job.revision,
                 criteriaRevision=job.criteriaRevision,
+                isFinal=job.final,
                 stage=stage,
                 elapsedMs=elapsed,
                 text=job.text,
@@ -101,6 +130,13 @@ async def replay(case, group, client=None):
     if not live:
         await clock.advance()
     result = await scheduler.drain()
+    probe = schema_probe(case, scheduler.transcript, retriever)
+    telemetry = scheduler.telemetry | {
+        "schemaRecallAtK": not probe["missingFields"],
+        "retrievalMs": probe["retrievalMs"],
+        "activeFieldCount": average(parser.requests, "activeFieldCount"),
+        "promptBytes": average(parser.requests, "promptBytes"),
+    }
     return {
         "id": case["id"],
         "category": case["category"],
@@ -110,7 +146,9 @@ async def replay(case, group, client=None):
         "criteriaPatch": result.criteria,
         "highlights": result.highlights,
         "ambiguities": result.ambiguities,
-        "telemetry": scheduler.telemetry,
+        "schemaProbe": probe,
+        "requests": parser.requests,
+        "telemetry": telemetry,
         "errors": scheduler.errors,
         "spanAudit": parser.audit,
         "events": events,
@@ -135,8 +173,9 @@ def score(case, row):
     marks = [(e["text"], m) for e in row["events"] for m in e["highlights"]]
     exact = sum(aligned(text, m) for text, m in marks)
     triggered = bool(row["telemetry"]["llmCalls"] or row["telemetry"]["ruleHits"] or marks)
+    correct_criteria = row["criteria"] == case["expected"]
     passed = (
-        row["criteria"] == case["expected"]
+        correct_criteria
         and patch == target
         and all(sources[k] == ({"inferred"} if k in inferred else {"explicit"}) for k in patch)
         and exact == len(marks)
@@ -145,6 +184,7 @@ def score(case, row):
     )
     return {
         "passed": passed,
+        "criteriaCorrect": correct_criteria,
         "explicitTP": correct,
         "predicted": len(explicit),
         "gold": len(gold),
@@ -162,8 +202,8 @@ def ratio(hits, n):
     return {"hits": hits, "n": n, "rate": round(hits / n, 6) if n else None}
 
 
-def distribution(rows, key):
-    values = sorted(r["telemetry"][key] for r in rows if r["telemetry"][key] is not None)
+def distribution(values):
+    values = sorted(v for v in values if v is not None)
 
     def rank(q):
         return values[math.ceil(q * len(values)) - 1] if values else None
@@ -179,6 +219,11 @@ def summarize(rows):
         selected = [r for r in rows if eligible(r)]
         return ratio(sum(r["score"][metric] for r in selected), len(selected))
 
+    def latency(key):
+        return distribution(r["telemetry"][key] for r in rows)
+
+    requests = [req for r in rows for req in r["requests"]]
+    labeled = [r for r in rows if r["schemaProbe"]["expectedFields"]]
     totals = {
         k: count(k, "telemetry")
         for k in (
@@ -187,6 +232,7 @@ def summarize(rows):
             "ruleHits",
             "staleDrops",
             "coalesced",
+            "timeouts",
             "promptTokens",
             "completionTokens",
             "totalTokens",
@@ -194,6 +240,7 @@ def summarize(rows):
     }
     return dict(
         passed=ratio(count("passed"), len(rows)),
+        criteriaAccuracy=ratio(count("criteriaCorrect"), len(rows)),
         explicitF1=ratio(2 * count("explicitTP"), count("predicted") + count("gold")),
         explicitExact=subset(lambda r: r["score"]["gold"] > 0, "explicitExact"),
         negation=subset(lambda r: "negation" in r["tags"]),
@@ -205,10 +252,22 @@ def summarize(rows):
         repaired=count("repaired", "spanAudit"),
         rejected=count("rejected", "spanAudit"),
         rejectedFields=count("rejectedFields", "spanAudit"),
+        malformed=count("malformed", "spanAudit"),
         mouse=subset(lambda r: r["category"] == "mouse"),
+        mouseCriteria=subset(lambda r: r["category"] == "mouse", "criteriaCorrect"),
         fillerFalseTrigger=subset(lambda r: "filler" in r["tags"], "triggered"),
-        firstUsefulMs=distribution(rows, "firstUsefulMs"),
-        finalToResultMs=distribution(rows, "finalToResultMs"),
+        schemaRecallAtK=ratio(count("schemaRecallAtK", "telemetry"), len(rows)),
+        schemaRecallNonempty=ratio(
+            sum(r["telemetry"]["schemaRecallAtK"] for r in labeled), len(labeled)
+        ),
+        retrievalMs=latency("retrievalMs"),
+        requestRetrievalMs=distribution(r["retrievalMs"] for r in requests),
+        avgActiveFieldCount=average(requests, "activeFieldCount"),
+        maxActiveFieldCount=max((r["activeFieldCount"] for r in requests), default=None),
+        avgPromptBytes=average(requests, "promptBytes"),
+        firstUsefulMs=latency("firstUsefulMs"),
+        firstSemanticMs=latency("firstSemanticMs"),
+        finalToResultMs=latency("finalToResultMs"),
         avgCalls=round(totals["llmCalls"] / len(rows), 3),
         errors=sum(len(r["errors"]) for r in rows),
         **totals,
@@ -217,13 +276,15 @@ def summarize(rows):
 
 def markdown(report):
     def fmt(value):
+        if value is None:
+            return "—"
         if not isinstance(value, dict):
             return str(value)
         if "rate" in value:
             return f"{value['rate']:.1%} ({value['hits']}/{value['n']})" if value["n"] else "—"
         if not value["n"]:
             return "—"
-        return f"{value['p50']} / {value['p95']} ({value['n']})"
+        return f"{value['p50']:.3f} / {value['p95']:.3f} ({value['n']})"
 
     groups = report["groups"]
     mode = (
@@ -232,30 +293,46 @@ def markdown(report):
         else f"离线桩，虚拟服务耗时 {MOCK_MS} ms，规则耗时按 0 ms，token 按字节估算"
     )
     lines = [
-        "# E19 语义回放",
+        "# E19 v2 语义回放",
         "",
         mode,
+        "",
+        (
+            f"{'流式' if report['stream'] else '非流式'}，全库 {report['totalFields']} 字段，"
+            f"动态槽 K={report['topK']}，建库和索引耗时 {report['indexBuildMs']} ms。"
+        ),
         "",
         "| 指标 | " + " | ".join(groups) + " |",
         "|---|" + "---:|" * len(groups),
     ]
     labels = {
         "passed": "整例通过",
-        "explicitF1": "显式字段微 F1",
+        "criteriaAccuracy": "实际条件正确率",
+        "explicitF1": "显式微 F1",
         "explicitExact": "显式完全匹配",
         "negation": "否定",
         "revision": "改口与修订",
         "vague": "模糊映射命中",
         "inferred": "推断值与来源",
         "alignment": "已发高亮原文对齐",
-        "rawAlignment": "校验前原文对齐",
-        "repaired": "唯一原词重定位",
+        "rawAlignment": "直接定位占比",
+        "repaired": "重复原词取末次",
         "rejected": "拒绝高亮",
         "rejectedFields": "拒绝字段",
+        "malformed": "跳过的异常行",
         "mouse": "零代码鼠标",
+        "mouseCriteria": "鼠标实际条件正确率",
         "fillerFalseTrigger": "填充误触发 ↓",
+        "schemaRecallAtK": f"Schema Recall@{report['topK']}（全例）",
+        "schemaRecallNonempty": "Schema 召回（非空标注）",
+        "retrievalMs": "Schema 召回 P50/P95 ms (n)",
+        "requestRetrievalMs": "实际请求召回 P50/P95 ms (n)",
+        "avgActiveFieldCount": "平均送模字段数",
+        "maxActiveFieldCount": "最多送模字段数",
+        "avgPromptBytes": "平均提示字节数",
         "firstUsefulMs": "首次有效 P50 / P95 ms (n)",
-        "finalToResultMs": "定稿至结果 P50 / P95 ms (n)",
+        "firstSemanticMs": "首语义字段 P50/P95 ms (n)",
+        "finalToResultMs": "定稿至结果 P50/P95 ms (n)",
         "avgCalls": "每例平均模型调用",
         "llmCalls": "模型调用",
         "abortedCalls": "取消调用",
@@ -263,8 +340,9 @@ def markdown(report):
         "ruleHits": "规则命中帧",
         "promptTokens": "输入 token",
         "completionTokens": "输出 token",
-        "totalTokens": "总 token",
-        "errors": "请求或格式错误",
+        "totalTokens": "总 Token",
+        "timeouts": "超时数",
+        "errors": "错误数（含超时）",
     }
     for key, label in labels.items():
         lines.append(
@@ -275,7 +353,14 @@ def markdown(report):
             + " |"
         )
     lines.extend(
-        ["", "F1 括号为 2TP / (预测数 + 标注数)。横线表示无样本。取消请求可能仍计费。", ""]
+        [
+            "",
+            "实际条件只核对生效全集。F1 括号为 2TP / (预测数 + 标注数)。横线表示无样本。",
+            "Schema 召回在回放后逐例独立测量，要求末版全文的所有标注字段均入选。",
+            "小品类旁路保留全量。送模字段和字节按实际发起的请求平均，含中途取消。",
+            "线上仅累计已返回的用量，未报用量或取消的请求仍可能计费。",
+            "",
+        ]
     )
     replays = [
         (name, r) for name, group in groups.items() for r in group["cases"] if "replay" in r["tags"]
@@ -283,16 +368,16 @@ def markdown(report):
     if replays:
         lines.extend(
             [
-                "| 录音轨迹 | 组别 | 整例 | 首次有效 ms | 定稿至结果 ms | 调用 / 取消 |",
-                "|---|---|---|---:|---:|---:|",
+                "| 录音轨迹 | 组别 | 整例 | 首次有效 ms | 首语义字段 ms | 定稿至结果 ms | 调用 / 取消 |",
+                "|---|---|---|---:|---:|---:|---:|",
             ]
         )
         for name, row in replays:
             stats = row["telemetry"]
-            first, last = stats["firstUsefulMs"], stats["finalToResultMs"]
             lines.append(
                 f"| {row['id']} | {name} | {'通过' if row['score']['passed'] else '未通过'} | "
-                f"{first if first is not None else '—'} | {last if last is not None else '—'} | "
+                f"{fmt(stats['firstUsefulMs'])} | {fmt(stats['firstSemanticMs'])} | "
+                f"{fmt(stats['finalToResultMs'])} | "
                 f"{stats['llmCalls']} / {stats['abortedCalls']} |"
             )
         lines.append("")
@@ -302,8 +387,17 @@ def markdown(report):
     return "\n".join(lines) + "\n"
 
 
-async def evaluate(cases, groups, client=None):
+async def evaluate(cases, groups, client=None, *, stream=True, schema_scale=0, top_k=18):
+    started = perf_counter()
+    registry = build_scaled_registry(schema_scale) if schema_scale else SCHEMA_REGISTRY
+    retriever = SchemaRetriever(registry, top_k=top_k, force=bool(schema_scale))
     report = {
+        "indexBuildMs": round((perf_counter() - started) * 1000, 3),
+        "totalFields": sum(len(s.fields) for s in registry.values()),
+        "categoryFieldCounts": {name: len(s.fields) for name, s in registry.items()},
+        "schemaScale": schema_scale,
+        "topK": top_k,
+        "stream": stream,
         "live": client is not None,
         "provider": client.provider if client else "mock",
         "model": client.model if client else "schema-simulator",
@@ -312,7 +406,7 @@ async def evaluate(cases, groups, client=None):
     for group in groups:
         rows = []
         for case in cases:
-            row = await replay(case, group, client)
+            row = await replay(case, group, client, stream=stream, retriever=retriever)
             row["score"] = score(case, row)
             rows.append(row)
         report["groups"][group] = {"summary": summarize(rows), "cases": rows}
@@ -322,14 +416,38 @@ async def evaluate(cases, groups, client=None):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--live", action="store_true")
-    cli.add_argument("--provider", choices=PROVIDERS, default="deepseek")
+    cli.add_argument(
+        "--provider", choices=PROVIDERS, help="默认 DeepSeek，指定 Qwen 系列时默认百炼"
+    )
     cli.add_argument("--base-url")
     cli.add_argument("--model")
     cli.add_argument("--api-key-env")
+    cli.add_argument(
+        "--stream",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="流式接收 NDJSON（默认开启）",
+    )
+    cli.add_argument(
+        "--schema-scale",
+        type=int,
+        choices=(0, 1000, 10000),
+        default=0,
+        help="全库字段数，0 为原生 Schema",
+    )
+    cli.add_argument("--top-k", type=int, default=18, help="动态槽字段上限，默认 18")
+    cli.add_argument("--provisional-timeout", type=float, default=2.5, help="试探请求时限（秒）")
+    cli.add_argument("--final-timeout", type=float, default=5.0, help="定稿请求时限（秒）")
     cli.add_argument("--groups", default=",".join(GROUPS))
     cli.add_argument("--cases")
     cli.add_argument("--out-dir", type=Path)
     args = cli.parse_args()
+    if not args.provider:
+        args.provider = "dashscope" if (args.model or "").startswith("qwen-") else "deepseek"
+    if args.top_k <= 0:
+        cli.error("--top-k 必须是正整数")
+    if not all(0 < t < math.inf for t in (args.provisional_timeout, args.final_timeout)):
+        cli.error("--provisional-timeout 和 --final-timeout 必须是有限正数")
     groups = list(dict.fromkeys(g.strip() for g in args.groups.split(",")))
     if set(groups) - set(GROUPS):
         cli.error("未知实验组，可选 " + ",".join(GROUPS))
@@ -345,11 +463,29 @@ def main():
         client = None
         if args.live:
             try:
-                client = LiveClient(args.provider, args.base_url, args.model, args.api_key_env)
+                client = LiveClient(
+                    args.provider,
+                    args.base_url,
+                    args.model,
+                    args.api_key_env,
+                    provisional_timeout=args.provisional_timeout,
+                    final_timeout=args.final_timeout,
+                )
             except ValueError as exc:
                 cli.error(str(exc))
         try:
-            return await evaluate(cases, groups, client)
+            report = await evaluate(
+                cases,
+                groups,
+                client,
+                stream=args.stream,
+                schema_scale=args.schema_scale,
+                top_k=args.top_k,
+            )
+            if client:
+                report["provisionalTimeout"] = args.provisional_timeout
+                report["finalTimeout"] = args.final_timeout
+            return report
         finally:
             if client:
                 await client.aclose()

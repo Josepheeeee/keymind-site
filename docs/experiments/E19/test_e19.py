@@ -31,16 +31,24 @@ from docs.experiments.E19.parsers import (
     SemanticParser,
     SemanticResult,
     aligned,
+    from_wire,
     merge,
+    messages,
     usage,
     valid_value,
 )
 from docs.experiments.E19.scheduler import SkydiveSemanticScheduler
 from docs.experiments.E19.schema import (
+    MONEY_FIELDS,
     SCHEMA_REGISTRY,
     CategorySchema,
     FieldSpec,
     render_schema_prompt,
+)
+from docs.experiments.E19.schema_retriever import (
+    SchemaRetriever,
+    build_scaled_category,
+    build_scaled_registry,
 )
 
 KEYBOARD = SCHEMA_REGISTRY["keyboard"]
@@ -70,29 +78,50 @@ class BlockFirst(MockClient):
     """第一份返回由测试释放，模拟传输层吞掉取消信号。"""
 
     def __init__(self):
-        super().__init__()
+        super().__init__(delay_ms=0)
         self.calls = []
         self.release = asyncio.Event()
 
-    async def complete(self, schema, prompt, text, base, locked):
-        self.calls.append(text)
+    async def stream_complete(self, request):
+        self.calls.append(request.text)
         if len(self.calls) == 1:
             try:
                 await self.release.wait()
             except asyncio.CancelledError:
                 await self.release.wait()
-        return await super().complete(schema, prompt, text, base, locked)
+        async for update in super().stream_complete(request):
+            yield update
 
 
 class SchemaAndParserTests(unittest.IsolatedAsyncioTestCase):
+    def test_yuan_to_fen_and_clear(self):
+        for amount, expected in ((500, 50000), (499.5, 49950), (0, 0), (None, None)):
+            for key in ("min", "max"):
+                self.assertEqual(from_wire(key + "Yuan", amount), (key + "Fen", expected))
+        for amount in (-0.01, True, "500", float("inf"), float("nan"), []):
+            with self.assertRaises(ValueError):
+                from_wire("maxYuan", amount)
+        with self.assertRaises(ValueError):
+            from_wire("maxFen", 500)
+        self.assertEqual(from_wire("weightMaxG", 60), ("weightMaxG", 60))
+
+    async def test_invalid_money_line_does_not_replace_valid_price(self):
+        class Budget(MockClient):
+            def lines(self, request):
+                yield '{"f":"maxYuan","v":499.5,"w":"499.5元","s":"e"}'
+                yield '{"f":"maxYuan","v":-1,"w":"499.5元","s":"e"}'
+                yield '{"f":"minYuan","v":null,"w":"取消下限","s":"e"}'
+                yield '{"f":"maxFen","v":500,"w":"499.5元","s":"e"}'
+
+        parser = SemanticParser(KEYBOARD, "pure_llm", Budget())
+        result = await parser.parse("499.5元，取消下限", {"minFen": 20000})
+        self.assertEqual(result.criteria, {"maxFen": 49950, "minFen": None})
+        self.assertEqual(parser.audit["rejected"], 2)
+
     async def test_opposite_fields_respect_base_locks_and_semantic_corrections(self):
         class Exclude(MockClient):
-            async def complete(self, *args):
-                return {
-                    "criteriaPatch": {"excludeColors": ["红"]},
-                    "highlights": [mark("excludeColors", "别给我红色")],
-                    "ambiguities": [],
-                }, usage()
+            def lines(self, request):
+                yield '{"f":"excludeColors","v":["红"],"w":"别给我红色","s":"e"}'
 
         parser = SemanticParser(KEYBOARD, "hybrid", Exclude())
         result = await parser.parse("别给我红色")
@@ -113,20 +142,17 @@ class SchemaAndParserTests(unittest.IsolatedAsyncioTestCase):
             self.assertGreaterEqual(len(schema.fields), size)
             prompt = render_schema_prompt(schema)
             for key, spec in schema.fields.items():
-                self.assertIn(key + " " + spec.kind, prompt)
+                wire = MONEY_FIELDS.get(key, key)
+                kind = "number" if key in MONEY_FIELDS else spec.kind
+                self.assertIn(wire + " " + kind, prompt)
                 if spec.exclude:
                     self.assertEqual(schema.fields[spec.exclude].kind, "list")
                 for value in spec.hints.values():
                     self.assertTrue(valid_value(spec, value), key)
-            for term in (
-                "criteriaPatch",
-                "spanText",
-                "inferred",
-                "explicit",
-                "null",
-                "ambiguities",
-            ):
+            for term in ("NDJSON", '"f"', '"v"', '"w"', '"s"', '"a"', "null"):
                 self.assertIn(term, prompt)
+            for term in ('"start"', '"end"', "criteriaPatch", "minFen", "maxFen", "元块×100"):
+                self.assertNotIn(term, prompt)
         self.assertNotIn("weightMaxG", render_schema_prompt(KEYBOARD))
         self.assertFalse(SCHEMA_REGISTRY["mouse"].rules)
 
@@ -193,39 +219,32 @@ class SchemaAndParserTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_reject_bad_values_unanchored_and_ambiguous_spans(self):
         class Wrong(MockClient):
-            async def complete(self, *args):
-                return {
-                    "criteriaPatch": {
-                        "quiet": True,
-                        "layout": "3%",
-                        "numpad": 1,
-                        "hidden": "x",
-                        "wireless": "must",
-                        "maxFen": 30000,
-                        "knob": True,
-                        "hotSwap": True,
-                        "screen": True,
-                    },
-                    "highlights": [
-                        mark("quiet", "安静", -1),
-                        mark("layout", "3%"),
-                        mark("numpad", "数字区"),
-                        mark("hidden", "安静"),
-                        mark("wireless", "无线", 999),
-                        mark("maxFen", "没说过"),
-                        mark("knob", "旋钮", source="unknown"),
-                        mark("screen", "屏幕"),
-                        None,
-                        {"field": []},
-                    ],
-                    "ambiguities": [],
-                }, usage(11, 2)
+            def lines(self, request):
+                for key, value, word, source in (
+                    ("quiet", True, "安静", "e"),
+                    ("layout", "3%", "3%", "e"),
+                    ("numpad", 1, "数字区", "e"),
+                    ("hidden", "x", "安静", "e"),
+                    ("wireless", "must", "无线", "e"),
+                    ("maxYuan", 300, "没说过", "e"),
+                    ("knob", True, "旋钮", "unknown"),
+                    ("screen", True, "屏幕", "e"),
+                    ("hotSwap", True, "", "e"),
+                ):
+                    yield json.dumps({"f": key, "v": value, "w": word, "s": source})
+                yield "null"
+                yield '{"f":[]}'
 
         parser = SemanticParser(KEYBOARD, "pure_llm", Wrong())
         text = "🎹安静3%数字区无线无线旋钮屏幕"
         result = await parser.parse(text, lockedFields={"screen"})
-        self.assertEqual(result.criteria, {"quiet": True})
-        self.assertEqual(result.highlights, [mark("quiet", "安静", 1)])
+        self.assertEqual(result.criteria, {"quiet": True, "wireless": "must"})
+        self.assertEqual(
+            result.highlights,
+            [mark("quiet", "安静", 1), mark("wireless", "无线", text.rindex("无线"))],
+        )
+        self.assertEqual(parser.audit["exact"], 1)
+        self.assertEqual(parser.audit["malformed"], 2)
         self.assertEqual(parser.audit["repaired"], 1)
         self.assertGreater(parser.audit["rejected"], 0)
         for bad in (
@@ -239,6 +258,23 @@ class SchemaAndParserTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SchedulerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_newer_final_replaces_same_segment_midstream(self):
+        clock = ReplayClock()
+        scheduler = SkydiveSemanticScheduler(
+            SemanticParser(KEYBOARD, "pure_llm", MockClient(clock.sleep, 120), now=clock.now),
+            clock=clock,
+        )
+        await scheduler.submit(frame(1, "无线，500元", True))
+        await clock.advance(45)
+        self.assertTrue(scheduler.criteria)
+        await scheduler.submit(frame(2, "静音轴，450元", True))
+        await clock.advance()
+        await scheduler.drain()
+        self.assertEqual(scheduler.transcript, "静音轴，450元")
+        self.assertEqual(scheduler.criteria, {"quiet": True, "maxFen": 45000})
+        self.assertEqual(scheduler.telemetry["abortedCalls"], 1)
+        self.assertTrue(all(aligned(scheduler.transcript, m) for m in scheduler.result.highlights))
+
     async def test_hybrid_preserves_confirmed_inference_while_next_segment_is_pending(self):
         scheduler = SkydiveSemanticScheduler(SemanticParser(KEYBOARD, "hybrid"))
         await scheduler.submit(frame(1, "办公室别吵", True))
@@ -250,10 +286,10 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_final_cannot_republish_old_draft(self):
         class FailOnFinal(MockClient):
-            async def complete(self, schema, prompt, text, base, locked):
-                if text.endswith("静音轴"):
+            def lines(self, request):
+                if request.text.endswith("静音轴"):
                     raise SemanticError("HTTP 500", usage(3))
-                return await super().complete(schema, prompt, text, base, locked)
+                yield from super().lines(request)
 
         scheduler = self.make(FailOnFinal())
         await scheduler.submit(frame(1, "75配列", True))
@@ -373,7 +409,8 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         await clock.advance(279)
         self.assertEqual(scheduler.telemetry["llmCalls"], 0)
         await clock.advance(331)
-        self.assertEqual(scheduler.telemetry["firstUsefulMs"], 330)
+        self.assertAlmostEqual(scheduler.telemetry["firstUsefulMs"], 296.667, places=3)
+        self.assertEqual(scheduler.telemetry["firstSemanticMs"], 16.667)
         await scheduler.submit(frame(3, "线性轴无线", True))
         await clock.advance(400)
         await scheduler.submit(frame(4, "静音轴", sid=1))
@@ -396,11 +433,97 @@ class SchedulerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(seen, ["rule"])
         client.release.set()
         await scheduler.drain()
-        self.assertEqual(seen, ["rule", "semantic"])
+        self.assertEqual(seen, ["rule", "semantic_stream", "semantic_stream", "semantic"])
         self.assertEqual(scheduler.criteria, {"wireless": "must", "quiet": True})
 
 
+class RetrievalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.registry = build_scaled_registry(10000)
+        cls.retriever = SchemaRetriever(cls.registry, top_k=20, force=True)
+
+    def test_schema_10000_recall_at_20(self):
+        self.assertEqual(sum(len(s.fields) for s in self.registry.values()), 10000)
+        self.assertEqual(sum(len(s.fields) for s in SCHEMA_REGISTRY.values()), 64)
+        for name, native in SCHEMA_REGISTRY.items():
+            self.assertTrue(
+                all(self.registry[name].fields[k] == v for k, v in native.fields.items())
+            )
+        latencies = []
+        for case in load_cases():
+            text = case.get("text") or "，".join(f["text"] for f in case["frames"] if f["isFinal"])
+            selected = self.retriever.retrieve(
+                case["category"], text, case.get("baseCriteria"), case.get("lockedFields", ())
+            )
+            latencies.append(selected.retrievalMs)
+            self.assertLessEqual(len(selected.schema.fields), 30)
+            self.assertFalse(selected.bypassed)
+            gold = (
+                set(case["expected"]) | set(case.get("clears", ())) | set(case.get("inferred", ()))
+            )
+            self.assertFalse(gold - selected.schema.fields.keys(), case["id"])
+        self.assertGreaterEqual(len(latencies), 43)
+        self.assertLess(sorted(latencies)[int(0.95 * len(latencies))], 50)
+
+    def test_core_cache_and_mandatory_pins(self):
+        native = SchemaRetriever(SCHEMA_REGISTRY)
+        self.assertTrue(native.retrieve("keyboard", "旋钮").bypassed)
+        self.assertFalse(
+            SchemaRetriever(SCHEMA_REGISTRY, force=True).retrieve("keyboard", "轴").bypassed
+        )
+        first = self.retriever.retrieve("keyboard", "屏幕")
+        keys = list(self.registry["keyboard"].fields)[-24:]
+        second = self.retriever.retrieve("keyboard", "75配列", {keys[0]: 2.0}, keys[1:])
+        self.assertFalse(set(keys) - second.dynamic.fields.keys())
+        left = messages(first, "屏幕", {}, ())
+        right = messages(second, "75配列", {keys[0]: 2.0}, keys[1:])
+        self.assertEqual(left[0], right[0])
+        self.assertNotIn(keys[0], left[0]["content"])
+        self.assertIn(keys[0], json.loads(right[1]["content"])["fields"])
+        self.assertNotIn(keys[0], json.loads(left[1]["content"])["fields"])
+
+    def test_single_category_scale_and_synthetic_recall(self):
+        for n in (64, 1000, 10000):
+            schema = build_scaled_category("mouse", n)
+            self.assertEqual(len(schema.fields), n)
+            key = next(reversed(schema.fields))
+            retriever = SchemaRetriever({"mouse": schema}, top_k=20)
+            sample = retriever.retrieve("mouse", schema.fields[key].label)
+            self.assertIn(key, sample.dynamic.fields)
+            self.assertLessEqual(len(sample.schema.fields), 30)
+            self.assertLess(sample.retrievalMs, 50)
+
+
 class ReplayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_stream_vs_buffered_same_criteria(self):
+        case = {"id": "two", "category": "keyboard", "tags": [], "text": "旋钮和热插拔"}
+        streamed = await replay(case, "hybrid")
+        buffered = await replay(case, "hybrid", stream=False)
+        self.assertEqual(streamed["criteria"], {"knob": True, "hotSwap": True})
+        self.assertEqual(streamed["criteria"], buffered["criteria"])
+        self.assertEqual([event["elapsedMs"] for event in streamed["events"]], [40, 80, 120])
+        self.assertEqual([event["elapsedMs"] for event in buffered["events"]], [120])
+        for row, first in ((streamed, 40), (buffered, 120)):
+            self.assertEqual(row["telemetry"]["firstSemanticMs"], first)
+            self.assertEqual(row["telemetry"]["finalToResultMs"], 120)
+            self.assertGreater(row["telemetry"]["promptBytes"], 0)
+        self.assertEqual(streamed["telemetry"]["activeFieldCount"], len(KEYBOARD.fields))
+
+    async def test_mock_constrained_to_selected_schema(self):
+        retriever = SchemaRetriever(SCHEMA_REGISTRY, top_k=1, force=True)
+        case = {
+            "id": "small",
+            "category": "keyboard",
+            "tags": [],
+            "text": "旋钮和热插拔",
+            "expected": {"knob": True, "hotSwap": True},
+        }
+        row = await replay(case, "pure_llm", retriever=retriever)
+        self.assertFalse(row["telemetry"]["schemaRecallAtK"])
+        self.assertEqual(len(row["criteria"]), 1)
+        self.assertTrue(row["criteria"].keys() <= set(row["requests"][0]["fields"]))
+
     async def test_unchanged_base_not_counted_as_predicted(self):
         case = {
             "id": "base",
@@ -490,6 +613,7 @@ class ReplayTests(unittest.IsolatedAsyncioTestCase):
         row["highlights"][0]["source"] = "explicit"
         result = score(case, row)
         self.assertTrue(result["vagueHit"])
+        self.assertTrue(result["criteriaCorrect"])
         self.assertFalse(result["passed"])
         self.assertLess(result["inferredCorrect"], result["inferredTotal"])
 
@@ -504,7 +628,8 @@ class LiveAndCliTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(request.url.path.endswith("/chat/completions"))
             body = json.loads(request.content)
             self.assertEqual(body["temperature"], 0)
-            self.assertEqual(body["response_format"]["type"], "json_object")
+            self.assertFalse(body["stream"])
+            self.assertNotIn("response_format", body)
             self.assertEqual(json.loads(body["messages"][1]["content"])["text"], "无线")
             if body["model"] == "deepseek-flash":
                 self.assertEqual(body["thinking"]["type"], "disabled")
@@ -513,11 +638,7 @@ class LiveAndCliTests(unittest.IsolatedAsyncioTestCase):
             else:
                 self.assertNotIn("thinking", body)
                 self.assertNotIn("enable_thinking", body)
-            content = {
-                "criteriaPatch": {"wireless": "must"},
-                "highlights": [mark("wireless", "无线")],
-                "ambiguities": [],
-            }
+            content = {"f": "wireless", "v": "must", "w": "无线", "s": "e"}
             return httpx.Response(
                 200,
                 json={
@@ -538,7 +659,9 @@ class LiveAndCliTests(unittest.IsolatedAsyncioTestCase):
                 )
                 try:
                     with patch("docs.experiments.E19.parsers.extract", side_effect=AssertionError):
-                        result = await SemanticParser(KEYBOARD, "pure_llm", client).parse("无线")
+                        result = await SemanticParser(
+                            KEYBOARD, "pure_llm", client, stream=False
+                        ).parse("无线")
                     self.assertEqual(result.tokens, usage(100, 20))
                     self.assertEqual(result.criteria, {"wireless": "must"})
                 finally:
@@ -565,7 +688,9 @@ class LiveAndCliTests(unittest.IsolatedAsyncioTestCase):
                 )
                 try:
                     with self.assertRaises(SemanticError) as raised:
-                        await SemanticParser(KEYBOARD, "pure_llm", client).parse("无线")
+                        await SemanticParser(KEYBOARD, "pure_llm", client, stream=False).parse(
+                            "无线"
+                        )
                     self.assertNotIn(key, str(raised.exception))
                     self.assertEqual(
                         raised.exception.tokens["promptTokens"], 8 if response.is_success else 0

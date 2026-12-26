@@ -2,6 +2,7 @@
 
 import asyncio
 import re
+from contextlib import aclosing
 from dataclasses import dataclass, replace
 from time import perf_counter
 
@@ -72,6 +73,8 @@ class SkydiveSemanticScheduler:
             staleDrops=0,
             coalesced=0,
             firstUsefulMs=None,
+            firstSemanticMs=None,
+            timeouts=0,
             finalToResultMs=None,
             **usage(),
         )
@@ -82,6 +85,8 @@ class SkydiveSemanticScheduler:
         self._segment = None
         self._closed = set()
         self._prefix = self._draft = ""
+        self._prior_text = self._last_final = ""
+        self._prior_result = self._confirmed
         self._spent = 0
         self._latest = self._pending = None
         self._worker = None
@@ -127,6 +132,7 @@ class SkydiveSemanticScheduler:
 
         self.result = protect(self.result)
         self._confirmed = protect(self._confirmed)
+        self._prior_result = protect(self._prior_result)
 
     def _unlocked(self, result):
         return replace(
@@ -166,8 +172,16 @@ class SkydiveSemanticScheduler:
     async def submit(self, frame):
         """接收累计式帧。同步执行可选规则，最多让出一次事件循环，绝不等待网络。"""
         sid, rev, text, final = (frame[k] for k in ("segmentId", "revision", "text", "isFinal"))
-        if rev <= self._revision or sid in self._closed:
+        if rev <= self._revision:
             return
+        if sid in self._closed:
+            if sid != self._segment or not final or text == self._last_final:
+                return
+            # 当前段可能再下发修订版定稿。回到该段之前，重算全文，不重复拼接。
+            self._abort()
+            self._prefix = self._prior_text
+            self.result = self._confirmed = self._prior_result
+            self.telemetry["finalToResultMs"] = None
         now = self.clock.now()
         if self._start is None:
             self._start = now
@@ -187,6 +201,8 @@ class SkydiveSemanticScheduler:
         self._draft = text
         full = self.transcript
         if final:
+            self._prior_text, self._prior_result = self._prefix, self._confirmed
+            self._last_final = text
             self._prefix, self._draft = full, ""
             self._closed.add(sid)
         if not _FILLERS.sub("", text):
@@ -246,24 +262,44 @@ class SkydiveSemanticScheduler:
                 self._spent += 1
             self.telemetry["llmCalls"] += 1
             self._inflight = True
+            origin = job.arrived if job.final else self.clock.now()
+            latest = None
+            tokens = usage()
             try:
-                result = await self.parser.semantic(
+                updates = self.parser.stream_semantic(
                     job.text,
                     dict(self.baseCriteria),
                     frozenset(self.lockedFields),
                     job.fast,
+                    final=job.final,
                 )
+                async with aclosing(updates):
+                    async for update in updates:
+                        tokens = update.result.tokens
+                        if not self._current(job):
+                            self.telemetry["staleDrops"] += 1
+                            break
+                        if (
+                            update.field in update.result.criteria
+                            and self.telemetry["firstSemanticMs"] is None
+                        ):
+                            self.telemetry["firstSemanticMs"] = round(self.clock.now() - origin, 3)
+                        if update.done:
+                            self._publish(job, update.result, "semantic", True)
+                        else:
+                            latest = self._preview(update.result)
+                            self._publish(job, latest, "semantic_stream", False)
             except SemanticError as error:
                 tokens = error.tokens
                 if self._current(job):
                     self.errors.append({"revision": job.revision, "reason": str(error)})
-                    # 失败时仅允许当前规则结果或前段定稿，不能沿用已被改写的草稿。
-                    self._publish(job, self._preview(job.fast), "fallback", False)
+                    self.telemetry["timeouts"] += int(error.timeout)
+                    # 只保留同一快照已通过的行、当前规则和前段定稿。失败不计成功延迟。
+                    self._publish(job, latest or self._preview(job.fast), "fallback", False)
+                    if job.final and self._current(job):
+                        self._confirmed = self.result
                 else:
                     self.telemetry["staleDrops"] += 1
-            else:
-                tokens = result.tokens
-                self._publish(job, result, "semantic", True)
             finally:
                 if self._worker is owner:
                     self._inflight = False

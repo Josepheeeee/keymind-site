@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 import os
+from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from time import perf_counter
 from urllib.parse import urlsplit
@@ -11,7 +12,14 @@ from urllib.parse import urlsplit
 import httpx
 
 from .rules import extract
-from .schema import CategorySchema, FieldSpec, render_schema_prompt
+from .schema import (
+    MONEY_FIELDS,
+    CategorySchema,
+    FieldSpec,
+    render_fields,
+    render_schema_prompt,
+)
+from .schema_retriever import SchemaRetriever
 
 GROUPS = ("rule", "hybrid", "pure_llm")
 PROVIDERS = {
@@ -42,25 +50,138 @@ class SemanticResult:
     latencyMs: float = 0
 
 
-class SemanticError(Exception):
-    """只传递可公开的错误分类和已知用量，不透传请求、响应或密钥。"""
+@dataclass
+class SemanticUpdate:
+    """单行增量或结算。解析器交给调度器的是截至该行的累计快照。"""
 
-    def __init__(self, reason, tokens=None):
+    result: SemanticResult
+    field: str | None = None
+    done: bool = False
+
+
+class SemanticError(Exception):
+    """只传递错误分类和已知用量，不透传请求、响应或密钥。"""
+
+    def __init__(self, reason, tokens=None, *, timeout=False):
         super().__init__(reason)
         self.tokens = tokens or usage()
+        self.timeout = timeout
 
 
 def compact(data):
     return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
 
-def messages(prompt, text, base, locked):
-    payload = {"baseCriteria": base, "lockedFields": sorted(locked), "text": text}
-    return [{"role": "system", "content": prompt}, {"role": "user", "content": compact(payload)}]
+_INTERNAL = {wire: name for name, wire in MONEY_FIELDS.items()}
+
+
+def to_wire(key, value):
+    if key in MONEY_FIELDS:
+        return MONEY_FIELDS[key], None if value is None else value / 100
+    return key, value
+
+
+def from_wire(key, value):
+    if key in MONEY_FIELDS:
+        raise ValueError("禁止使用内部金额字段")
+    if key in _INTERNAL:
+        if value is not None:
+            if type(value) not in (int, float) or not 0 <= value < math.inf:
+                raise ValueError("金额必须是非负有限数")
+            value = round(value * 100)
+        key = _INTERNAL[key]
+    return key, value
+
+
+def messages(selection, text, base, locked):
+    payload = {
+        "fields": render_fields(selection.dynamic),
+        "baseCriteria": dict(to_wire(k, v) for k, v in base.items()),
+        "lockedFields": sorted(MONEY_FIELDS.get(k, k) for k in locked),
+        "text": text,
+    }
+    return [
+        {"role": "system", "content": render_schema_prompt(selection.core)},
+        {"role": "user", "content": compact(payload)},
+    ]
+
+
+@dataclass
+class SemanticRequest:
+    schema: CategorySchema
+    messages: list[dict]
+    text: str
+    locked: frozenset
+    final: bool
+    stream: bool
+    audit: dict
+
+    def decode(self, line):
+        """以码点定位原词。忽略围栏标记，其他坏行独立计数，不能污染下一行。"""
+        line = line.strip()
+        if not line or line.startswith(("~~~", "```")):
+            return None
+        try:
+            data = json.loads(line)
+        except (ValueError, RecursionError):
+            data = None
+        if not isinstance(data, dict):
+            self.audit["malformed"] += 1
+            return None
+        if data.keys() == {"a"} and isinstance(data["a"], str) and data["a"].strip():
+            return SemanticUpdate(SemanticResult(ambiguities=[data["a"]]))
+        if data.keys() != {"f", "v", "w", "s"} or not isinstance(data["f"], str):
+            self.audit["malformed"] += 1
+            return None
+        if _INTERNAL.get(data["f"], data["f"]) in self.locked:
+            return None
+        self.audit["raw"] += 1
+        word = data["w"]
+        try:
+            key, value = from_wire(data["f"], data["v"])
+            if (
+                key not in self.schema.fields
+                or not valid_value(self.schema.fields[key], value)
+                or data["s"] not in ("e", "i")
+                or not isinstance(word, str)
+                or not word.strip()
+            ):
+                raise ValueError
+            start = self.text.rindex(word)
+        except (ValueError, OverflowError):
+            self.audit["rejected"] += 1
+            self.audit["rejectedFields"] += 1
+            return None
+        self.audit["exact" if self.text.find(word) == start else "repaired"] += 1
+        mark = {
+            "field": key,
+            "spanText": word,
+            "start": start,
+            "end": start + len(word),
+            "source": "explicit" if data["s"] == "e" else "inferred",
+        }
+        return SemanticUpdate(SemanticResult({key: value}, [mark]), field=key)
+
+
+def read_usage(data, previous):
+    counts = data.get("usage")
+    if not isinstance(counts, dict):
+        return previous
+    return usage(int(counts.get("prompt_tokens", 0)), int(counts.get("completion_tokens", 0)))
 
 
 class LiveClient:
-    def __init__(self, provider, base_url=None, model=None, api_key_env=None, *, transport=None):
+    def __init__(
+        self,
+        provider,
+        base_url=None,
+        model=None,
+        api_key_env=None,
+        *,
+        transport=None,
+        provisional_timeout=2.5,
+        final_timeout=5.0,
+    ):
         url, default_model, env = PROVIDERS[provider]
         env = api_key_env or env
         key = os.environ.get(env, "").strip()
@@ -79,10 +200,12 @@ class LiveClient:
         ):
             raise ValueError("请使用不含凭证、查询串和片段的 HTTPS 地址，回环测试可用 HTTP")
         self.provider = provider
+        self.provisional_timeout = provisional_timeout
+        self.final_timeout = final_timeout
         self.http = httpx.AsyncClient(
             base_url=url + "/",
             headers={"Authorization": "Bearer " + key},
-            timeout=30,
+            timeout=httpx.Timeout(final_timeout, connect=3.0),
             transport=transport,
             follow_redirects=False,
         )
@@ -90,52 +213,127 @@ class LiveClient:
     async def aclose(self):
         await self.http.aclose()
 
-    async def complete(self, schema, prompt, text, base, locked):
-        request = {
+    async def stream_complete(self, request: SemanticRequest):
+        body = {
             "model": self.model,
-            "messages": messages(prompt, text, base, locked),
-            "response_format": {"type": "json_object"},
+            "messages": request.messages,
             "temperature": 0,
-            "stream": False,
+            "stream": request.stream,
         }
+        if request.stream:
+            body["stream_options"] = {"include_usage": True}
         if self.provider == "deepseek":
-            request["thinking"] = {"type": "disabled"}
+            body["thinking"] = {"type": "disabled"}
         elif self.provider == "dashscope":
-            request["enable_thinking"] = False
+            body["enable_thinking"] = False
+
+        limit = self.final_timeout if request.final else self.provisional_timeout
         tokens = usage()
+        buffer = ""
+        before = request.audit["malformed"]
+        accepted = 0
         try:
-            response = await self.http.post("chat/completions", json=request)
-            if not response.is_success:
-                raise SemanticError(f"HTTP {response.status_code}")
-            data = response.json()
-            counts = data.get("usage") or {}
-            tokens = usage(
-                int(counts.get("prompt_tokens", 0)), int(counts.get("completion_tokens", 0))
-            )
-            return json.loads(data["choices"][0]["message"]["content"]), tokens
+            # httpx 的 read 是每次读取的超时。外层同时限制整个响应，包括持续小包的情况。
+            async with asyncio.timeout(limit):
+                async with self.http.stream(
+                    "POST",
+                    "chat/completions",
+                    json=body,
+                    timeout=httpx.Timeout(limit, connect=3.0),
+                ) as response:
+                    if not response.is_success:
+                        raise SemanticError(f"HTTP {response.status_code}")
+                    if request.stream:
+                        # httpx 先增量解码 UTF-8 和 SSE 物理行，再拼接模型内容的逻辑行。
+                        async for event in response.aiter_lines():
+                            if not event.startswith("data:"):
+                                continue
+                            chunk = event[5:].strip()
+                            if chunk == "[DONE]":
+                                break
+                            if not chunk:
+                                continue
+                            try:
+                                data = json.loads(chunk)
+                            except ValueError:
+                                request.audit["malformed"] += 1
+                                continue
+                            if "error" in data:
+                                raise SemanticError("上游流错误", tokens)
+                            tokens = read_usage(data, tokens)
+                            if not data.get("choices"):
+                                continue
+                            choice = data["choices"][0]
+                            buffer += (choice.get("delta") or {}).get("content") or ""
+                            if choice.get("finish_reason") == "stop" and buffer:
+                                buffer += "\n"
+                            while "\n" in buffer:
+                                line, buffer = buffer.split("\n", 1)
+                                if update := request.decode(line):
+                                    accepted += 1
+                                    yield update
+                    else:
+                        await response.aread()
+                        data = response.json()
+                        tokens = read_usage(data, tokens)
+                        buffer = data["choices"][0]["message"]["content"] or ""
+                    # 非流式及最后一行未带换行的情况。
+                    for line in buffer.splitlines():
+                        if update := request.decode(line):
+                            accepted += 1
+                            yield update
+                    if not accepted and request.audit["malformed"] > before:
+                        raise SemanticError("无有效 NDJSON 行", tokens)
+        except (TimeoutError, httpx.TimeoutException):
+            raise SemanticError("请求超时", tokens, timeout=True) from None
         except httpx.HTTPError as exc:
-            raise SemanticError(type(exc).__name__) from None
-        except (ValueError, AttributeError, TypeError, KeyError, IndexError) as exc:
-            raise SemanticError("响应格式错误 " + type(exc).__name__, tokens) from None
+            raise SemanticError(type(exc).__name__, tokens) from None
+        except (ValueError, AttributeError, TypeError, KeyError, IndexError, OverflowError):
+            raise SemanticError("响应格式错误", tokens) from None
+        yield SemanticUpdate(SemanticResult(tokens=tokens), done=True)
 
 
 class MockClient:
-    """用 Schema 的示例词与单位模拟结构化输出。没有网络、用例 ID 或标准答案。"""
+    """仅用本次送模字段生成 NDJSON。与 HTTP 客户端共用行校验、单位换算和定位。"""
 
-    def __init__(self, sleep=asyncio.sleep, delay_ms=0):
+    def __init__(self, sleep=asyncio.sleep, delay_ms=120):
         self.sleep = sleep
         self.delay_ms = delay_ms
 
-    async def complete(self, schema, prompt, text, base, locked):
-        await self.sleep(self.delay_ms / 1000)
-        patch, marks, hints, _ = extract(schema, text, simulate=True)
-        body = {"criteriaPatch": patch, "highlights": marks, "ambiguities": hints}
+    def lines(self, request):
+        patch, marks, hints, _ = extract(request.schema, request.text, simulate=True)
+        for name, value in patch.items():
+            if name in request.locked:
+                continue
+            key, wire = to_wire(name, value)
+            evidence = [m for m in marks if m["field"] == name]
+            left = min(m["start"] for m in evidence)
+            right = max(m["end"] for m in evidence)
+            yield compact(
+                {"f": key, "v": wire, "w": request.text[left:right], "s": evidence[0]["source"][0]}
+            )
+        for hint in hints:
+            yield compact({"a": hint})
 
-        # 仅用 UTF-8 字节数 / 3 作相对成本代理。
-        def size(data):
-            return math.ceil(len(compact(data).encode()) / 3)
-
-        return body, usage(size(messages(prompt, text, base, locked)), size(body))
+    async def stream_complete(self, request):
+        lines = list(self.lines(request))
+        elapsed = 0
+        for i, line in enumerate(lines):
+            # 两行分别在总时长的 1/3、2/3 处返回；更多行均匀分配剩余窗口。
+            fraction = (1 + 2 * i / len(lines)) / 3 if request.stream else 1
+            at = self.delay_ms * fraction
+            if at > elapsed:
+                await self.sleep((at - elapsed) / 1000)
+            elapsed = at
+            if update := request.decode(line):
+                yield update
+        if self.delay_ms > elapsed:
+            await self.sleep((self.delay_ms - elapsed) / 1000)
+        tokens = usage(
+            math.ceil(len(compact(request.messages).encode()) / 3),
+            math.ceil(len("\n".join(lines).encode()) / 3),
+        )
+        yield SemanticUpdate(SemanticResult(tokens=tokens), done=True)
 
 
 def valid_value(spec: FieldSpec, value):
@@ -186,7 +384,8 @@ def merge(fast, semantic):
     if not fast:
         return semantic
     explicit = {m["field"] for m in semantic.highlights if m["source"] == "explicit"}
-    changed = (semantic.criteria.keys() - fast.criteria.keys()) | explicit
+    protected = {m["field"] for m in fast.highlights if m["source"] == "explicit"}
+    changed = (semantic.criteria.keys() - protected) | explicit
     return SemanticResult(
         fast.criteria | {k: semantic.criteria[k] for k in changed},
         [m for m in fast.highlights if m["field"] not in changed]
@@ -249,91 +448,102 @@ def reconcile(schema, result, base, locked, corrected=()):
 
 
 class SemanticParser:
-    def __init__(self, schema: CategorySchema, group: str, client=None, *, now=None):
+    def __init__(
+        self,
+        schema: CategorySchema,
+        group: str,
+        client=None,
+        *,
+        now=None,
+        retriever=None,
+        stream=True,
+    ):
         if group not in GROUPS:
             raise ValueError("未知实验组")
         self.schema = schema
         self.group = group
         self.client = client or MockClient()
         self.now = now or (lambda: perf_counter() * 1000)
-        self.prompt = render_schema_prompt(schema) if group != "rule" else ""
-        self.audit = {"raw": 0, "exact": 0, "repaired": 0, "rejected": 0, "rejectedFields": 0}
-
-    def _validate(self, text, body, locked, tokens, started):
-        if not isinstance(body, dict) or not (
-            isinstance(body.get("criteriaPatch"), dict)
-            and isinstance(body.get("highlights"), list)
-            and isinstance(body.get("ambiguities"), list)
-            and all(isinstance(a, str) for a in body["ambiguities"])
-        ):
-            raise SemanticError("语义 JSON 结构错误", tokens)
-        patch = {k: v for k, v in body["criteriaPatch"].items() if k not in locked}
-        marks = []
-        for mark in body["highlights"]:
-            if (
-                isinstance(mark, dict)
-                and isinstance(mark.get("field"), str)
-                and mark["field"] in locked
-            ):
-                continue
-            self.audit["raw"] += 1
-            if not isinstance(mark, dict) or not isinstance(mark.get("field"), str):
-                self.audit["rejected"] += 1
-                continue
-            key, word, source = mark["field"], mark.get("spanText"), mark.get("source")
-            if (
-                key not in patch
-                or key not in self.schema.fields
-                or not valid_value(self.schema.fields[key], patch[key])
-                or source not in ("explicit", "inferred")
-                or not isinstance(word, str)
-                or not word.strip()
-            ):
-                self.audit["rejected"] += 1
-                continue
-            if aligned(text, mark):
-                start = mark["start"]
-                self.audit["exact"] += 1
-            else:
-                # 模型常数错中文下标。仅在原词唯一时重定位，重复词不猜。
-                start = text.find(word)
-                if start < 0 or text.find(word, start + 1) >= 0:
-                    self.audit["rejected"] += 1
-                    continue
-                self.audit["repaired"] += 1
-            marks.append(
-                {
-                    "field": key,
-                    "spanText": word,
-                    "start": start,
-                    "end": start + len(word),
-                    "source": source,
-                }
-            )
-        evidenced = {m["field"] for m in marks}
-        self.audit["rejectedFields"] += len(patch) - len(evidenced)
-        return SemanticResult(
-            {k: v for k, v in patch.items() if k in evidenced},
-            marks,
-            body["ambiguities"],
-            tokens,
-            round(self.now() - started, 3),
-        )
+        self.retriever = retriever or SchemaRetriever({schema.name: schema})
+        self.stream = stream
+        self.requests = []
+        self.audit = {
+            "raw": 0,
+            "exact": 0,
+            "repaired": 0,
+            "rejected": 0,
+            "rejectedFields": 0,
+            "malformed": 0,
+        }
 
     def fast_path(self, text, locked=(), base=None):
         if self.group == "pure_llm":
             return None, True
         started = self.now()
         patch, marks, hints, residual = extract(self.schema, text)
-        body = {"criteriaPatch": patch, "highlights": marks, "ambiguities": hints}
-        fast = self._validate(text, body, locked, usage(), started)
+        fields = self.schema.fields
+        valid = []
+        for m in marks:
+            key = m["field"]
+            if key in locked:
+                continue
+            self.audit["raw"] += 1
+            if aligned(text, m) and key in fields and valid_value(fields[key], patch[key]):
+                valid.append(m)
+                self.audit["exact"] += 1
+            else:
+                self.audit["rejected"] += 1
+        keys = {m["field"] for m in valid}
+        self.audit["rejectedFields"] += len(patch.keys() - keys - set(locked))
+        fast = SemanticResult(
+            {k: v for k, v in patch.items() if k in keys},
+            valid,
+            hints,
+            latencyMs=round(self.now() - started, 3),
+        )
         return reconcile(self.schema, fast, base or {}, locked), self.group == "hybrid" and residual
 
-    async def semantic(self, text, base, locked, fast=None):
+    async def stream_semantic(self, text, base, locked, fast=None, *, final=True):
         started = self.now()
-        body, tokens = await self.client.complete(self.schema, self.prompt, text, base, locked)
-        semantic = self._validate(text, body, locked, tokens, started)
-        return reconcile(self.schema, merge(fast, semantic), base, locked, semantic.criteria)
+        selection = self.retriever.retrieve(self.schema.name, text, base, locked)
+        prompt = messages(selection, text, base, locked)
+        self.requests.append(
+            {
+                "retrievalMs": selection.retrievalMs,
+                "fields": list(selection.schema.fields),
+                "activeFieldCount": len(selection.schema.fields),
+                "bypassed": selection.bypassed,
+                "promptBytes": len(compact(prompt).encode()),
+            }
+        )
+        request = SemanticRequest(
+            selection.schema, prompt, text, frozenset(locked), final, self.stream, self.audit
+        )
+        semantic = SemanticResult()
+        async with aclosing(self.client.stream_complete(request)) as updates:
+            async for update in updates:
+                if update.done:
+                    semantic.tokens = update.result.tokens
+                else:
+                    semantic = merge(semantic, update.result)
+                    if not self.stream:
+                        continue
+                snapshot = reconcile(
+                    selection.schema, merge(fast, semantic), base, locked, semantic.criteria
+                )
+                snapshot = replace(snapshot, latencyMs=round(self.now() - started, 3))
+                field_name = update.field
+                if update.done and not self.stream:
+                    field_name = next(iter(semantic.criteria), None)
+                yield SemanticUpdate(snapshot, field_name, update.done)
+                if update.done:
+                    return
+        raise SemanticError("缺少语义结算")
+
+    async def semantic(self, text, base, locked, fast=None):
+        async for update in self.stream_semantic(text, base, locked, fast):
+            result = update.result
+        return result
 
     async def parse(self, text, baseCriteria=None, lockedFields=()):
         fast, needed = self.fast_path(text, lockedFields, baseCriteria)
