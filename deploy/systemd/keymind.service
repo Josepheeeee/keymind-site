@@ -1,0 +1,37 @@
+[Unit]
+Description=KeyMind v2.0
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=keymind
+Group=keymind
+WorkingDirectory=/opt/keymind/current
+EnvironmentFile=/etc/keymind/keymind.env
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+# 缺配置时拒绝启动，防止误开语音留存或回落到联调库。
+ExecStartPre=/usr/bin/test "${KEYMIND_VOICE_LOG}" = 0
+ExecStartPre=/usr/bin/test "${KEYMIND_SNAPSHOT_DIR}" = /srv/keymind/releases
+ExecStartPre=/usr/bin/test -r frontend/dist/index.html
+ExecStartPre=/opt/keymind/current/.venv/bin/python -c "import os, sys; sys.exit('请替换环境配置占位符' if '<CHANGE_ME>' in os.environ.values() else 0)"
+ExecStart=/opt/keymind/current/.venv/bin/uvicorn backend.composition:app --host 127.0.0.1 --port 8788 --workers 1 --no-access-log
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+
+MemoryHigh=1200M
+MemoryMax=1536M
+CPUQuota=150%
+TasksMax=128
+LimitNOFILE=4096
+
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+ReadWritePaths=/var/lib/keymind/feedback /var/cache/keymind/vectors
+
+[Install]
+WantedBy=multi-user.target

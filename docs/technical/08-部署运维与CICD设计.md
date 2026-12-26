@@ -5,6 +5,8 @@
 > **文档定位**：本文档定义 KeyMind v2.0（React/Vite + FastAPI + AgentScope 2.x + AG-UI + 实时语音）的生产部署拓扑、反向代理配置要点、CI/CD 分层流水线以及代码与数据快照分离发布/回退规范。具体执行命令与日常排障手册见 [上线与维护](../上线与维护.md)。
 >
 > **状态边界**：仓库已落地离线门禁与 GitHub Actions 工作流（[.github/workflows/ci.yml](../../.github/workflows/ci.yml)）及本地快照构建/切换/回退链路（[backend/release.py](../../backend/release.py)）；**正式公网部署、真实首发商品快照与线上监控尚未上线**，文中生产拓扑与反代配置为上线前工程规范。
+>
+> [Ubuntu 22.04 2C2G 部署包](../../deploy/README.md)提供单进程服务、反代、独立反馈与向量缓存目录及发布核验模板。**未公开发布**。
 
 ---
 
