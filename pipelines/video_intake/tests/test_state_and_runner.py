@@ -511,6 +511,32 @@ class PipelineTests(unittest.TestCase):
                 self.assertEqual([tuple(row) for row in self.state.rows("SELECT * FROM runs")], before)
         self.assertEqual(verify(self.state, decode), [])
 
+    def test_first_cut_sees_current_ocr_and_specs_in_both_derive_modes(self):
+        hit = candidate("mixed", "Rainy75 海棠轴 冰羽轴 试听")
+        runner = self.runner(Provider("bilibili", [hit]))
+        observed = []
+        raw = self.config.asset_dir(*hit.key)
+        specs = self.config.specs_dir(*hit.key) / "extracted.json"
+
+        def extract(config, asset, catalog):
+            specs.parent.mkdir(parents=True, exist_ok=True)
+            specs.write_text("{}", "utf-8")
+            return {"status": "done"}
+
+        def cut(config, asset):
+            observed.append(((raw / "ocr_cards.json").is_file(), specs.is_file()))
+            return {"clips": []}
+
+        with (patch("pipelines.video_intake.derived.Extractor") as model,
+              patch("pipelines.video_intake.derived.slice_asset", side_effect=cut)):
+            model.return_value.calls = 0
+            model.return_value.extract.side_effect = extract
+            runner.run(self.one, with_derived=True)
+            self.assertEqual(observed, [(True, True)])
+            specs.unlink()
+            runner.run(self.one, "derive", force_derived=True)
+            self.assertEqual(observed, [(True, True)] * 2)
+
     def test_sidecar_errors_do_not_abort_collection_or_expose_exceptions(self):
         hits = [candidate(str(i), f"Rainy75 评测 {i}") for i in range(3)]
         runner = self.runner(Provider("bilibili", hits))
@@ -569,6 +595,8 @@ class PipelineTests(unittest.TestCase):
 
     def test_invalid_derive_flags_do_not_start_collection(self):
         for args in (["--stage", "fetch", "--with-derived"], ["--force-derived"],
+                     ["--multi-switch-ocr-only"], ["--stage", "derive", "--multi-switch-ocr-only"],
+                     ["--stage", "gpu", "--multi-switch-ocr-only", "--with-derived"],
                      ["--stage", "derive", "--llm-budget-cny", "nan"],
                      ["--stage", "derive", "--llm-max-calls", "-1"]):
             with self.subTest(args=args), self.assertRaises(SystemExit):
@@ -668,6 +696,41 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.media.fetches, [comp.key])
         self.assertEqual(self.media.transcripts, [comp.key])
         self.assertFalse(list(self.config.root.rglob("*.tmp")))
+
+    def test_multi_switch_ocr_only_reconciles_skips_without_search_audio_or_asr(self):
+        pair = candidate("multi", "Rainy75 海棠轴 冰羽轴 评测")
+        typing = candidate("typing", "Rainy75 海棠轴 冰羽轴 纯试打")
+        covered = candidate("covered", "Rainy75 海棠轴 冰羽轴 试打", chapters=[
+            {"title": "海棠轴", "start_sec": 0, "end_sec": 20},
+            {"title": "冰羽轴", "start_sec": 20, "end_sec": 40}])
+        single = candidate("single", "Rainy75 冰羽轴 试打")
+        hits = [pair, typing, covered, single]
+        provider = Provider("bilibili", hits)
+        runner = self.runner(provider)
+        with patch("pipelines.video_intake.runner.needs_ocr", return_value=False):
+            runner.run(self.one)
+        self.assertEqual(len(self.state.assets()), 4)
+        original = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in self.config.root.rglob("*")
+                    if p.name in {"audio.wav", "timeline.srt", "voice.json"}}
+        provider.queries.clear()
+        self.media.transcripts.clear()
+        self.media.fetches.clear()
+        args = ["--pilot", "--multi-switch-ocr-only", "--stage"]
+        with (patch("pipelines.video_intake.__main__.Runner", return_value=runner),
+              patch("pipelines.video_intake.derived.Extractor") as api):
+            for _ in range(2):
+                self.assertEqual(self.cli(*args, "fetch"), 0)
+                self.assertEqual(self.cli(*args, "fetch"), 0)
+                self.assertEqual(self.cli(*args, "gpu"), 0)
+            api.assert_not_called()
+        self.assertFalse(provider.queries or self.media.transcripts or self.media.fetches)
+        for calls in (self.media.videos, self.media.ocr):
+            self.assertCountEqual(calls, [pair.key, typing.key])
+        for hit in hits:
+            self.assertEqual(self.state.asset(hit.key)["ocr_status"], "done" if hit in hits[:2] else "skipped")
+        self.assertFalse(list(self.config.root.rglob("ocr.mp4")))
+        self.assertEqual(original, {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in original})
+        self.assertEqual(verify(self.state, decode), [])
 
     def test_chapter_first_fetch_then_offline_gpu_and_cli(self):
         hits = [candidate("chapters", "Rainy75 横评", chapters=[

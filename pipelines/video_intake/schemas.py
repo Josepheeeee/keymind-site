@@ -243,6 +243,7 @@ class OcrCard(Record):
     time_sec: float
     text: str
     confidence: float
+    active_panel: bool | None = None  # 仅能确定唯一活动分屏时标记，兼容历史画面卡。
 
     def __post_init__(self):
         super().__post_init__()

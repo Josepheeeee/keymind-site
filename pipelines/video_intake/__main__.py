@@ -28,6 +28,8 @@ def parser():
     cli.add_argument("--stage", choices=("all", "fetch", "gpu", "derive"), default="all",
                      help="联合采集、只抓取、只转写或从已转写原料生成派生文件")
     cli.add_argument("--with-derived", action="store_true", help="在 all 或 gpu 阶段并发切片、提取")
+    cli.add_argument("--multi-switch-ocr-only", action="store_true",
+                     help="仅为已转写的多轴素材补低清画面（fetch）或识别本地画面（gpu），不搜源")
     cli.add_argument("--derive-only", choices=("all", "clips", "specs"), default="all",
                      help="仅切音频、仅提取规格或两者都做（默认）。仅 clips 不访问模型")
     cli.add_argument("--force-derived", action="store_true", help="重做所选派生任务，可能再次计费")
@@ -68,6 +70,9 @@ def _select(cli, args, catalog):
 def main(argv=None):
     cli = parser()
     args = cli.parse_args(argv)
+    if args.multi_switch_ocr_only and (args.stage not in ("fetch", "gpu") or args.with_derived
+                                       or not (args.pilot or args.ids or args.range)):
+        cli.error("--multi-switch-ocr-only 需要明确试点、编号或区间及 fetch / gpu，不可并发派生")
     if args.with_derived and args.stage not in ("all", "gpu"):
         cli.error("--with-derived 仅用于 --stage all 或 gpu")
     if args.stage == "derive" and args.retry_issues:
@@ -97,7 +102,8 @@ def main(argv=None):
     catalog = load_catalog()
     if not args.report and not args.verify:
         products = _select(cli, args, catalog)
-    if (args.report or args.verify or args.retry_issues or args.stage in ("gpu", "derive")) and not (
+    if (args.report or args.verify or args.retry_issues or args.multi_switch_ocr_only
+            or args.stage in ("gpu", "derive")) and not (
             config.index_dir / "intake.db").is_file():
         print("原料索引不存在，请检查 --root", file=sys.stderr)
         return 1
@@ -117,6 +123,7 @@ def main(argv=None):
                 products = [p for p in products if p.product_id in ids]
             coverage = Runner(state, catalog).run(
                 products, args.stage, args.retry_issues, with_derived=args.with_derived,
+                multi_switch_ocr_only=args.multi_switch_ocr_only,
                 derive_only=args.derive_only, force_derived=args.force_derived,
                 llm_max_calls=args.llm_max_calls, llm_budget_cny=args.llm_budget_cny)
             if "derived" in coverage:

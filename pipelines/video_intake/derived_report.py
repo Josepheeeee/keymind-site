@@ -6,7 +6,15 @@ import math
 import re
 
 from .catalog import PILOT_IDS
+from .matcher import normalize
+from .schemas import aliases
 from .state import atomic_json, atomic_write
+
+_QUARANTINE = {
+    "multi_switch_ambiguous": "多轴对比（待分段定轴）",
+    "unattributed": "未标明轴体（待复听）",
+}
+_UNKNOWN_BOARD = "未标明搭载整机"
 
 
 def _read(root, path, errors):
@@ -40,6 +48,74 @@ def _add_evidence(product, source, specs, owners):
                 group[item["category"]].append(evidence)
             else:
                 group.append(evidence)
+
+
+def _add_clips(owners, audio, directory, source, compilation, totals):
+    """共享视频逐商品核对目标轴，范围内同一片段只统计一次。旧切片缺少证据时不猜轴。"""
+    targets = {p["product_id"]: {normalize(name) for name in aliases(p["model"])}
+               for p in owners if p["category"] == "轴体"}
+    for item in audio.get("clips", []):
+        clip = dict(attributed_switch=None, attribution_status="unattributed",
+                    attribution_source="none", host_board_hint=None)
+        clip.update(item, **source, path=(directory / item["file"]).as_posix(),
+                    needs_attribution=compilation, version_verified=False,
+                    switch_hints=audio.get("switch_hints", []), color_hints=audio.get("color_hints", []))
+        switch = clip["attributed_switch"]
+        status = clip["attribution_status"]
+        attributed = bool(switch) and status in ("anchored", "single_switch")
+        if not attributed and status != "other_switch":
+            if status not in _QUARANTINE:
+                status = "unattributed"
+            clip.update(attributed_switch=None, attribution_status=status, attribution_source="none")
+        included = False
+        for product in owners:
+            target = targets.get(product["product_id"])
+            other = (status == "other_switch"
+                     or (attributed and target is not None and normalize(switch) not in target))
+            product["clips"].append(dict(clip, attribution_status="other_switch" if other else status))
+            if not other:
+                included = True
+        if not included:
+            totals["other_switch"] += 1
+        elif attributed:
+            totals["attributed"] += 1
+            totals["source", clip["attribution_source"]] += 1
+        else:
+            totals[status] += 1
+
+
+def _group_clips(product):
+    """输入已按分数降序、路径升序排列。保留各组首次出现顺序，待复核组固定放在末尾。"""
+    by_board = product["category"] == "轴体"
+    groups = {}
+    pending = {status: [] for status in _QUARANTINE}
+    other = 0
+    for clip in product["clips"]:
+        status = clip["attribution_status"]
+        if status == "other_switch":
+            other += 1
+        elif status in pending:
+            pending[status].append(clip)
+        else:
+            label = (clip["host_board_hint"] or _UNKNOWN_BOARD) if by_board else clip["attributed_switch"]
+            groups.setdefault(label, []).append(clip)
+
+    def group(kind, label, items):
+        return dict(variant_type=kind, variant_label=label,
+                    attribution_status=kind if kind in _QUARANTINE else "attributed",
+                    clip_count=len(items), best_clip=items[0]["path"], clips=items)
+
+    kind = "host_board" if by_board else "switch"
+    variants = [group(kind, label, items) for label, items in groups.items()]
+    variants.extend(group(status, _QUARANTINE[status], items) for status, items in pending.items() if items)
+    product["clips_by_variant"] = variants
+    product["other_switch_count"] = other
+    return {
+        "attributed_switch_count": int(bool(groups)) if by_board else len(groups),
+        "host_board_count": len(groups.keys() - {_UNKNOWN_BOARD}) if by_board else 0,
+        "pending_clip_count": sum(map(len, pending.values())) + len(groups.get(_UNKNOWN_BOARD, [])),
+        "other_switch_count": other,
+    }
 
 
 def _plain(value):
@@ -79,6 +155,24 @@ def _details(product):
             f"- 不足　{_preview((v['point'] for v in product['cons']), 2)}"]
 
 
+def _listening(product):
+    heading = "分搭载整机试听" if product["category"] == "轴体" else "分轴体试听"
+    lines = ["", f"### {heading}", ""]
+    for group in product["clips_by_variant"]:
+        best = group["clips"][0]
+        label = _plain(group["variant_label"])
+        sound = f"[{best['source_id']}/{best['file']}](../{group['best_clip']})"
+        rate = f"{best['sample_rate'] / 1000:g} kHz"
+        source = best["attribution_source"]
+        note = "（合集待核对）" if best["needs_attribution"] else ""
+        lines.append(f"- **{label}**　{group['clip_count']} 段 · {sound} · {rate} · 归属依据 `{source}`{note}")
+    if not product["clips_by_variant"]:
+        lines.append("暂无试听片段。")
+    if product["other_switch_count"]:
+        lines.append(f"- 另排除其他轴体 {product['other_switch_count']} 段。")
+    return lines
+
+
 def _inspection(summary, products):
     status = summary["specs_by_status"]
     rates = "、".join(f"{int(rate) / 1000:g} kHz 共 {count} 段"
@@ -91,6 +185,9 @@ def _inspection(summary, products):
         f"- 打字音共 **{summary['total_clips']} 段**，来自 {summary['videos_with_clips']} 条视频。"
         f"无合适切片 {summary['no_clip']} 条，失败 {summary['audio_failed']} 条，待处理 {summary['audio_pending']} 条。"
         + (f"{rates}。" if rates else ""),
+        f"- 已定轴体 {summary['attributed_clips']} 段，其中 OCR 定位 {summary['ocr_anchored_clips']} 段、"
+        f"规格回填 {summary['specs_backfilled_clips']} 段。多轴待分段 {summary['multi_switch_ambiguous_clips']} 段，"
+        f"未标明轴体 {summary['unattributed_clips']} 段，排除其他轴体 {summary['other_switch_clips']} 段。",
         f"- 字幕提取完成 {summary['specs_extracted']} 条，跳过 {summary['specs_skipped']} 条"
         f"（打字音 {status.get('skipped_typing', 0)} 条，字幕不足 {status.get('skipped_short_subtitle', 0)} 条），"
         f"失败 {summary['specs_failed']} 条，待处理 {summary['specs_pending']} 条。",
@@ -109,31 +206,28 @@ def _inspection(summary, products):
             f"按试点每款平均成本乘以 976，估算 **¥{estimate:.2f}**。"
             "含零命中款，未计调试和重试。实际素材量、字幕长度、缓存与计价时段均会影响费用。")
     lines.extend([
-        "", "点击编号查看全部来源、引文和时间，点击文件名试听最高分片段。"
+        "", "点击编号查看全部来源、引文和时间。下方按轴体或搭载整机列出每组最高分片段及其归属依据。"
+        "总切片数含排除的其他轴体。待定/未标明包含多轴未定位、未标明轴体或搭载整机的片段。"
         "同字段多值并列，需核对版本和条件。字幕可能误识别，原文命中也需复听。"
         "合集、配色、轴体及主观听感均待人工确认。", "",
-        "| 商品 | 原料 | 已提取 | 切片 | 最佳试听 | 采样率 |",
-        "| --- | ---: | ---: | ---: | --- | ---: |",
+        "| 商品 | 原料 | 已提取 | 分版本声音覆盖 | 总切片数 | 待定/未标明切片数 |",
+        "| --- | ---: | ---: | --- | ---: | ---: |",
     ])
     details = []
     for pid, product in products.items():
         counts = summary["products"][pid]
         name = _plain(f"{product['brand']} {product['model']}")
         link = f"[{pid}](../products/{pid}.json)"
-        sound = rate = "—"
-        if product["clips"]:
-            best = product["clips"][0]
-            sound = f"[{best['source_id']}/{best['file']}](../{best['path']})"
-            if best["needs_attribution"]:
-                sound += "（合集待定位）"
-            rate = f"{best['sample_rate'] / 1000:g} kHz"
+        coverage = (f"搭载整机数 {counts['host_board_count']}" if product["category"] == "轴体"
+                    else f"已定轴体数 {counts['attributed_switch_count']}")
         lines.append(f"| {link} {name} | {counts['assets']} | {counts['specs_extracted']} | "
-                     f"{counts['clip_count']} | {sound} | {rate} |")
+                     f"{coverage} | {counts['clip_count']} | {counts['pending_clip_count']} |")
         details.extend(["", f"## {link}　{name}", ""])
         if counts["assets"]:
             details.extend(_details(product))
         else:
             details.append("暂无原料。")
+        details.extend(_listening(product))
     if summary["artifact_errors"]:
         lines.extend(["", "以下产物缺失或不可读，统计和摘录可能不完整。", ""])
         lines.extend(f"- `{path}`" for path in summary["artifact_errors"])
@@ -157,6 +251,7 @@ def build_derived_reports(state, catalog):
     rows = [row for row in state.derived_rows() if products.keys() & row["product_ids"]]
     errors = []
     rates = Counter()
+    attribution = Counter()
     latest = Counter()
     dropped = invalid = 0
     for row in rows:
@@ -174,16 +269,11 @@ def build_derived_reports(state, catalog):
                 latest[name] += specs.get(name, 0)
             dropped += specs.get("ungrounded_dropped", 0)
             invalid += specs.get("invalid_dropped", 0)
-        for pid in products.keys() & row["product_ids"]:
-            product = products[pid]
+        owners = [products[pid] for pid in products.keys() & row["product_ids"]]
+        _add_clips(owners, audio, audio_dir.relative_to(root), source, compilation, attribution)
+        for product in owners:
             product["sources"].append(dict(source, product_ids=row["product_ids"],
                                            audio_status=row["audio_status"], specs_status=row["specs_status"]))
-            for clip in audio.get("clips", []):
-                path = (audio_dir / clip["file"]).relative_to(root).as_posix()
-                product["clips"].append(dict(clip, **source, path=path,
-                                             needs_attribution=compilation, version_verified=False,
-                                             switch_hints=audio.get("switch_hints", []),
-                                             color_hints=audio.get("color_hints", [])))
             _add_evidence(product, source, specs, row["product_ids"])
 
     counts = {}
@@ -197,7 +287,7 @@ def build_derived_reports(state, catalog):
             clip["product_rank"] = rank
         counts[pid] = {
             "assets": len(product["sources"]), "clip_count": len(clips),
-            "best_clip": clips[0]["path"] if clips else None,
+            **_group_clips(product),
             "specs_extracted": sum(s["specs_status"] == "done" for s in product["sources"]),
         }
         atomic_json(root / "products" / f"{pid}.json", product)
@@ -210,6 +300,10 @@ def build_derived_reports(state, catalog):
         "schema_version": "v3.2", "total_products": len(products), "total_assets": len(rows),
         "covered_products": sum(bool(v["assets"]) for v in counts.values()),
         "total_clips": rates.total(), "sample_rates": dict(rates),
+        "attributed_clips": attribution["attributed"], "ocr_anchored_clips": attribution["source", "ocr"],
+        "specs_backfilled_clips": attribution["source", "specs_backfill"],
+        "multi_switch_ambiguous_clips": attribution["multi_switch_ambiguous"],
+        "unattributed_clips": attribution["unattributed"], "other_switch_clips": attribution["other_switch"],
         "videos_with_clips": audio["done"], "no_clip": audio["no_clip"],
         "audio_failed": audio["failed"], "audio_pending": audio["pending"],
         "specs_extracted": specs["done"], "specs_failed": specs["failed"],

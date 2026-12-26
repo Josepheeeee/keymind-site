@@ -230,7 +230,7 @@ class IntakeState:
             condition += f""" AND (r.platform,r.source_id) IN
                 (SELECT platform,source_id FROM asset_products WHERE product_id IN ({placeholders}))"""
             params.extend(ids)
-        rows = self.rows("""SELECT r.platform,r.source_id,group_concat(p.product_id) AS product_ids,
+        rows = self.rows("""SELECT r.platform,r.source_id,r.ocr_status,group_concat(p.product_id) AS product_ids,
                 CASE WHEN json_valid(r.meta_json) THEN json_extract(r.meta_json,'$.is_compilation') END AS is_compilation,
                 a.status AS audio_status,a.clip_count,a.best_score,s.status AS specs_status,
                 s.model_name,s.prompt_tokens,s.completion_tokens,s.cost_cny

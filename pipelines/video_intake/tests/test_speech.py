@@ -208,6 +208,63 @@ class SpeechTests(unittest.TestCase):
         times = list(ocr.sample_times(self.meta, products))
         self.assertTrue(times and all(4 <= t < 8 for t in times))
 
+    def test_multi_switch_requires_separate_bilibili_chapters_for_every_hint(self):
+        meta = self.meta
+        meta.switch_hints = ["海棠轴", "冰羽轴", "流星轴"]
+        for kind in ("review", "typing"):
+            meta.video_type = kind
+            self.assertTrue(ocr.needs_ocr(meta, [self.product], "Rainy75 海棠轴 冰羽轴 流星轴"))
+        meta.chapters = [{"title": "Rainy 75 海棠轴", "start_sec": 0, "end_sec": 3},
+                         {"title": "冰羽轴 / 流星轴", "start_sec": 3, "end_sec": 6},
+                         {"title": "流星轴试打", "start_sec": 6, "end_sec": 10},
+                         {"title": "冰羽轴", "start_sec": 10, "end_sec": 12}]
+        meta.is_compilation = True
+        self.assertTrue(ocr.needs_ocr(meta, [self.product]))
+        self.assertEqual(list(ocr.sample_times(meta, [self.product])), [1, 3, 5, 7, 9])
+        meta.chapters[1]["title"] = "冰羽轴"
+        self.assertFalse(ocr.needs_ocr(meta, [self.product]))
+        meta.chapters[0]["title"] = "海棠轴"
+        self.assertTrue(ocr.needs_ocr(meta, [self.product]))  # 合集仍缺型号章节
+        meta.is_compilation = False
+        self.assertFalse(ocr.needs_ocr(meta, [self.product]))
+        meta.platform = "douyin"
+        self.assertTrue(ocr.needs_ocr(meta, [self.product]))
+
+    def test_dense_sampling_switches_step_after_240_seconds_only_for_multi_switch(self):
+        self.meta.switch_hints = ["轻羽轴", "焦糖拿铁轴", "风灵轴"]
+        for duration, step in [(240, 2), (241, 3)]:
+            self.meta.duration_sec = duration
+            self.assertEqual(list(ocr.sample_times(self.meta, [self.product])), list(range(1, duration, step)))
+        self.meta.switch_hints = ["风灵轴"]
+        self.assertFalse(ocr.needs_ocr(self.meta, [self.product]))
+        self.assertEqual(list(ocr.sample_times(self.meta, [self.product])), list(range(1, 241, 5)))
+
+    def test_only_one_moving_quadrant_with_four_labels_can_anchor_an_ocr_frame(self):
+        def frame(*moving):
+            return bytes(80 if (y // 36 * 2 + x // 64) in moving else 0
+                         for y in range(72) for x in range(128))
+
+        for motion, expected in [((2,), 2), ((0, 1), None), ((), None)]:
+            self.assertEqual(ocr._moving_panel((frame() + frame(*motion)) * 2), expected)
+        self.assertIsNone(ocr._moving_panel(b""))
+        self.assertIsNone(ocr._moving_panel(frame() * 2 + frame(0) * 2))  # 只有一次切镜
+        self.meta.switch_hints = ["轻羽轴", "风灵轴"]
+        self.meta.duration_sec = 2
+        video = self.directory / "ocr.mp4"
+        video.touch()
+        rows = [([[x, y]], label, 0.96) for x, y, label in [
+            (10, 10, "轻羽轴"), (330, 10, "焦糖拿铁轴V2"), (10, 190, "风灵轴"), (330, 190, "云母轴")]]
+        engine = ocr.OcrEngine(SimpleNamespace())
+        engine.reader = Mock(return_value=(rows, None))
+        png = b"\x00" * 16 + (640).to_bytes(4) + (360).to_bytes(4)
+        with (patch.object(ocr, "_frame", return_value=png),
+              patch.object(ocr, "_scene_times", return_value=[0.6]),
+              patch.object(ocr, "_panel_frames", side_effect=[(frame() + frame(2)) * 2, frame() * 4])):
+            cards = engine.process(self.meta, [self.product], self.directory)
+        self.assertEqual([c.text for c in cards if c.active_panel], ["风灵轴"])
+        self.assertEqual([c.time_sec for c in cards], [0.6] * 4 + [1] * 4)
+        self.assertEqual([c.active_panel for c in cards[4:]], [None] * 4)
+
     def test_ocr_sibling_chapter_does_not_clear_ambiguity(self):
         product = Product("KM0028", "键盘", "狼蛛 (AULA)", "F75")
         self.meta.is_compilation = True

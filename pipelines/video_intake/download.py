@@ -254,6 +254,9 @@ def _yt_dlp(candidate: Candidate, cookie_file: Path, work: Path, video: bool) ->
         url += ("&" if "?" in url else "?") + urlencode(
             {"xsec_token": candidate.xsec_token, "xsec_source": "pc_search"})
     fmt = "bestvideo[height<=360]/best[height<=360]/worstvideo/worst" if video else "bestaudio/best"
+    if video and candidate.platform == "bilibili":
+        # 竖屏 360p 按短边选择。没有低清独立画面时不回退到更高分辨率或音视频合流。
+        fmt = "bestvideo[height<=360]/bestvideo[width<=360]"
     command = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist",
                "--no-cache-dir", "--no-progress", "--no-overwrites", "--socket-timeout", "30",
                "--retries", "0", "--fragment-retries", "0", "--abort-on-unavailable-fragments",

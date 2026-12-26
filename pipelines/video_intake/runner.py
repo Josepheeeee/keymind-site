@@ -15,7 +15,7 @@ from .catalog import build_queries
 from .derived import DerivedWorker
 from .download import AudioCorruptError, Downloader
 from .matcher import Matcher, classify, normalize
-from .ocr import OcrEngine, needs_ocr
+from .ocr import OcrEngine, needs_ocr, needs_switch_ocr
 from .providers.base import CookieExpiredError, RiskControlError, SearchParseError
 from .report import export_snapshots
 from .schemas import Candidate, ErrorCode, IssueRecord, RawMeta, RETRYABLE, archive_fields, public_title
@@ -487,9 +487,9 @@ class GpuWorker:
                 atomic_json(directory / meta.voice_file, voice.to_dict())
                 self.state.update(key, asr="done", subtitle=subtitle)
                 meta.subtitle = subtitle
+            if row["ocr_status"] != "pending":
                 if self.runner.derived is not None:
                     self.runner.derived.notify(key)
-            if row["ocr_status"] != "pending":
                 return
             stage = "ocr"
             video = directory / "ocr.mp4"
@@ -511,6 +511,8 @@ class GpuWorker:
                 self.state.update(key, ocr="skipped")
             if self.runner.config.cleanup_video:
                 video.unlink(missing_ok=True)
+            if self.runner.derived is not None:
+                self.runner.derived.notify(key)
         except Exception as exc:
             code = ErrorCode.ASR if stage == "asr" else ErrorCode.OCR
             for link in self.state.rows("SELECT product_id FROM asset_products WHERE platform=? AND source_id=?", key):
@@ -575,7 +577,31 @@ class Runner:
             for task in tasks:
                 task.result()
 
-    def run(self, products, stage="all", retry_issues=False, *, with_derived=False,
+    def _reconcile_switch_ocr(self, products, stage):
+        """只消费现有多轴原料，隔离常规搜源、音轨下载和 ASR 队列。"""
+        ids = {p.product_id for p in products}
+        run_id = self.state.start_run(stage, sorted(ids))
+        fetch = FetchWorker(self, 1, None, None)
+        gpu = GpuWorker(self, 1, None, None)
+        for row in self.state.assets():
+            if (row["platform"] not in self.config.platforms or row["fetch_status"] != "done"
+                    or row["asr_status"] != "done" or row["ocr_status"] == "done"):
+                continue
+            meta = RawMeta.from_json(row["meta_json"])
+            if not ids.intersection(meta.product_ids) or not needs_switch_ocr(meta):
+                continue
+            if stage == "fetch":
+                if (self.config.asset_dir(*meta.key) / "ocr.mp4").is_file():
+                    self.state.mark_status(meta.key, ocr="pending")
+                else:
+                    self.state.mark_status(meta.key, ocr="needs_video")
+                    fetch._video(VideoRequest(meta.key, None))
+            elif row["ocr_status"] == "pending":
+                gpu._process(meta.key, None)
+        self.state.finish_run(run_id, 1)
+        return export_snapshots(self.state, self.catalog)
+
+    def run(self, products, stage="all", retry_issues=False, *, with_derived=False, multi_switch_ocr_only=False,
             derive_only="all", force_derived=False, llm_max_calls=None, llm_budget_cny=None):
         if stage not in ("all", "fetch", "gpu", "derive"):
             raise ValueError(stage)
@@ -588,6 +614,10 @@ class Runner:
         self.searched = set()
         self.retries = defaultdict(set)
         self.compilations = defaultdict(lambda: defaultdict(dict))
+        if multi_switch_ocr_only:
+            if stage not in ("fetch", "gpu") or with_derived or retry_issues:
+                raise ValueError("补多轴画面仅支持独立 fetch / gpu")
+            return self._reconcile_switch_ocr(products, stage)
         if retry_issues:
             self.corrupt = {(i.platform, i.source_id) for i in self.state.issues()
                             if i.code == ErrorCode.AUDIO}

@@ -36,6 +36,9 @@ class DerivedWorker(Thread):
         rows = self.state.pending_derived(None if key else self.selected, only=self.only,
                                           force=self.force, key=key)
         for asset in rows:
+            # 并发采集时，ASR 落库与画面发布之间也可能触发积压扫描。
+            if not self.standalone and asset["ocr_status"] in ("pending", "needs_video"):
+                continue
             identity = asset["platform"], asset["source_id"]
             if identity not in self.seen and self.selected.keys() & set(asset["product_ids"]):
                 self.seen.add(identity)
@@ -84,7 +87,14 @@ class DerivedWorker(Thread):
     def _consume(self):
         # 独立补跑可重叠 FFmpeg 与模型 I/O。限额模式逐条结算，确保顺序可复现。
         parallel = self.standalone and self.max_calls is None and self.budget_cny is None
-        pending = set()
+        pending = {}
+
+        def finish(future):
+            key, asset = pending.pop(future)
+            self._count(future.result())
+            if asset["need_clips"]:
+                self._audio(key, asset)
+
         initialized = False
         with ThreadPoolExecutor(max_workers=4, thread_name_prefix="specs") as pool:
             for key, asset in self._assets():
@@ -94,18 +104,22 @@ class DerivedWorker(Thread):
                         self.extractor = Extractor(max_calls=self.max_calls, budget_cny=self.budget_cny)
                     except Exception:
                         self.extractor = None  # 配置错误单独记账，不阻塞本地切片
+                # 同一来源先结算规格再切片，确保首轮即可回填。不同来源仍可并发。
                 if asset["need_specs"] and parallel:
-                    pending.add(pool.submit(self._extract_and_record, key, asset))
-                if asset["need_clips"]:
-                    self._audio(key, asset)
-                if asset["need_specs"] and not parallel:
-                    self._count(self._extract_and_record(key, asset))
+                    pending[pool.submit(self._extract_and_record, key, asset)] = key, asset
+                else:
+                    if asset["need_specs"]:
+                        self._count(self._extract_and_record(key, asset))
+                    if asset["need_clips"]:
+                        self._audio(key, asset)
                 if len(pending) >= 8:
-                    done, pending = wait(pending, return_when=FIRST_COMPLETED)
+                    done, _ = wait(pending, return_when=FIRST_COMPLETED)
                     for future in done:
-                        self._count(future.result())
-            for future in pending:
-                self._count(future.result())
+                        finish(future)
+            while pending:
+                done, _ = wait(pending, return_when=FIRST_COMPLETED)
+                for future in done:
+                    finish(future)
 
     def run(self):
         try:

@@ -85,6 +85,13 @@ class DownloadTests(unittest.TestCase):
         self.assertTrue(all("-ar" not in c for c in self.commands()))
         self.assertFalse((self.raw / "ocr.mp4").exists())
 
+    def test_bilibili_ocr_never_falls_back_to_high_resolution_or_audio(self):
+        self.downloader.fetch_video(self.bili, self.raw)
+        command = self.commands()[0]
+        self.assertNotIn("--write-subs", command)
+        self.assertTrue(all(fmt.startswith("bestvideo[") and "<=360]" in fmt
+                            for fmt in command[command.index("-f") + 1].split("/")))
+
     def test_invalid_cc_and_corrupt_stream(self):
         self.srt = self.srt.replace("02,000", "50,000")
         self.downloader.fetch(self.bili, self.raw)
