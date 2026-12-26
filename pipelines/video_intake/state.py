@@ -8,7 +8,8 @@ import sqlite3
 from threading import RLock
 
 from .config import TYPES
-from .schemas import Candidate, IssueRecord, RawMeta, RETRYABLE, now, public_url
+from .matcher import normalize
+from .schemas import Candidate, IssueRecord, RawMeta, RETRYABLE, archive_fields, now, public_title
 
 _DDL = """
 CREATE TABLE IF NOT EXISTS search_cache (
@@ -86,7 +87,7 @@ class IntakeState:
 
     def cache(self, platform, query, candidates, page=1):
         # 带签名的直链只在当次抓取中使用，重搜可取得新凭证。
-        data = [dict(c.to_dict(), stream_url="", xsec_token="", url=public_url(c.url))
+        data = [dict(archive_fields(c.to_dict()), stream_url="", xsec_token="")
                 for c in candidates]
         with self.transaction() as db:
             db.execute("INSERT OR REPLACE INTO search_cache VALUES(?,?,?,?,?)",
@@ -117,6 +118,19 @@ class IntakeState:
         row = self.asset(key)
         return bool(row and row["fetch_status"] == "done")
 
+    def _product_assets(self, pid):
+        for row in self.rows("""SELECT meta_json FROM raw_assets JOIN asset_products USING(platform,source_id)
+                WHERE product_id=? AND fetch_status='done'""", (pid,)):
+            yield json.loads(row[0])
+
+    def has_title(self, pid, title):
+        title = normalize(public_title(title))
+        return any(normalize(meta["title"]) == title for meta in self._product_assets(pid))
+
+    def typing_switches(self, pid):
+        return {name for meta in self._product_assets(pid) if meta["video_type"] == "typing"
+                for name in meta.get("switch_hints", [])}
+
     def transcribed(self, key):
         row = self.asset(key)
         return bool(row and row["asr_status"] == "done")
@@ -143,7 +157,7 @@ class IntakeState:
     def link(self, key, product_id):
         with self.transaction() as db:
             meta = RawMeta.from_json(self.asset(key)["meta_json"])
-            if product_id in meta.product_ids:
+            if product_id in meta.product_ids or self.has_title(product_id, meta.title):
                 return False
             if not meta.is_compilation:
                 raise ValueError("单品素材不可跨款关联")
@@ -186,7 +200,8 @@ class IntakeState:
         result = self.rows(f"""SELECT DISTINCT platform,source_id FROM raw_assets
             JOIN asset_products USING(platform,source_id) WHERE product_id IN ({params})
             AND fetch_status='done' AND {clause}""", tuple(ids))
-        return [tuple(row) for row in result]
+        # 本地 GPU 可消费全库，补画面要遵循本次联网平台选择。
+        return [tuple(row) for row in result if not video or row[0] in self.config.platforms]
 
     def counts(self, pid, *, complete=False):
         clause = " AND asr_status='done'" if complete else ""

@@ -7,10 +7,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from pipelines.video_intake.__main__ import main
-from pipelines.video_intake.browser import export_cookies
+from pipelines.video_intake.browser import BrowserSession, LOGIN_URLS, export_cookies
 from pipelines.video_intake.config import IntakeConfig
 
 
@@ -58,18 +58,51 @@ class CheckEnvTests(unittest.TestCase):
         self._installed()
         output = self._check(0)
         self.assertIn("RTX 3070 Ti", output)
-        for platform in self.config.platforms:
-            self.assertIn(f"{platform} 待执行 --login", output)
+        self.assertIn("主平台 bilibili 待执行 --login", output)
+        for platform in ("douyin", "xiaohongshu"):
+            self.assertIn(f"可选补漏 {platform} 待执行 --login --platforms {platform}", output)
         self.assertEqual([p.name for p in self.config.root.iterdir()], ["models"])
+
+    def test_cli_login_visits_only_selected_platforms_in_order(self):
+        for argv, expected in (([], ["bilibili"]), (["--platforms", "xiaohongshu", "douyin"],
+                                                    ["xiaohongshu", "douyin"])):
+            with self.subTest(argv=argv), patch.object(BrowserSession, "_open") as opened, \
+                    patch("builtins.input"), patch("pipelines.video_intake.browser.export_cookies") as export:
+                page = AsyncMock()
+                opened.return_value.new_page.return_value = page
+                self.assertEqual(main(["--login", "--root", str(self.config.root), *argv]), 0)
+                self.assertEqual([call.args[0] for call in page.goto.await_args_list],
+                                 [LOGIN_URLS[p] for p in expected])
+                self.assertEqual([call.args[1] for call in export.call_args_list], expected)
+
+    def test_cli_passes_platforms_and_distinguishes_new_downloads_from_report(self):
+        args = ["--root", str(self.config.root)]
+        output = io.StringIO()
+        with redirect_stdout(output), patch("pipelines.video_intake.__main__.Runner") as runner:
+            runner.return_value.run.return_value = {
+                "fetched_assets": 2, "completed_assets": 2,
+                "pilot": {"covered_products": 1}, "full": {"covered_products": 1},
+            }
+            self.assertEqual(main([*args, "--ids", "KM0001", "--platforms", "xiaohongshu"]), 0)
+            self.assertEqual(runner.call_args.args[0].config.platforms, ("xiaohongshu",))
+        self.assertIn("本次新增下载 2 条", output.getvalue())
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(main([*args, "--report"]), 0)
+        self.assertNotIn("本次新增下载", output.getvalue())
+        self.assertIn("累计下载 0 条", output.getvalue())
+        for values in ([], ["unknown"]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main([*args, "--ids", "KM0001", "--platforms", *values])
 
     def test_cookie_files_are_checked_without_printing_secrets_or_changing_state(self):
         self._installed()
-        for platform, expiry in (("bilibili", 0), ("douyin", 1)):
+        for platform, name, expiry in (("bilibili", "SESSDATA", 0), ("douyin", "sessionid", 1),
+                                       ("xiaohongshu", "visitor", 0)):
             export_cookies(self.config, platform, [{
-                "domain": f".{platform}.com", "httpOnly": True, "name": "sid",
+                "domain": f".{platform}.com", "httpOnly": True, "name": name,
                 "value": "private-value", "expires": expiry,
             }])
-        export_cookies(self.config, "xiaohongshu", [])
         self.config.index_dir.mkdir()
         db = self.config.index_dir / "intake.db"
         db.write_bytes(b"unchanged")

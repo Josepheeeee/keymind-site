@@ -17,7 +17,7 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPCookieProcessor, HTTPRedirectHandler, Request, build_opener
 
 from .config import IntakeConfig
-from .providers.base import CookieExpiredError, RiskControlError, check_status
+from .providers.base import CookieExpiredError, RiskControlError, SearchParseError, check_payload, check_status
 from .schemas import AudioMeta, Candidate, public_url
 
 
@@ -110,11 +110,41 @@ def _check_wall(detail: str):
         detail, re.I,
     ):
         check_status(code)
-    if re.search(r"-352|v_voucher|captcha|验证码|滑块|安全验证|风控|请求频繁|too many requests", detail, re.I):
+    if re.search(r"-352\b|v_voucher|captcha|verify_check|verify_url|验证码|滑块|安全验证|风控|请求频繁|"
+                 r"too many requests", detail, re.I):
         raise RiskControlError("媒体请求触发平台风控")
     if re.search(r"login required|sign in|not logged in|请.*登录|未登录|(?:cookie|登录).{0,20}"
                  r"(?:失效|过期|无效|expired|invalid)|(?:invalid|expired) cookies?", detail, re.I):
         raise CookieExpiredError("媒体请求需要登录")
+
+
+def _check_response_body(prefix: bytes):
+    text = prefix.decode("utf-8-sig", "replace")
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        _check_wall(text)
+        return
+    # 按值判定 JSON 验证字段。空的 verify_url 或 captcha=false 不代表触发验证。
+    try:
+        check_payload(payload)
+    except SearchParseError:
+        pass
+    if isinstance(payload, dict):
+        _check_wall(" ".join(str(payload.get(k, "")) for k in ("message", "msg", "status_msg", "error")))
+
+
+def _check_tool_output(result, candidate: Candidate):
+    # 工具可能以 0 退出或超时。只移除与已知标题、简介逐字相同的回显，保留独立告警。
+    for output in (result.stdout, result.stderr):
+        if not output:
+            continue
+        if isinstance(output, bytes):
+            output = output.decode("utf-8", "replace")
+        for label, value in (("标题|title", candidate.title), ("描述|简介|description", candidate.description)):
+            if value and value in output:
+                output = re.sub(rf"(?:{label})\s*[:：]\s*{re.escape(value)}", "", output, flags=re.I)
+        _check_wall(output)
 
 
 def _cookie_jar(cookie_file: Path) -> MozillaCookieJar:
@@ -141,15 +171,20 @@ def _direct(candidate: Candidate, cookie_file: Path, target: Path):
     try:
         with opener.open(request, timeout=45) as response, target.open("wb") as out:
             kind = response.headers.get("Content-Type", "").lower()
-            if kind.startswith("text/") or "json" in kind or "mpegurl" in kind:
-                _check_wall(response.read(8192).decode("utf-8", "replace"))
+            prefix = response.read(8192)
+            if (kind.startswith("text/") or "json" in kind or "mpegurl" in kind
+                    or prefix.removeprefix(b"\xef\xbb\xbf").lstrip().startswith((b"{", b"<"))):
+                _check_response_body(prefix)
                 raise ValueError("直链未返回媒体流")
+            out.write(prefix)
             shutil.copyfileobj(response, out)
             if not out.tell() or out.tell() != int(response.headers.get("Content-Length", out.tell())):
                 raise ValueError("直链媒体不完整")
     except HTTPError as exc:
-        exc.close()
-        check_status(exc.code)
+        with exc:
+            check_status(exc.code)
+            _check_wall(str(exc.reason))
+            _check_response_body(exc.read(8192))
         raise
 
 
@@ -203,9 +238,7 @@ def _platform_video(candidate: Candidate, cookies: Path, destination: Path) -> P
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
             result = exc
         # 部分平台工具会捕获异常并以 0 退出。判断风控优先于退出码和文件。
-        for output in (result.stdout, result.stderr):
-            if output:
-                _check_wall(output.decode("utf-8", "replace") if isinstance(output, bytes) else output)
+        _check_tool_output(result, candidate)
         if isinstance(result, subprocess.SubprocessError) or result.returncode:
             return None
         videos = [p for p in work.rglob("*") if p.suffix.lower() in {".mp4", ".webm", ".mov", ".mkv"}
@@ -239,12 +272,13 @@ def _yt_dlp(candidate: Candidate, cookie_file: Path, work: Path, video: bool) ->
             try:
                 result = subprocess.run(command + options, cwd=work, input=url + "\n", capture_output=True,
                                         encoding="utf-8", errors="replace", timeout=1800)
-            except subprocess.TimeoutExpired:
+            except subprocess.TimeoutExpired as exc:
+                _check_tool_output(exc, candidate)
                 raise TimeoutError("yt-dlp 下载超时") from None
+            _check_tool_output(result, candidate)
             if not result.returncode:
                 break
             detail = result.stderr.lower()
-            _check_wall(detail)
             # 仅字幕失败时保留音轨路径，后续由本地 ASR 补齐字幕。
             if options and ("subtitle" in detail or "字幕" in detail):
                 continue

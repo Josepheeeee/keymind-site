@@ -146,32 +146,32 @@ class PipelineTests(unittest.TestCase):
 
     def test_real_dual_queue_overlap_bucket_caps_and_repeat(self):
         self.media.overlap = True
-        reviews = [candidate(f"r{i}") for i in range(6)]
-        typing = [candidate(f"t{i}", "Rainy 75 打字音") for i in range(4)]
+        reviews = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(6)]
+        typing = [candidate(f"t{i}", f"Rainy 75 打字音 {i}") for i in range(7)]
         provider = Provider("bilibili", [candidate("comp", "Rainy 75 合集"), *reviews, *typing])
         runner = self.runner(provider)
         coverage = runner.run(self.one)
         self.assertTrue(self.media.second_fetch.is_set())
         self.assertNotEqual(self.media.threads["fetch"], self.media.threads["gpu"])
-        self.assertEqual(self.state.counts("KM0001", complete=True), {"review": 4, "typing": 2})
+        self.assertEqual(self.state.counts("KM0001", complete=True), {"review": 4, "typing": 5})
         self.assertEqual(self.state.under_quota(self.one), [])
-        self.assertEqual(self.media.fetches, [c.key for c in reviews[:4] + typing[:2]])
+        self.assertEqual(self.media.fetches, [c.key for c in reviews[:4] + typing[:5]])
         self.assertEqual(self.state.issues(), [])
-        self.assertEqual(coverage["by_pass"], {"1": 6})
+        self.assertEqual(coverage["by_pass"], {"1": 9})
         self.assertEqual(coverage["pilot"]["covered_products"], 1)
         self.assertEqual(self.read("coverage.json"), runner.run(self.one))
         self.assertEqual(len(self.media.fetches), len(self.media.transcripts))
-        self.assertEqual(len(self.media.fetches), 6)
+        self.assertEqual(len(self.media.fetches), 9)
         self.assertEqual(verify(self.state, decode), [])
 
     def test_pass_two_singles_displace_early_compilations(self):
         def response(q):
             if q == "Rainy75":
-                return [candidate(f"new{i}") for i in range(4)]
+                return [candidate(f"new{i}", f"Rainy75 评测 {i}") for i in range(4)]
             return [candidate("comp", "Rainy75 横评")]
         self.runner(Provider("bilibili", response)).run(self.one)
         self.assertEqual(self.media.fetches, [("bilibili", f"new{i}") for i in range(4)])
-        self.assertEqual(self.state.deficits("KM0001"), {"review": 0, "typing": 2})
+        self.assertEqual(self.state.deficits("KM0001"), {"review": 0, "typing": 5})
         self.assertEqual(self.read("coverage.json")["by_pass"], {"2": 4})
 
     def test_compilation_shared_with_ocr_feedback_and_persistence(self):
@@ -229,6 +229,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.media.ocr, [hits[1].key])
 
     def test_circuit_trip_other_platform_progress_cooldown_and_recovery(self):
+        self.state.config = replace(self.config, platforms=PLATFORMS)
         cb = CircuitBreaker()
         cb.risk()
         cb.risk()
@@ -259,7 +260,7 @@ class PipelineTests(unittest.TestCase):
         self.media.faults = {"broken": [AudioCorruptError("损坏")], "timeout": [TimeoutError()],
                              "again": [RuntimeError("失败"), RuntimeError("失败")]}
         self.media.asr_errors = 1
-        hits = [candidate(x) for x in ("broken", "again", "timeout", "ok")]
+        hits = [candidate(x, f"Rainy75 评测 {x}") for x in ("broken", "again", "timeout", "ok")]
         runner = self.runner(Provider("bilibili", hits))
         runner.run(self.one)
         codes = Counter(i.code for i in self.state.issues())
@@ -277,7 +278,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.media.fetches.count(("bilibili", "ok")), 1)
 
     def test_corrupt_meta_does_not_block_remaining_offline_jobs(self):
-        first, second = candidate("a"), candidate("b")
+        first, second = candidate("a"), candidate("b", "Rainy75 开箱")
         runner = self.runner(Provider("bilibili", [first, second]))
         runner.run(self.one, "fetch")
         with self.state.transaction() as db:
@@ -320,11 +321,11 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(verify(self.state, decode))
 
     def test_reconfigured_total_limit_with_existing_sources(self):
-        reviews = [candidate(f"review{i}") for i in range(5)]
+        reviews = [candidate(f"review{i}", f"Rainy75 评测 {i}") for i in range(5)]
         self.state.config = replace(self.config, review_target=5)
         self.runner(Provider("bilibili", reviews)).run(self.one)
         self.state.config = replace(self.config, review_target=3, typing_target=3, max_per_product=6)
-        typing = [candidate(f"typing{i}", "Rainy75 试打") for i in range(3)]
+        typing = [candidate(f"typing{i}", f"Rainy75 试打 {i}") for i in range(3)]
         self.runner(Provider("bilibili", typing)).run(self.one)
         self.assertEqual(self.state.counts("KM0001"), {"review": 5, "typing": 1})
 
@@ -344,6 +345,7 @@ class PipelineTests(unittest.TestCase):
         self.assertFalse(verify(self.state, decode))
 
     def test_cookie_parse_zero_hit_and_secret_sanitization(self):
+        self.state.config = replace(self.config, platforms=PLATFORMS)
         def expired(q):
             raise CookieExpiredError("Cookie: SESSDATA=secret1; sessionid=secret2")
         def invalid(q):
@@ -360,6 +362,177 @@ class PipelineTests(unittest.TestCase):
             self.assertNotIn("secret", sanitize_detail(message))
         with self.assertRaises(ValueError):
             IssueRecord("KM0001", "douyin", "search", "unknown", 1)
+
+    def test_enriched_typing_tag_rechecks_bucket_and_target(self):
+        self.state.config = replace(self.config, typing_target=2)
+        hits = [candidate(f"switch{i}", f"Hi75 + 冰魄轴，听听声音 {i}") for i in range(3)]
+        provider = Provider("bilibili", hits)
+        provider.enrich = lambda item: replace(item, tags=["打字音"])
+        self.runner(provider).run([self.catalog[903]])
+        self.assertEqual(self.state.counts("KM0904"), {"typing": 2})
+        self.assertEqual(len(self.media.fetches), 2)
+        self.assertFalse(verify(self.state, decode))
+
+    def test_xhs_card_without_duration_is_filtered_by_decoded_audio(self):
+        self.state.config = replace(self.config, platforms=("xiaohongshu",))
+        from pipelines.video_intake.providers.xiaohongshu import parse_xhs_search_payload
+
+        # 实测搜索卡只有 display_title，无 desc、播放流和时长。
+        cards = [{"id": key, "note_card": {"type": "video", "display_title": label}}
+                 for key, label in (("short", "Rainy75 开箱"), ("valid", "Rainy75 打字音"))]
+        hits = parse_xhs_search_payload({"data": {"items": cards}})
+        fetch = self.media.fetch
+
+        def short_clip(c, directory):
+            audio = fetch(c, directory)
+            return replace(audio, duration_sec=15) if c.source_id == "short" else audio
+
+        self.media.fetch = short_clip
+        self.runner(Provider("xiaohongshu", hits)).run(self.one)
+        self.assertEqual(self.state.counts("KM0001"), {"typing": 1})
+        self.assertEqual(self.media.fetches.count(hits[0].key), 1)
+        self.assertFalse((self.config.asset_dir(*hits[0].key) / "audio.wav").exists())
+        self.assertFalse(self.config.asset_dir(*hits[0].key).exists())
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_dedup_same_normalized_title_per_product_including_reopen_and_link(self):
+        first = candidate("a", "Rainy75 vs Crush80")
+        reupload = candidate("b", "ＲＡＩＮＹ 75，VS Crush_80！")
+        self.runner(Provider("bilibili", [first, reupload])).run(self.one)
+        self.assertEqual(self.media.fetches, [first.key])
+        with IntakeState(self.config) as reopened:
+            runner = Runner(reopened, self.catalog, providers={"bilibili": Provider("bilibili", [reupload])},
+                            downloader=self.media, transcriber=self.media, ocr=self.media)
+            runner.run(self.catalog[:2])
+            self.assertEqual(self.media.fetches, [first.key, reupload.key])
+            self.assertFalse(reopened.link(reupload.key, "KM0001"))
+            self.assertEqual(verify(reopened, decode), [])
+
+    def test_single_product_duplicate_is_rejected_across_platforms_and_verified(self):
+        self.state.config = replace(self.config, platforms=PLATFORMS)
+        first = candidate("first", "Rainy75 评测")
+        other = candidate("other", "ＲＡＩＮＹ-75 评测！", "douyin")
+        third = candidate("third", "Rainy75 拆解", "douyin")
+        self.runner(Provider("bilibili", [first]), Provider("douyin", [other, third])).run(self.one)
+        self.assertEqual(self.media.fetches, [first.key, third.key])
+        meta = RawMeta.from_json(self.state.asset(third.key)["meta_json"])
+        with self.state.transaction() as db:
+            self.state._publish(db, replace(meta, title=other.title))
+        self.assertTrue(any("同款标题重复" in err for err in verify(self.state, decode)))
+
+    def test_default_network_stage_leaves_other_platform_ocr_for_explicit_retry(self):
+        self.state.config = replace(self.config, platforms=("xiaohongshu",))
+        comp = candidate("x", "Rainy75 横评", "xiaohongshu")
+        self.runner(Provider("xiaohongshu", [comp])).run(self.one, "fetch")
+        (self.config.asset_dir(*comp.key) / "ocr.mp4").unlink()
+        self.state.config = self.config
+        self.runner().run(self.one)
+        self.assertEqual(self.state.asset(comp.key)["ocr_status"], "needs_video")
+        self.assertEqual(self.media.videos, [comp.key])
+        self.state.config = replace(self.config, platforms=("xiaohongshu",))
+        self.runner(Provider("xiaohongshu", [])).run(self.one)
+        self.assertEqual(self.media.videos, [comp.key, comp.key])
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_typing_prefers_new_switches_across_queries_and_runs_then_fills(self):
+        self.state.config = replace(self.config, typing_target=4)
+        first = candidate("first", "Rainy75 雪墨轴 打字音")
+        self.runner(Provider("bilibili", [first])).run(self.one)
+        same = [candidate(f"same{i}", f"Rainy75 雪墨轴 打字音 {i}") for i in range(4)]
+        new = candidate("new", "Rainy75 秘银 打字音", tags=["灰木轴", "雪墨轴"])
+        other = candidate("other", "Rainy75 试打", pinned_comment="公主轴 电泳白")
+        def response(q):
+            return [new, other] if "sound test" in q else same
+        self.runner(Provider("bilibili", response)).run(self.one)
+        self.assertEqual(self.media.fetches, [first.key, new.key, other.key, same[0].key])
+        meta = RawMeta.from_json(self.state.asset(other.key)["meta_json"])
+        self.assertEqual((meta.switch_hints, meta.color_hints), (["公主轴"], ["电泳白"]))
+        self.assertEqual(meta.schema_version, "v3.2")
+        self.assertEqual(verify(self.state, decode), [])
+        with self.state.transaction() as db:
+            self.state._publish(db, replace(meta, color_hints=["黑透"]))
+        self.assertTrue(verify(self.state, decode))
+
+    def test_public_title_preserves_handle_and_key_word_but_no_credentials(self):
+        title = "【@801】Rainy75 Key: 打字音"
+        hit = candidate("public", title, author="private-alias")
+        self.runner(Provider("bilibili", [hit])).run(self.one)
+        meta = RawMeta.from_json(self.state.asset(hit.key)["meta_json"])
+        self.assertEqual((meta.title, meta.author), (title, ""))
+        self.assertEqual(self.state.cached("bilibili", "WOBKEY Rainy 75 评测")[0].title, title)
+        self.assertEqual(verify(self.state, decode), [])
+        self.state.cache("bilibili", "private", [replace(hit, title="Rainy75 SESSDATA=private-value")])
+        self.assertNotIn("private-value", self.state.cached("bilibili", "private")[0].title)
+
+    def test_match_must_survive_archiving_before_download(self):
+        hit = candidate("link", "F108 评测", description="https://example.invalid/狼蛛")
+        self.runner(Provider("bilibili", [hit])).run([self.catalog[33]])
+        self.assertEqual(self.media.fetches, [])
+
+    def test_typing_priority_uses_enriched_hints_when_search_cards_have_none(self):
+        self.state.config = replace(self.config, typing_target=2)
+        hits = [candidate(str(i), f"Rainy75 打字音 {i}") for i in range(3)]
+        provider = Provider("bilibili", hits)
+        provider.enrich = lambda c: replace(c, pinned_comment="公主轴" if c.source_id == "2" else "雪墨轴")
+        self.runner(provider).run(self.one)
+        self.assertEqual(self.media.fetches, [hits[0].key, hits[2].key])
+
+    def test_full_review_bucket_allows_sound_card_reclassified_by_details(self):
+        hits = [candidate(str(i), f"LEOBOG 冰魄轴 评测 {i}") for i in range(4)]
+        sound = candidate("sound", "hi75+冰魄轴，这声音真的爱了")
+        provider = Provider("bilibili", [*hits, sound])
+        provider.enrich = lambda c: replace(c, tags=["打字音"])
+        self.runner(provider).run([self.catalog[903]])
+        self.assertEqual(self.state.counts("KM0904"), {"review": 4, "typing": 1})
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_v31_defaults_and_v32_roundtrip(self):
+        hit = candidate("v31")
+        self.runner(Provider("bilibili", [hit])).run(self.one)
+        for data, cls in ((hit.to_dict(), Candidate),
+                          (json.loads(self.state.asset(hit.key)["meta_json"]), RawMeta)):
+            if cls is RawMeta:
+                data["schema_version"] = "v3.1"
+            for name in ("switch_hints", "color_hints"):
+                data.pop(name, None)
+            parsed = cls.from_dict(data)
+            self.assertEqual((parsed.switch_hints, parsed.color_hints), ([], []))
+            self.assertEqual(cls.from_json(parsed.to_json()), parsed)
+            with self.assertRaises(ValueError):
+                cls.from_dict(dict(data, color_hints=[1]))
+
+    def test_archive_and_cache_strip_links_and_contact_data_from_free_text(self):
+        link = "https://cdn.invalid/private-path"
+        hit = candidate("safe", author="private-alias", description=f"轴体 {link}",
+                        tags=["Rainy75", "@private-alias"], pinned_comment="private-alias@example.invalid",
+                        chapters=[{"start_sec": 1, "end_sec": 2, "title": f"试听 {link}"}])
+        self.runner(Provider("bilibili", [hit])).run(self.one)
+        for data in (self.state.asset(hit.key)["meta_json"],
+                     self.state.rows("SELECT results_json FROM search_cache")[0][0]):
+            self.assertNotIn("private-", data)
+            self.assertIn("轴体", data)
+            self.assertIn("试听", data)
+        self.assertNotIn("private-", sanitize_detail("failed " + link))
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_verify_checks_metadata_even_when_db_and_file_match(self):
+        hit = candidate("safe")
+        self.runner(Provider("bilibili", [hit])).run(self.one)
+        meta = RawMeta.from_json(self.state.asset(hit.key)["meta_json"])
+        meta.description = "https://cdn.invalid/untrusted-path"
+        with self.state.transaction() as db:
+            self.state._publish(db, meta)
+        self.assertTrue(verify(self.state, decode))
+
+    def test_verify_rejects_wrong_sibling_or_bucket_in_consistent_metadata(self):
+        hit = candidate("model", "狼蛛 F87 Pro 评测")
+        self.runner(Provider("bilibili", [hit])).run([self.catalog[30]])
+        meta = RawMeta.from_json(self.state.asset(hit.key)["meta_json"])
+        self.assertFalse(verify(self.state, decode))
+        for wrong in ("狼蛛 F87 评测", "狼蛛 F87 Pro 打字音", "狼蛛 F87 Pro 合集"):
+            with self.subTest(title=wrong), self.state.transaction() as db:
+                self.state._publish(db, replace(meta, title=wrong))
+                self.assertTrue(verify(self.state, decode))
 
     def test_verify_typing_without_text_requires_full_bgm_overlap_for_long_vad(self):
         item = candidate("tone", "Rainy75 打字音")

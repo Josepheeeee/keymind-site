@@ -19,13 +19,15 @@
 - [ ] 先选 3–5 款覆盖键盘、轴体、键帽的真实小样，按版本收集官方价、同版图片、站内录音、实测 dBA、适用曲线与审核摘录。按[维护手册](上线与维护.md)在本机准备 `frozen.json`、`evidence.json` 和 `knowledge.json`。
 - [ ] 运行 `python -m backend.release check .local/intake/frozen.json .local/intake/evidence.json .local/intake/knowledge.json`，再用独立副本制造缺价、错版录音和虚构样本，验证 V09 逐项阻断并定位版本。
 
-**[商品视频采集 V3.1](technical/11-商品视频批量采集方案.md)**　阶段一代码与本机 GPU 环境已通过离线验证。待扫码登录和固定试点，全量未放行。
+**[商品视频采集 V3.2](technical/11-商品视频批量采集方案.md)**　B 站为默认主平台，抖音和小红书为可选补漏平台。全量未放行。
 
 - [x] 归档 [V2 代码](archive/video_intake_v2/code/) 与[复验记录](archive/video_intake_v2/README.md)。保留原始文件，旧测试以 `.disabled` 隔离。
 - [x] 完成 [V3.1 阶段一代码](../pipelines/video_intake/)和[离线测试](../pipelines/video_intake/tests/)，覆盖三平台响应解析、型号排异、分桶配额、共享合集、原始音轨与字幕、VAD/BGM、按需 OCR、SQLite WAL、双队列、熔断与增量补采。
 - [x] 在 Windows 仓库外配置 `$HOME\.venv_intake`、CUDA 12.6 版 PyTorch 与 torchaudio、[运行依赖](../pipelines/video_intake/requirements.txt)和 Playwright Chromium。`E:\keymind_intake_v3\models\` 三套模型的 31 个文件通过大小与 SHA-256 校验。RTX 3070 Ti 上已验证本地转写、静音与纯音处理，FFmpeg 解码、抽帧、RapidOCR 和 `--check-env` 通过。
-- [ ] 运行 `--login` 完成 B 站、抖音、小红书三平台扫码登录，逐站导出专用 Cookie。
-- [ ] 按[试点放行条件](technical/11-商品视频批量采集方案.md)验证固定 14 款。三平台各至少落盘 1 条合格原料，热门款尽量按两桶补齐。任何 0 命中都须人工在三平台逐一手搜并留档确认客观无片，排除搜源、解析、扩词等管线缺陷导致的漏抓。确认防串款准确、`--verify` 全过、熔断与幂等验证通过。
+- [x] 三平台均已导出登录文件。`--check-env` 只核对登录标记，在线会话按需验证。
+- [x] V3.2 默认只采 B 站，新增 `--platforms`、品牌与型号排异、教程噪声过滤、同款标题去重、轴体和配色线索。默认目标为评测 4 条、打字音 5 条，单款上限 10 条，试听优先补新轴。清理混合旧库，复用 42 条合格原料。中断后修复 8 条过期元数据，67 条离线验证通过。
+- [x] 完成[固定 14 款 B 站试点](technical/11-商品视频批量采集方案.md)，两遍后覆盖 13 款，45 条评测、27 条打字音，3 款两桶达标。KM0515 手搜找到了另列为 KM0516 的旧名素材，不能判定客观无片。重跑 KM0001 新增 0 条，前后 `--verify` 均为 72 条、0 个问题。两套 Python 测试各 134 项和 Node 搜索 10 项通过。
+- [ ] 全量放行前确认 KM0515 与 KM0516 的旧名和版本映射，复核 KM0949 第二遍触发风控后的试听缺口，复听 4 条低人声占比评测的短字幕。本轮未运行全量。
 - [ ] 试点放行后，以全量 976 款为分母，两遍自动采集并集中补漏后有效覆盖率目标为 **≥ 85%**（至少 830 款各有 1 条合格原料）。剩余客观无片或停产款逐款留档原因，不阻断转入阶段二、三。采集覆盖率不等于通过 V09 首发门禁。
 
 <details>

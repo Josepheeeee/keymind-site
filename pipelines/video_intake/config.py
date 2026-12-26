@@ -4,7 +4,9 @@ import math
 import os
 from pathlib import Path
 
-PLATFORMS = ("bilibili", "douyin", "xiaohongshu")
+ALL_PLATFORMS = ("bilibili", "douyin", "xiaohongshu")
+DEFAULT_PLATFORMS = ("bilibili",)
+PLATFORMS = ALL_PLATFORMS  # 兼容旧调用方及三平台历史原料。
 TYPES = ("review", "typing")
 TITLE_NOISE = r"直播回放|鼠标垫|笔记本维修|钢琴(?!轴)|游戏实况|壁纸|电竞比赛|抽奖结果|键帽展示"
 
@@ -16,10 +18,10 @@ def intake_root() -> Path:
 @dataclass(frozen=True)
 class IntakeConfig:
     root: Path = field(default_factory=intake_root)
-    platforms: tuple[str, ...] = field(default=PLATFORMS, init=False)
+    platforms: tuple[str, ...] = field(default=DEFAULT_PLATFORMS, kw_only=True)
     review_target: int = 4
-    typing_target: int = 2
-    max_per_product: int = 8
+    typing_target: int = 5
+    max_per_product: int = 10
     risk_threshold: int = 3
     cooldown: float = 600
     delays: dict[str, tuple[float, float]] = field(default_factory=lambda: {
@@ -31,12 +33,16 @@ class IntakeConfig:
 
     def __post_init__(self):
         object.__setattr__(self, "root", Path(self.root))
-        if not (3 <= self.review_target <= 5 and 2 <= self.typing_target <= 3
-                and self.review_target + self.typing_target <= self.max_per_product <= 8):
-            raise ValueError("评测目标 3–5，打字音目标 2–3，合计不得超过单款上限 8")
+        if (not isinstance(self.platforms, (list, tuple)) or not self.platforms
+                or any(p not in ALL_PLATFORMS for p in self.platforms)):
+            raise ValueError("须至少选择一个支持的平台")
+        object.__setattr__(self, "platforms", tuple(dict.fromkeys(self.platforms)))
+        if not (3 <= self.review_target <= 5 and 2 <= self.typing_target <= 6
+                and self.review_target + self.typing_target <= self.max_per_product <= 12):
+            raise ValueError("评测目标 3–5，打字音目标 2–6，单款上限须覆盖两桶合计且最多 12")
         if self.risk_threshold < 1 or not math.isfinite(self.cooldown) or self.cooldown < 0:
             raise ValueError("熔断阈值或冷却时间非法")
-        for keys, bounds in ((PLATFORMS, self.delays), (TYPES, self.durations)):
+        for keys, bounds in ((self.platforms, self.delays), (TYPES, self.durations)):
             for key in keys:
                 lo, hi = bounds[key]
                 if not 0 <= lo <= hi < math.inf:
@@ -58,7 +64,7 @@ class IntakeConfig:
         return self.root / "profile"
 
     def cookie_file(self, platform):
-        if platform not in PLATFORMS:
+        if platform not in ALL_PLATFORMS:
             raise ValueError(platform)
         return self.runtime_dir / f"cookies_{platform}.txt"
 

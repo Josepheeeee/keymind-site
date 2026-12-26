@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 from .catalog import PILOT_IDS, load_catalog, video_products
-from .config import IntakeConfig, intake_root
+from .config import ALL_PLATFORMS, DEFAULT_PLATFORMS, IntakeConfig, intake_root
 from .report import check_env, export_snapshots, verify
 from .runner import Runner
 from .schemas import sanitize_detail
@@ -13,7 +13,7 @@ from .state import IntakeState
 
 def parser():
     cli = argparse.ArgumentParser(prog="python -m pipelines.video_intake",
-                                  description="KeyMind V3.1 国内三平台视频原料采集")
+                                  description="KeyMind V3.2 视频原料采集（默认仅 B 站）")
     action = cli.add_mutually_exclusive_group()
     action.add_argument("--check-env", action="store_true", help="离线检查 CUDA、依赖、模型及登录文件")
     action.add_argument("--login", action="store_true", help="在专用 Chromium 配置中扫码登录")
@@ -26,6 +26,8 @@ def parser():
     action.add_argument("--report", action="store_true", help="从 SQLite 重建索引和报告")
     cli.add_argument("--stage", choices=("all", "fetch", "gpu"), default="all",
                      help="联合处理、只联网采集或只处理本地原料")
+    cli.add_argument("--platforms", nargs="+", choices=ALL_PLATFORMS, default=list(DEFAULT_PLATFORMS),
+                     help="按顺序登录或采集，默认仅 bilibili，可选 douyin 和 xiaohongshu 补漏")
     cli.add_argument("--cooldown", type=float, default=600, metavar="SECONDS", help="两遍间隔，默认 600 秒")
     cli.add_argument("--root", type=Path, default=intake_root(), metavar="PATH", help="覆盖原料根目录")
     return cli
@@ -57,7 +59,7 @@ def main(argv=None):
     cli = parser()
     args = cli.parse_args(argv)
     try:
-        config = IntakeConfig(root=args.root, cooldown=args.cooldown)
+        config = IntakeConfig(root=args.root, cooldown=args.cooldown, platforms=tuple(args.platforms))
     except ValueError as exc:
         cli.error(str(exc))
     if args.check_env:
@@ -86,8 +88,10 @@ def main(argv=None):
         if args.report:
             coverage = export_snapshots(state, catalog)
         else:
+            before = state.rows("SELECT COUNT(*) FROM raw_assets")[0][0]
             coverage = Runner(state, catalog).run(products, args.stage, args.retry_issues)
-        print(f"下载 {coverage['fetched_assets']} 条，完成转写或无声判定 {coverage['completed_assets']} 条，"
+            print(f"本次新增下载 {coverage['fetched_assets'] - before} 条")
+        print(f"累计下载 {coverage['fetched_assets']} 条，完成转写或无声判定 {coverage['completed_assets']} 条，"
               f"试点覆盖 {coverage['pilot']['covered_products']}/14，全库覆盖 "
               f"{coverage['full']['covered_products']}/976")
         print(config.index_dir)

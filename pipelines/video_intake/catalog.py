@@ -32,6 +32,16 @@ def model_forms(model):
     return dict.fromkeys((model, compact, spaced))
 
 
+def branded_aliases(product: Product) -> tuple[str, ...]:
+    """仅在品牌明确时可用的省略写法，不扩展为裸词。"""
+    if product.model == "AM Compact Touch" and "Angry Miao" in product.brand_aliases:
+        return ("Compact Touch",)
+    if product.model == "Odin V2" and "KBDFans" in product.brand_aliases:
+        # 商品表的 98% / 1800 配列在套件清单里常写在型号与版本之间。
+        return ("Odin98 V2", "奥丁98 V2", "奧丁98 V2")
+    return ()
+
+
 def build_queries(product: Product, pass_no: int) -> dict[str, list[str]]:
     brand, model = product.brand_aliases[0], product.model_aliases[0]
     standard = {
@@ -43,7 +53,7 @@ def build_queries(product: Product, pass_no: int) -> dict[str, list[str]]:
     if pass_no != 2:
         raise ValueError("仅支持两遍采集")
     models = list(dict.fromkeys(m for name in product.model_aliases for m in model_forms(name)))
-    pairs = [f"{b} {m}" for b in product.brand_aliases for m in models]
+    pairs = [f"{b} {m}" for b in product.brand_aliases for m in (*models, *branded_aliases(product))]
     expanded = {
         "review": [f"{v} 评测" for v in pairs] + models
                   + [f"{b} {product.category} 横评" for b in product.brand_aliases],

@@ -44,12 +44,12 @@ class CatalogTests(unittest.TestCase):
         docs = CATALOG_PATH.parent
         total = len(video_products(self.products))
         minimum = (total * 85 + 99) // 100
-        for path, heading in ((docs / "TASKS.md", "商品视频采集 V3.1"),
+        for path, heading in ((docs / "TASKS.md", "商品视频采集 V3.2"),
                               (docs / "technical/11-商品视频批量采集方案.md", "## 7. 试点放行")):
             with self.subTest(path=path.name):
                 gate = path.read_text("utf-8").split(heading, 1)[1].split("<details>", 1)[0]
-                self.assertNotIn("14/14", gate)
-                self.assertRegex(gate, rf"{len(PILOT_IDS)} 款.*三平台.*手搜.*客观无片")
+                self.assertRegex(gate, rf"{len(PILOT_IDS)} 款.*B 站.*手搜.*客观无片")
+                self.assertIn("可选补漏", gate)
                 self.assertRegex(gate, rf"{total} 款.*有效覆盖率.*≥\s*85%.*{minimum} 款")
 
     def test_bom_and_invalid_category_counts(self):
@@ -72,6 +72,9 @@ class CatalogTests(unittest.TestCase):
         for product_id, review, typing in (
             ("KM0001", "Rainy75", "WOBKEY Rainy75 打字音"),
             ("KM0507", "Odin 75", "Odin 75 sound test"),
+            ("KM0508", "KBDFans Odin98 V2 评测", "KBDFans Odin98 V2 打字音"),
+            ("KM0508", "KBDFans 奥丁98 V2 评测", "KBDFans 奧丁98 V2 打字音"),
+            ("KM0515", "怒喵 Compact Touch 评测", "Angry Miao Compact Touch 打字音"),
             ("KM0757", "B.O.W HD 088F 评测", "航世 HD 088F 打字音"),
             ("KM0949", "佳达隆 Magnetic Jade 评测", "Magnetic Jade 打字音"),
             ("KM0031", "AULA 键盘 横评", "狼蛛 键盘 打字音合集"),
@@ -80,6 +83,9 @@ class CatalogTests(unittest.TestCase):
                 expanded = build_queries(self.by_id[product_id], 2)
                 self.assertIn(review, expanded["review"])
                 self.assertIn(typing, expanded["typing"])
+        expanded = build_queries(self.by_id["KM0515"], 2)
+        self.assertNotIn("Compact Touch", expanded["review"])
+        self.assertNotIn("Compact Touch 打字音", expanded["typing"])
         for product in video_products(self.products):
             standard, expanded = (build_queries(product, n) for n in (1, 2))
             for kind in ("review", "typing"):
@@ -96,13 +102,22 @@ class CatalogTests(unittest.TestCase):
         with patch.dict(os.environ, KEYMIND_INTAKE_ROOT="env-root"):
             self.assertEqual(IntakeConfig().root, Path("env-root"))
             self.assertEqual(IntakeConfig(root="cli-root").root, Path("cli-root"))
-        self.assertEqual(config.platforms, ("bilibili", "douyin", "xiaohongshu"))
+        self.assertEqual(config.platforms, ("bilibili",))
         self.assertEqual(config.delays, {"bilibili": (3, 6), "douyin": (6, 12), "xiaohongshu": (6, 12)})
         self.assertEqual(config.risk_threshold, 3)
-        self.assertEqual((config.target("review"), config.target("typing"), config.max_per_product), (4, 2, 8))
-        IntakeConfig(review_target=5, typing_target=3, delays={p: (0, 0) for p in config.platforms})
+        self.assertEqual((config.target("review"), config.target("typing"), config.max_per_product), (4, 5, 10))
+        IntakeConfig(review_target=3, typing_target=2, max_per_product=5)
+        IntakeConfig(review_target=5, typing_target=6, max_per_product=12)
         for params in ({"review_target": 2}, {"review_target": 6}, {"typing_target": 1},
-                       {"typing_target": 4}, {"max_per_product": 5}, {"max_per_product": 9},
+                       {"typing_target": 7}, {"max_per_product": 8}, {"max_per_product": 13},
                        {"cooldown": -1}, {"risk_threshold": 0}):
             with self.subTest(params=params), self.assertRaises(ValueError):
                 IntakeConfig(**params)
+
+    def test_platform_selection_preserves_order_and_avoids_repeat_requests(self):
+        self.assertEqual(IntakeConfig(platforms=("xiaohongshu",)).platforms, ("xiaohongshu",))
+        selected = ("douyin", "bilibili", "xiaohongshu")
+        self.assertEqual(IntakeConfig(platforms=selected + ("bilibili",)).platforms, selected)
+        for platforms in ((), ("",), ("bilibili", "unknown"), "bilibili"):
+            with self.subTest(platforms=platforms), self.assertRaises(ValueError):
+                IntakeConfig(platforms=platforms)

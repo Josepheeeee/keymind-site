@@ -97,8 +97,13 @@ def parse_bilibili_detail_payload(payload) -> dict:
 def _check_exception(exc):
     for attr in ("code", "status", "status_code"):
         check_status(getattr(exc, attr, None))
-    if re.search(r"v_voucher|(?<!\d)(?:412|429|-352)(?!\d)", str(exc)):
+    # 客户端可能只在异常文本中给出平台消息，不能按一般接口错误切换到网页。
+    message = str(exc)
+    if re.search(r"v_voucher|(?<!\d)(?:412|429|-352)(?!\d)", message):
         raise RiskControlError("B 站要求验证") from None
+    check_payload({"message": message})
+    if re.search(r"\bHTTP(?:/\d(?:\.\d)?)?(?: Error)?\s+401\b|(?<!\d)-10[01](?!\d)", message, re.I):
+        raise CookieExpiredError("B 站登录失效") from None
 
 
 class BilibiliProvider:

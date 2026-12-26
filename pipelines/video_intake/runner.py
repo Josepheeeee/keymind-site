@@ -3,19 +3,22 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from pathlib import Path
 from queue import Queue
 import random
+import tempfile
 import time
 
 from .asr import Transcriber
 from .catalog import build_queries
 from .download import AudioCorruptError, Downloader
-from .matcher import Matcher
+from .matcher import Matcher, classify
 from .ocr import OcrEngine, needs_ocr
 from .providers.base import CookieExpiredError, RiskControlError, SearchParseError
 from .report import export_snapshots
-from .schemas import Candidate, ErrorCode, IssueRecord, RawMeta, RETRYABLE
+from .schemas import Candidate, ErrorCode, IssueRecord, RawMeta, RETRYABLE, archive_fields
 from .state import atomic_json
+from .variants import VariantExtractor
 
 
 class CircuitBreaker:
@@ -54,7 +57,8 @@ def _providers(config, injected):
     from .providers.xiaohongshu import XiaohongshuProvider
 
     with BrowserSession(config) as session:
-        adapters = [cls(session) for cls in (BilibiliProvider, DouyinProvider, XiaohongshuProvider)]
+        adapters = [cls(session) for cls in (BilibiliProvider, DouyinProvider, XiaohongshuProvider)
+                    if cls.platform in config.platforms]
         yield {p.platform: p for p in adapters}
 
 
@@ -136,7 +140,7 @@ class FetchWorker:
         return replace(self.details[key], video_type=candidate.video_type,
                        is_compilation=candidate.is_compilation, matched_query=candidate.matched_query)
 
-    def _search(self, product, platform, query, retry):
+    def _search(self, product, platform, query, retry, deferred):
         pid = product.product_id
         provider = self.providers[platform]
         # 直链随会话过期，抖音与小红书每次从响应取得最新凭据。
@@ -166,13 +170,18 @@ class FetchWorker:
                             break
                         continue
                     match = self.runner.matcher.match(product, detail)
-                if not match or not self.state.deficits(pid)[match.video_type]:
+                if not match or self.state.has_title(pid, match.title):
+                    continue
+                gaps = self.state.deficits(pid)
+                # 搜索卡缺标签时“声音”可能暂归评测，给详情一次补充打字音证据的机会。
+                if not gaps[match.video_type] and not (
+                        gaps["typing"] and classify(match.title, [*match.tags, "打字音"]) == "typing"):
                     continue
                 if match.is_compilation:
                     # 两遍所有平台的单品均优先于任何合集。
-                    self.runner.compilations[platform][match.key][pid] = match
+                    self.runner.compilations[platform][match.key][pid] = self.runner.with_hints(match)
                 else:
-                    self._collect(match, [pid])
+                    self._collect(match, [pid], deferred)
             except Exception as exc:
                 self._issue(pid, platform, "search", ErrorCode.PARSE, exc, query)
             if self.breakers[platform].is_open or platform in self.runner.expired:
@@ -185,6 +194,7 @@ class FetchWorker:
             if platform not in self.providers or platform in self.runner.expired:
                 continue
             retries = sorted(self.runner.retries.pop((pid, platform), ()))
+            deferred = {}
             work = [(q, None) for q in retries]
             work.extend((q, k) for k, values in queries.items() for q in values if q not in retries)
             for query, bucket in work:
@@ -197,15 +207,28 @@ class FetchWorker:
                     self._issue(pid, platform, "search", ErrorCode.CIRCUIT, query=query)
                     break
                 try:
-                    self._search(product, platform, query, bucket is None)
+                    self._search(product, platform, query, bucket is None, deferred)
                 except Exception as exc:
                     self._issue(pid, platform, "search", _error(exc, "search"), exc, query)
                 if platform in self.runner.expired:
                     break
+            # 同一遍、同一平台的所有词均已尝试，再用相同轴或未标轴的单品补足。
+            for candidate in deferred.values():
+                if (not self.state.deficits(pid)["typing"] or self.breakers[platform].is_open
+                        or platform in self.runner.expired):
+                    break
+                try:
+                    self._collect(candidate, [pid])
+                except Exception as exc:
+                    self._issue(pid, platform, "download", _error(exc, "download"), exc, candidate=candidate)
 
-    def _collect(self, candidate, ids):
+    def _novel(self, pid, candidate):
+        return bool(set(candidate.switch_hints) - self.state.typing_switches(pid))
+
+    def _collect(self, candidate, ids, deferred=None):
         key, platform = candidate.key, candidate.platform
-        if key in self.runner.corrupt:
+        ids = [pid for pid in ids if not self.state.has_title(pid, candidate.title)]
+        if not ids or key in self.runner.corrupt or key in self.runner.out_of_range:
             return
         if self.state.fetched(key):
             if candidate.is_compilation:
@@ -218,19 +241,46 @@ class FetchWorker:
             return
         if key in self.attempted or platform in self.runner.expired:
             return
-        self.attempted.add(key)
+        if deferred is not None and key in deferred:
+            return
         enriched = self._enrich(ids[0], candidate)
         if not enriched:
+            self.attempted.add(key)
             return
-        ids = [pid for pid in ids if self.runner.matcher.match(self.runner.by_id[pid], enriched)]
-        if not ids:
+        enriched = self.runner.with_hints(enriched)
+        # 详情标签可能补全试听证据，复核时同时更新分桶和对应缺额。
+        matches = {pid: match for pid in ids
+                   if (match := self.runner.matcher.match(self.runner.by_id[pid], enriched))
+                   and self.state.deficits(pid)[match.video_type]
+                   and not self.state.has_title(pid, match.title)}
+        if not matches:
             return
+        ids = list(matches)
+        enriched = matches[ids[0]]
+        if deferred is not None and enriched.video_type == "typing" and not self._novel(ids[0], enriched):
+            deferred[key] = enriched
+            return
+        self.attempted.add(key)
         directory = self.config.asset_dir(*key)
-        directory.mkdir(parents=True, exist_ok=True)
-        audio = self._call(ids[0], platform, "download",
-                           lambda: self.runner.downloader.fetch(enriched, directory), candidate=enriched)
-        if not audio:
-            return
+        self.config.runtime_dir.mkdir(parents=True, exist_ok=True)
+        # 搜索卡常缺少时长，按完整解码结果复核后再发布，短片不占配额或进入转写。
+        with tempfile.TemporaryDirectory(dir=self.config.runtime_dir) as tmp:
+            work = Path(tmp)
+            audio = self._call(ids[0], platform, "download",
+                               lambda: self.runner.downloader.fetch(enriched, work), candidate=enriched)
+            if not audio:
+                return
+            low, high = self.config.durations[enriched.video_type]
+            if not low <= audio.duration_sec <= high:
+                self.runner.out_of_range.add(key)
+                return
+            directory.mkdir(parents=True, exist_ok=True)
+            (work / audio.file).replace(directory / audio.file)
+            native = directory / "native.srt"
+            if (work / native.name).is_file():
+                (work / native.name).replace(native)
+            else:
+                native.unlink(missing_ok=True)
         meta = RawMeta.collected(enriched, ids[0], audio, self.pass_no)
         meta.product_ids = sorted(ids)
         self.state.add(meta)
@@ -248,14 +298,16 @@ class FetchWorker:
 
     def _fill_compilations(self):
         for platform in self.config.platforms:
-            for matches in self.runner.compilations[platform].values():
-                ids = [pid for pid, c in matches.items() if self.state.deficits(pid)[c.video_type]]
-                if ids:
-                    try:
-                        self._collect(matches[ids[0]], ids)
-                    except Exception as exc:
-                        self._issue(ids[0], platform, "download", _error(exc, "download"), exc,
-                                    candidate=matches[ids[0]])
+            for prefer_new in (True, False):
+                for matches in self.runner.compilations[platform].values():
+                    ids = [pid for pid, c in matches.items() if self.state.deficits(pid)[c.video_type]
+                           and (not prefer_new or c.video_type != "typing" or self._novel(pid, c))]
+                    if ids:
+                        try:
+                            self._collect(matches[ids[0]], ids)
+                        except Exception as exc:
+                            self._issue(ids[0], platform, "download", _error(exc, "download"), exc,
+                                        candidate=matches[ids[0]])
 
     def _video(self, request):
         key = request.key
@@ -331,7 +383,7 @@ class GpuWorker:
             video = directory / "ocr.mp4"
             text = (directory / "timeline.srt").read_text("utf-8-sig") if meta.subtitle.file else ""
             if needs_ocr(meta, products, text):
-                if not video.exists() and self.jobs is not None:
+                if not video.exists() and self.jobs is not None and key[0] in self.runner.config.platforms:
                     self.jobs.put(VideoRequest(key, candidate))
                     return
                 if not video.exists():
@@ -376,10 +428,17 @@ class Runner:
         self.state, self.catalog = state, catalog
         self.by_id = {p.product_id: p for p in catalog}
         self.matcher = Matcher(catalog, self.config)
+        self.variants = VariantExtractor(catalog)
         self.providers, self.sleep = providers, sleep
         self.downloader = downloader or Downloader(self.config)
         self.transcriber = transcriber or Transcriber(self.config)
         self.ocr = ocr or OcrEngine(self.config)
+
+    def with_hints(self, candidate):
+        # 离线复核和在线选择使用相同的公开证据，带参数的来源页只用于当次下载。
+        public = Candidate.from_dict(archive_fields(candidate.to_dict()))
+        switches, colors = self.variants.extract(public)
+        return replace(public, url=candidate.url, switch_hints=switches, color_hints=colors)
 
     def _pass(self, products, stage, pass_no):
         jobs = Queue() if stage != "gpu" else None
@@ -406,14 +465,15 @@ class Runner:
     def run(self, products, stage="all", retry_issues=False):
         if stage not in ("all", "fetch", "gpu"):
             raise ValueError(stage)
-        self.expired, self.corrupt = set(), set()
+        self.expired, self.corrupt, self.out_of_range = set(), set(), set()
         self.searched = set()
         self.retries = defaultdict(set)
         self.compilations = defaultdict(lambda: defaultdict(dict))
         if retry_issues:
             self.corrupt = {(i.platform, i.source_id) for i in self.state.issues()
                             if i.code == ErrorCode.AUDIO}
-            issues = self.state.issues(retryable=True)
+            issues = [i for i in self.state.issues(retryable=True)
+                      if stage == "gpu" or i.platform in self.config.platforms]
             ids = {issue.product_id for issue in issues}
             products = [p for p in products if p.product_id in ids]
             for issue in issues:

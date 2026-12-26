@@ -1,4 +1,5 @@
 """用离线响应样本核对三平台结构、异常分类和浏览器隔离。"""
+import asyncio
 import http.cookiejar
 from pathlib import Path
 import sys
@@ -54,6 +55,22 @@ class Parsers(unittest.TestCase):
             with self.assertRaises(RiskControlError):
                 provider.search("Rainy75")
             session.capture.assert_called_once()
+
+    def test_bili_exception_text_stops_browser_fallback(self):
+        session = Mock()
+        session.capture.return_value = BILI_RESPONSE
+        provider = BilibiliProvider(session)
+        with patch.object(provider, "_wbi", Mock()):
+            for message, error in (("captcha required", RiskControlError),
+                                   ("请完成安全验证", RiskControlError),
+                                   ("login required", CookieExpiredError),
+                                   ("账号未登录", CookieExpiredError),
+                                   ("HTTP 401 Unauthorized", CookieExpiredError)):
+                with self.subTest(message=message):
+                    session.run.side_effect = RuntimeError(message)
+                    with self.assertRaises(error):
+                        provider.search("Rainy75")
+                    session.capture.assert_not_called()
 
     def test_bili_enrich_combines_view_player_and_reply(self):
         api = Mock()
@@ -150,6 +167,151 @@ class Parsers(unittest.TestCase):
 
 
 class BrowserTests(unittest.TestCase):
+    @staticmethod
+    def _search_page(session, data, platform="douyin", endpoint="/search/item/"):
+        page = Mock(url=f"https://www.{platform}.com/search/")
+        page.close = AsyncMock()
+        page.locator.return_value.first.is_visible = AsyncMock(return_value=False)
+        page.get_by_text.return_value.first.is_visible = AsyncMock(return_value=False)
+
+        async def navigate(*args, **kwargs):
+            callback = page.on.call_args.args[1]
+            for host, kind, status in (("invalid.example", "xhr", 429),
+                                       (f"www.{platform}.com", "image", 461),
+                                       (f"www.{platform}.com", "fetch", 200)):
+                response = Mock(url=f"https://{host}{endpoint}", status=status)
+                response.request.resource_type = kind
+                response.json = AsyncMock(return_value={"data": data})
+                callback(response)
+            return Mock(status=200)
+
+        page.goto = navigate
+        session._context = AsyncMock()
+        session._context.new_page.return_value = page
+        session._context.cookies.return_value = []
+        return page
+
+    def test_xhs_first_search_survives_client_reload(self):
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            data = {"items": [{"note_card": {"type": "video"}}]}
+            page = self._search_page(session, data, "xiaohongshu", "/search/notes")
+            elapsed = 0
+            wait_for = asyncio.wait_for
+
+            async def delayed(coro, timeout):
+                nonlocal elapsed
+                if elapsed < 14:
+                    coro.close()
+                    elapsed += timeout
+                    raise TimeoutError
+                return await wait_for(coro, timeout)
+
+            with patch("asyncio.timeout", wraps=asyncio.timeout) as limit, \
+                    patch("asyncio.wait_for", new=delayed):
+                payload = session.capture("xiaohongshu", page.url, ("/search/notes",))
+            limit.assert_any_call(35)
+            self.assertEqual(payload["data"], data)
+
+    def test_search_response_can_survive_aborted_navigation_without_another_request(self):
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            data = {"items": []}
+            page = self._search_page(session, data, "xiaohongshu", "/search/notes")
+            navigate = page.goto
+
+            async def interrupted(*args, **kwargs):
+                await navigate(*args, **kwargs)
+                raise RuntimeError("Page.goto: net::ERR_ABORTED")
+
+            page.goto = AsyncMock(side_effect=interrupted)
+            self.assertEqual(session.capture("xiaohongshu", page.url, ("/search/notes",)), {"data": data})
+            page.goto.assert_awaited_once()
+
+    def test_interrupted_navigation_prioritizes_wall_and_classifies_network_failure(self):
+        for path, cause, error in (("/captcha", "ERR_ABORTED", RiskControlError),
+                                   ("/login", "ERR_FAILED", CookieExpiredError),
+                                   ("/search", "ERR_CONNECTION_RESET", ConnectionError)):
+            with self.subTest(path=path), tempfile.TemporaryDirectory() as root, \
+                    BrowserSession(IntakeConfig(root=root)) as session:
+                page = self._search_page(session, [])
+                page.goto = AsyncMock(side_effect=RuntimeError("Page.goto: net::" + cause))
+                page.url = "https://www.douyin.com" + path
+                with self.assertRaises(error):
+                    session.capture("douyin", page.url, ("/search/item/",))
+                session._context.cookies.assert_not_awaited()
+                page.close.assert_awaited_once()
+
+    def test_xhs_visible_challenge_interrupts_wait_before_response_deadline(self):
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            page = self._search_page(session, {}, "xiaohongshu", "/search/notes")
+            page.locator.return_value.first.is_visible = AsyncMock(return_value=True)
+
+            async def missing(coro, timeout):
+                coro.close()
+                self.assertLessEqual(timeout, 1)
+                raise TimeoutError
+
+            with patch("asyncio.wait_for", new=missing), self.assertRaises(RiskControlError):
+                session.capture("xiaohongshu", page.url, ("/search/notes",))
+            session._context.cookies.assert_not_awaited()
+
+    def test_visible_wall_stops_even_a_nonempty_search_response(self):
+        for marker, error in (("captcha", RiskControlError), ("login", CookieExpiredError)):
+            with self.subTest(marker=marker), tempfile.TemporaryDirectory() as root, \
+                    BrowserSession(IntakeConfig(root=root)) as session:
+                page = self._search_page(session, [{"aweme_id": "1"}])
+
+                def visible(selector):
+                    locator = Mock()
+                    locator.first.is_visible = AsyncMock(return_value=marker in selector)
+                    return locator
+
+                page.locator.side_effect = visible
+                with self.assertRaises(error):
+                    session.capture("douyin", page.url, ("/search/item/",))
+                session._context.cookies.assert_not_awaited()
+                page.close.assert_awaited_once()
+
+    def test_ordinary_login_hint_is_not_a_wall(self):
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            page = self._search_page(session, [])
+
+            def hint(text, *, exact):
+                locator = Mock()
+                locator.first.is_visible = AsyncMock(return_value=text == "登录后" and not exact)
+                return locator
+
+            page.get_by_text.side_effect = hint
+            self.assertEqual(session.capture("douyin", page.url, ("/search/item/",)), {"data": []})
+
+    def test_search_does_not_replace_export_with_incomplete_snapshot(self):
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            page = self._search_page(session, [{"aweme_id": "1"}])
+            entries = [dict(domain=".douyin.com", path="/", name=name, value="fixture")
+                       for name in ("sessionid", "other")]
+            export_cookies(session.config, "douyin", entries)
+            target = session.config.cookie_file("douyin")
+            before = target.read_bytes()
+            for partial in ([], entries[1:], entries[:1], [dict(entries[0], value=""), entries[1]],
+                            [dict(entries[0], expires=1), entries[1]]):
+                with self.subTest(count=len(partial)):
+                    session._context.cookies.return_value = partial
+                    session.capture("douyin", page.url, ("/search/item/",))
+                    self.assertEqual(target.read_bytes(), before)
+
+    def test_search_refreshes_only_a_complete_login_snapshot(self):
+        with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
+            page = self._search_page(session, [{"aweme_id": "1"}])
+            target = session.config.cookie_file("douyin")
+            entry = dict(domain=".douyin.com", path="/", name="other", value="fixture")
+            session._context.cookies.return_value = [entry]
+            session.capture("douyin", page.url, ("/search/item/",))
+            self.assertFalse(target.exists())
+            export_cookies(session.config, "douyin", [entry])
+            before = target.read_bytes()
+            session._context.cookies.return_value = [entry, dict(entry, name="sessionid")]
+            session.capture("douyin", page.url, ("/search/item/",))
+            self.assertNotEqual(target.read_bytes(), before)
+
     def test_netscape_cookie_isolation_and_lazy_session(self):
         with tempfile.TemporaryDirectory() as root:
             cfg = IntakeConfig(root=Path(root))
@@ -165,26 +327,7 @@ class BrowserTests(unittest.TestCase):
 
     def test_interception_filters_wrong_origin_and_non_xhr(self):
         with tempfile.TemporaryDirectory() as root, BrowserSession(IntakeConfig(root=root)) as session:
-            page = Mock(url="https://www.douyin.com/search/")
-            page.close = AsyncMock()
-            page.locator.return_value.first.is_visible = AsyncMock(return_value=False)
-            page.get_by_text.return_value.first.is_visible = AsyncMock(return_value=False)
-
-            async def navigate(*args, **kwargs):
-                callback = page.on.call_args.args[1]
-                for host, kind, status in (("invalid.example", "xhr", 429),
-                                           ("www.douyin.com", "image", 461),
-                                           ("www.douyin.com", "fetch", 200)):
-                    response = Mock(url=f"https://{host}/search/item/", status=status)
-                    response.request.resource_type = kind
-                    response.json = AsyncMock(return_value={"data": []})
-                    callback(response)
-                return Mock(status=200)
-
-            page.goto = navigate
-            session._context = AsyncMock()
-            session._context.new_page.return_value = page
-            session._context.cookies.return_value = []
+            page = self._search_page(session, [])
             payload = session.capture("douyin", "https://www.douyin.com/", ("/search/item/",))
             self.assertEqual(payload, {"data": []})
             page.close.assert_awaited_once()

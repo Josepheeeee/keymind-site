@@ -109,6 +109,8 @@ class Candidate(Record):
     video_type: str = "review"
     is_compilation: bool = False
     matched_query: str = ""
+    switch_hints: list[str] = field(default_factory=list)
+    color_hints: list[str] = field(default_factory=list)
 
     def __post_init__(self):
         super().__post_init__()
@@ -172,7 +174,7 @@ class RawMeta(Record):
     audio: AudioMeta
     collected_pass: int
     subtitle: SubtitleMeta = field(default_factory=lambda: SubtitleMeta("pending"))
-    schema_version: str = "v3.1"
+    schema_version: str = "v3.2"
     author: str = ""
     matched_query: str = ""
     description: str = ""
@@ -182,11 +184,13 @@ class RawMeta(Record):
     collected_at: str = field(default_factory=now)
     voice_file: str = "voice.json"
     ocr_file: str | None = None
+    switch_hints: list[str] = field(default_factory=list)
+    color_hints: list[str] = field(default_factory=list)
 
     def __post_init__(self):
         super().__post_init__()
         _validate_source(self)
-        require(self.schema_version == "v3.1" and self.collected_pass in (1, 2)
+        require(self.schema_version in ("v3.1", "v3.2") and self.collected_pass in (1, 2)
                 and self.duration_sec == self.audio.duration_sec and self.voice_file == "voice.json"
                 and self.ocr_file in (None, "ocr_cards.json"), "原料包版本或引用非法")
         require(self.product_ids and len(set(self.product_ids)) == len(self.product_ids), "商品关联非法")
@@ -205,10 +209,9 @@ class RawMeta(Record):
 
     @classmethod
     def collected(cls, candidate, product_id, audio, pass_no):
-        data = candidate.to_dict()
+        data = archive_fields(candidate.to_dict())
         for key in ("is_video", "stream_url", "xsec_token"):
             data.pop(key)
-        data["url"] = public_url(data["url"])
         data["duration_sec"] = audio.duration_sec
         return cls(**data, product_ids=[product_id], audio=audio, collected_pass=pass_no)
 
@@ -275,10 +278,43 @@ _SECRET = re.compile(
 )
 
 
+_LINK = re.compile(r"(?i)(?:https?:)?//[^\s]+")
+_CONTACT = re.compile(r"[\w.+-]*@[\w.-]+|(?<!\d)\d{10,}|(?:微信|QQ|VX|联系)\s*[:：]\s*[\w.-]+", re.I)
+
+
+def _clean_text(value):
+    return _CONTACT.sub("[已脱敏]", _SECRET.sub("[已脱敏]", _LINK.sub("[链接]", value)))
+
+
+# 公开标题可能含“【@801】”或“Key: 打字音”。只拦截明确的凭据和联系方式，
+# 不使用日志中的宽泛 key/sign 规则，也不把标题中的署名当作邮箱。
+_TITLE_PRIVATE = re.compile(
+    r"(?i)(?:[\w.+-]+@[\w.-]+\.[a-z]+|(?<!\d)\d{10,}|(?:微信|QQ|VX|联系)\s*[:：]\s*[\w.-]+|"
+    r"(?:cookies?|[\w-]*token|authorization|signature|credential|password|secret|api[_-]?key|"
+    r"sessdata|bili_jct|sid|session(?:id)?|web_session|w_rid)\b[\"']?\s*[:=]\s*.*|"
+    r"\bbearer\s+\S+)"
+)
+
+
+def public_title(value):
+    return _TITLE_PRIVATE.sub("[已脱敏]", _LINK.sub("[链接]", value))
+
+
+def archive_fields(data):
+    """公开来源页独立保存。搜索缓存与归档正文不需要用户昵称、联系方式或跳转链接。"""
+    data = dict(data, author="", url=public_url(data["url"]))
+    data["title"] = public_title(data["title"])
+    for name in ("description", "pinned_comment"):
+        data[name] = _clean_text(data[name])
+    data["tags"] = [_clean_text(t) for t in data["tags"]]
+    data["chapters"] = [dict(c, title=_clean_text(c["title"])) for c in data["chapters"]]
+    return data
+
+
 def sanitize_detail(detail):
-    clean = re.sub(r"(?i)(https?://)[^/\s@]+@", r"\1", str(detail))
+    clean = _clean_text(str(detail))
     clean = re.sub(r"\?[^\s]+", "", clean)
-    return _SECRET.sub("[已脱敏]", clean)[:1200]
+    return re.sub(r"(?i)[a-z]:[\\/]users[\\/][^\\/\s]+", "[HOME]", clean)[:1200]
 
 
 @dataclass
@@ -303,7 +339,9 @@ class IssueRecord(Record):
         require(re.fullmatch(r"[\w-]{0,128}", self.source_id), "故障来源编号非法")
         self.detail = sanitize_detail(self.detail)
         self.query = sanitize_detail(self.query)
-        self.url = sanitize_detail(public_url(self.url))
+        url = public_url(self.url)
+        self.url = url if re.fullmatch(
+            rf"https://(?:www\.)?{self.platform}\.com/(?:video/|explore/)?[\w-]+/?", url) else ""
 
     def to_dict(self):
         data = super().to_dict()

@@ -333,6 +333,75 @@ class DownloadTests(unittest.TestCase):
             self.downloader.fetch(self.direct, self.raw)
         self.process.assert_not_called()
 
+    def test_direct_403_challenge_or_login_stops_before_any_fallback(self):
+        for reason, body, error in (
+                ("Forbidden", b'{"message":"captcha required"}', RiskControlError),
+                ("Forbidden", b'{"need_login":true}', CookieExpiredError),
+                ("Login required", b"", CookieExpiredError)):
+            with self.subTest(reason=reason, error=error):
+                stream = io.BytesIO(body)
+                self.opener.open.side_effect = HTTPError(self.direct.stream_url, 403, reason, {}, stream)
+                with self.assertRaises(error):
+                    self.downloader.fetch(self.direct, self.raw)
+                self.assertTrue(stream.closed)
+                self.process.assert_not_called()
+                self.find_spec.assert_not_called()
+
+    def test_mislabeled_direct_response_still_reports_verification_or_login(self):
+        for payload, error in (
+                (b'  {"verify_check":true}', RiskControlError),
+                (b'<html>Login required</html>', CookieExpiredError),
+                (b'{"verify_url":"","captcha":false,"need_login":true}', CookieExpiredError)):
+            with self.subTest(error=error):
+                body = io.BytesIO(payload)
+                body.headers = {"Content-Type": "application/octet-stream"}
+                self.opener.open.return_value = body
+                with self.assertRaises(error):
+                    self.downloader.fetch(self.direct, self.raw)
+                self.process.assert_not_called()
+
+    def test_yt_success_with_warning_does_not_publish_or_retry(self):
+        for out, err, error in (
+                ("", "WARNING: subtitles failed HTTP Error 412", RiskControlError),
+                ("WARNING: captcha required", "", RiskControlError),
+                ("", "WARNING: Login required", CookieExpiredError)):
+            with self.subTest(out=out, err=err):
+                def run(command, **options):
+                    result = self.media_cli(command, **options)
+                    if "yt_dlp" in command:
+                        result.stdout, result.stderr = out, err
+                    return result
+                self.process.side_effect = run
+                self.process.reset_mock()
+                with self.assertRaises(error):
+                    self.downloader.fetch(self.bili, self.raw)
+                self.process.assert_called_once()
+                self.assertEqual(list(self.raw.iterdir()), [])
+
+    def test_yt_timeout_preserves_partial_risk_signal(self):
+        self.process.side_effect = subprocess.TimeoutExpired("yt-dlp", 30, stderr=b"HTTP Error 429")
+        with self.assertRaises(RiskControlError):
+            self.downloader.fetch(self.bili, self.raw)
+        self.process.assert_called_once()
+
+    def test_tool_echo_of_video_title_does_not_mask_genuine_alerts(self):
+        self.find_spec.return_value = object()
+        item = replace(self.direct, stream_url="", title="机械轴滑块结构拆解")
+        for warning in ("", "WARNING: 需要滑块验证"):
+            with self.subTest(warning=warning):
+                def run(command, **options):
+                    if "f2" in command:
+                        (Path(options["cwd"]) / "clip.mp4").write_bytes(b"video")
+                        return subprocess.CompletedProcess(command, 0, "标题: " + item.title, warning)
+                    return self.media_cli(command, **options)
+                self.process.side_effect = run
+                if warning:
+                    with self.assertRaises(RiskControlError):
+                        self.downloader.fetch(item, self.raw)
+                else:
+                    self.assertTrue(self.downloader.fetch(item, self.raw).verified_decodable)
+                self.assertNotIn("yt_dlp", str(self.commands()))
+
     def test_risk_does_not_retry_or_fall_back(self):
         self.opener.open.side_effect = HTTPError(self.direct.stream_url, 429, "rate limit", {}, None)
         with self.assertRaises(RiskControlError):

@@ -1,9 +1,12 @@
 """Fetch 线程独占异步事件循环及专用 Chromium 上下文。仅显式登录可等待人工操作。"""
 import asyncio
 import os
+from time import time
 from urllib.parse import urlsplit
+import warnings
 
 from .config import IntakeConfig
+from .download import _cookie_jar
 from .providers.base import (
     CookieExpiredError, RiskControlError, SearchParseError, check_payload, check_status,
 )
@@ -14,6 +17,7 @@ LOGIN_URLS = {
     "douyin": "https://www.douyin.com/",
     "xiaohongshu": "https://www.xiaohongshu.com/explore",
 }
+_LOGIN_COOKIES = {"bilibili": "SESSDATA", "douyin": "sessionid", "xiaohongshu": "web_session"}
 
 
 def _belongs_to(domain, platform):
@@ -21,11 +25,12 @@ def _belongs_to(domain, platform):
     return domain == suffix or domain.endswith("." + suffix)
 
 
-def export_cookies(config, platform, cookies):
+def export_cookies(config, platform, cookies, *, refresh=False):
     """各平台单独导出，避免把其他站点凭据传给下载器。"""
     path = config.cookie_file(platform)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = ["# Netscape HTTP Cookie File"]
+    active = set()
     for cookie in cookies:
         domain = cookie["domain"]
         if not _belongs_to(domain, platform):
@@ -40,6 +45,19 @@ def export_cookies(config, platform, cookies):
         ]
         if not any(c in field for field in fields for c in "\t\r\n"):
             lines.append("\t".join(fields))
+            if cookie["value"] and (fields[4] == "0" or int(fields[4]) > time()):
+                active.add((domain, fields[2], cookie["name"]))
+    if refresh:
+        # 批量检索只同步完整会话。游客响应或缺失旧字段时保留用户的导出文件。
+        if not any(name == _LOGIN_COOKIES[platform] for _, _, name in active):
+            return
+        try:
+            with warnings.catch_warnings(action="ignore"):
+                previous = _cookie_jar(path)
+        except (OSError, ValueError):
+            return
+        if any(c.value and (c.domain, c.path, c.name) not in active for c in previous):
+            return
     temp = path.with_suffix(".tmp")
     temp.write_text("\n".join(lines) + "\n", encoding="utf-8")
     os.replace(temp, path)
@@ -49,14 +67,28 @@ async def _check_wall(page):
     # 只检测拦截页，不从 DOM 解析任何候选数据。
     url = urlsplit(page.url)
     if ("captcha" in url.path or "verify" in url.path or
-            await page.locator('iframe[src*="captcha"], #captcha_container, '
-                               '[id*="captcha-verify"]').first.is_visible() or
+            await page.locator('iframe[src*="captcha"]:visible, #captcha_container:visible, '
+                               '[id*="captcha-verify"]:visible').first.is_visible() or
             await page.get_by_text("拖动滑块", exact=False).first.is_visible()):
         raise RiskControlError("浏览器出现人机验证")
     if ("/login" in url.path or await page.locator(
-            '.login-container, #login-pannel, [data-e2e="login-modal"]').first.is_visible()
-            or await page.get_by_text("登录后", exact=False).first.is_visible()):
+            '.login-container:visible, #login-pannel:visible, '
+            '[data-e2e="login-modal"]:visible').first.is_visible()):
         raise CookieExpiredError("浏览器出现登录墙")
+
+
+async def _wait_response(page, received, timeout):
+    # 仅监听当前页面，不重新导航。等待客户端重载时及时识别可见的拦截页。
+    try:
+        async with asyncio.timeout(timeout):
+            while True:
+                try:
+                    return await asyncio.wait_for(received.get(), timeout=1)
+                except TimeoutError:
+                    await _check_wall(page)
+    except TimeoutError:
+        await _check_wall(page)
+        raise TimeoutError("未收到预期的搜索响应") from None
 
 
 class BrowserSession:
@@ -102,9 +134,9 @@ class BrowserSession:
 
     async def _login(self):
         ctx = await self._open()
-        for platform, url in LOGIN_URLS.items():
+        for platform in self.config.platforms:
             page = await ctx.new_page()
-            await page.goto(url, wait_until="domcontentloaded")
+            await page.goto(LOGIN_URLS[platform], wait_until="domcontentloaded")
             await asyncio.to_thread(input, f"请在 {platform} 点击登录并扫码，保持窗口打开并按回车导出。")
             export_cookies(self.config, platform, await ctx.cookies())
             await page.close()
@@ -134,16 +166,21 @@ class BrowserSession:
             except self._navigation_timeout:
                 await _check_wall(page)
                 raise TimeoutError("搜索页面加载超时") from None
+            except Exception as exc:
+                if "net::ERR_" not in str(exc):
+                    raise
+                await _check_wall(page)
+                if "net::ERR_ABORTED" not in str(exc):
+                    raise ConnectionError("搜索页面网络连接失败") from None
+                # 客户端重载可能中止首次导航，原监听仍有效。只等原页，不再发起导航。
+                navigation = None
             if navigation:
                 check_status(navigation.status)
             for index in range(number):
                 if index:
                     await page.mouse.wheel(0, 10000)
-                try:
-                    response = await asyncio.wait_for(received.get(), timeout=12)
-                except TimeoutError:
-                    await _check_wall(page)
-                    raise TimeoutError("未收到预期的搜索响应") from None
+                timeout = 35 if platform == "xiaohongshu" and index == 0 else 12
+                response = await _wait_response(page, received, timeout)
                 check_status(response.status)
                 if response.status >= 400:
                     await _check_wall(page)
@@ -153,12 +190,10 @@ class BrowserSession:
                 except ValueError:
                     await _check_wall(page)
                     raise SearchParseError("搜索未返回 JSON") from None
+                # 有些页面会在返回搜索卡后同时显示验证弹窗。
+                await _check_wall(page)
                 check_payload(payload)
-                data = payload.get("data")
-                if not data or (isinstance(data, dict) and any(
-                        data.get(key) == [] for key in ("result", "items", "aweme_list"))):
-                    await _check_wall(page)
-            export_cookies(self.config, platform, await ctx.cookies())
+            export_cookies(self.config, platform, await ctx.cookies(), refresh=True)
             return payload
         finally:
             await page.close()

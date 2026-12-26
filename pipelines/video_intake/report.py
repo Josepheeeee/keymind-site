@@ -9,10 +9,12 @@ import shutil
 import sys
 import warnings
 
-from .catalog import PILOT_IDS
-from .config import TYPES
-from .schemas import IssueRecord, OcrCard, RawMeta, VoiceInfo, require, sanitize_detail
+from .catalog import PILOT_IDS, load_catalog
+from .config import ALL_PLATFORMS, DEFAULT_PLATFORMS, TYPES
+from .matcher import Matcher, normalize
+from .schemas import Candidate, IssueRecord, OcrCard, RawMeta, VoiceInfo, archive_fields, require, sanitize_detail
 from .state import atomic_json, atomic_write
+from .variants import VariantExtractor
 
 
 def _cuda_info():
@@ -31,14 +33,15 @@ def _chromium_path():
 
 
 def _has_cookies(config, platform):
-    from .browser import _belongs_to
+    from .browser import _LOGIN_COOKIES, _belongs_to
     from .download import _cookie_jar
 
     # 畸形 Netscape 文件的警告和异常可能包含原始行，不能带入诊断输出。
     try:
         with warnings.catch_warnings(action="ignore"):
             jar = _cookie_jar(config.cookie_file(platform))
-        return any(c.value and _belongs_to(c.domain, platform) for c in jar)
+        return any(c.value and c.name == _LOGIN_COOKIES[platform]
+                   and _belongs_to(c.domain, platform) for c in jar)
     except (OSError, ValueError):
         return False
 
@@ -81,9 +84,11 @@ def check_env(config) -> tuple[bool, list[str]]:
         detail = f" 缺失、为空或不可读的文件有 {', '.join(missing)}" if missing else ""
         checks.append((not missing, f"模型 {directory}{detail}"))
     lines = [("[通过] " if ok else "[失败] ") + text for ok, text in checks]
-    for platform in config.platforms:
-        status = "已有 Cookie（未联网验证）" if _has_cookies(config, platform) else "待执行 --login"
-        lines.append(f"[提示] {platform} {status}")
+    for platform in ALL_PLATFORMS:
+        role = "主平台" if platform in DEFAULT_PLATFORMS else "可选补漏"
+        status = ("已有 Cookie（未联网验证）" if _has_cookies(config, platform)
+                  else f"待执行 --login --platforms {platform}")
+        lines.append(f"[提示] {role} {platform} {status}")
     return all(ok for ok, _ in checks), lines
 
 
@@ -106,11 +111,21 @@ def export_snapshots(state, products):
         issues = state.issues()
         runs = state.rows("SELECT * FROM runs ORDER BY id DESC LIMIT 1")
         index = {}
+        metadata_by_key = {}
+        for row in rows:
+            try:
+                meta = RawMeta.from_json(row["meta_json"])
+            except (KeyError, TypeError, ValueError):
+                # 损坏的条目仍在索引中显示状态，交给 --verify 定位。
+                continue
+            metadata_by_key[meta.key] = {"title": meta.title, "switch_hints": meta.switch_hints,
+                                         "color_hints": meta.color_hints}
         for link in state.rows("""SELECT product_id,platform,source_id,video_type,asr_status,
             ocr_status,collected_pass FROM asset_products JOIN raw_assets USING(platform,source_id)
             ORDER BY product_id,platform,source_id"""):
             entry = dict(link)
             pid = entry.pop("product_id")
+            entry.update(metadata_by_key.get((entry["platform"], entry["source_id"]), {}))
             entry["path"] = f"raw/{entry['platform']}/{entry['source_id']}"
             index.setdefault(pid, []).append(entry)
         full = _scope([p.product_id for p in products if p.category != "键帽"], index)
@@ -142,7 +157,7 @@ def export_snapshots(state, products):
     return coverage
 
 
-def _verify_asset(state, row, decode):
+def _verify_asset(state, row, decode, matcher, products, variants, seen):
     from .asr import bgm_covers_speech, parse_srt, validate_srt
     meta = RawMeta.from_json(row["meta_json"])
     require(meta.key == (row["platform"], row["source_id"]) and meta.video_type == row["video_type"]
@@ -154,7 +169,24 @@ def _verify_asset(state, row, decode):
                      meta.key)
     require([r[0] for r in ids] == meta.product_ids, "商品关联不一致")
     directory = state.config.asset_dir(*meta.key)
-    require(json.loads((directory / "meta.json").read_text("utf-8")) == meta.to_dict(), "meta.json 不一致")
+    disk = json.loads((directory / "meta.json").read_text("utf-8"))
+    if meta.schema_version == "v3.1":
+        disk = RawMeta.from_dict(disk).to_dict()
+    require(disk == meta.to_dict(), "meta.json 不一致")
+    require(archive_fields(meta.to_dict()) == meta.to_dict(), "元数据包含未脱敏信息")
+    if meta.schema_version == "v3.2":
+        require(variants.extract(meta) == (meta.switch_hints, meta.color_hints), "变体线索与归档文本不符")
+    # 独立从归档证据重新判定，不把旧的分桶、合集标志当作输入证据。
+    card = Candidate(meta.platform, meta.source_id, meta.url, meta.title, duration_sec=meta.duration_sec,
+                     description=meta.description, tags=meta.tags, chapters=meta.chapters)
+    for pid in meta.product_ids:
+        title_key = pid, normalize(meta.title)
+        require(title_key not in seen, f"{pid} 同款标题重复")
+        seen.add(title_key)
+        match = matcher.match(products[pid], card)
+        require(match is not None, f"{pid} 型号证据或时长不符合要求")
+        require((match.video_type, match.is_compilation) == (meta.video_type, meta.is_compilation),
+                f"{pid} 分桶或合集标志与证据不一致")
     audio = directory / meta.audio.file
     require(audio.is_file() and audio.stat().st_size == meta.audio.size_bytes, "音轨缺失或长度不符")
     with audio.open("rb") as stream:
@@ -187,17 +219,21 @@ def verify(state, decode=None):
         decode = verify_audio
     errors = []
     rows = state.assets()
+    products = {p.product_id: p for p in load_catalog()}
+    matcher = Matcher(products.values(), state.config)
+    variants = VariantExtractor(products.values())
+    seen = set()
     if not rows:
         errors.append("原料库为空")
     indexed = {(r["platform"], r["source_id"]) for r in rows}
-    for path in (state.config.root / "raw").glob("*/*/meta.json"):
-        if (path.parent.parent.name, path.parent.name) not in indexed:
-            errors.append(f"缺少数据库记录 {path.parent.parent.name}/{path.parent.name}")
+    for path in (state.config.root / "raw").glob("*/*"):
+        if path.is_dir() and (path.parent.name, path.name) not in indexed:
+            errors.append(f"缺少数据库记录 {path.parent.name}/{path.name}")
     if state.rows("PRAGMA integrity_check")[0][0] != "ok" or state.rows("PRAGMA foreign_key_check"):
         errors.append("SQLite 完整性检查失败")
     for row in rows:
         try:
-            _verify_asset(state, row, decode)
+            _verify_asset(state, row, decode, matcher, products, variants, seen)
         except Exception as exc:
             errors.append(f"{row['platform']}/{row['source_id']} {sanitize_detail(exc)}")
     try:
@@ -207,8 +243,8 @@ def verify(state, decode=None):
         for line, db_issue in zip(lines, expected):
             data = json.loads(line)
             require(line == db_issue.to_json() and data == IssueRecord.from_dict(data).to_dict()
-                    and all(sanitize_detail(value) == value for value in data.values()
-                            if isinstance(value, str)), "包含敏感字段或与 SQLite 不一致")
+                    and all(sanitize_detail(data[k]) == data[k] for k in ("query", "detail")),
+                    "包含敏感字段或与 SQLite 不一致")
     except Exception:
         errors.append("issues.jsonl 缺失、不一致或存在敏感信息")
     return errors
