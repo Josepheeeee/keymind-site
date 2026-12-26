@@ -1,5 +1,6 @@
 """KeyMind 视频原料采集命令行。"""
 import argparse
+import math
 from pathlib import Path
 import sys
 
@@ -24,8 +25,14 @@ def parser():
     action.add_argument("--retry-issues", action="store_true", help="按可重试故障补跑")
     action.add_argument("--verify", action="store_true", help="离线检查原料和故障快照")
     action.add_argument("--report", action="store_true", help="从 SQLite 重建索引和报告")
-    cli.add_argument("--stage", choices=("all", "fetch", "gpu"), default="all",
-                     help="联合处理、只联网采集或只处理本地原料")
+    cli.add_argument("--stage", choices=("all", "fetch", "gpu", "derive"), default="all",
+                     help="联合采集、只抓取、只转写或从已转写原料生成派生文件")
+    cli.add_argument("--with-derived", action="store_true", help="在 all 或 gpu 阶段并发切片、提取")
+    cli.add_argument("--derive-only", choices=("all", "clips", "specs"), default="all",
+                     help="仅切音频、仅提取规格或两者都做（默认）。仅 clips 不访问模型")
+    cli.add_argument("--force-derived", action="store_true", help="重做所选派生任务，可能再次计费")
+    cli.add_argument("--llm-max-calls", type=int, help="本次运行的模型请求上限，0 禁用调用")
+    cli.add_argument("--llm-budget-cny", type=float, help="本次运行的模型估算费用上限（元）")
     cli.add_argument("--platforms", nargs="+", choices=ALL_PLATFORMS, default=list(DEFAULT_PLATFORMS),
                      help="按顺序登录或采集，默认仅 bilibili，可选 douyin 和 xiaohongshu 补漏")
     cli.add_argument("--cooldown", type=float, default=600, metavar="SECONDS", help="两遍间隔，默认 600 秒")
@@ -48,8 +55,8 @@ def _select(cli, args, catalog):
         targets = [p for p in targets if p.product_id in ids]
         if len(targets) != len(ids):
             cli.error("指定的编号不存在或属于键帽")
-    elif not (args.all or args.retry_issues or args.stage == "gpu"):
-        cli.error("请指定采集范围，或单独使用 --stage gpu 处理本地积压")
+    elif not (args.all or args.retry_issues or args.stage in ("gpu", "derive")):
+        cli.error("请指定采集范围，或单独使用 --stage gpu / derive 处理本地积压")
     if not targets:
         cli.error("当前范围没有键盘或轴体")
     return targets
@@ -58,6 +65,18 @@ def _select(cli, args, catalog):
 def main(argv=None):
     cli = parser()
     args = cli.parse_args(argv)
+    if args.with_derived and args.stage not in ("all", "gpu"):
+        cli.error("--with-derived 仅用于 --stage all 或 gpu")
+    if args.stage == "derive" and args.retry_issues:
+        cli.error("派生失败项会在下次 --stage derive 自动重试，无需 --retry-issues")
+    if args.llm_max_calls is not None and args.llm_max_calls < 0:
+        cli.error("--llm-max-calls 必须是非负整数")
+    if args.llm_budget_cny is not None and (
+            not math.isfinite(args.llm_budget_cny) or args.llm_budget_cny < 0):
+        cli.error("--llm-budget-cny 必须是有限非负数")
+    if (args.derive_only != "all" or args.force_derived or args.llm_max_calls is not None
+            or args.llm_budget_cny is not None) and not (args.with_derived or args.stage == "derive"):
+        cli.error("派生选项需要 --stage derive 或 --with-derived")
     try:
         config = IntakeConfig(root=args.root, cooldown=args.cooldown, platforms=tuple(args.platforms))
     except ValueError as exc:
@@ -74,7 +93,7 @@ def main(argv=None):
     catalog = load_catalog()
     if not args.report and not args.verify:
         products = _select(cli, args, catalog)
-    if (args.report or args.verify or args.retry_issues or args.stage == "gpu") and not (
+    if (args.report or args.verify or args.retry_issues or args.stage in ("gpu", "derive")) and not (
             config.index_dir / "intake.db").is_file():
         print("原料索引不存在，请检查 --root", file=sys.stderr)
         return 1
@@ -89,7 +108,26 @@ def main(argv=None):
             coverage = export_snapshots(state, catalog)
         else:
             before = state.rows("SELECT COUNT(*) FROM raw_assets")[0][0]
-            coverage = Runner(state, catalog).run(products, args.stage, args.retry_issues)
+            if args.stage == "derive" and not (args.all or args.pilot or args.ids or args.range):
+                ids = {pid for row in state.derived_rows() for pid in row["product_ids"]}
+                products = [p for p in products if p.product_id in ids]
+            coverage = Runner(state, catalog).run(
+                products, args.stage, args.retry_issues, with_derived=args.with_derived,
+                derive_only=args.derive_only, force_derived=args.force_derived,
+                llm_max_calls=args.llm_max_calls, llm_budget_cny=args.llm_budget_cny)
+            if "derived" in coverage:
+                run = coverage["derived"]
+                print(f"本次新切片 {run['clips_cut']} 段，DeepSeek API 调用 {run['llm_calls']} 次，"
+                      f"失败 {run['failures']} 项，限额暂缓 {run['deferred']} 项")
+                summary = run["summary"]
+                if summary:
+                    print(f"所选范围累计 {summary['total_assets']} 条原料，{summary['total_clips']} 段切片，"
+                          f"提取 {summary['specs_extracted']} 条，跳过 {summary['specs_skipped']} 条，"
+                          f"输入 {summary['prompt_tokens']} / 输出 {summary['completion_tokens']} tokens，"
+                          f"估算费用 {summary['cost_cny']:.8f} 元")
+                    print(config.derived_dir / "index" / "pilot_inspection.md")
+                if args.stage == "derive":
+                    return int(bool(run["failures"]))
             print(f"本次新增下载 {coverage['fetched_assets'] - before} 条")
         print(f"累计下载 {coverage['fetched_assets']} 条，完成转写或无声判定 {coverage['completed_assets']} 条，"
               f"试点覆盖 {coverage['pilot']['covered_products']}/14，全库覆盖 "

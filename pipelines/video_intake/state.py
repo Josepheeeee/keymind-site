@@ -1,4 +1,4 @@
-"""SQLite 是调度依据。两个工作线程共享连接，事务与元数据发布共用一把锁。"""
+"""SQLite 是调度依据。工作线程共享连接，事务与元数据发布共用一把锁。"""
 from collections import Counter
 from contextlib import contextmanager
 import json
@@ -28,6 +28,19 @@ CREATE TABLE IF NOT EXISTS asset_products (
     FOREIGN KEY(platform,source_id) REFERENCES raw_assets(platform,source_id)
 );
 CREATE INDEX IF NOT EXISTS by_product ON asset_products(product_id);
+CREATE TABLE IF NOT EXISTS derived_audio (
+    platform TEXT, source_id TEXT, status TEXT NOT NULL, clip_count INTEGER NOT NULL,
+    best_score REAL NOT NULL, updated_at TEXT NOT NULL, error_detail TEXT NOT NULL,
+    PRIMARY KEY(platform,source_id),
+    FOREIGN KEY(platform,source_id) REFERENCES raw_assets(platform,source_id)
+);
+CREATE TABLE IF NOT EXISTS derived_specs (
+    platform TEXT, source_id TEXT, model_name TEXT NOT NULL, status TEXT NOT NULL,
+    prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL, cost_cny REAL NOT NULL,
+    updated_at TEXT NOT NULL, error_detail TEXT NOT NULL,
+    PRIMARY KEY(platform,source_id),
+    FOREIGN KEY(platform,source_id) REFERENCES raw_assets(platform,source_id)
+);
 CREATE TABLE IF NOT EXISTS issues (
     id INTEGER PRIMARY KEY, product_id TEXT NOT NULL, code TEXT NOT NULL,
     retryable INTEGER NOT NULL, issue_json TEXT NOT NULL
@@ -202,6 +215,68 @@ class IntakeState:
             AND fetch_status='done' AND {clause}""", tuple(ids))
         # 本地 GPU 可消费全库，补画面要遵循本次联网平台选择。
         return [tuple(row) for row in result if not video or row[0] in self.config.platforms]
+
+    def derived_rows(self, ids=None, *, key=None):
+        """每条已转写原料一行，保留合集的全部商品关联，避免重复计费。"""
+        condition = ""
+        params = []
+        if key is not None:
+            condition = " AND r.platform=? AND r.source_id=?"
+            params.extend(key)
+        if ids is not None:
+            if not ids:
+                return []
+            placeholders = ",".join("?" for _ in ids)
+            condition += f""" AND (r.platform,r.source_id) IN
+                (SELECT platform,source_id FROM asset_products WHERE product_id IN ({placeholders}))"""
+            params.extend(ids)
+        rows = self.rows("""SELECT r.platform,r.source_id,group_concat(p.product_id) AS product_ids,
+                CASE WHEN json_valid(r.meta_json) THEN json_extract(r.meta_json,'$.is_compilation') END AS is_compilation,
+                a.status AS audio_status,a.clip_count,a.best_score,s.status AS specs_status,
+                s.model_name,s.prompt_tokens,s.completion_tokens,s.cost_cny
+            FROM raw_assets r JOIN asset_products p USING(platform,source_id)
+            LEFT JOIN derived_audio a USING(platform,source_id)
+            LEFT JOIN derived_specs s USING(platform,source_id)
+            WHERE r.fetch_status='done' AND r.asr_status='done'""" + condition + """
+            GROUP BY r.platform,r.source_id ORDER BY r.platform,r.source_id""", params)
+        return [dict(row, product_ids=sorted(row["product_ids"].split(","))) for row in rows]
+
+    def pending_derived(self, ids=None, *, only="all", force=False, key=None):
+        pending = []
+        for asset in self.derived_rows(ids, key=key):
+            audio_done = asset["audio_status"] in ("done", "no_clip")
+            specs_done = asset["specs_status"] in ("done", "skipped_typing", "skipped_short_subtitle")
+            asset["need_clips"] = only != "specs" and (force or not audio_done)
+            asset["need_specs"] = only != "clips" and (force or not specs_done)
+            if asset["need_clips"] or asset["need_specs"]:
+                pending.append(asset)
+        return pending
+
+    def record_audio(self, key, status, clip_count=0, best_score=0.0, error_detail=""):
+        with self.transaction() as db:
+            db.execute("""INSERT INTO derived_audio VALUES(?,?,?,?,?,?,?)
+                ON CONFLICT(platform,source_id) DO UPDATE SET status=excluded.status,
+                clip_count=excluded.clip_count,best_score=excluded.best_score,
+                updated_at=excluded.updated_at,error_detail=excluded.error_detail""",
+                       (*key, status, clip_count, best_score, now(), error_detail))
+
+    def record_specs(self, key, status, model_name="", prompt_tokens=0, completion_tokens=0,
+                     cost_cny=0.0, error_detail=""):
+        # 单条提取文件显示本次用量。库内保留跨强制重跑、已计费解析失败的累计用量。
+        with self.transaction() as db:
+            db.execute("""INSERT INTO derived_specs VALUES(?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(platform,source_id) DO UPDATE SET model_name=excluded.model_name,
+                status=excluded.status,prompt_tokens=prompt_tokens+excluded.prompt_tokens,
+                completion_tokens=completion_tokens+excluded.completion_tokens,
+                cost_cny=cost_cny+excluded.cost_cny,updated_at=excluded.updated_at,
+                error_detail=excluded.error_detail""",
+                       (*key, model_name, status, prompt_tokens, completion_tokens,
+                        cost_cny, now(), error_detail))
+
+    def derived_totals(self, ids=None):
+        rows = self.derived_rows(ids)
+        return {field: round(sum(r[field] or 0 for r in rows), 10)
+                for field in ("prompt_tokens", "completion_tokens", "cost_cny")}
 
     def counts(self, pid, *, complete=False):
         clause = " AND asr_status='done'" if complete else ""

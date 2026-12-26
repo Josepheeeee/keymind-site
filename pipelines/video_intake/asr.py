@@ -74,6 +74,11 @@ def parse_srt(text: str) -> list[Cue]:
     return result
 
 
+def read_cues(path: Path) -> list[Cue]:
+    """无口播的试听原料没有时间线。已有时间线沿用阶段一的解析约束。"""
+    return parse_srt(path.read_text("utf-8-sig")) if path.is_file() else []
+
+
 def validate_srt(text: str, duration_sec: float | None = None) -> bool:
     if not isinstance(text, str):
         return False
@@ -131,12 +136,15 @@ def bgm_covers_speech(speech, music):
     return bool(speech)
 
 
-def _decode_pcm(path):
+def _decode_pcm(path, *, stereo_average=False):
     from .download import resolve_ffmpeg
 
+    # FFmpeg 浮点双声道默认按等功率合并，相关信号的峰值可能放大约 3 dB。
+    # 只有切片分析显式要求算术平均，阶段一推理的输入保持原样。
+    mono = ["-af", "pan=mono|c0=0.5*c0+0.5*c1"] if stereo_average else ["-ac", "1"]
     cmd = [resolve_ffmpeg(), "-nostdin", "-v", "error", "-xerror",
            "-protocol_whitelist", "file,pipe", "-i", str(path), "-map", "0:a:0",
-           "-vn", "-ac", "1", "-ar", str(RATE), "-f", "f32le", "pipe:1"]
+           "-vn", *mono, "-ar", str(RATE), "-f", "f32le", "pipe:1"]
     data = subprocess.run(cmd, check=True, capture_output=True, timeout=600).stdout
     if not data:
         raise ValueError("空 PCM")

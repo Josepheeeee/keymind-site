@@ -1,4 +1,4 @@
-"""每遍一个串行联网线程和一个离线处理线程。只有 Fetch 接触平台。"""
+"""只有 Fetch 接触视频平台。派生线程跨两遍独立消费 ASR 通知。"""
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -11,6 +11,7 @@ import time
 
 from .asr import Transcriber
 from .catalog import build_queries
+from .derived import DerivedWorker
 from .download import AudioCorruptError, Downloader
 from .matcher import Matcher, classify
 from .ocr import OcrEngine, needs_ocr
@@ -377,6 +378,8 @@ class GpuWorker:
                 atomic_json(directory / meta.voice_file, voice.to_dict())
                 self.state.update(key, asr="done", subtitle=subtitle)
                 meta.subtitle = subtitle
+                if self.runner.derived is not None:
+                    self.runner.derived.notify(key)
             if row["ocr_status"] != "pending":
                 return
             stage = "ocr"
@@ -426,6 +429,7 @@ class Runner:
                  transcriber=None, ocr=None, sleep=time.sleep):
         self.config = state.config
         self.state, self.catalog = state, catalog
+        self.derived = None
         self.by_id = {p.product_id: p for p in catalog}
         self.matcher = Matcher(catalog, self.config)
         self.variants = VariantExtractor(catalog)
@@ -462,9 +466,15 @@ class Runner:
             for task in tasks:
                 task.result()
 
-    def run(self, products, stage="all", retry_issues=False):
-        if stage not in ("all", "fetch", "gpu"):
+    def run(self, products, stage="all", retry_issues=False, *, with_derived=False,
+            derive_only="all", force_derived=False, llm_max_calls=None, llm_budget_cny=None):
+        if stage not in ("all", "fetch", "gpu", "derive"):
             raise ValueError(stage)
+        if with_derived and stage not in ("all", "gpu"):
+            raise ValueError("--with-derived 仅用于 all 或 gpu")
+        if derive_only not in ("all", "clips", "specs"):
+            raise ValueError(derive_only)
+        self.derived = None
         self.expired, self.corrupt, self.out_of_range = set(), set(), set()
         self.searched = set()
         self.retries = defaultdict(set)
@@ -479,6 +489,28 @@ class Runner:
             for issue in issues:
                 if issue.query:
                     self.retries[issue.product_id, issue.platform].add(issue.query)
+        if stage == "derive" or with_derived:
+            self.derived = DerivedWorker(self.state, self.by_id, products, only=derive_only,
+                                         force=force_derived, max_calls=llm_max_calls,
+                                         budget_cny=llm_budget_cny, standalone=stage == "derive")
+            if stage == "derive":
+                self.derived.run()
+                return {"derived": self.derived.result()}
+            try:
+                self.derived.start()
+            except RuntimeError:
+                self.derived.failures += 1
+        try:
+            coverage = self._collect(products, stage)
+        finally:
+            if self.derived is not None and self.derived.ident is not None:
+                self.derived.ready.put(None)
+                self.derived.join()
+        if self.derived is not None:
+            coverage["derived"] = self.derived.result()
+        return coverage
+
+    def _collect(self, products, stage):
         ids = [p.product_id for p in products]
         run_id = self.state.start_run(stage, ids)
         self._pass(products, stage, 1)

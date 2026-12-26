@@ -11,6 +11,7 @@ import warnings
 
 from .catalog import PILOT_IDS, load_catalog
 from .config import ALL_PLATFORMS, DEFAULT_PLATFORMS, TYPES
+from .derived_report import build_derived_reports
 from .matcher import Matcher, normalize
 from .schemas import Candidate, IssueRecord, OcrCard, RawMeta, VoiceInfo, archive_fields, require, sanitize_detail
 from .state import atomic_json, atomic_write
@@ -50,6 +51,7 @@ def check_env(config) -> tuple[bool, list[str]]:
     """只读检查本机 GPU 运行条件。Cookie 仅提示是否已导出，不验证在线会话。"""
     from .asr import CUDA_MODELS
     from .download import resolve_ffmpeg
+    from .extractor import readiness
 
     checks = [(sys.version_info >= (3, 11), f"Python {sys.version.split()[0]}（需 3.11+）")]
     # 读发行包元数据，避免导入时检查更新、下载模型或初始化第三方日志。
@@ -89,6 +91,12 @@ def check_env(config) -> tuple[bool, list[str]]:
         status = ("已有 Cookie（未联网验证）" if _has_cookies(config, platform)
                   else f"待执行 --login --platforms {platform}")
         lines.append(f"[提示] {role} {platform} {status}")
+    try:
+        ready, model = readiness()
+        status = "已配置密钥（未联网验证）" if ready else "未配置密钥"
+        lines.append(f"[提示] DeepSeek API {model} {status}")
+    except Exception:
+        lines.append("[提示] DeepSeek API 配置不可读")
     return all(ok for ok, _ in checks), lines
 
 

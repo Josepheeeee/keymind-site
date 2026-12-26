@@ -164,6 +164,187 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(self.media.fetches), 9)
         self.assertEqual(verify(self.state, decode), [])
 
+    def test_derived_worker_overlaps_fetch_and_gpu_and_is_idempotent(self):
+        first, second = candidate("a"), candidate("b", "Rainy75 深度评测")
+        provider = Provider("bilibili", [first, second])
+        started, second_asr = Event(), Event()
+        fetch, transcribe = self.media.fetch, self.media.transcribe
+        observations = []
+
+        def wait_for_derived(hit, directory):
+            if hit.key == second.key:
+                observations.append(started.wait(5))
+            return fetch(hit, directory)
+
+        def finish_asr(meta, products, directory):
+            result = transcribe(meta, products, directory)
+            if meta.key == second.key:
+                second_asr.set()
+            return result
+
+        def slice_clip(config, asset):
+            self.media.threads["derived"] = get_ident()
+            if asset["source_id"] == "a":
+                started.set()
+                observations.append(second_asr.wait(5))
+            folder = config.clips_dir(asset["platform"], asset["source_id"])
+            folder.mkdir(parents=True)
+            manifest = {"clips": [{"file": "clip_01.wav", "score": 85, "sample_rate": 48000}]}
+            (folder / "clips.json").write_text(json.dumps(manifest), "utf-8")
+            return manifest
+
+        def extract(config, asset, catalog):
+            instance.calls += 1
+            folder = config.specs_dir(asset["platform"], asset["source_id"])
+            folder.mkdir(parents=True)
+            (folder / "extracted.json").write_text("{}", "utf-8")
+            return dict(status="done", model_name="example", prompt_tokens=10,
+                        completion_tokens=20, cost_cny=0.0001)
+
+        self.media.fetch, self.media.transcribe = wait_for_derived, finish_asr
+        runner = self.runner(provider)
+        with (patch("pipelines.video_intake.derived.slice_asset", side_effect=slice_clip) as cut,
+              patch("pipelines.video_intake.derived.Extractor") as model):
+            instance = model.return_value
+            instance.calls = 0
+            instance.extract.side_effect = extract
+            first_run = runner.run(self.one, with_derived=True)["derived"]
+            self.assertEqual(observations, [True, True])
+            self.assertEqual(len(set(self.media.threads.values())), 3)
+            self.assertEqual((first_run["clips_cut"], first_run["llm_calls"], first_run["failures"]),
+                             (2, 2, 0))
+            self.assertEqual(self.state.derived_totals(),
+                             dict(prompt_tokens=20, completion_tokens=40, cost_cny=0.0002))
+            before = [tuple(row) for row in self.state.rows("SELECT * FROM runs")]
+            instance.calls = 0
+            with patch("pipelines.video_intake.runner._providers", side_effect=AssertionError("联网")):
+                repeat = runner.run(self.one, stage="derive")["derived"]
+                self.assertEqual((repeat["clips_cut"], repeat["llm_calls"], repeat["failures"]), (0, 0, 0))
+                self.assertEqual(cut.call_count, 2)
+                self.assertEqual(instance.extract.call_count, 2)
+                self.assertEqual([tuple(row) for row in self.state.rows("SELECT * FROM runs")], before)
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_sidecar_errors_do_not_abort_collection_or_expose_exceptions(self):
+        hits = [candidate(str(i), f"Rainy75 评测 {i}") for i in range(3)]
+        runner = self.runner(Provider("bilibili", hits))
+        with (patch("pipelines.video_intake.derived.slice_asset", side_effect=ValueError("private-detail")),
+              patch("pipelines.video_intake.derived.Extractor") as model):
+            model.return_value.calls = 0
+            model.return_value.extract.side_effect = RuntimeError("private-detail")
+            outcome = runner.run(self.one, with_derived=True)
+        self.assertEqual(outcome["completed_assets"], 3)
+        self.assertEqual(outcome["derived"]["failures"], 6)
+        self.assertEqual(len(self.state.pending_derived(["KM0001"])), 3)
+        self.assertEqual(self.state.issues(), [])
+        for table in ("derived_audio", "derived_specs"):
+            self.assertTrue(all(row["status"] == "failed" and "private-detail" not in row["error_detail"]
+                                for row in self.state.rows(f"SELECT * FROM {table}")))
+        self.assertEqual(verify(self.state, decode), [])
+
+    def test_gpu_notifies_sidecar_and_clips_only_does_not_load_model(self):
+        item = candidate("silent", "Rainy75 打字音")
+        runner = self.runner(Provider("bilibili", [item]))
+        runner.run(self.one, "fetch")
+        self.assertFalse(self.state.pending_derived())
+        with (patch("pipelines.video_intake.derived.Extractor") as model,
+              patch("pipelines.video_intake.derived.slice_asset", return_value={"clips": []}) as cut):
+            runner.run(self.one, "gpu", with_derived=True, derive_only="clips")
+            self.assertEqual(self.state.derived_rows()[0]["audio_status"], "no_clip")
+            self.assertFalse(self.state.pending_derived(only="clips"))
+            self.assertEqual(len(self.state.pending_derived(only="specs")), 1)
+            self.assertEqual(self.cli("--ids", "KM0001", "--stage", "derive", "--derive-only",
+                                      "clips", "--force-derived"), 0)
+            self.assertEqual(cut.call_count, 2)
+            model.assert_not_called()
+        with (patch("pipelines.video_intake.runner._providers", side_effect=AssertionError("联网")),
+              patch("urllib.request.urlopen", side_effect=AssertionError("调用模型")) as http):
+            self.assertEqual(self.cli("--stage", "derive", "--derive-only", "specs",
+                                      "--llm-max-calls", "0", "--llm-budget-cny", "0"), 0)
+            self.assertEqual(self.state.derived_rows()[0]["specs_status"], "skipped_typing")
+            http.assert_not_called()
+        self.assertFalse(self.state.pending_derived())
+
+    def test_derived_foreign_keys_and_shared_asset_cumulative_usage(self):
+        hit = candidate("shared", "Rainy75 与 Crush80 对比")
+        self.runner(Provider("bilibili", [hit])).run(self.catalog[:2])
+        for record in (self.state.record_audio, self.state.record_specs):
+            with self.assertRaises(sqlite3.IntegrityError):
+                record(("bilibili", "unknown"), "failed")
+        self.state.record_audio(hit.key, "no_clip")
+        self.state.record_specs(hit.key, "failed", "example", 5, 1, 0.001, "invalid_output")
+        self.assertEqual(len(self.state.pending_derived(["KM0002"])), 1)
+        self.state.record_specs(hit.key, "done", "example", 15, 2, 0.003)
+        self.assertEqual(self.state.derived_totals(["KM0001", "KM0002"]),
+                         dict(prompt_tokens=20, completion_tokens=3, cost_cny=0.004))
+        self.assertFalse(self.state.pending_derived())
+        self.assertEqual(len(self.state.pending_derived(force=True)), 1)
+        self.assertFalse(self.state.pending_derived(["KM0003"], force=True))
+
+    def test_invalid_derive_flags_do_not_start_collection(self):
+        for args in (["--stage", "fetch", "--with-derived"], ["--force-derived"],
+                     ["--stage", "derive", "--llm-budget-cny", "nan"],
+                     ["--stage", "derive", "--llm-max-calls", "-1"]):
+            with self.subTest(args=args), self.assertRaises(SystemExit):
+                self.cli("--pilot", *args)
+
+    def test_parallel_offline_specs_resumes_only_deferred_and_failed_requests(self):
+        # 9 条超过独立模式的在途队列上限，使用真实 SRT、HTTP 请求构造和落库过程。
+        reviews = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(4)]
+        typing = [candidate(f"t{i}", f"Rainy75 打字音 {i}") for i in range(5)]
+        runner = self.runner(Provider("bilibili", reviews + typing))
+        runner.run(self.one)
+        for hit in reviews:
+            path = self.config.asset_dir(*hit.key) / "timeline.srt"
+            sub = SubtitleMeta("native_cc", "timeline.srt", 1, hashlib.sha256(path.read_bytes()).hexdigest())
+            self.state.update(hit.key, subtitle=sub)
+        raw = {p: p.read_bytes() for p in (self.config.root / "raw").rglob("*") if p.is_file()}
+        body = {"usage": {"prompt_tokens": 13, "completion_tokens": 8},
+                "choices": [{"message": {"content": json.dumps(dict(
+                    classified_segments=[], shared_specs=[], variant_specs=[], pros=[], cons=[]))}}]}
+        payload = json.dumps(body).encode()
+        settings = {"KEYMIND_API_KEY": "mock-only", "KEYMIND_MODEL_URL": "https://example.invalid"}
+        with (patch("pipelines.video_intake.extractor._settings", return_value=settings),
+              patch("pipelines.video_intake.derived.slice_asset", return_value={"clips": []}) as cut,
+              patch("urllib.request.urlopen", side_effect=TimeoutError) as http,
+              patch("pipelines.video_intake.runner._providers") as providers):
+            limited = runner.run(self.one, "derive", llm_max_calls=1)["derived"]
+            self.assertEqual((limited["llm_calls"], limited["failures"], limited["deferred"]), (1, 1, 3))
+            self.assertEqual(cut.call_count, 9)
+            self.assertEqual(limited["summary"]["specs_skipped"], 5)
+            http.side_effect = lambda *args, **kwargs: io.BytesIO(payload)
+            resumed = runner.run(self.one, "derive")["derived"]
+            self.assertEqual(resumed["llm_calls"], 4)
+            self.assertEqual(resumed["summary"]["total_tokens"], 84)
+            repeat = runner.run(self.one, "derive")["derived"]
+            self.assertEqual(repeat["llm_calls"], 0)
+            self.assertEqual(repeat["summary"], resumed["summary"])
+            self.assertEqual(http.call_count, 5)
+            self.assertEqual(cut.call_count, 9)
+            refreshed = runner.run(self.one, "derive", derive_only="specs", force_derived=True)["derived"]
+            self.assertEqual(refreshed["llm_calls"], 4)
+            self.assertEqual(refreshed["summary"]["total_tokens"], 168)
+            self.assertEqual(refreshed["summary"]["latest_extractions"]["prompt_tokens"], 52)
+            capped = runner.run(self.one, "derive", derive_only="specs",
+                                force_derived=True, llm_budget_cny=0)["derived"]
+            self.assertEqual((capped["llm_calls"], capped["deferred"]), (0, 4))
+            self.assertEqual(capped["summary"], refreshed["summary"])
+            self.assertEqual(cut.call_count, 9)
+            providers.assert_not_called()
+        self.assertEqual(raw, {p: p.read_bytes() for p in raw})
+
+    def test_worker_start_or_report_failure_leaves_stage_one_usable(self):
+        runner = self.runner(Provider("bilibili", [candidate("first")]))
+        with patch("pipelines.video_intake.derived.DerivedWorker.start", side_effect=RuntimeError):
+            result = runner.run(self.one, with_derived=True)
+        self.assertEqual(result["completed_assets"], 1)
+        self.assertEqual(result["derived"]["failures"], 1)
+        with (patch("pipelines.video_intake.derived.build_derived_reports", side_effect=OSError),
+              patch("pipelines.video_intake.derived.slice_asset", return_value={"clips": []})):
+            result = runner.run(self.one, "gpu", with_derived=True, derive_only="clips")
+        self.assertEqual(result["derived"]["failures"], 1)
+        self.assertEqual(verify(self.state, decode), [])
+
     def test_pass_two_singles_displace_early_compilations(self):
         def response(q):
             if q == "Rainy75":

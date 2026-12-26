@@ -56,6 +56,16 @@ class IntakeConfig:
         return self.root / "index"
 
     @property
+    def derived_dir(self):
+        return self.root / "derived"
+
+    def clips_dir(self, platform, source_id):
+        return self.derived_dir / "clips" / platform / source_id
+
+    def specs_dir(self, platform, source_id):
+        return self.derived_dir / "specs" / platform / source_id
+
+    @property
     def runtime_dir(self):
         return self.root / "runtime"
 
