@@ -87,7 +87,7 @@ export function ProductCard({
         <small>{specs.join("　/　")}</small>
         <PickButton item={item} />
       </div>
-      {item.category !== "keycap" && <SoundPlayer item={item} />}
+      {item.category !== "keycap" && <SoundPlayer item={item} scope="card" />}
     </article>
   );
 }

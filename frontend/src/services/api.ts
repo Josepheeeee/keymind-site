@@ -1,30 +1,89 @@
+import type { FeatureFlags } from "../features/catalog/types";
+
 export const id = () => crypto.randomUUID();
 export type Meta = {
   requestId: string;
   criteriaRevision: number;
   viewActionRevision: number;
 };
+
+export class ApiError extends Error {
+  status?: number;
+  code?: string;
+
+  constructor(message: string, status?: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function httpError(response: Response) {
+  const text = await response.text();
+  let payload: unknown;
+  try {
+    payload = JSON.parse(text);
+  } catch {
+    payload = text;
+  }
+  const detail =
+    payload && typeof payload === "object"
+      ? (payload as Record<string, unknown>)
+      : {};
+  const message = [detail.detail, detail.message, detail.error, payload].find(
+    (value): value is string => typeof value === "string" && !!value.trim(),
+  );
+  return new ApiError(
+    message ?? (response.statusText || `请求未完成 (HTTP ${response.status})`),
+    response.status,
+    typeof detail.code === "string" ? detail.code : undefined,
+  );
+}
+
+function checkEnvelope(data: unknown, envelope: Meta, strict: boolean) {
+  if (!data || typeof data !== "object") throw new ApiError("响应格式错误");
+  for (const [key, expected] of Object.entries(envelope)) {
+    const value = (data as Record<string, unknown>)[key];
+    if ((strict || value !== undefined) && value !== expected)
+      throw new ApiError("请求版本不一致");
+  }
+}
+
 export function api(meta: () => Meta) {
-  return async function post(path: string, body: object, signal?: AbortSignal) {
+  return async function post<T = any>(
+    path: string,
+    body: object,
+    signal?: AbortSignal,
+    timeoutMs = 30_000,
+  ): Promise<T> {
     const envelope = meta();
-    const response = await fetch("/api/v1/" + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...envelope, ...body }),
-      signal,
-      keepalive: path.endsWith("/cancel"),
-    });
-    if (!response.ok) throw Error("请求未完成");
-    const data = await response.json();
-    if (
-      Object.entries(envelope).some(
-        ([field, value]) => data[field] !== undefined && data[field] !== value,
-      )
-    )
-      throw Error("请求版本不一致");
-    return data;
+    const timeout = new AbortController();
+    const combined = signal
+      ? AbortSignal.any([signal, timeout.signal])
+      : timeout.signal;
+    const timer = setTimeout(
+      () => timeout.abort(new ApiError("请求超时", undefined, "TIMEOUT")),
+      timeoutMs,
+    );
+    try {
+      const response = await fetch("/api/v1/" + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...envelope, ...body }),
+        signal: combined,
+        keepalive: path.endsWith("/cancel"),
+      });
+      if (!response.ok) throw await httpError(response);
+      const data: unknown = await response.json();
+      checkEnvelope(data, envelope, false);
+      return data as T;
+    } finally {
+      clearTimeout(timer);
+    }
   };
 }
+
 export async function postStream<T>(
   path: string,
   body: object,
@@ -41,13 +100,14 @@ export async function postStream<T>(
     body: JSON.stringify({ ...body, ...envelope }),
     signal,
   });
-  if (!response.ok || !response.body) throw Error("请求未完成");
+  if (!response.ok) throw await httpError(response);
+  if (!response.body) throw new ApiError("预览流为空");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
   try {
     while (!signal.aborted) {
       const { done, value } = await reader.read();
-      if (done) throw Error("预览流提前结束");
+      if (done) throw new ApiError("预览流提前结束");
       buffer += value;
       const frames = buffer.split(/\r?\n\r?\n/);
       buffer = frames.pop()!;
@@ -60,27 +120,112 @@ export async function postStream<T>(
           .trim();
         if (event === "done") return;
         if (event !== "snapshot") continue;
-        const data = JSON.parse(
-          lines
-            .filter((line) => line.startsWith("data:"))
-            .map((line) => line.slice(5))
-            .join("\n"),
-        );
-        if (
-          Object.entries(envelope).some(
-            ([field, value]) => data[field] !== value,
-          )
-        )
-          throw Error("请求版本不一致");
-        receive(data);
+        const payload = lines
+          .filter((line) => line.startsWith("data:"))
+          .map((line) => line.slice(5))
+          .join("\n");
+        let data: unknown;
+        try {
+          data = JSON.parse(payload);
+        } catch {
+          throw new ApiError("预览流数据格式错误");
+        }
+        checkEnvelope(data, envelope, true);
+        receive(data as T);
       }
     }
   } finally {
-    await reader.cancel();
+    // 已经关闭的流可能拒绝取消，保留原始的完成结果或解析错误。
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
-export async function features() {
+
+export async function features(): Promise<FeatureFlags> {
   const response = await fetch("/api/v1/features");
-  if (!response.ok) throw Error("功能读取失败");
+  if (!response.ok) throw await httpError(response);
   return response.json();
+}
+
+export type Evidence = { summary: string; claimIds: string[] };
+type ReferenceRequest = {
+  controller: AbortController;
+  promise: Promise<Evidence | null>;
+  consumers: number;
+};
+const references = new Map<string, { evidence: Evidence; expires: number }>();
+const pending = new Map<string, ReferenceRequest>();
+
+async function loadReference(
+  key: string,
+  fetcher: typeof fetch,
+  signal: AbortSignal,
+) {
+  const response = await fetcher("/api/v1/knowledge/reference?" + key, {
+    signal,
+  });
+  if (!response.ok) return null;
+  const evidence: Evidence = await response.json();
+  signal.throwIfAborted();
+  if (
+    typeof evidence?.summary !== "string" ||
+    !Array.isArray(evidence.claimIds)
+  )
+    throw new ApiError("知识出处格式错误");
+  const now = Date.now();
+  for (const [id, cached] of references) {
+    if (cached.expires <= now) references.delete(id);
+  }
+  references.set(key, { evidence, expires: now + 10_000 });
+  return evidence;
+}
+
+export async function getKnowledgeReference(
+  sourceId: string,
+  passageId: string,
+  {
+    signal,
+    force,
+    fetcher = fetch,
+  }: {
+    signal?: AbortSignal;
+    force?: boolean;
+    fetcher?: typeof fetch;
+  } = {},
+): Promise<Evidence | null> {
+  signal?.throwIfAborted();
+  const key = new URLSearchParams({ sourceId, passageId }).toString();
+  const cached = references.get(key);
+  if (!force && cached && cached.expires > Date.now()) return cached.evidence;
+  // 强制回查后，即使断网也不再复用可能已撤销的旧摘要。
+  references.delete(key);
+  let request = pending.get(key);
+  if (!request) {
+    const controller = new AbortController();
+    const promise = loadReference(key, fetcher, controller.signal).finally(
+      () => {
+        if (!controller.signal.aborted) pending.delete(key);
+      },
+    );
+    request = { controller, promise, consumers: 0 };
+    pending.set(key, request);
+  }
+
+  // 同一出处可能在多条消息中展示，只有最后一个使用者退出才取消共享请求。
+  const shared = request;
+  shared.consumers++;
+  if (!signal) return shared.promise;
+  return new Promise((resolve, reject) => {
+    function abort() {
+      if (--shared.consumers === 0 && pending.get(key) === shared) {
+        pending.delete(key);
+        shared.controller.abort();
+      }
+      reject(signal?.reason);
+    }
+    signal.addEventListener("abort", abort, { once: true });
+    shared.promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
 }

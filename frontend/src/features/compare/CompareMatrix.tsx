@@ -107,7 +107,16 @@ export function CompareMatrix({ variant, result, change }: Props) {
               ) : (
                 <small>压力曲线未知</small>
               ))}
-            <SoundPlayer item={item} />
+            <SoundPlayer
+              item={item}
+              scope={
+                variant === "single"
+                  ? "dialog"
+                  : variant === "compact"
+                    ? "reply"
+                    : "compare"
+              }
+            />
             {item.reason && <p className="warning">{item.reason}</p>}
             <div className="actions mt-2">
               {item.category && (

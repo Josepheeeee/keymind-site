@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, id, postStream, features as getFeatures } from "../services/api";
-import { stream } from "../services/agui";
+import { isProposal, stream } from "../services/agui";
 import { restore, fresh, persist, persistScroll, forget } from "./persistence";
 import type {
   Task,
@@ -23,7 +23,7 @@ import type {
 } from "../features/catalog/types";
 import { valid, money } from "../features/catalog/formatters";
 import { isFilter, resetFilter, resolveCommand } from "./commands";
-import { playKeyboard } from "../features/compare/SoundPlayer";
+import { playKeyboard } from "../features/compare/playback";
 import { Skydive, SpeechAdapter, type VoicePhase } from "../voice";
 
 export type ToastKind = "info" | "cart" | "retry";
@@ -668,14 +668,16 @@ function useWorkspace() {
       abort.signal,
       active,
       (step) => setAgent({ step }),
-      (name, value) => {
+      ({ name, value }) => {
         if (
           name === "ui.patch" &&
           body.criteriaRevision === scheduler.criteriaRevision
         )
           apply(value);
         if (name === "ui.propose") {
-          if (value.confirm) setAgent({ proposal: value });
+          if (isProposal(value)) setAgent({ proposal: value });
+          else if (typeof value.versionId !== "string" || !value.versionId)
+            warn("请点选具体版本确认。");
           else if (
             value.action === "select" &&
             visibleIds.includes(value.versionId) &&

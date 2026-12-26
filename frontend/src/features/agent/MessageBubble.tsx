@@ -1,13 +1,12 @@
 import { useState, useEffect } from "react";
 import { useTask, useAgent } from "../../app/store";
+import { getKnowledgeReference, type Evidence } from "../../services/api";
 import type { Message, Result } from "../catalog/types";
 import { money, activeFields, describe } from "../catalog/formatters";
 import { CompareMatrix } from "../compare/CompareMatrix";
 import { ProductArt } from "../catalog/ProductArt";
 import { SoundPlayer } from "../compare/SoundPlayer";
 import { ProposeCard } from "./ProposeCard";
-
-type Evidence = { summary: string; claimIds: string[] };
 
 function Reference({
   sourceId,
@@ -19,29 +18,22 @@ function Reference({
   const [evidence, setEvidence] = useState<Evidence | null>();
   useEffect(() => {
     let controller: AbortController | undefined;
-    const refresh = () => {
+    async function refresh(force = false) {
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      fetch(
-        "/api/v1/knowledge/reference?" +
-          new URLSearchParams({ sourceId, passageId }),
-        { signal },
-      )
-        .then(async (res) => (res.ok ? await res.json() : null))
-        .then((card) => {
-          if (!signal.aborted) setEvidence(card);
-        })
-        .catch(() => {
-          if (!signal.aborted) setEvidence(null);
-        });
-    };
-    refresh();
-    window.addEventListener("focus", refresh);
-    const timer = setInterval(refresh, 30000);
+      const card = await getKnowledgeReference(sourceId, passageId, {
+        signal,
+        force,
+      }).catch(() => null);
+      if (!signal.aborted) setEvidence(card);
+    }
+    const onFocus = () => void refresh(true);
+    setEvidence(undefined);
+    void refresh();
+    window.addEventListener("focus", onFocus);
     return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", onFocus);
       controller?.abort();
     };
   }, [sourceId, passageId]);
@@ -128,7 +120,7 @@ function Compared({ result }: { result: Result }) {
                     </button>
                   )}
                 </div>
-                {item.category && <SoundPlayer item={item} />}
+                {item.category && <SoundPlayer item={item} scope="reply" />}
                 {replace && (
                   <button
                     className="guide-swap"

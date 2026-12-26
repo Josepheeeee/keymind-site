@@ -52,29 +52,34 @@ export function releaseAudio(player: HTMLAudioElement) {
   }
 }
 
+const priority = { card: 0, compare: 1, reply: 2, dialog: 3 };
+export type PlaybackScope = keyof typeof priority;
+type PlaybackHandle = {
+  versionId: string;
+  scope: PlaybackScope;
+  isPlaying: () => boolean;
+  play: () => void;
+  scrollIntoView?: () => void;
+};
+const handles = new Set<PlaybackHandle>();
+
+export function registerPlayback(handle: PlaybackHandle) {
+  handles.add(handle);
+  return () => {
+    handles.delete(handle);
+  };
+}
+
 export function playKeyboard(versionId: string): boolean {
-  const buttons = Array.from(
-    document.querySelectorAll<HTMLButtonElement>("button[data-listen]"),
-  )
-    .filter(
-      (button) =>
-        button.dataset.listen === versionId &&
-        button.getClientRects().length &&
-        !button.disabled,
-    )
-    .reverse();
-  const button =
-    buttons.find((b) => b.closest("dialog[open]")) ??
-    buttons.find((b) => b.closest(".float-messages, .matrix.compact")) ??
-    buttons.find((b) => b.closest(".matrix.full")) ??
-    buttons[0];
-  if (!button) return false;
-  const art = button
-    .closest(".guide-product, .pair-item, article")
-    ?.querySelector(".km-art");
-  const rect = art?.getBoundingClientRect();
-  if (rect && (rect.top < 0 || rect.bottom > innerHeight - 90))
-    art?.scrollIntoView({ block: "center" });
-  if (button.dataset.playing !== "true") button.click();
+  let target: PlaybackHandle | undefined;
+  // Set 按注册顺序遍历，同一作用域保留最后注册的实例。
+  for (const handle of handles) {
+    if (handle.versionId !== versionId) continue;
+    if (!target || priority[handle.scope] >= priority[target.scope])
+      target = handle;
+  }
+  if (!target) return false;
+  target.scrollIntoView?.();
+  if (!target.isPlaying()) target.play();
   return true;
 }

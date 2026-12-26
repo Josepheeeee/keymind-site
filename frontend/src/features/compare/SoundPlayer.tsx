@@ -1,18 +1,32 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useView } from "../../app/store";
 import type { Item } from "../catalog/types";
-import { notifyAudio, releaseAudio, takeAudio } from "./playback";
+import {
+  notifyAudio,
+  registerPlayback,
+  releaseAudio,
+  takeAudio,
+  type PlaybackScope,
+} from "./playback";
 import "./sound.css";
-export { playKeyboard } from "./playback";
 
-export function SoundPlayer({ item }: { item: Item }) {
+export function SoundPlayer({
+  item,
+  scope,
+}: {
+  item: Item;
+  scope: PlaybackScope;
+}) {
   const { display } = useView();
+  const button = useRef<HTMLButtonElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
   const player = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [volume, setVolume] = useState(1);
   const [failed, setFailed] = useState(false);
+  const failedRef = useRef(failed);
+  failedRef.current = failed;
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
   const recording =
@@ -63,7 +77,21 @@ export function SoundPlayer({ item }: { item: Item }) {
     element.addEventListener("ended", pause);
     element.addEventListener("error", error);
     element.addEventListener("timeupdate", progress);
+    const unregister = registerPlayback({
+      versionId,
+      scope,
+      isPlaying: () => !failedRef.current && !element.paused,
+      play: () => play(element),
+      scrollIntoView() {
+        const control = button.current;
+        if (!control) return;
+        const rect = control.getBoundingClientRect();
+        if (rect.top < 0 || rect.bottom > window.innerHeight - 90)
+          control.scrollIntoView({ block: "center" });
+      },
+    });
     return () => {
+      unregister();
       element.removeEventListener("play", onPlay);
       element.removeEventListener("playing", onPlay);
       element.removeEventListener("seeked", onPlay);
@@ -76,17 +104,11 @@ export function SoundPlayer({ item }: { item: Item }) {
       releaseAudio(element);
       player.current = null;
     };
-  }, [source, versionId, demo]);
+  }, [source, versionId, demo, scope]);
 
-  function toggle() {
-    const element = player.current;
-    if (!element) return;
-    if (!failed && !element.paused) {
-      element.pause();
-      return;
-    }
+  function play(element: HTMLAudioElement) {
     takeAudio(element);
-    if (failed) {
+    if (failedRef.current) {
       element.load();
       setFailed(false);
     }
@@ -97,6 +119,12 @@ export function SoundPlayer({ item }: { item: Item }) {
         setFailed(true);
       }
     });
+  }
+  function toggle() {
+    const element = player.current;
+    if (!element) return;
+    if (!failed && !element.paused) element.pause();
+    else play(element);
   }
   return (
     <div className={"km-sound" + (playing ? " is-playing" : "")}>
@@ -111,6 +139,7 @@ export function SoundPlayer({ item }: { item: Item }) {
       <div className="km-sound-line">
         {source && (
           <button
+            ref={button}
             className="km-listen-btn"
             type="button"
             data-listen={versionId}
