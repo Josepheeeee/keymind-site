@@ -42,7 +42,8 @@ class Browse(Meta):
 
 class Preview(Browse):
     voiceTraceId: TraceId | None = None
-    transcript: str = Field(default="", max_length=800)
+    transcript: str = Field(default="", max_length=2000)
+    confirmedCriteria: SearchCriteria | None = None
     locked: list[str] = Field(default=[], max_length=16)
     isFinal: bool = False
 
@@ -71,7 +72,7 @@ class Turn(Meta):
     voiceTraceId: TraceId | None = None
     sessionId: str = Field(min_length=8, max_length=96)
     turnId: str = Field(min_length=1, max_length=96)
-    message: str = Field(min_length=1, max_length=800)
+    message: str = Field(min_length=1, max_length=2000)
     pageSnapshot: Page
     cursor: int = Field(default=0, ge=0)
 
@@ -233,7 +234,12 @@ def create(
             previous = result = None
             snapshots = (
                 semantic_preview.stream_preview(
-                    r.transcript, r.criteria, r.category, r.locked, is_final=r.isFinal
+                    r.transcript,
+                    r.criteria,
+                    r.category,
+                    r.locked,
+                    is_final=r.isFinal,
+                    confirmed=r.confirmedCriteria,
                 )
                 if semantic_preview is not None
                 else offline()

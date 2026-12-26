@@ -4,7 +4,7 @@ from pathlib import Path
 
 RATE = 16000
 BLOCK = 3200
-MAX_BYTES = 90 * RATE * 2
+MAX_BYTES = 180 * RATE * 2
 
 
 def contextual_token(prefix, best, nonblank, gap, wireless):

@@ -69,7 +69,8 @@ function VoiceTrack({ level, phase }: { level: number; phase: VoicePhase }) {
   const time = [Math.floor(seconds / 60), seconds % 60]
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
-  return (
+  const remaining = Math.max(0, 180 - seconds);
+  const track = (
     <div className="voice-track">
       <span role="status">
         {
@@ -110,6 +111,16 @@ function VoiceTrack({ level, phase }: { level: number; phase: VoicePhase }) {
       )}
       <time>{time}</time>
     </div>
+  );
+  return (
+    <>
+      {track}
+      {phase === "listening" && remaining <= 20 && (
+        <p className="voice-inline-hint" role="timer">
+          单轮录音最多 3 分钟，还剩 {remaining} 秒，可停录确认。
+        </p>
+      )}
+    </>
   );
 }
 

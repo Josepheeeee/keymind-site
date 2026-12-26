@@ -73,7 +73,7 @@ function streamingProbe() {
     subtitle() {},
     warn: () => assert.fail(),
     paint: (r) => seen.push(r),
-    preview: (text, criteria, locked, signal, rev, isFinal, emit) =>
+    preview: (text, criteria, locked, signal, rev, isFinal, emit, confirmed) =>
       new Promise((resolve) =>
         calls.push({
           text,
@@ -83,13 +83,316 @@ function streamingProbe() {
           rev,
           isFinal,
           emit,
+          confirmed,
           resolve,
         }),
       ),
   });
   scheduler.begin({}, true);
-  return { scheduler, calls, seen };
+  let revision = 0;
+  const frame = (text, isFinal = false, segmentId = 1) =>
+    scheduler.frame({ segmentId, revision: ++revision, text, isFinal });
+  return { scheduler, calls, seen, frame };
 }
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test("33d55a3f 脱敏回放：停顿只更新字幕，语义逐项补齐时不回跳、不重复入栈", async () => {
+  const { scheduler, calls, seen, frame } = streamingProbe();
+  const captions = [];
+  scheduler.hooks.subtitle = (text) => captions.push(text);
+  const budget = { maxFen: 50000 };
+  const rules = { ...budget, layout: "75%" };
+  const white = { ...rules, colors: ["白色"] };
+  const compact = { ...white, numpad: false };
+  const quiet = { ...compact, quiet: true };
+  // 每组的停顿都发生在该句的规则帧与语义完成帧之间。
+  const trace = [
+    ["500块钱以内的键盘", budget, "然后我需要。"],
+    ["75配列", rules],
+    ["大概是白色的", white, "然后我是。"],
+    ["不需要有小键盘", compact, "然后。", "就是需要的是。"],
+    ["静音的", quiet, "嗯。", "Oh.", "然后。"],
+  ];
+  const spoken = [];
+  const send = async (text) => {
+    spoken.push(text);
+    frame(text, true, spoken.length);
+    await flush();
+    assert.equal(captions.at(-1), spoken.join("，"));
+  };
+  let confirmed = {};
+  for (const [text, target, ...fillers] of trace) {
+    const before = seen.length;
+    const revision = scheduler.criteriaRevision;
+    const count = calls.length;
+    await send(text);
+    assert.equal(calls.length, count + 1);
+    const call = calls.at(-1);
+    assert.equal(call.text, spoken.join("，"));
+    // 故意模拟旧服务端，规则帧和中途快照还没带上先前确认的语义字段。
+    const first = target.colors
+      ? { ...rules, colors: [], numpad: null, quiet: null }
+      : target;
+    call.emit({ criteria: first, semanticPending: true });
+    for (const filler of fillers) {
+      await send(filler);
+      assert.equal(call.signal.aborted, false, filler);
+      assert.equal(calls.length, count + 1);
+    }
+    for (const criteria of [white, compact, quiet]) {
+      if (!target.colors) break;
+      await flush();
+      call.emit({ criteria, semanticPending: true });
+      if (criteria === target) break;
+    }
+    call.emit({ criteria: target, semanticPending: false });
+    call.resolve();
+    await flush();
+    assert.deepEqual(call.confirmed, confirmed);
+    for (const { criteria } of seen.slice(before)) {
+      for (const key of Object.keys(confirmed))
+        assert.deepEqual(criteria[key], confirmed[key], key);
+    }
+    assert.deepEqual(scheduler.active, target);
+    assert.equal(scheduler.criteriaRevision, revision + 1);
+    confirmed = target;
+  }
+  assert.equal(calls.length, 5);
+  // 旧服务端下次重算相同条件时，首帧和中间帧也不能清空三项语义字段。
+  const again = scheduler.refresh(true);
+  const before = seen.length;
+  const repeated = calls.at(-1);
+  assert.deepEqual(repeated.confirmed, quiet);
+  for (const criteria of [rules, white, compact])
+    repeated.emit({ criteria, semanticPending: true });
+  repeated.emit({ criteria: quiet, semanticPending: false });
+  repeated.resolve();
+  await again;
+  for (const { criteria } of seen.slice(before))
+    assert.deepEqual(criteria, quiet);
+  assert.equal(scheduler.criteriaRevision, 5);
+  assert.deepEqual(scheduler.previous, [{}, budget, rules, white, compact]);
+  assert.deepEqual(scheduler.undo(), compact);
+});
+
+test("d34b4b8e 脱敏回放：改口立即打断，撤销无线和预算不会被旧确认值覆盖", async () => {
+  const { scheduler, calls, seen, frame } = streamingProbe();
+  const first = { maxFen: 50000, wireless: "must" };
+  const changed = { maxFen: 45000 };
+  const send = async (segmentId, text, isFinal) => {
+    const count = calls.length;
+    frame(text, isFinal, segmentId);
+    await flush();
+    assert.equal(calls.length, count + 1, text);
+    return calls.at(-1);
+  };
+  const original = "500元以内必须无线";
+  const initial = await send(1, original, false);
+  initial.emit({ criteria: first, semanticPending: false });
+  initial.resolve();
+  await flush();
+  const stale = await send(1, original, true);
+  const correction = await send(
+    2,
+    "不对，最高改到450，取消一下无线的要求",
+    false,
+  );
+  assert.ok(stale.signal.aborted);
+  assert.deepEqual(correction.confirmed, first);
+  correction.emit({ criteria: changed, semanticPending: true });
+  assert.deepEqual(scheduler.active, changed);
+  correction.emit({ criteria: changed, semanticPending: false });
+  correction.resolve();
+  stale.emit({ criteria: first, semanticPending: false });
+  stale.resolve();
+  await flush();
+  const unlimited = await send(3, "预算不限", true);
+  assert.deepEqual(unlimited.confirmed, changed);
+  unlimited.emit({ criteria: {}, semanticPending: false });
+  unlimited.resolve();
+  await flush();
+  assert.deepEqual(scheduler.active, {});
+  assert.ok(seen.slice(1).every((r) => !r.criteria.wireless));
+  assert.equal(scheduler.criteriaRevision, 3);
+});
+
+test("去掉、不用、不想立即打断并绘制清除帧，办公室别吵只续说", async () => {
+  const confirmed = { maxFen: 50000, wireless: "must", quiet: true };
+  for (const [text, field] of [
+    ["去掉无线", "wireless"],
+    ["不用静音轴", "quiet"],
+    ["不想限制连接方式", "wireless"],
+  ]) {
+    const { scheduler, calls, seen, frame } = streamingProbe();
+    frame("500元以内，必须无线，静音轴", true);
+    calls[0].emit({ criteria: confirmed, semanticPending: false });
+    calls[0].resolve();
+    await flush();
+
+    const pending = scheduler.refresh();
+    const stale = calls[1];
+    frame("办公室别吵", false, 2);
+    assert.equal(stale.signal.aborted, false);
+    assert.equal(calls.length, 2);
+
+    frame(text, false, 2);
+    assert.ok(stale.signal.aborted, text);
+    assert.equal(calls.length, 3);
+    const criteria = { ...confirmed, [field]: null };
+    calls[2].emit({ criteria, semanticPending: true });
+    assert.deepEqual(scheduler.active, criteria);
+    assert.deepEqual(seen.at(-1), { criteria, semanticPending: true });
+    stale.resolve();
+    calls[2].resolve();
+    await pending;
+  }
+});
+
+test("语义预览按 180 ms 尾沿防抖，五次续说合并为一次，每段最多两次临时请求", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { calls, frame: send } = streamingProbe();
+  const tick = async (ms) => {
+    t.mock.timers.tick(ms);
+    await flush();
+  };
+  send("大概");
+  await tick(100);
+  send("大概是");
+  await tick(179);
+  assert.equal(calls.length, 0);
+  await tick(1);
+  assert.equal(calls.length, 1);
+  for (const text of ["白", "白色", "白色的", "白色的键", "白色的键盘"])
+    send("大概是" + text);
+  await tick(200);
+  assert.equal(calls[0].signal.aborted, false);
+  assert.equal(calls.length, 1);
+  calls[0].resolve();
+  await flush();
+  await tick(180);
+  assert.deepEqual(
+    calls.map((c) => c.text),
+    ["大概是", "大概是白色的键盘"],
+  );
+  send("大概是白色的键盘，必须无线");
+  await tick(200);
+  assert.equal(calls[1].signal.aborted, false);
+  calls[1].resolve();
+  await flush();
+  send("大概是白色的键盘，必须无线，还有静音");
+  await tick(200);
+  assert.equal(calls.length, 2);
+  send("大概是白色的键盘，必须无线，还有静音", true);
+  await flush();
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].isFinal, true);
+  calls[2].resolve();
+  await flush();
+  send("便宜", false, 2);
+  await tick(180);
+  assert.equal(calls.length, 4);
+  send("便宜点", true, 2);
+  await flush();
+  assert.ok(calls[3].signal.aborted);
+  assert.equal(calls[4].isFinal, true);
+  calls[3].resolve();
+  calls[4].resolve();
+});
+
+test("同段只续填充词不打断或占用待处理槽，定稿和手改清除已排队的续说", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const action of [
+    "filler",
+    "final",
+    "manual",
+    "undo",
+    "rollback",
+    "viewChange",
+  ]) {
+    const { scheduler, calls, frame: send } = streamingProbe();
+    send("500元以内");
+    await flush();
+    calls[0].emit({ criteria: { maxFen: 50000 }, semanticPending: true });
+    send("500元以内，然后嗯。");
+    assert.equal(scheduler.transcript(), "500元以内，然后嗯。");
+    assert.equal(calls[0].signal.aborted, false);
+    if (action !== "filler") {
+      send("500元以内，然后嗯。白色");
+      if (action === "final") send("500元以内，然后嗯。白色的", true);
+      else if (action === "manual") scheduler.manual({ quiet: true });
+      else scheduler[action]();
+      assert.ok(calls[0].signal.aborted, action);
+    }
+    calls[0].resolve();
+    await flush();
+    if (action === "final") calls[1].resolve();
+    await flush();
+    t.mock.timers.tick(500);
+    await flush();
+    assert.equal(calls.length, action === "final" ? 2 : 1, action);
+  }
+});
+
+test("手动清除、撤销和回退后，下次预览收到同步的已确认条件", async () => {
+  const { scheduler, calls } = streamingProbe();
+  const base = { colors: ["白色"], numpad: false };
+  const check = async (expected) => {
+    const pending = scheduler.refresh();
+    const call = calls.at(-1);
+    assert.deepEqual(call.confirmed, expected);
+    call.resolve();
+    await pending;
+  };
+  scheduler.begin(base, true);
+  await check(base);
+  scheduler.manual({ colors: [] });
+  await check({ ...base, colors: [] });
+  scheduler.undo();
+  await check(base);
+  scheduler.manual({ quiet: true });
+  scheduler.rollback();
+  await check(base);
+});
+
+test("跨帧说出“不对”立即打断，即使旧流在 abort 回调里同步回写也无效", async () => {
+  const { scheduler, calls, seen, frame } = streamingProbe();
+  frame("500元以内", true);
+  await flush();
+  const stale = calls[0];
+  stale.signal.addEventListener("abort", () =>
+    stale.emit({ criteria: { maxFen: 50000 }, semanticPending: false }),
+  );
+  frame("不", false, 2);
+  assert.equal(stale.signal.aborted, false);
+  frame("不对", false, 2);
+  assert.ok(stale.signal.aborted);
+  stale.resolve();
+  await flush();
+  assert.deepEqual(seen, []);
+  assert.equal(scheduler.criteriaRevision, 0);
+  assert.equal(calls.length, 1);
+});
+
+test("单独说结束口令保留同一全文的在途定稿", async () => {
+  const { scheduler, calls, frame } = streamingProbe();
+  frame("大概是白色的", true);
+  await flush();
+  const adapter = new SpeechAdapter();
+  adapter.accept(
+    { type: "final", text: "说完了", segmentId: 2, revision: 2, isFinal: true },
+    scheduler,
+    () => assert.fail(),
+  );
+  assert.ok(adapter.finishing);
+  assert.equal(calls[0].signal.aborted, false);
+  const done = scheduler.finalPreview();
+  const result = { criteria: { colors: ["白色"] }, semanticPending: false };
+  calls[0].emit(result);
+  calls[0].resolve();
+  assert.deepEqual(await done, result);
+  assert.equal(calls.length, 1);
+});
 
 test("规则、语义和完成帧依次绘制，复用最终结果且一次撤销整条预览", async () => {
   const { scheduler, calls, seen } = streamingProbe();
@@ -129,13 +432,13 @@ test("规则、语义和完成帧依次绘制，复用最终结果且一次撤�
   assert.deepEqual(scheduler.undo(), {});
 });
 
-test("流式预览在插话、手改、取消或修订号失配后丢弃晚到的字段", async () => {
-  for (const stop of ["onset", "manual", "cancel", "revision"]) {
+test("流式预览在主动中止、手改、取消或修订号失配后丢弃晚到的字段", async () => {
+  for (const stop of ["interrupt", "manual", "cancel", "revision"]) {
     const { scheduler, calls, seen } = streamingProbe();
     const pending = scheduler.refresh();
     const { signal, emit, resolve } = calls[0];
     emit({ criteria: { maxFen: 50000 }, semanticPending: true });
-    if (stop === "onset") scheduler.interrupt();
+    if (stop === "interrupt") scheduler.interrupt();
     if (stop === "manual") scheduler.manual({ maxFen: 41000 });
     if (stop === "cancel") scheduler.rollback();
     if (stop === "revision") scheduler.criteriaRevision++;
@@ -533,7 +836,7 @@ test("云端临时转写的前导零不能清空候选，真实零预算定稿�
   scheduler.interrupt();
 });
 
-async function capture(t) {
+async function capture(t, scheduler = new Skydive({ cancel() {} })) {
   const sent = [],
     phases = [];
   let port,
@@ -585,7 +888,7 @@ async function capture(t) {
   t.after(() => adapter.stop());
   await adapter.open(
     {},
-    new Skydive({ cancel() {} }),
+    scheduler,
     () => {},
     () => failed++,
   );
@@ -595,8 +898,10 @@ async function capture(t) {
     sent,
     phases,
     socket,
-    frame: (n) =>
-      port.onmessage?.({ data: { pcm: new Int16Array(1600).fill(n) } }),
+    frame: (n, onset = false) =>
+      port.onmessage?.({
+        data: { pcm: new Int16Array(1600).fill(n), level: 0.5, onset },
+      }),
     connect() {
       socket.readyState = 1;
       socket.onopen();
@@ -605,6 +910,24 @@ async function capture(t) {
     released: () => [stopped, closed, failed],
   };
 }
+
+test("PCM 起音仍更新电平并传输音频，不打断语义流", async (t) => {
+  const { scheduler, calls } = streamingProbe();
+  const levels = [];
+  scheduler.hooks.level = (...args) => levels.push(args);
+  const c = await capture(t, scheduler);
+  c.connect();
+  c.emit("ready");
+  const pending = scheduler.refresh();
+  const interrupt = t.mock.method(scheduler, "interrupt");
+  c.frame(7, true);
+  assert.deepEqual(levels, [[0.5, true]]);
+  assert.deepEqual(c.sent, ["{}", 7]);
+  assert.equal(interrupt.mock.callCount(), 0);
+  assert.equal(calls[0].signal.aborted, false);
+  calls[0].resolve();
+  await pending;
+});
 
 test("ready 前不发 PCM，按序补发后切到实时帧，停录结束采音", async (t) => {
   const c = await capture(t);
@@ -790,14 +1113,18 @@ test("换位后 positionSafe 放过约数说法，仍拦截左右位置指代", 
   }
 });
 
-test("停录 prepareFinish 不中止已在途的同文本最终语义流，finalPreview 直接复用", async () => {
+test("最终流已更新修订号，停录 prepareFinish 仍不中止，finalPreview 直接复用", async () => {
   const { scheduler, calls, seen } = streamingProbe();
   scheduler.segments.set(1, "办公室用安静一点");
   const inflight = scheduler.refresh(true);
   assert.equal(calls.length, 1);
+  const pendingSnapshot = { criteria: { quiet: true }, semanticPending: true };
+  calls[0].emit(pendingSnapshot);
+  assert.equal(scheduler.criteriaRevision, 1);
   scheduler.prepareFinish();
   assert.equal(calls[0].signal.aborted, false);
   const donePromise = scheduler.finalPreview();
+  assert.equal(calls.length, 1);
   const finalSnapshot = {
     criteria: { quiet: true },
     semanticPending: false,
@@ -808,7 +1135,7 @@ test("停录 prepareFinish 不中止已在途的同文本最终语义流，final
   assert.equal(calls.length, 1);
   assert.deepEqual(r1, finalSnapshot);
   assert.deepEqual(r2, finalSnapshot);
-  assert.deepEqual(seen, [finalSnapshot]);
+  assert.deepEqual(seen, [pendingSnapshot, finalSnapshot]);
 });
 
 test("SpeechAdapter 停录进入 finishing 若服务端未返回 finished，超时后自动释放并回退", async (t) => {
@@ -822,4 +1149,3 @@ test("SpeechAdapter 停录进入 finishing 若服务端未返回 finished，超�
   assert.equal(c.adapter.closed, true);
   assert.equal(c.released()[2], 1);
 });
-

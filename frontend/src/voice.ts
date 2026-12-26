@@ -17,11 +17,22 @@ type Hooks = {
     rev: Revisions,
     isFinal: boolean,
     emit?: (snapshot: Result) => void,
+    confirmed?: Criteria,
   ) => Promise<Result | void>;
   paint: (result: Result) => void;
   subtitle: (text: string) => void;
   warn: (text: string) => void;
 };
+const correctionCue =
+  /不对|改到|改成|改为|取消|去掉|不用|不想|不要|先等等|不限/g;
+function fillerOnly(text: string) {
+  const rest = text.replace(
+    /[\s，,。；;！？!?、…嗯呃啊哦唔呀吧呢]+|うん|然后(?:是)?|还有就是|就是|那个|帮我看一下/g,
+    "",
+  );
+  return /^(?:帮我?|Oh\.?|I|对|我需要|我是|需要的是)?$/i.test(rest);
+}
+
 function fieldValue(criteria: Criteria, key: string) {
   return (
     criteria[key as keyof Criteria] ??
@@ -40,29 +51,32 @@ function changedFields(previous: Criteria, next: Criteria) {
       JSON.stringify(fieldValue(next, key)),
   );
 }
+type PreviewRequest = {
+  isFinal: boolean;
+  text: string;
+  revision: number;
+  controller: AbortController;
+  promise?: Promise<Result | undefined>;
+};
 export class Skydive {
   criteriaRevision = 0;
   viewActionRevision = 0;
   base: Criteria = {};
+  confirmed: Criteria = {};
   active: Criteria = {};
   locked = new Set<string>();
   segments = new Map<number, string>();
   previous: Criteria[] = [];
   startView = 0;
   last = -1;
-  timer?: ReturnType<typeof setTimeout>;
-  controller?: AbortController;
   hooks: Hooks;
-  generation = 0;
   semanticPreview = false;
   private isFinal = false;
-  private inflight?: {
-    token: number;
-    isFinal: boolean;
-    text: string;
-    revision: number;
-    promise: Promise<Result | undefined>;
-  };
+  private segmentId?: number;
+  private provisionalCount = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+  private pending?: () => void;
+  private inflight?: PreviewRequest;
   private settled?: { text: string; revision: number; result: Result };
   constructor(hooks: Hooks) {
     this.hooks = hooks;
@@ -77,8 +91,11 @@ export class Skydive {
     this.interrupt();
     this.semanticPreview = semanticPreview;
     this.isFinal = false;
+    this.segmentId = undefined;
+    this.provisionalCount = 0;
     this.settled = undefined;
     this.base = criteria;
+    this.confirmed = criteria;
     this.active = criteria;
     this.startView = this.viewActionRevision;
     this.locked.clear();
@@ -86,23 +103,28 @@ export class Skydive {
     this.previous = [];
     this.last = -1;
   }
-  interrupt() {
-    this.generation++;
+  private clearPending() {
     clearTimeout(this.timer);
+    this.pending = undefined;
+  }
+  interrupt() {
+    this.clearPending();
+    const request = this.inflight;
     this.inflight = undefined;
-    this.controller?.abort();
+    request?.controller.abort();
     this.hooks.cancel();
   }
-  // 停录进入 finishing 时仅中止非最终预览；已在途的同文本最终语义流保持运行以供复用。
+  private matches(preview: { text: string; revision: number }) {
+    return (
+      preview.text === this.transcript() &&
+      preview.revision === this.criteriaRevision
+    );
+  }
+  // 只保留全文和修订号均匹配的在途定稿。
   prepareFinish() {
-    clearTimeout(this.timer);
-    if (
-      this.inflight?.isFinal &&
-      this.inflight.text === this.transcript() &&
-      this.inflight.revision === this.criteriaRevision
-    )
-      return;
-    this.interrupt();
+    if (this.inflight?.isFinal && this.matches(this.inflight))
+      this.clearPending();
+    else this.interrupt();
   }
   viewChange() {
     this.viewActionRevision++;
@@ -110,18 +132,22 @@ export class Skydive {
   }
   manual(changes: Criteria) {
     this.interrupt();
-    this.previous.push(this.active);
-    this.active = { ...this.active, ...changes };
+    this.settled = undefined;
+    const next = { ...this.active, ...changes };
+    if (changedFields(this.active, next).length) {
+      this.previous.push(this.active);
+      this.criteriaRevision++;
+    }
+    this.confirmed = this.active = next;
     Object.keys(changes).forEach((key) => this.locked.add(key));
-    this.criteriaRevision++;
     return this.active;
   }
   undo() {
+    this.interrupt();
     const prev = this.previous.pop();
     if (!prev) return;
-    this.interrupt();
     for (const key of changedFields(prev, this.active)) this.locked.add(key);
-    this.active = prev;
+    this.confirmed = this.active = prev;
     this.criteriaRevision++;
     return prev;
   }
@@ -131,15 +157,38 @@ export class Skydive {
   frame(frame: Frame) {
     if (frame.revision <= this.last) return;
     this.last = frame.revision;
-    if (this.segments.get(frame.segmentId) === frame.text && !frame.isFinal)
-      return;
+    const previous = this.segments.get(frame.segmentId) ?? "";
     this.isFinal = frame.isFinal;
-    this.segments.set(frame.segmentId, frame.text);
-    this.hooks.subtitle(this.transcript());
-    this.interrupt();
+    if (frame.isFinal && !frame.text.trim())
+      this.segments.delete(frame.segmentId);
+    else this.segments.set(frame.segmentId, frame.text);
+    const text = this.transcript();
+    this.hooks.subtitle(text);
+
+    if (frame.segmentId !== this.segmentId) {
+      this.segmentId = frame.segmentId;
+      this.provisionalCount = 0;
+    }
+    if (fillerOnly(frame.text) && fillerOnly(previous)) return;
+    const offset = frame.text.startsWith(previous) ? previous.length : 0;
+    // “不”续成“不对”也算新改口，继续补充同一句时不重复抢占。
+    const cues = [...frame.text.matchAll(correctionCue)];
+    const correction = cues.some(
+      (match) => match.index + match[0].length > offset,
+    );
+    if (
+      !frame.isFinal &&
+      offset &&
+      !correction &&
+      fillerOnly(frame.text.slice(offset))
+    )
+      return;
+
+    if (!this.semanticPreview || frame.isFinal || correction) this.interrupt();
+    else this.clearPending();
     const tail = frame.text.replace(/\s/g, "").replace(/[，,。！!、…]+$/u, "");
     if (
-      !tail ||
+      (!tail && !frame.isFinal) ||
       /(?:先等等|等一下|不对|别|取消(?:一下)?|改到|改成|改为)$/.test(tail)
     )
       return;
@@ -148,24 +197,30 @@ export class Skydive {
       !frame.isFinal &&
       (/(?:^|\D)0\d/.test(tail) ||
         /[\d零一二两三四五六七八九十百千](?:元?以)?$/.test(tail) ||
-        /(?:改到|改成|改为|最高|最低)[\d零一二两三四五六七八九十百千]+[，,。；]*取消/.test(
+        /(?:改到|改成|改为|最高|最低)[\d零一二两三四五六七八九十百千]+[，,。；]*取消(?!(?:一下)?无线(?:的?要求)?$)/.test(
           tail,
         ))
     )
       return;
-    if (
+    const provisional = this.semanticPreview && !frame.isFinal;
+    if (provisional && this.provisionalCount >= 2) return;
+    // 防抖和在途续说共用一个位置，只在真正发出时消耗本段额度。
+    const run = () => {
+      if (this.pending !== run) return;
+      if (provisional) this.provisionalCount++;
+      void this.refresh(frame.isFinal, cues.length > 0, text);
+    };
+    this.pending = run;
+    if (this.inflight) return;
+    if (this.semanticPreview && (frame.isFinal || correction)) run();
+    else if (
       frame.isFinal ||
       /(?:以内|以下|以上|元|颗|无线|必须无限|有线|数字区|静音轴|预算不限|取消预算|无线的?要求|TKL|%)$/i.test(
         tail,
       )
-    ) {
-      const token = this.generation;
-      queueMicrotask(() => {
-        if (token === this.generation) void this.refresh();
-      });
-    } else {
-      this.timer = setTimeout(() => void this.refresh(), 160);
-    }
+    )
+      queueMicrotask(run);
+    else this.timer = setTimeout(run, this.semanticPreview ? 180 : 160);
   }
   lockedValues(keys: string[]) {
     return Object.fromEntries(
@@ -174,52 +229,51 @@ export class Skydive {
   }
   // 停录前的最后一段可能仍在识别，只有相同全文和修订号的定稿可直接提交。
   async finalPreview() {
-    if (
-      this.settled?.text === this.transcript() &&
-      this.settled.revision === this.criteriaRevision
-    )
-      return this.settled.result;
-    if (
-      this.inflight?.isFinal &&
-      this.inflight.text === this.transcript() &&
-      this.inflight.revision === this.criteriaRevision
-    ) {
-      const done = await this.inflight.promise;
-      if (
-        this.settled?.text === this.transcript() &&
-        this.settled.revision === this.criteriaRevision
-      )
-        return this.settled.result;
-      if (
-        done &&
-        !done.semanticPending &&
-        this.transcript() === this.settled?.text
-      )
-        return done;
-      if (done && !done.semanticPending) return done;
-    }
+    if (this.settled && this.matches(this.settled)) return this.settled.result;
+    if (this.inflight?.isFinal && this.matches(this.inflight))
+      return this.inflight.promise;
     return this.refresh(true);
   }
-  async refresh(isFinal = this.isFinal) {
-    this.interrupt();
-    const token = this.generation;
-    const text = this.transcript();
-    let revision = this.criteriaRevision;
+  async refresh(
+    isFinal = this.isFinal,
+    correction = false,
+    text = this.transcript(),
+  ) {
+    if (this.inflight) this.interrupt();
+    else this.clearPending();
+    this.settled = undefined;
+    const request: PreviewRequest = {
+      isFinal,
+      text,
+      revision: this.criteriaRevision,
+      controller: new AbortController(),
+    };
+    this.inflight = request;
     const current = () =>
-      token === this.generation && revision === this.criteriaRevision;
+      this.inflight === request && request.revision === this.criteriaRevision;
     let latest: Result | undefined;
     let changed = false;
     const base = { ...this.base, ...this.lockedValues([...this.locked]) };
+    const protectedFields = changedFields({}, this.confirmed).filter(
+      (key) => !this.locked.has(key),
+    );
     const paint = (result: Result) => {
       if (!current()) return;
+      latest = result;
+      if (result.semanticPending && !correction && protectedFields.length) {
+        // 缺字段的旧服务端快照连同候选一起暂缓，不能把旧标签贴到放宽后的列表上。
+        const fields = changedFields({}, result.criteria ?? {});
+        if (protectedFields.some((key) => !fields.includes(key))) return;
+      }
       if (
         result.hint &&
         (!result.criteria || !changedFields(base, result.criteria).length)
       ) {
-        latest = result;
         this.hooks.warn(result.hint);
         return;
       }
+      if (result.criteria && !result.semanticPending)
+        this.confirmed = result.criteria;
       if (
         result.criteria &&
         changedFields(result.criteria, this.active).length > 0
@@ -228,37 +282,38 @@ export class Skydive {
         if (!changed) this.previous.push(this.active);
         changed = true;
         this.active = result.criteria;
-        revision = ++this.criteriaRevision;
+        request.revision = ++this.criteriaRevision;
       }
-      latest = result;
       this.hooks.paint(result);
     };
-    this.controller = new AbortController();
-    const task = (async () => {
+    request.promise = (async () => {
       try {
         const result = await this.hooks.preview(
           text,
           base,
           [...this.locked],
-          this.controller!.signal,
+          request.controller.signal,
           this.revisions(),
           isFinal,
           this.semanticPreview ? paint : undefined,
+          this.semanticPreview ? this.confirmed : undefined,
         );
         if (!current()) return;
         if (result) paint(result);
         if (latest?.semanticPending) return;
         if (isFinal && latest && this.semanticPreview)
-          this.settled = { text, revision, result: latest };
+          this.settled = { text, revision: request.revision, result: latest };
         return latest;
       } catch {
         if (current()) this.hooks.warn("预览未完成，请重试。");
       } finally {
-        if (this.inflight?.token === token) this.inflight = undefined;
+        if (this.inflight === request) {
+          this.inflight = undefined;
+          this.pending?.();
+        }
       }
     })();
-    this.inflight = { token, isFinal, text, revision, promise: task };
-    return task;
+    return request.promise;
   }
   positionSafe() {
     if (this.startView === this.viewActionRevision) return true;
@@ -272,6 +327,7 @@ export class Skydive {
   }
   rollback() {
     this.interrupt();
+    this.confirmed = this.base;
     this.settled = undefined;
     this.criteriaRevision++;
     return this.base;
@@ -335,12 +391,7 @@ export class SpeechAdapter {
     this.pendingSegment = msg.isFinal ? undefined : msg.segmentId;
     const prefix = msg.isFinal ? finishCommand(msg.text) : undefined;
     if (prefix === undefined) {
-      if (msg.isFinal && !msg.text.trim()) {
-        scheduler.last = msg.revision;
-        scheduler.segments.delete(msg.segmentId);
-        scheduler.interrupt();
-        scheduler.hooks.subtitle(scheduler.transcript());
-      } else scheduler.frame(msg);
+      scheduler.frame(msg);
       return;
     }
     this.commanded = true;
@@ -354,7 +405,7 @@ export class SpeechAdapter {
     )
       scheduler.segments.clear();
     scheduler.hooks.subtitle(scheduler.transcript());
-    scheduler.interrupt();
+    scheduler.prepareFinish();
     this.stop(true);
   }
   socket?: WebSocket;
@@ -425,7 +476,6 @@ export class SpeechAdapter {
         if (socket.readyState !== WS_OPEN || socket.bufferedAmount > 128000)
           return abort();
         scheduler.hooks.level?.(data.level, data.onset);
-        if (data.onset) scheduler.interrupt();
         socket.send(data.pcm.buffer);
       };
       ctx.createMediaStreamSource(stream).connect(worklet);

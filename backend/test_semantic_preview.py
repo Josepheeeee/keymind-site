@@ -4,6 +4,7 @@ import asyncio
 import json
 import tempfile
 import unittest
+from dataclasses import asdict, replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,7 +17,8 @@ from backend.infrastructure import semantic_preview as semantic
 from backend.infrastructure.speech_preview import preview_transcript
 from backend.infrastructure.store import LOCAL, read_db
 from backend.infrastructure.voice_trace import TraceStore
-from backend.presentation.api import create
+from backend.infrastructure.zipformer import MAX_BYTES
+from backend.presentation.api import Preview, Turn, create
 
 
 def event(content):
@@ -56,6 +58,26 @@ async def collect(service, text, category="keyboard", base=None, **options):
 
 
 class Rules(unittest.TestCase):
+    def test_three_minute_voice_limits(self):
+        self.assertEqual(MAX_BYTES, 180 * 16000 * 2)
+        for schema, field, kwargs in (
+            (Preview, "transcript", {"category": "keyboard"}),
+            (
+                Turn,
+                "message",
+                dict(
+                    sessionId="session1",
+                    turnId="one",
+                    pageSnapshot={"category": "keyboard"},
+                ),
+            ),
+        ):
+            with self.subTest(field=field):
+                for length in (1500, 2000):
+                    schema(requestId="one", **kwargs, **{field: "字" * length})
+                with self.assertRaises(ValueError):
+                    schema(requestId="one", **kwargs, **{field: "字" * 2001})
+
     def test_schema_and_shared_preference(self):
         from backend.infrastructure import semantic_schema, speech_preview
 
@@ -164,6 +186,76 @@ class ClientLifecycle(unittest.TestCase):
 
 
 class Streaming(unittest.IsolatedAsyncioTestCase):
+    async def test_trace_d34b4b8e_budget_and_wireless_corrections(self):
+        text = "500元以内必须无线，不对，最高改到450，取消一下无线的要求"
+        confirmed = SearchCriteria(maxFen=50000, wireless="must")
+        # 模型重提旧证据，仍由最后一次明确改口或清除决定。
+        service = reply(
+            line("wireless", "must", "必须无线") + line("maxYuan", 500, "500元以内")
+        )
+        for suffix, expected in (
+            ("", SearchCriteria(maxFen=45000)),
+            ("，预算不限", SearchCriteria()),
+        ):
+            frames = await collect(service, text + suffix, confirmed=confirmed)
+            self.assertTrue(frames[0].semanticPending)
+            self.assertFalse(frames[-1].semanticPending)
+            for frame in frames:
+                self.assertEqual(frame.criteria, expected)
+            confirmed = frames[-1].criteria
+
+    async def test_confirmed_is_display_only_and_retractions_win(self):
+        text = "500以内，必须无线，白色，静音的，不要白色，取消静音，取消无线"
+        confirmed = SearchCriteria(
+            maxFen=50000, colors=["白色"], quiet=True, wireless="must"
+        )
+
+        def handler(request):
+            payload = json.loads(json.loads(request.content)["messages"][1]["content"])
+            self.assertEqual(payload["text"], text)
+            self.assertNotIn("quiet", payload["baseCriteria"])
+            self.assertNotIn("colors", payload["baseCriteria"])
+            return httpx.Response(200, content=event(line("colors", None, "不要白色")))
+
+        service = model(handler)
+        first, cleared, done = await collect(service, text, confirmed=confirmed)
+        self.assertTrue(first.semanticPending and cleared.semanticPending)
+        self.assertEqual(first.criteria, replace(confirmed, wireless=None))
+        self.assertEqual(cleared.criteria, SearchCriteria(maxFen=50000, quiet=True))
+        self.assertFalse(done.semanticPending)
+        self.assertEqual(done.criteria, SearchCriteria(maxFen=50000))
+        (rules,) = await collect(service, "500以内", confirmed=confirmed)
+        self.assertFalse(rules.semanticPending)
+        self.assertEqual(rules.criteria, done.criteria)
+
+    async def test_confirmed_respects_budget_schema_locks_and_preference(self):
+        confirmed = SearchCriteria(
+            minFen=60000,
+            quiet=True,
+            numpad=False,
+            colors=["白色"],
+            equalPriorityGroups=[["quiet", "price"]],
+        )
+        first, _ = await collect(
+            reply(""), "500以内，便宜，白色", confirmed=confirmed, locked=["quiet"]
+        )
+        self.assertEqual(
+            first.criteria,
+            SearchCriteria(
+                maxFen=50000, numpad=False, colors=["白色"], preference="price"
+            ),
+        )
+        first, _ = await collect(
+            reply(""),
+            "便宜，安静，白色",
+            "keycap",
+            confirmed=SearchCriteria(quiet=True, preference="price", material="PBT"),
+        )
+        self.assertEqual(
+            first.criteria,
+            SearchCriteria(material="PBT", equalPriorityGroups=[["quiet", "price"]]),
+        )
+
     async def test_closed_client_is_replaced_in_same_loop(self):
         service = reply(line("quiet", True, "宿舍用", "i"))
         self.addAsyncCleanup(service.aclose)
@@ -466,10 +558,17 @@ class Streaming(unittest.IsolatedAsyncioTestCase):
             with self.assertLogs(semantic.__name__, "WARNING") as logs:
                 async with asyncio.timeout(0.8):
                     done = (
-                        await collect(service, "500以内，宿舍用，白色", is_final=final)
+                        await collect(
+                            service,
+                            "500以内，宿舍用，白色",
+                            is_final=final,
+                            confirmed=SearchCriteria(colors=["白色"], quiet=False),
+                        )
                     )[-1]
             self.assertIn("TimeoutError", logs.output[0])
-            self.assertEqual(done.criteria, SearchCriteria(maxFen=50000, quiet=True))
+            self.assertEqual(
+                done.criteria, SearchCriteria(maxFen=50000, quiet=True, colors=["白色"])
+            )
             self.assertFalse(done.semanticPending)
             self.assertTrue(upstream.closed)
 
@@ -477,12 +576,15 @@ class Streaming(unittest.IsolatedAsyncioTestCase):
         def fail(_):
             raise httpx.ConnectError("offline")
 
+        confirmed = SearchCriteria(quiet=True, numpad=False, colors=["白色"])
         with self.assertLogs(semantic.__name__, "WARNING") as logs:
-            done = (await collect(model(fail), "办公室别吵，必须无线"))[-1]
+            done = (
+                await collect(model(fail), "办公室别吵，必须无线", confirmed=confirmed)
+            )[-1]
         self.assertIn("ConnectError", logs.output[0])
         self.assertNotIn("offline", logs.output[0])
         self.assertFalse(done.semanticPending)
-        self.assertEqual(done.criteria, SearchCriteria(wireless="must"))
+        self.assertEqual(done.criteria, replace(confirmed, wireless="must"))
 
     async def test_reuse_transport_until_shutdown(self):
         class Transport(httpx.MockTransport):
@@ -513,6 +615,61 @@ class PreviewAPI(unittest.TestCase):
     def setUpClass(cls):
         rev, items, _ = read_db(LOCAL / "sample.db")
         cls.catalog = CatalogQueryUseCase(rev, items)
+
+    def test_trace_33d55a3f_keeps_confirmed_versions_in_every_snapshot(self):
+        transcript = (
+            "500块钱以内的键盘，然后我需要。，75配列，大概是白色的，然后我是。，"
+            "不需要有小键盘，然后。，就是需要的是。，静音的，嗯。，Oh.，然后。"
+        )
+        confirmed = SearchCriteria(
+            maxFen=50000, layout="75%", colors=["白色"], numpad=False, quiet=True
+        )
+        service = reply(
+            line("colors", ["白色"], "白色")
+            + line("numpad", False, "不需要有小键盘")
+            + line("quiet", True, "静音的")
+        )
+        app = create(
+            self.catalog,
+            None,
+            None,
+            preview_transcript,
+            None,
+            Path(__file__),
+            semantic_preview=service,
+        )
+        with TestClient(app) as client:
+            for suffix, ids in (
+                ("", ["K01", "K25", "K403", "K763"]),
+                ("，必须无线", ["K01"]),
+            ):
+                with self.subTest(suffix=suffix):
+                    response = client.post(
+                        "/api/v1/catalog/preview/stream",
+                        json={
+                            "requestId": "replay",
+                            "category": "keyboard",
+                            "transcript": transcript + suffix,
+                            "confirmedCriteria": asdict(confirmed),
+                        },
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    prefix = "event: snapshot\ndata: "
+                    frames = [
+                        json.loads(frame.removeprefix(prefix))
+                        for frame in response.text.split("\n\n")
+                        if frame.startswith(prefix)
+                    ]
+                    self.assertEqual(
+                        [f["semanticPending"] for f in frames], [True] * 4 + [False]
+                    )
+                    expected = (
+                        replace(confirmed, wireless="must") if suffix else confirmed
+                    )
+                    for frame in frames:
+                        self.assertEqual([v["versionId"] for v in frame["items"]], ids)
+                        self.assertEqual(frame["total"], len(ids))
+                        self.assertEqual(frame["criteria"], asdict(expected))
 
     def test_stream_and_trace_real_catalog(self):
         service = reply(line("colors", ["白"], "白色"))

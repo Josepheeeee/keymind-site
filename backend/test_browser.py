@@ -494,8 +494,22 @@ def check(browser, url, width):
     expect(page.locator(".voice-provider")).not_to_contain_text("自动留存")
     connect()
     expect(rec).to_have_count(0)
+    # 只模拟本页录音时钟，保留真实定时器，下一次 reload 恢复。
+    page.evaluate("performance.now = () => 0")
     ready()
     expect(rec).to_have_count(0)
+    for seconds, elapsed in [(159, "02:39"), (160, "02:40"), (180, "03:00")]:
+        page.evaluate("s => { performance.now = () => s * 1000 }", seconds)
+        expect(timer).to_have_text(elapsed)
+        if seconds < 160:
+            expect(hint).to_have_count(0)
+        else:
+            expect(hint).to_contain_text(f"还剩 {180 - seconds} 秒")
+            expect(page.get_by_role("button", name="停录并确认")).to_be_enabled()
+            fits("voice-countdown")
+    button("停录并确认")
+    expect(hud).to_have_attribute("data-phase", "finishing")
+    expect(hint).to_have_count(0)
     button("取消本轮")
     assert page.evaluate("window.released && voiceSocket.command==='cancel'")
     features["voiceLog"] = True
@@ -773,6 +787,64 @@ def check(browser, url, width):
     page.evaluate("voiceSocket.emit({type:'finished'})")
     page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2')).c.requiredQty===87")
     click("键盘")
+    expect(cards).to_have_count(12)
+    # 只替换语义流，候选仍查本地目录。停在第二次的规则帧核对高亮与商品。
+    features["semanticPreview"] = True
+    page.reload()
+    connect()
+    ready()
+    page.evaluate("""() => {
+        const fetch = window.fetch;
+        window.fetch = async (url, options) => {
+            if (!url.endsWith("/catalog/preview/stream")) return fetch(url, options);
+            const body = window.previewBody = JSON.parse(options.body);
+            const {requestId, criteriaRevision, viewActionRevision, category} = body;
+            const criteria = {maxFen:50000, layout:"75%", colors:["白色"], numpad:false, quiet:true};
+            const second = body.transcript.endsWith("必须无线");
+            if (second) criteria.wireless = "must";
+            const response = await fetch("/api/v1/catalog/browse", {
+                method:"POST", headers:{"Content-Type":"application/json"},
+                body:JSON.stringify({requestId, criteriaRevision, viewActionRevision, category, criteria})
+            });
+            const result = await response.json();
+            const highlights = [["colors","白色"],["numpad","不需要有小键盘"],["quiet","静音的"]]
+                .map(([field,spanText]) => {
+                    const start = body.transcript.indexOf(spanText);
+                    return {field,spanText,start,end:start+spanText.length,source:"explicit"};
+                });
+            return new Response(new ReadableStream({start(stream) {
+                const send = s => stream.enqueue(new TextEncoder().encode(s));
+                const emit = (semanticPending, highlights) =>
+                    send("event: snapshot\\ndata: " + JSON.stringify({...result, criteria, semanticPending, highlights}) + "\\n\\n");
+                window.completePreview = () => {
+                    emit(false, highlights);
+                    send("event: done\\ndata: {}\\n\\n");
+                    stream.close();
+                };
+                if (second) emit(true, []);
+                else window.completePreview();
+            }}));
+        };
+    }""")
+    frame("500块钱以内的键盘，75配列，白色，不需要有小键盘，静音的", stable=True)
+    expect(cards).to_have_count(4)
+    expect(marks).to_have_text(["白色", "不需要有小键盘", "静音的"])
+    frame("嗯" * 1450 + "必须无线", 1, stable=True)
+    expect(hud).to_contain_text("语义识别中")
+    expect(cards).to_have_count(1)
+    expect(cards.first).to_have_attribute("data-id", "K01")
+    expect(marks).to_have_text(["白色", "不需要有小键盘", "静音的"])
+    assert page.evaluate("previewBody.confirmedCriteria.numpad === false && !previewBody.criteria.quiet")
+    page.evaluate("completePreview()")
+    expect(hud).not_to_contain_text("语义识别中")
+    button("停录并确认")
+    page.evaluate("voiceSocket.emit({type:'finished'})")
+    page.wait_for_function("JSON.parse(localStorage.getItem('keymind.v2')).c.wireless === 'must'")
+    expect(cards).to_have_count(1)
+    submit("恢复默认")
+    expect(cards).to_have_count(12)
+    features["semanticPreview"] = False
+    page.reload()
     expect(cards).to_have_count(12)
     page.evaluate("() => {navigator.mediaDevices.getUserMedia=async()=>{throw new Error('no microphone')}}")
     button("语音筛选")

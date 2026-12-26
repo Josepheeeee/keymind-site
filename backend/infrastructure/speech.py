@@ -73,7 +73,7 @@ class SpeechGateway:
 
     async def stream(self, ws):
         await ws.accept()
-        async with asyncio.timeout(100):
+        async with asyncio.timeout(200):
             auth = await asyncio.wait_for(ws.receive_json(), 5)
             expiry = self.tickets.pop(auth.get("ticket"), 0)
             if expiry < time.monotonic() or self.slots.locked():

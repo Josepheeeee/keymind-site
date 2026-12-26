@@ -167,7 +167,35 @@ def _normalize(key, value, spec: FieldSpec):
     return value
 
 
-def _apply(data, snapshot, text, specs, locked, spans):
+def _with_confirmed(snapshot, confirmed, specs, touched):
+    """仅补齐展示条件，整轮解析仍从原始 base 开始。"""
+    if confirmed is None:
+        return snapshot
+    current = snapshot.criteria
+    defaults = SearchCriteria()
+    changes = {
+        key: value
+        for key in specs
+        if key not in touched
+        and (value := getattr(confirmed, key)) != getattr(defaults, key)
+    }
+    if current.equalPriorityGroups:
+        changes.pop("preference", None)
+    elif current.preference or changes.get("preference"):
+        changes.pop("equalPriorityGroups", None)
+    if not changes:
+        return snapshot
+    try:
+        criteria = replace(current, **changes)
+    except ValueError:
+        # 新旧端点可能交叉，预算以本轮为准，保留其余已确认条件。
+        changes.pop("minFen", None)
+        changes.pop("maxFen", None)
+        criteria = replace(current, **changes)
+    return replace(snapshot, criteria=criteria)
+
+
+def _apply(data, snapshot, text, specs, locked, spans, touched):
     if not isinstance(data, dict):
         return
     if data.keys() == {"a"}:
@@ -209,6 +237,7 @@ def _apply(data, snapshot, text, specs, locked, spans):
         if other not in locked:
             changes[other] = getattr(SearchCriteria(), other)
     criteria = replace(old, **changes)
+    touched.update(changes)
     marks = [m for m in snapshot.highlights if m["field"] not in changes]
     marks.append(
         _mark(key, text, start, end, "explicit" if source == "e" else "inferred")
@@ -332,7 +361,7 @@ class SemanticPreviewer:
                 yield line
 
     async def stream_preview(
-        self, transcript, base, category, locked=(), *, is_final=False
+        self, transcript, base, category, locked=(), *, is_final=False, confirmed=None
     ):
         locked = frozenset(WIRE_TO_INTERNAL.get(k, k) for k in locked)
         snapshot, spans = _rules(transcript, base, category, locked)
@@ -346,8 +375,12 @@ class SemanticPreviewer:
         if snapshot.hint:
             # 预算端点仍待用户确认，不能让模型替用户选定。
             locked = locked.union(MONEY_WIRE)
+        specs = SCHEMA_REGISTRY[category]
+        # 手改、规则与通过校验的模型字段（含清除）均优先于旧值。
+        touched = set(locked).union(spans)
         snapshot = replace(snapshot, semanticPending=True)
-        yield snapshot
+        display = _with_confirmed(snapshot, confirmed, specs, touched)
+        yield display
         limit = self.final_timeout if is_final else self.provisional_timeout
         deadline = asyncio.get_running_loop().time() + limit
         messages = _messages(category, transcript, base, locked)
@@ -364,15 +397,17 @@ class SemanticPreviewer:
                             json.loads(line),
                             snapshot,
                             transcript,
-                            SCHEMA_REGISTRY[category],
+                            specs,
                             locked,
                             spans,
+                            touched,
                         )
                     except (ValueError, RecursionError):
                         continue
                     if update is not None and update != snapshot:
                         snapshot = update
-                        yield snapshot
+                        display = _with_confirmed(snapshot, confirmed, specs, touched)
+                        yield display
         except (
             TimeoutError,
             httpx.HTTPError,
@@ -385,4 +420,5 @@ class SemanticPreviewer:
             if isinstance(exc, httpx.HTTPStatusError):
                 reason += f" {exc.response.status_code}"
             logger.warning("语义预览降级 %s", reason)
+            snapshot = display
         yield replace(snapshot, semanticPending=False)

@@ -21,13 +21,15 @@ import type {
   Proposal,
   FeedbackKind,
 } from "../features/catalog/types";
-import { valid, money } from "../features/catalog/formatters";
+import { activeFields, valid, money } from "../features/catalog/formatters";
 import { isFilter, resetFilter, resolveCommand } from "./commands";
 import { playKeyboard } from "../features/compare/playback";
 import { Skydive, SpeechAdapter, type VoicePhase } from "../voice";
 
 export type ToastKind = "info" | "cart" | "retry";
 export type Toast = { text: string; kind: ToastKind };
+
+const maxMessageLength = 2000;
 
 type ViewUI = {
   agent: boolean;
@@ -123,6 +125,7 @@ function useWorkspace() {
   const run = useRef<{ turn: string; abort: AbortController } | null>(null);
   const mic = useRef<SpeechAdapter | null>(null),
     clock = useRef<Skydive | null>(null);
+  const confirmedHighlights = useRef<Highlight[]>([]);
   const meta = () => ({
     requestId: id(),
     ...clock.current!.revisions(),
@@ -177,7 +180,16 @@ function useWorkspace() {
           partial: pending == null ? "" : scheduler.segments.get(pending) || "",
         });
       },
-      preview: (transcript, criteria, locked, signal, rev, isFinal, emit) => {
+      preview: (
+        transcript,
+        criteria,
+        locked,
+        signal,
+        rev,
+        isFinal,
+        emit,
+        confirmed,
+      ) => {
         const body = {
           category: current.current.category,
           criteria,
@@ -189,13 +201,29 @@ function useWorkspace() {
         if (!emit) return post("catalog/preview", body, signal);
         return postStream(
           "catalog/preview/stream",
-          { ...body, isFinal },
+          { ...body, isFinal, confirmedCriteria: confirmed },
           { requestId: id(), ...rev },
           signal,
           emit,
         );
       },
       paint: (result) => {
+        const draft = result.criteria ?? scheduler.active;
+        const highlights = result.highlights ?? [];
+        let marks = highlights;
+        if (result.semanticPending) {
+          // 只沿用值未变且本帧还没标注的条件，原词位置由字幕组件核对。
+          const active = new Set(activeFields(draft).map(([key]) => key));
+          const retained = confirmedHighlights.current.filter(
+            ({ field }) =>
+              active.has(field) &&
+              !scheduler.locked.has(field) &&
+              !highlights.some((mark) => mark.field === field) &&
+              JSON.stringify(draft[field as keyof Criteria]) ===
+                JSON.stringify(scheduler.confirmed[field as keyof Criteria]),
+          );
+          marks = [...highlights, ...retained];
+        } else confirmedHighlights.current = highlights;
         const previous = scheduler.previous.at(-1) ?? scheduler.base;
         const pulse = Object.keys(result.criteria ?? {}).filter(
           (key) =>
@@ -204,12 +232,12 @@ function useWorkspace() {
               JSON.stringify(result.criteria[key as keyof Criteria]),
         );
         setVoice({
-          draft: result.criteria ?? scheduler.active,
+          draft,
           locked: [...scheduler.locked],
           pulse,
           preview: result,
           hint: result.hint ?? "",
-          highlights: result.highlights ?? [],
+          highlights: marks,
           semanticPending: result.semanticPending ?? false,
         });
       },
@@ -339,7 +367,7 @@ function useWorkspace() {
       voiceActive ||
       task.compare ||
       !isFilter(transcript) ||
-      transcript.length > 800
+      transcript.length > maxMessageLength
     )
       return;
     const controller = new AbortController();
@@ -618,13 +646,14 @@ function useWorkspace() {
     if (!message.trim()) return;
     if (mic.current) endVoice();
     if (
-      message.length <= 800 &&
+      message.length <= maxMessageLength &&
       localCommand(message.trim(), spoken, voiceTraceId)
     )
       return;
     commandNumber.current++;
     display({ agent: true, detail: undefined, toast: null, input: message });
-    if (message.length > 800) return warn("请将输入缩短到 800 字以内。");
+    if (message.length > maxMessageLength)
+      return warn(`请将输入缩短到 ${maxMessageLength} 字以内。`);
     cancel();
     setAgent({ proposal: undefined });
     if (!features.agent) {
@@ -758,6 +787,7 @@ function useWorkspace() {
   async function start() {
     visibleAtStart.current = selection();
     commandNumber.current++;
+    confirmedHighlights.current = [];
     scheduler.begin(task.c, features.semanticPreview);
     display({ agent: false, detail: undefined, toast: null, invalid: false });
     setAgent({ proposal: undefined });
@@ -786,7 +816,7 @@ function useWorkspace() {
           if (
             features.semanticPreview &&
             text &&
-            text.length <= 800 &&
+            text.length <= maxMessageLength &&
             scheduler.positionSafe() &&
             isFilter(text, true) &&
             !resolveCommand(text, visible.rows, visible.pair, visible.offset)
