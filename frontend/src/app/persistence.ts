@@ -1,5 +1,11 @@
-import type { Task } from "../features/catalog/types";
-import { id } from "../services/api";
+import type { Category, Task } from "../features/catalog/types";
+
+const VALID_CATEGORIES: ReadonlySet<string> = new Set<Category>([
+  "keyboard",
+  "keycap",
+  "switch",
+]);
+
 export const fresh = (): Task => ({
   category: "keyboard",
   c: {},
@@ -9,22 +15,47 @@ export const fresh = (): Task => ({
   keep: false,
   at: Date.now(),
   y: 0,
-  sessionId: id(),
+  sessionId: crypto.randomUUID(),
   compare: false,
 });
 const key = "keymind.v2";
+const MAX_AGE_MS = 90 * 86400000;
+
+function isValidTask(value: unknown): value is Task {
+  if (!value || typeof value !== "object") return false;
+  const task = value as Record<string, unknown>;
+  return (
+    typeof task.category === "string" &&
+    VALID_CATEGORIES.has(task.category) &&
+    !!task.c &&
+    typeof task.c === "object" &&
+    !Array.isArray(task.c) &&
+    typeof task.page === "number" &&
+    Number.isInteger(task.page) &&
+    task.page >= 1 &&
+    Array.isArray(task.picks) &&
+    Array.isArray(task.history) &&
+    (task.cart === undefined || Array.isArray(task.cart)) &&
+    typeof task.keep === "boolean" &&
+    typeof task.at === "number" &&
+    Number.isFinite(task.at) &&
+    typeof task.y === "number" &&
+    Number.isFinite(task.y) &&
+    typeof task.sessionId === "string" &&
+    task.sessionId.length > 0 &&
+    typeof task.compare === "boolean"
+  );
+}
+
 export function restore() {
   try {
-    const task = JSON.parse(localStorage.getItem(key) || "null");
-    if (
-      task?.c &&
-      Array.isArray(task.picks) &&
-      Array.isArray(task.history) &&
-      (task.keep || Date.now() - task.at < 90 * 86400000)
-    )
-      return task as Task;
+    const task: unknown = JSON.parse(localStorage.getItem(key) || "null");
+    if (isValidTask(task) && (task.keep || Date.now() - task.at < MAX_AGE_MS))
+      return task;
     localStorage.removeItem(key);
-  } catch {}
+  } catch {
+    // 忽略受限存储或损坏缓存，安全退回初始工作区。
+  }
   return fresh();
 }
 
@@ -39,7 +70,9 @@ export function persistScroll(y: number) {
     if (saved && typeof saved === "object" && saved.y !== y) {
       localStorage.setItem(key, JSON.stringify({ ...saved, y }));
     }
-  } catch {}
+  } catch {
+    // 被动滚动写入失败不影响前台交互。
+  }
 }
 export function forget() {
   localStorage.removeItem(key);

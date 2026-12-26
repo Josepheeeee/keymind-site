@@ -56,6 +56,13 @@ export class Skydive {
   generation = 0;
   semanticPreview = false;
   private isFinal = false;
+  private inflight?: {
+    token: number;
+    isFinal: boolean;
+    text: string;
+    revision: number;
+    promise: Promise<Result | undefined>;
+  };
   private settled?: { text: string; revision: number; result: Result };
   constructor(hooks: Hooks) {
     this.hooks = hooks;
@@ -82,8 +89,20 @@ export class Skydive {
   interrupt() {
     this.generation++;
     clearTimeout(this.timer);
+    this.inflight = undefined;
     this.controller?.abort();
     this.hooks.cancel();
+  }
+  // 停录进入 finishing 时仅中止非最终预览；已在途的同文本最终语义流保持运行以供复用。
+  prepareFinish() {
+    clearTimeout(this.timer);
+    if (
+      this.inflight?.isFinal &&
+      this.inflight.text === this.transcript() &&
+      this.inflight.revision === this.criteriaRevision
+    )
+      return;
+    this.interrupt();
   }
   viewChange() {
     this.viewActionRevision++;
@@ -160,6 +179,25 @@ export class Skydive {
       this.settled.revision === this.criteriaRevision
     )
       return this.settled.result;
+    if (
+      this.inflight?.isFinal &&
+      this.inflight.text === this.transcript() &&
+      this.inflight.revision === this.criteriaRevision
+    ) {
+      const done = await this.inflight.promise;
+      if (
+        this.settled?.text === this.transcript() &&
+        this.settled.revision === this.criteriaRevision
+      )
+        return this.settled.result;
+      if (
+        done &&
+        !done.semanticPending &&
+        this.transcript() === this.settled?.text
+      )
+        return done;
+      if (done && !done.semanticPending) return done;
+    }
     return this.refresh(true);
   }
   async refresh(isFinal = this.isFinal) {
@@ -171,8 +209,17 @@ export class Skydive {
       token === this.generation && revision === this.criteriaRevision;
     let latest: Result | undefined;
     let changed = false;
+    const base = { ...this.base, ...this.lockedValues([...this.locked]) };
     const paint = (result: Result) => {
       if (!current()) return;
+      if (
+        result.hint &&
+        (!result.criteria || !changedFields(base, result.criteria).length)
+      ) {
+        latest = result;
+        this.hooks.warn(result.hint);
+        return;
+      }
       if (
         result.criteria &&
         changedFields(result.criteria, this.active).length > 0
@@ -187,41 +234,41 @@ export class Skydive {
       this.hooks.paint(result);
     };
     this.controller = new AbortController();
-    try {
-      const base = { ...this.base, ...this.lockedValues([...this.locked]) };
-      const result = await this.hooks.preview(
-        text,
-        base,
-        [...this.locked],
-        this.controller.signal,
-        this.revisions(),
-        isFinal,
-        this.semanticPreview ? paint : undefined,
-      );
-      if (!current()) return;
-      if (result) {
-        if (
-          result.hint &&
-          (!result.criteria || !changedFields(base, result.criteria).length)
-        ) {
-          this.hooks.warn(result.hint);
-          return;
-        }
-        paint(result);
+    const task = (async () => {
+      try {
+        const result = await this.hooks.preview(
+          text,
+          base,
+          [...this.locked],
+          this.controller!.signal,
+          this.revisions(),
+          isFinal,
+          this.semanticPreview ? paint : undefined,
+        );
+        if (!current()) return;
+        if (result) paint(result);
+        if (latest?.semanticPending) return;
+        if (isFinal && latest && this.semanticPreview)
+          this.settled = { text, revision, result: latest };
+        return latest;
+      } catch {
+        if (current()) this.hooks.warn("预览未完成，请重试。");
+      } finally {
+        if (this.inflight?.token === token) this.inflight = undefined;
       }
-      if (latest?.semanticPending) return;
-      if (isFinal && latest && this.semanticPreview)
-        this.settled = { text, revision, result: latest };
-      return latest;
-    } catch {
-      if (current()) this.hooks.warn("预览未完成，请重试。");
-    }
+    })();
+    this.inflight = { token, isFinal, text, revision, promise: task };
+    return task;
   }
   positionSafe() {
-    return (
-      this.startView === this.viewActionRevision ||
-      !/[左右](边|侧|款|面)?/.test(this.transcript())
-    );
+    if (this.startView === this.viewActionRevision) return true;
+    const text = this.transcript()
+      .replace(/\s/g, "")
+      .replace(
+        /([0-9零一二两三四五六七八九十百千])(?:元|块|颗|键|克|毫米|mm|%)?左右/gi,
+        "$1",
+      );
+    return !/[左右](?:边|侧|款|面|手边|方)?/.test(text);
   }
   rollback() {
     this.interrupt();
@@ -253,15 +300,20 @@ export function finishCommand(text: string) {
 
 export type VoicePhase = "connecting" | "listening" | "finishing";
 
+const WS_OPEN = 1;
+
 export class SpeechAdapter {
   traceId?: string;
   phase: VoicePhase = "connecting";
+  finishTimeoutMs = 8000;
   private onPhase?: (phase: VoicePhase) => void;
+  private onAbort?: () => void;
   private buffer: ArrayBuffer[] = [];
   private worklet?: AudioWorkletNode;
   private timeout?: ReturnType<typeof setTimeout>;
-  constructor(onPhase?: (phase: VoicePhase) => void) {
+  constructor(onPhase?: (phase: VoicePhase) => void, finishTimeoutMs = 8000) {
     this.onPhase = onPhase;
+    this.finishTimeoutMs = finishTimeoutMs;
   }
   get finishing() {
     return this.phase === "finishing";
@@ -326,8 +378,12 @@ export class SpeechAdapter {
       this.onPhase?.(this.phase);
     } else this.closed = true;
     this.release();
-    if (this.socket?.readyState === 1)
+    if (this.socket?.readyState === WS_OPEN) {
       this.socket.send(finish ? "finish" : "cancel");
+      if (finish && this.onAbort) {
+        this.timeout = setTimeout(() => this.onAbort?.(), this.finishTimeoutMs);
+      }
+    }
     if (!finish) this.socket?.close();
   }
   async open(
@@ -343,6 +399,7 @@ export class SpeechAdapter {
       this.socket?.close();
       fail();
     };
+    this.onAbort = abort;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (this.closed) {
@@ -365,7 +422,7 @@ export class SpeechAdapter {
           this.buffer.push(data.pcm.buffer);
           return;
         }
-        if (socket.readyState !== 1 || socket.bufferedAmount > 128000)
+        if (socket.readyState !== WS_OPEN || socket.bufferedAmount > 128000)
           return abort();
         scheduler.hooks.level?.(data.level, data.onset);
         if (data.onset) scheduler.interrupt();

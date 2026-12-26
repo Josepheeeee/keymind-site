@@ -65,12 +65,16 @@ export function resolveCommand(
   const all = [
     ...new Map([...rows, ...pair].map((v) => [v.versionId, v])).values(),
   ];
-  // 先定位完整型号，避免把 X75 之类的型号片段当成独立版本编号。
+  // 按名称长度降序并在剩余文本上匹配，避免短前缀型号与完整型号碰撞（如 "雾白 75" 与 "雾白 75 Pro"）。
+  const byNameLength = [...all].sort(
+    (a, b) =>
+      b.name.replace(/\s/g, "").length - a.name.replace(/\s/g, "").length,
+  );
   let rest = text;
-  for (const item of all) {
+  for (const item of byNameLength) {
     const name = item.name.replace(/\s/g, "").toUpperCase();
-    const i = text.indexOf(name);
-    if (name && i >= 0) {
+    const i = name ? rest.indexOf(name) : -1;
+    if (i >= 0) {
       found.push({ i, item });
       rest = rest.replaceAll(name, " ".repeat(name.length));
     }

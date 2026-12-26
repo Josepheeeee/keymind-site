@@ -2,6 +2,7 @@
   color-scheme: light;
   --km-bg-canvas: #faf9f5;
   --km-bg-surface: #fffefa;
+  --km-bg-float: rgba(253, 252, 248, 0.98);
   --km-bg-card: #fffefa;
   --km-bg-subtle: #f1f1e9;
   --km-bg-elevated: #fffefa;
@@ -11,15 +12,31 @@
   --km-text-muted: #60695e;
   --km-border-default: #d9ded3;
   --km-border-strong: #798579;
+  --km-border-focus: #698360;
+  --km-edge-soft: 1px solid rgba(52, 65, 41, 0.17);
   --km-accent-primary: #263e2b;
   --km-accent-hover: #435e43;
   --km-accent-on: #fff;
   --km-accent-soft: #e3ebdb;
+  --km-accent-busy: #d8e9cf;
   --km-accent-border: #849675;
   --km-accent-glow: #34543118;
+  --km-focus-ring: #357451;
   --km-voice-active: #356849;
+  --km-voice-final: #1e2f1d;
+  --km-voice-partial: #70806e;
+  --km-voice-mark-bg: #d8e7bf;
+  --km-voice-wireless-bg: #c7e5d9;
+  --km-voice-inferred-bg: #f5eaca;
+  --km-voice-inferred-ink: #856223;
+  --km-voice-chip-bg: #e5eedc;
+  --km-voice-chip-hover: #d3e1c6;
+  --km-voice-locked-bg: #f4f2e9;
+  --km-voice-locked-border: #d5d3c4;
+  --km-voice-rec-dot: #bb4136;
   --km-warn-bg: #fbefd7;
   --km-warn-text: #79491b;
+  --km-warn-border: #d99835;
   --km-danger-bg: #f9e6e2;
   --km-danger-text: #922b1f;
   --km-font-sans: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -31,18 +48,10 @@
   --km-radius-md: 12px;
   --km-radius-lg: 18px;
   --km-shadow: 0 12px 45px #27371c22, 0 2px 6px #27371c0d;
+  --km-shadow-float: 0 4px 10px #27211212, 0 14px 36px #27211226;
   --km-line: 1px solid var(--km-border-default);
   --km-overlay: #16251842;
   --km-duration-fast: 120ms;
   --km-duration: 200ms;
   --km-ease-out: cubic-bezier(0.2, 0, 0, 1);
-}
-@theme inline {
-  --color-pine: var(--km-accent-primary);
-  --color-voice: var(--km-voice-active);
-  --color-canvas: var(--km-bg-canvas);
-  --color-muted: var(--km-text-secondary);
-  --color-surface: var(--km-bg-surface);
-  --font-sans: var(--km-font-sans);
-  --font-mono: var(--km-font-mono);
 }

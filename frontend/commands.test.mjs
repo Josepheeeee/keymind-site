@@ -110,3 +110,19 @@ test("有歧义时不自动加购或试听", () => {
   );
   assert.equal(resolveCommand("为什么试听音量变化了", rows, pair), undefined);
 });
+
+test("商品名称存在前缀包含关系时按完整型号命中，不产生碰撞", () => {
+  const prefixRows = [
+    { versionId: "K01", name: "雾白 75" },
+    { versionId: "K08", name: "雾白 75 Pro" },
+  ];
+  assert.deepEqual(resolveCommand("把雾白 75 Pro 加入购物车", prefixRows, []), {
+    kind: "cart",
+    item: prefixRows[1],
+  });
+  assert.deepEqual(resolveCommand("对比雾白 75 和雾白 75 Pro", prefixRows, []), {
+    kind: "compare",
+    items: prefixRows,
+  });
+});
+

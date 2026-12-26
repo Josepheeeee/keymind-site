@@ -26,6 +26,9 @@ import { isFilter, resetFilter, resolveCommand } from "./commands";
 import { playKeyboard } from "../features/compare/SoundPlayer";
 import { Skydive, SpeechAdapter, type VoicePhase } from "../voice";
 
+export type ToastKind = "info" | "cart" | "retry";
+export type Toast = { text: string; kind: ToastKind };
+
 type ViewUI = {
   agent: boolean;
   playback?: { versionId: string; token: number };
@@ -33,7 +36,7 @@ type ViewUI = {
   detail?: Item;
   side?: number;
   invalid: boolean;
-  toast: string;
+  toast: Toast | null;
   input: string;
   dialog?: {
     title: string;
@@ -71,7 +74,12 @@ const idleVoice: VoiceDraft = {
   phase: null,
   hint: "",
 };
-const idleView: ViewUI = { agent: false, invalid: false, toast: "", input: "" };
+const idleView: ViewUI = {
+  agent: false,
+  invalid: false,
+  toast: null,
+  input: "",
+};
 const idleAgent: AgentRun = { step: "" };
 function merge<State>(state: State, patch: Partial<State>) {
   return { ...state, ...patch };
@@ -120,7 +128,8 @@ function useWorkspace() {
     ...clock.current!.revisions(),
   });
   const post = api(meta);
-  const warn = (toast: string) => display({ toast });
+  const warn = (text: string, kind: ToastKind = "info") =>
+    display({ toast: text ? { text, kind } : null });
   const retry = () => setCatalog({ reload: reload + 1 });
   function update(patch: Partial<Task>) {
     if (
@@ -130,11 +139,6 @@ function useWorkspace() {
       patch.compare !== undefined
     )
       commandNumber.current++;
-    if (
-      (patch.page !== undefined && patch.page !== current.current.page) ||
-      (patch.query !== undefined && patch.query !== current.current.query)
-    )
-      setCatalog({ list: undefined });
     const next = { ...current.current, ...patch, at: Date.now() };
     current.current = next;
     setTask(next);
@@ -221,22 +225,41 @@ function useWorkspace() {
       .then((features) => setCatalog({ features }))
       .catch(() => warn("导购暂不可用"));
     history.scrollRestoration = "manual";
-    function save() {
+    let scrollTimer: ReturnType<typeof setTimeout> | undefined;
+    let scrollPending = false;
+    function flushScroll() {
+      clearTimeout(scrollTimer);
+      scrollTimer = undefined;
+      scrollPending = false;
       if (mic.current || initialScroll.current || current.current.y === scrollY)
         return;
       // 被动滚动只更新已有记录的阅读位置，不能续期或重新创建已删除的任务。
       current.current = { ...current.current, y: scrollY };
       persistScroll(scrollY);
     }
+    function scheduleScroll() {
+      if (!scrollTimer) {
+        flushScroll();
+        scrollTimer = setTimeout(() => {
+          scrollTimer = undefined;
+          if (scrollPending) flushScroll();
+        }, 250);
+      } else {
+        scrollPending = true;
+      }
+    }
     function leave() {
-      save();
+      flushScroll();
       if (mic.current) endVoice();
       else scheduler.interrupt();
     }
-    window.addEventListener("scroll", save);
+    window.addEventListener("scroll", scheduleScroll, { passive: true });
+    window.addEventListener("scrollend", flushScroll, { passive: true });
     window.addEventListener("pagehide", leave);
     return () => {
-      window.removeEventListener("scroll", save);
+      clearTimeout(scrollTimer);
+      window.removeEventListener("scroll", scheduleScroll);
+      window.removeEventListener("scrollend", flushScroll);
       window.removeEventListener("pagehide", leave);
     };
   }, []);
@@ -263,7 +286,7 @@ function useWorkspace() {
           setCatalog({ list: result });
       })
       .catch(() => {
-        if (!controller.signal.aborted) warn("目录暂不可用，请重试。");
+        if (!controller.signal.aborted) warn("目录暂不可用，请重试。", "retry");
       });
     return () => controller.abort();
   }, [
@@ -294,7 +317,7 @@ function useWorkspace() {
         if (!controller.signal.aborted) setCatalog({ pair: result });
       })
       .catch(() => {
-        if (!controller.signal.aborted) warn("版本读取失败，请重试。");
+        if (!controller.signal.aborted) warn("版本读取失败，请重试。", "retry");
       });
     return () => controller.abort();
   }, [task.picks, task.c, reload]);
@@ -335,7 +358,8 @@ function useWorkspace() {
           if (!controller.signal.aborted && !result.hint) previewText(result);
         })
         .catch(() => {
-          if (!controller.signal.aborted) warn("文字预览未完成，请重试。");
+          if (!controller.signal.aborted)
+            warn("文字预览未完成，请重试。", "retry");
         });
     }, 240);
     return () => {
@@ -344,6 +368,7 @@ function useWorkspace() {
     };
   }, [
     view.input,
+    task.category,
     task.query,
     task.c,
     task.sessionId,
@@ -355,7 +380,7 @@ function useWorkspace() {
     const next = { ...criteria, ...changes };
     scheduler.interrupt();
     setAgent({ proposal: undefined });
-    display({ invalid: !valid(next), toast: "" });
+    display({ invalid: !valid(next), toast: null });
     if (!valid(next)) return;
     if (voiceActive) {
       setVoice({
@@ -381,12 +406,12 @@ function useWorkspace() {
     mic.current = null;
     setVoice({ ...idleVoice, preview: undefined, draft: undefined });
     scheduler.rollback();
-    display({ invalid: false, detail: undefined, toast: "" });
+    display({ invalid: false, detail: undefined, toast: null });
   }
   function changePicks(picks: string[], compare = false) {
     scheduler.viewChange();
     setAgent({ proposal: undefined });
-    setCatalog({ pair: undefined });
+    if (!picks.length) setCatalog({ pair: undefined });
     update({ picks, compare });
     display({ side: undefined, detail: undefined });
   }
@@ -440,9 +465,9 @@ function useWorkspace() {
     if (!item.category || item.reason === "已下架")
       return warn("该版本暂不可用。");
     if (cart.some((v) => v.versionId === item.versionId))
-      return warn(item.name + " 已在购物车中");
+      return warn(item.name + " 已在购物车中", "cart");
     update({ cart: [...cart, item] });
-    warn("已加入购物车 · " + item.name);
+    warn("已加入购物车 · " + item.name, "cart");
   }
   function selection() {
     const turn = task.history.slice(
@@ -499,7 +524,8 @@ function useWorkspace() {
     cancel();
     const token = ++commandNumber.current;
     const unchanged = () => token === commandNumber.current;
-    display({ input: "", toast: "", agent: !!command && visible.inReply });
+    const snapshot = current.current;
+    display({ input: "", toast: null, agent: !!command && visible.inReply });
     setAgent({ proposal: undefined });
     if (!command && !localFilter) {
       defaults();
@@ -521,7 +547,7 @@ function useWorkspace() {
       const ids = command.items.map((i) => i.versionId);
       post("catalog/versions", {
         versionIds: ids,
-        criteria: task.c,
+        criteria: snapshot.c,
         compare: true,
       })
         .then((result) => {
@@ -553,7 +579,7 @@ function useWorkspace() {
             text: "",
             result: {
               ...result,
-              criteria: task.c,
+              criteria: snapshot.c,
               tradeoff:
                 (quiet ? quiet.name + " 使用静音轴，" : "") + note + "。",
             },
@@ -561,15 +587,15 @@ function useWorkspace() {
           display({ agent: true });
         })
         .catch(() => {
-          if (unchanged()) warn("版本读取失败，请重试。");
+          if (unchanged()) warn("版本读取失败，请重试。", "retry");
         });
       return true;
     }
     const locked = spoken ? [...scheduler.locked] : [];
     post("catalog/preview", {
-      category: task.category,
-      criteria: { ...task.c, ...scheduler.lockedValues(locked) },
-      query: task.query,
+      category: snapshot.category,
+      criteria: { ...snapshot.c, ...scheduler.lockedValues(locked) },
+      query: snapshot.query,
       transcript: message,
       voiceTraceId,
       locked,
@@ -579,7 +605,7 @@ function useWorkspace() {
         confirmFilter(message, result);
       })
       .catch(() => {
-        if (unchanged()) warn("筛选失败，请重试。");
+        if (unchanged()) warn("筛选失败，请重试。", "retry");
       });
     return true;
   }
@@ -597,7 +623,7 @@ function useWorkspace() {
     )
       return;
     commandNumber.current++;
-    display({ agent: true, detail: undefined, toast: "", input: message });
+    display({ agent: true, detail: undefined, toast: null, input: message });
     if (message.length > 800) return warn("请将输入缩短到 800 字以内。");
     cancel();
     setAgent({ proposal: undefined });
@@ -654,7 +680,8 @@ function useWorkspace() {
             value.action === "select" &&
             visibleIds.includes(value.versionId) &&
             message.split(/[^A-Za-z0-9_-]/).includes(value.versionId) &&
-            /选定|就选/.test(message)
+            /选定|就选/.test(message) &&
+            !/不|别|不要|取消|暂不/.test(message)
           )
             update({ chosen: value.versionId });
           else if (value.action === "replace")
@@ -723,19 +750,19 @@ function useWorkspace() {
         },
       });
     } catch {
-      if (relevant()) warn("版本读取失败，请重试。");
+      if (relevant()) warn("版本读取失败，请重试。", "retry");
     }
   }
   async function start() {
     visibleAtStart.current = selection();
     commandNumber.current++;
     scheduler.begin(task.c, features.semanticPreview);
-    display({ agent: false, detail: undefined, toast: "", invalid: false });
+    display({ agent: false, detail: undefined, toast: null, invalid: false });
     setAgent({ proposal: undefined });
     setVoice({ ...idleVoice, phase: "connecting", draft: task.c });
     const adapter = (mic.current = new SpeechAdapter((phase) => {
       if (mic.current !== adapter) return;
-      if (phase === "finishing") scheduler.interrupt();
+      if (phase === "finishing") scheduler.prepareFinish();
       setVoice({ phase });
     }));
     const fail = () => {
@@ -781,11 +808,14 @@ function useWorkspace() {
           }
           const safe = scheduler.positionSafe();
           endVoice();
-          if (!safe)
+          if (!safe) {
+            const targets = current.current.picks.join(" / ");
             return warn(
-              "左右位置已变化，请确认具体版本 " +
-                current.current.picks.join(" / "),
+              targets
+                ? "左右位置已变化，请确认具体版本 " + targets
+                : "左右位置已变化，请用型号或编号重新指定。",
             );
+          }
           if (!text) {
             if (!adapter.commanded) warn("没有收到清晰的语音，请重试。");
             return;

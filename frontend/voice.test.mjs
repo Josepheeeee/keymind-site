@@ -736,3 +736,90 @@ test("跨句改口只标已生效的金额和颗数，歧义不覆盖原区间",
   );
   assert.deepEqual(words("87颗", { requiredQty: 100 }), []);
 });
+
+test("E19 流式语义预览遇到歧义且无新增有效条件时保留原有效条件并触发提示", async () => {
+  const { scheduler, calls, seen } = streamingProbe();
+  const warnings = [];
+  scheduler.hooks.warn = (hint) => warnings.push(hint);
+  const first = scheduler.refresh(false);
+  const validSnapshot = {
+    criteria: { quiet: true, maxFen: 50000 },
+    semanticPending: false,
+  };
+  calls[0].emit(validSnapshot);
+  calls[0].resolve();
+  await first;
+  const second = scheduler.refresh(true);
+  calls[1].emit({
+    criteria: {},
+    hint: "请说明 500 元左右的具体区间",
+    semanticPending: false,
+  });
+  calls[1].resolve();
+  const result = await second;
+  assert.deepEqual(seen, [validSnapshot]);
+  assert.deepEqual(scheduler.active, validSnapshot.criteria);
+  assert.equal(warnings.at(-1), "请说明 500 元左右的具体区间");
+  assert.equal(result?.hint, "请说明 500 元左右的具体区间");
+});
+
+test("换位后 positionSafe 放过约数说法，仍拦截左右位置指代", () => {
+  const scheduler = new Skydive({
+    cancel() {},
+    paint() {},
+    subtitle() {},
+    warn() {},
+    preview: async () => ({ criteria: {} }),
+  });
+  scheduler.begin({});
+  scheduler.viewChange();
+  for (const ok of ["500 左右", "五百元左右，无线", "100颗左右"]) {
+    scheduler.segments.clear();
+    scheduler.segments.set(1, ok);
+    assert.equal(scheduler.positionSafe(), true, ok);
+  }
+  for (const blocked of [
+    "把左边加入购物车",
+    "500 左右，看右边那款",
+    "选右手边",
+    "看左方",
+  ]) {
+    scheduler.segments.clear();
+    scheduler.segments.set(1, blocked);
+    assert.equal(scheduler.positionSafe(), false, blocked);
+  }
+});
+
+test("停录 prepareFinish 不中止已在途的同文本最终语义流，finalPreview 直接复用", async () => {
+  const { scheduler, calls, seen } = streamingProbe();
+  scheduler.segments.set(1, "办公室用安静一点");
+  const inflight = scheduler.refresh(true);
+  assert.equal(calls.length, 1);
+  scheduler.prepareFinish();
+  assert.equal(calls[0].signal.aborted, false);
+  const donePromise = scheduler.finalPreview();
+  const finalSnapshot = {
+    criteria: { quiet: true },
+    semanticPending: false,
+  };
+  calls[0].emit(finalSnapshot);
+  calls[0].resolve();
+  const [r1, r2] = await Promise.all([inflight, donePromise]);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(r1, finalSnapshot);
+  assert.deepEqual(r2, finalSnapshot);
+  assert.deepEqual(seen, [finalSnapshot]);
+});
+
+test("SpeechAdapter 停录进入 finishing 若服务端未返回 finished，超时后自动释放并回退", async (t) => {
+  const c = await capture(t);
+  c.adapter.finishTimeoutMs = 30;
+  c.connect();
+  c.emit("ready");
+  c.adapter.stop(true);
+  assert.equal(c.adapter.phase, "finishing");
+  await new Promise((resolve) => setTimeout(resolve, 70));
+  assert.equal(c.adapter.closed, true);
+  assert.equal(c.released()[2], 1);
+});
+

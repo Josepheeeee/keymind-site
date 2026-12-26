@@ -1,13 +1,19 @@
+import { lazy, Suspense } from "react";
 import { AppContext, useTask, useView, useVoice } from "./store";
 import { cats, type Category } from "../features/catalog/types";
 import { CatalogGrid } from "../features/catalog/CatalogGrid";
 import { CompareDock } from "../features/compare/CompareDock";
 import { ShoppingCart } from "../features/compare/ShoppingCart";
 import { DetailDrawer } from "../features/compare/DetailDrawer";
-import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ConfirmDialog, useDrawerOpen } from "../components/ConfirmDialog";
 import { FeedbackModal } from "../components/FeedbackModal";
 import { ToastBanner } from "../components/ToastBanner";
-import { VoiceReviewEntry } from "../features/voice-review/VoiceReviewDrawer"; // TEMP_TEST_ONLY
+// TEMP_TEST_ONLY: 仅在 features.voiceLog 开启时按需加载，避免静态打入生产主包。
+const VoiceReviewEntry = lazy(() =>
+  import("../features/voice-review/VoiceReviewDrawer").then((module) => ({
+    default: module.VoiceReviewEntry,
+  })),
+);
 
 function Header() {
   const { task, update, switchCategory, removeHistory, features } = useTask();
@@ -71,14 +77,19 @@ function Header() {
             </label>
             <button
               onClick={(e) => {
-                e.currentTarget.closest("details")!.open = false;
+                const menu = e.currentTarget.closest("details");
+                if (menu) menu.open = false;
                 removeHistory();
               }}
             >
               删除记录
             </button>
             {/* TEMP_TEST_ONLY 上线前移除 */}
-            {features.voiceLog && <VoiceReviewEntry />}
+            {features.voiceLog && (
+              <Suspense fallback={null}>
+                <VoiceReviewEntry />
+              </Suspense>
+            )}
           </div>
         </details>
         <button
@@ -111,6 +122,7 @@ function Header() {
 function AppShell() {
   const { task, features, pair, changePicks } = useTask();
   const { view } = useView();
+  const drawerOpen = useDrawerOpen();
   return (
     <>
       <Header />
@@ -154,7 +166,7 @@ function AppShell() {
       <DetailDrawer />
       <ConfirmDialog />
       {view.feedback && <FeedbackModal />}
-      {!view.detail && !view.cartOpen && <ToastBanner />}
+      {!drawerOpen && <ToastBanner />}
     </>
   );
 }

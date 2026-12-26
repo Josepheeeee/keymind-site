@@ -1,6 +1,22 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { useTask, useView } from "../app/store";
 import { ToastBanner } from "./ToastBanner";
+
+let openDrawers = 0;
+const drawerListeners = new Set<() => void>();
+function notifyDrawers() {
+  drawerListeners.forEach((listener) => listener());
+}
+export function useDrawerOpen() {
+  return useSyncExternalStore(
+    (listener) => {
+      drawerListeners.add(listener);
+      return () => drawerListeners.delete(listener);
+    },
+    () => openDrawers > 0,
+  );
+}
+
 export function Overlay({
   title,
   close,
@@ -14,10 +30,21 @@ export function Overlay({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const element = dialog.current!;
+    const element = dialog.current;
+    if (!element) return;
     element.showModal();
-    return () => element.close();
-  }, []);
+    if (drawer) {
+      openDrawers++;
+      notifyDrawers();
+    }
+    return () => {
+      element.close();
+      if (drawer) {
+        openDrawers = Math.max(0, openDrawers - 1);
+        notifyDrawers();
+      }
+    };
+  }, [drawer]);
   return (
     <dialog
       ref={dialog}

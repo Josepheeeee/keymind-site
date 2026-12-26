@@ -11,7 +11,10 @@ export function SoundPlayer({ item }: { item: Item }) {
   const player = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [volume, setVolume] = useState(1);
   const [failed, setFailed] = useState(false);
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
   const recording =
     item.recording &&
     URL.canParse(item.recording, location.href) &&
@@ -31,6 +34,7 @@ export function SoundPlayer({ item }: { item: Item }) {
     // 模拟练习音只供示意，不写入商品资料，也不作为同版录音报错。
     const element = audio.current ?? new Audio();
     player.current = element;
+    element.volume = volumeRef.current;
     if (demo) {
       element.preload = "none";
       element.src = source;
@@ -164,10 +168,11 @@ export function SoundPlayer({ item }: { item: Item }) {
             min="0"
             max="1"
             step="0.01"
-            defaultValue="1"
+            value={volume}
             onChange={(event) => {
-              if (player.current)
-                player.current.volume = event.target.valueAsNumber;
+              const next = event.target.valueAsNumber;
+              setVolume(next);
+              if (player.current) player.current.volume = next;
             }}
           />
         </label>

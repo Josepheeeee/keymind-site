@@ -193,9 +193,11 @@ export function VoiceReviewEntry() {
       <small>录音单独保存在服务端，取消或异常也会留存。请在回听中删除。</small>
       <button
         onClick={(event) => {
-          const menu = event.currentTarget.closest("details")!;
-          menu.open = false;
-          menu.querySelector("summary")?.focus();
+          const menu = event.currentTarget.closest("details");
+          if (menu) {
+            menu.open = false;
+            menu.querySelector("summary")?.focus();
+          }
           setOpen(true);
         }}
       >
