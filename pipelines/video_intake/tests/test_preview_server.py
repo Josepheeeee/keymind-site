@@ -1,0 +1,380 @@
+"""本地键音与短视频复核服务。仅访问临时采集目录、回环 HTTP 和命令替身。"""
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, redirect_stderr, redirect_stdout
+import hashlib
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from threading import Barrier, Thread
+import unittest
+from unittest.mock import patch
+
+from pipelines.video_intake import preview_server as preview
+from pipelines.video_intake.config import IntakeConfig
+
+
+CLIP = {"platform": "bilibili", "source_id": "BV1test123", "file": "clip_01.wav"}
+WAV = b"RIFF" + bytes(range(100))
+MP4 = b"ftypmp42" + bytes(range(32))
+WAV_URL = "/media/wav/bilibili/BV1test123/clip_01.wav"
+MP4_URL = "/media/video/bilibili/BV1test123/clip_01.mp4"
+ENSURE = "/api/ensure-video"
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def command_target(cmd, options):
+    output = cmd[cmd.index("-o") + 1] if "yt_dlp" in cmd else cmd[-1]
+    return Path(options.get("cwd", ".")) / output
+
+
+def fake_run(cmd, **options):
+    command_target(cmd, options).write_bytes(b"video" if "yt_dlp" in cmd else MP4)
+    return subprocess.CompletedProcess(cmd, 0, "", "")
+
+
+class PreviewServerTests(unittest.TestCase):
+    def setUp(self):
+        self.config = IntakeConfig(root=Path(self.enterContext(tempfile.TemporaryDirectory())))
+        derived = self.config.derived_dir
+        self.products = derived / "products"
+        self.wav = self.config.clips_dir("bilibili", CLIP["source_id"]) / CLIP["file"]
+        self.mp4 = derived / "video_clips" / "bilibili" / CLIP["source_id"] / "clip_01.mp4"
+        self.manifest = self.wav.with_name("clips.json")
+        clip = dict(CLIP, start_sec=12.5, end_sec=17.0, duration_sec=4.5, sample_rate=44100,
+                    channels=2, score=91.2, attributed_switch="雪顶可可",
+                    attribution_status="single_switch", attribution_source="specs_backfill")
+        write_json(self.manifest, {"clips": [clip]})
+        self.wav.write_bytes(WAV)
+        self.group = dict(variant_type="switch", variant_label="雪顶可可",
+                          attribution_status="attributed", clips=[clip])
+        write_json(self.products / "KM0001.json", {
+            "product_id": "KM0001", "brand": "WOBKEY", "model": "Rainy 75", "category": "键盘",
+            "sources": [{"platform": "bilibili", "source_id": CLIP["source_id"]}],
+            "clips_by_variant": [self.group], "shared_specs": {"定位板": [{"value": "FR4"}]},
+            "pros": [{"point": "声音干净"}],
+        })
+
+        self.enterContext(patch.object(preview, "resolve_ffmpeg", return_value="ffmpeg"))
+        self.run = self.enterContext(patch.object(preview.subprocess, "run", side_effect=fake_run))
+        # 即使有人把 subprocess.run 提前绑定为默认参数，也不能真的启动命令。
+        self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("禁止外部命令")))
+        server = self.enterContext(ThreadingHTTPServer(("127.0.0.1", 0), preview.make_handler(self.config)))
+        self.port = server.server_port
+        thread = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+
+    def request(self, method, path, body=None, **headers):
+        with closing(HTTPConnection("127.0.0.1", self.port, timeout=5)) as client:
+            client.request(method, path, body, headers)
+            with client.getresponse() as response:
+                return response.status, response.headers, response.read()
+
+    def post(self, payload=CLIP, expected=200, **headers):
+        raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        headers.setdefault("Content-Type", "application/json")
+        status, _, body = self.request("POST", ENSURE, raw, **headers)
+        self.assertEqual(status, expected, body)
+        result = json.loads(body)
+        self.assertEqual(result["ok"], expected == 200)
+        if expected != 200:
+            self.assertTrue(result["error"])
+        return result
+
+    def test_reject_non_loopback_before_binding(self):
+        with patch("socketserver.TCPServer.__init__", side_effect=AssertionError("不能绑定")):
+            for host in ("0.0.0.0", "::", "192.0.2.1", "localhost.example", ""):
+                with self.subTest(host=host), self.assertRaises(ValueError):
+                    preview.serve(self.config.root, host=host, port=0)
+
+    def test_reject_foreign_host_and_cross_origin_post(self):
+        self.assertEqual(self.request("GET", "/api/catalog", Host="foreign.example")[0], 403)
+        for origin in ("https://foreign.example", "null", "http://127.0.0.1:1"):
+            status, headers, body = self.request("POST", ENSURE, json.dumps(CLIP), Origin=origin,
+                                                 **{"Content-Type": "application/json"})
+            self.assertEqual(status, 403)
+            self.assertEqual(headers["Connection"], "close")
+            self.assertFalse(json.loads(body)["ok"])
+        self.run.assert_not_called()
+
+    def test_empty_directory(self):
+        config = IntakeConfig(root=self.config.root / "empty")
+        config.root.mkdir()
+        data = preview.load_preview_catalog(config)
+        self.assertEqual(data["products"], [])
+        for field in ("total_products", "products_with_clips", "total_clips", "total_cached_videos"):
+            self.assertEqual(data[field], 0)
+        self.assertFalse(config.derived_dir.exists())
+
+    def test_catalog_counts_playable_products_and_unique_files(self):
+        board = dict(self.group, variant_type="host_board", variant_label="Rainy 75")
+        write_json(self.products / "KM0002.json", {"product_id": "KM0002", "category": "轴体",
+                   "model": "雪顶可可", "clips_by_variant": [board]})
+        write_json(self.products / "KM0003.json", {"product_id": "KM0003", "model": "未切片"})
+        status, _, body = self.request("GET", "/api/catalog")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertNotIn("root", data)
+        self.assertEqual((data["total_products"], data["products_with_clips"]), (3, 2))
+        self.assertEqual((data["total_clips"], data["total_cached_videos"]), (1, 0))
+        keyboard, switch, empty = data["products"]
+        self.assertEqual(keyboard["product_id"], "KM0001")
+        self.assertEqual(keyboard["specs"]["shared"][0]["values"], ["FR4"])
+        self.assertEqual(switch["clips_by_variant"][0]["variant_type"], "host_board")
+        self.assertEqual(empty["clip_count"], 0)
+        for product in (keyboard, switch):
+            self.assertEqual((product["clip_count"], product["variant_count"]), (1, 1))
+            self.assertEqual(product["cached_video_count"], 0)
+            group, = product["clips_by_variant"]
+            clip, = group["clips"]
+            self.assertFalse(clip["has_video"])
+            self.assertEqual(clip["wav_url"], WAV_URL)
+            self.assertIn("t=12", clip["bili_url"])
+
+    def test_catalog_skips_incomplete_batch_files_and_recovers(self):
+        for i, bad in enumerate((b'{"model":', b"null", b"[]", b"\xff"), start=2):
+            (self.products / f"KM{i:04}.json").write_bytes(bad)
+        write_json(self.config.derived_dir / "index" / "derived_summary.json", [])
+        data = preview.load_preview_catalog(self.config)
+        self.assertEqual([p["product_id"] for p in data["products"]], ["KM0001"])
+        self.assertEqual(data["total_clips"], 1)
+        write_json(self.products / "KM0002.json", {"product_id": "KM0002", "model": "已写完"})
+        self.assertEqual(preview.load_preview_catalog(self.config)["total_products"], 2)
+
+    def test_partial_product_keeps_valid_groups_and_other_platform_wavs(self):
+        source = self.config.clips_dir("douyin", "123")
+        source.mkdir(parents=True)
+        (source / CLIP["file"]).write_bytes(WAV)
+        clip = dict(CLIP, platform="douyin", source_id="123", start_sec=None, score="待定")
+        pending = dict(self.group, attribution_status="unattributed",
+                       clips=[None, dict(clip, file="../clip_01.wav"), clip])
+        write_json(self.products / "KM0002.json", {
+            "product_id": "KM0002", "clips_by_variant": [None, {"clips": 1}, pending],
+            "shared_specs": [], "variant_specs": [None], "pros": [{"point": []}],
+        })
+        status, _, body = self.request("GET", "/api/catalog")
+        self.assertEqual(status, 200)
+        product = json.loads(body)["products"][1]
+        self.assertEqual((product["clip_count"], product["variant_count"]), (1, 0))
+        item = product["clips_by_variant"][0]["clips"][0]
+        self.assertEqual(item["bili_url"], "")
+        self.assertEqual(self.request("GET", item["wav_url"])[2], WAV)
+        self.post(clip, 400)
+        self.run.assert_not_called()
+
+    def test_missing_or_empty_wav_is_not_playable(self):
+        self.wav.unlink()
+        for state in ("missing", "empty"):
+            with self.subTest(state=state):
+                if state == "empty":
+                    self.wav.touch()
+                data = preview.load_preview_catalog(self.config)
+                self.assertEqual(data["total_products"], 1)
+                self.assertEqual(data["products_with_clips"], 0)
+                self.assertEqual(data["total_clips"], 0)
+
+    def test_empty_or_outdated_mp4_is_not_a_cache_hit(self):
+        self.mp4.parent.mkdir(parents=True)
+        self.mp4.touch()
+        self.assertEqual(preview.load_preview_catalog(self.config)["total_cached_videos"], 0)
+        self.mp4.write_bytes(MP4)
+        os.utime(self.mp4, (100, 100))
+        self.assertEqual(preview.load_preview_catalog(self.config)["total_cached_videos"], 0)
+        self.assertFalse(self.post()["cached"])
+
+    def test_media_get_head_and_single_ranges(self):
+        self.mp4.parent.mkdir(parents=True)
+        self.mp4.write_bytes(MP4)
+        for url, content, mime in ((WAV_URL, WAV, "audio/wav"), (MP4_URL, MP4, "video/mp4")):
+            size = len(content)
+            for method in ("GET", "HEAD"):
+                with self.subTest(url=url, method=method):
+                    status, headers, body = self.request(method, url)
+                    self.assertEqual(status, 200)
+                    self.assertEqual(headers["Content-Type"], mime)
+                    self.assertEqual(headers["Accept-Ranges"], "bytes")
+                    self.assertEqual(int(headers["Content-Length"]), size)
+                    self.assertEqual(body, content if method == "GET" else b"")
+                for spec, start, end in (("0-15", 0, 15), ("0-", 0, size - 1), ("-4", size - 4, size - 1),
+                                         ("13-", 13, size - 1), ("32-999", 32, size - 1)):
+                    with self.subTest(url=url, method=method, spec=spec):
+                        status, headers, body = self.request(method, url, Range=f"bytes={spec}")
+                        self.assertEqual(status, 206)
+                        self.assertEqual(headers["Content-Range"], f"bytes {start}-{end}/{size}")
+                        self.assertEqual(int(headers["Content-Length"]), end - start + 1)
+                        self.assertEqual(body, content[start:end + 1] if method == "GET" else b"")
+
+    def test_invalid_ranges(self):
+        for spec in ("104-", "8-4", "-0", "-", "abc-", "1", "1-2,4-5"):
+            with self.subTest(spec=spec):
+                status, headers, body = self.request("GET", WAV_URL, Range=f"bytes={spec}")
+                self.assertEqual(status, 416)
+                self.assertEqual(headers["Content-Range"], f"bytes */{len(WAV)}")
+                self.assertEqual(body, b"")
+
+    def test_media_invalid_paths_and_missing_files(self):
+        for method, url in (("GET", WAV_URL), ("HEAD", MP4_URL)):
+            base, filename = url.rsplit("/", 1)
+            for path in (f"{base}/../{filename}", f"{base}/..%5C{filename}", f"{base}/%2e%2e%2f{filename}",
+                         f"{base}/%252e%252e%252f{filename}", f"{url}%0a",
+                         url.replace(CLIP["source_id"], "%2e%2e"), url.replace("bilibili", "..")):
+                with self.subTest(method=method, path=path):
+                    self.assertEqual(self.request(method, path)[0], 400)
+        for path in (MP4_URL, WAV_URL.replace("01", "02")):
+            self.assertEqual(self.request("GET", path)[0], 404)
+        self.run.assert_not_called()
+
+    def test_invalid_json_and_parameters(self):
+        suffix = json.dumps(CLIP)[1:].encode()
+        for invalid in (b"", b"{", b"\xff", b"x" * 8193, [], None, 1, {}, {"platform": "bilibili"},
+                        b'{"file":"../", ' + suffix, b'{"extra":NaN, ' + suffix):
+            with self.subTest(invalid=str(invalid)[:30]):
+                self.post(invalid, 400)
+        self.post(CLIP, 400, **{"Content-Type": "text/plain"})
+        for field, bad_values in (
+            ("platform", ("douyin", "xiaohongshu", "bilibili/", "..", 3)),
+            ("source_id", ("BV1/..", r"BV1\123", "BV1%2f123", "BV1..", "notBV", 123, [])),
+            ("file", ("../clip_01.wav", r"..\clip_01.wav", "%2e%2e%2fclip_01.wav", "clip_01.mp4",
+                      "clip_01.wav\n", "clip_０１.wav", None)),
+        ):
+            for value in bad_values:
+                with self.subTest(field=field, value=value):
+                    self.post({**CLIP, field: value}, 400)
+        self.run.assert_not_called()
+
+    def test_ensure_requires_wav_and_matching_manifest_entry(self):
+        self.post(dict(CLIP, file="clip_02.wav"), 404)
+        self.wav.with_name("clip_02.wav").write_bytes(WAV)
+        self.post(dict(CLIP, file="clip_02.wav"), 404)
+        self.manifest.unlink()
+        self.post(CLIP, 404)
+        self.run.assert_not_called()
+
+    def test_ensure_rejects_invalid_intervals_and_wrong_source_before_download(self):
+        for start, end in ((-1, 3), (4, 4), (5, 4), (1, 3.9), (2, 7.1), ("1", 5), (0, None)):
+            with self.subTest(start=start, end=end):
+                write_json(self.manifest, {"clips": [dict(CLIP, start_sec=start, end_sec=end)]})
+                self.post(CLIP, 400)
+        write_json(self.manifest, {"source_id": "BVother", "clips": self.group["clips"]})
+        self.post(CLIP, 400)
+        self.run.assert_not_called()
+
+    def test_recut_wav_before_mux_finishes_never_publishes_wrong_video(self):
+        def finish_after_recut(cmd, **options):
+            result = fake_run(cmd, **options)
+            if "yt_dlp" not in cmd:
+                replacement = self.wav.with_suffix(".new")
+                replacement.write_bytes(WAV + b"new batch")
+                replacement.replace(self.wav)
+            return result
+
+        original = dict(self.group["clips"][0], sha256=hashlib.sha256(WAV).hexdigest())
+        write_json(self.manifest, {"clips": [original]})
+        self.run.side_effect = finish_after_recut
+        self.post(CLIP, 500)
+        self.assertEqual(self.wav.read_bytes(), WAV + b"new batch")
+        self.assertFalse(list(self.mp4.parent.glob("*")))
+        self.run.side_effect = fake_run
+        # 新 WAV 先于清单落盘，旧摘要不匹配时不能再下载。
+        self.post(CLIP, 500)
+        self.assertEqual(self.run.call_count, 2)
+        updated = dict(original, sha256=hashlib.sha256(self.wav.read_bytes()).hexdigest())
+        write_json(self.manifest, {"clips": [updated]})
+        self.assertFalse(self.post()["cached"])
+
+    def test_ensure_downloads_section_maps_exact_wav_and_caches(self):
+        first = self.post(Origin=f"http://127.0.0.1:{self.port}")
+        self.assertFalse(first["cached"])
+        self.assertEqual(first["video_url"], MP4_URL)
+        self.assertEqual(self.request("GET", first["video_url"])[2], MP4)
+        self.assertTrue(self.post()["cached"])
+        download, mux = (call.args[0] for call in self.run.call_args_list)
+        self.assertIn("yt_dlp", download)
+        self.assertNotIn("--cookies", download)
+        section = download[download.index("--download-sections") + 1]
+        self.assertRegex(section, r"^\*12\.50*-17(?:\.0+)?$")
+        self.assertIn("https://www.bilibili.com/video/BV1test123", " ".join(download))
+        inputs = [Path(mux[i + 1]) for i, v in enumerate(mux) if v == "-i"]
+        self.assertEqual(inputs[1], self.wav)
+        self.assertEqual([mux[i + 1] for i, v in enumerate(mux) if v == "-map"], ["0:v:0", "1:a:0"])
+        data = preview.load_preview_catalog(self.config)
+        product, = data["products"]
+        group, = product["clips_by_variant"]
+        self.assertEqual((data["total_cached_videos"], product["cached_video_count"],
+                          group["cached_video_count"]), (1, 1, 1))
+        self.assertTrue(group["clips"][0]["has_video"])
+        self.assertEqual(list(self.mp4.parent.iterdir()), [self.mp4])
+
+    def test_ensure_isolates_cookie_copy_and_removes_sidecars(self):
+        cookie = self.config.cookie_file("bilibili")
+        cookie.parent.mkdir()
+        cookie.write_bytes(b"SESSION_FIXTURE")
+
+        def mutate_copy(cmd, **options):
+            if "yt_dlp" in cmd:
+                copy = Path(options.get("cwd", ".")) / cmd[cmd.index("--cookies") + 1]
+                self.assertNotEqual(copy, cookie)
+                self.assertNotIn("SESSION_FIXTURE", str(cmd))
+                self.assertEqual(copy.read_bytes(), cookie.read_bytes())
+                copy.write_bytes(b"modified")
+                copy.with_suffix(".part").touch()
+            return fake_run(cmd, **options)
+
+        self.run.side_effect = mutate_copy
+        self.post()
+        self.assertEqual(cookie.read_bytes(), b"SESSION_FIXTURE")
+        self.assertEqual(list(self.mp4.parent.iterdir()), [self.mp4])
+        self.assertEqual(list(cookie.parent.iterdir()), [cookie])
+
+    def test_ensure_concurrent_requests_cut_once(self):
+        barrier = Barrier(2, timeout=3)
+        ensure = preview.ensure_video_clip
+
+        def simultaneous(*args, **kwargs):
+            barrier.wait()
+            return ensure(*args, **kwargs)
+
+        with patch.object(preview, "ensure_video_clip", side_effect=simultaneous), ThreadPoolExecutor(2) as pool:
+            futures = [pool.submit(self.post) for _ in range(2)]
+            self.assertCountEqual([f.result()["cached"] for f in futures], [False, True])
+        self.assertEqual(self.run.call_count, 2)
+        self.assertEqual(self.mp4.read_bytes(), MP4)
+
+    def test_command_errors_do_not_leak_or_leave_partial_output(self):
+        detail = (r"C:\Users\PRIVATE_USER\hidden\cookies_bilibili.txt /private/fixture.mp4 "
+                  "X-Header: PRIVATE_HEADER\nCookie: SESSDATA=PRIVATE_COOKIE\n"
+                  "Authorization: Bearer PRIVATE_TOKEN\nhttps://example.invalid/?key=PRIVATE_KEY")
+        for stage, timeout in (("yt-dlp", False), ("ffmpeg", False), ("yt-dlp", True)):
+            with self.subTest(stage=stage, timeout=timeout):
+                def fail(cmd, **options):
+                    if stage == "ffmpeg" and "yt_dlp" in cmd:
+                        return fake_run(cmd, **options)
+                    output = command_target(cmd, options)
+                    output.with_suffix(".part").write_bytes(b"partial")
+                    if timeout:
+                        raise subprocess.TimeoutExpired([detail], 1, stderr=detail)
+                    return subprocess.CompletedProcess(cmd, 1, detail, detail)
+
+                self.run.side_effect = fail
+                logs = io.StringIO()
+                with redirect_stderr(logs), redirect_stdout(logs):
+                    result = self.post(CLIP, 500)
+                self.assertIn(stage, result["error"].lower())
+                for secret in ("PRIVATE_", "cookies_bilibili.txt", "/private/fixture.mp4", "X-Header"):
+                    self.assertNotIn(secret, str(result) + logs.getvalue())
+                self.assertFalse(self.mp4.exists())
+                self.assertFalse(list(self.mp4.parent.glob("*")))
+
+
+if __name__ == "__main__":
+    unittest.main()
