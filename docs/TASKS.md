@@ -26,6 +26,38 @@
 
 ## 下一阶段待办
 
+### 2026-12-27 真实商品台账（V3）接入网站与预览机替换待办
+
+> 背景：跨品类通用实验台账（184 款型号 / 1,129 张版本卡，见 [12-通用商品台账与泛化近似召回设计](technical/12-通用商品台账与泛化近似召回设计.md)）、双轨近似召回引擎（[recall.py](../backend/experimental_v3/recall.py)）及四维 OOD 盲测对照（[E20 报告](experiments/E20/REPORT.md)）已完成离线验证，目前仍与主站网页物理隔离。以下为将新版真实商品、卡片、录音与图片完整替换到预览站点前尚未完成的全部事项。
+
+- [x] **阶段 1–2B 离线底座已就绪（本地 3 个原子提交，未推送）**：跨品类建库管线（[ingest.py](../backend/experimental_v3/ingest.py)，27 项单测）、双轨泛化近似召回（[recall.py](../backend/experimental_v3/recall.py)，29 项单测）、四维 OOD 盲测集与防泄漏审计（[check_ood_leakage.py](../evals/product_recall/check_ood_leakage.py)，146/146 通过，24 项单测）；本机已生成 `.local/experimental_v3/catalog_v3.db`（48.9 MB，不入 Git）。
+
+#### 一、媒体与数据资产准备
+
+- [ ] **补齐商品同版实物图**：当前仓库与采集目录均无商品实物图库（仅有视频与音轨）；需决定从官网/渠道补采或从已有评测视频抽取干净静帧并按版本校验。补齐前预览版暂沿用示意图并显式标注「暂无实物图」。
+- [ ] **真实打字音切段转码与媒体打包**：`catalog_v3.db` 中已有 **153 / 1,129** 张版本卡绑定 **436 段**原始 WAV（共 344.3 MB），另有 **172 / 184** 个型号在本地采集目录具备切段。需准备 `ffmpeg` 批量转码为轻量音频（如 M4A / MP3）、按内容摘要命名并明确「同版实录」与「型号参考音」边界，再上传至预览机通过 `/api/v1/media/{revision}/{name}` 提供 `Range` 试听。
+- [ ] **核查稀疏字段与三品类过渡策略**：`catalog_v3.db` 当前仅含 `keyboard`（1,129 张卡），其中价格覆盖 541/1,129、外壳材质 331/1,129、轴体类型 124/1,129、静音标 38/1,129；替换前需明确 `keycap` / `switch` 两个标签页的过渡策略（保留暂态提示或沿用独立目录），并持续补齐官网标价与稀疏核心参数。
+
+#### 二、尚未更新的前端组件清单（新版 24 核心参数 + 长尾参数 + 证据卡片）
+
+- [ ] **类型与字段格式化层（[types.ts](../frontend/src/features/catalog/types.ts)、[formatters.ts](../frontend/src/features/catalog/formatters.ts)）**：扩展 `Item`、`Criteria` 与 `groups`，承载 24 个核心规范参数（配列、数字区、连接方式、电池、结构、定位板、轴体名称/类型、静音、价格区间、键帽材质/高度、热插拔、前高、重量、配色、外壳材质、回报率、低延迟、触发压力、总行程、旋钮、屏幕、打字角度）、长尾扩展参数、优缺点/原话证据摘录、未知核心字段清单、多段录音列表及召回层级（已确认 / 宽松未知放行）。
+- [ ] **商品列表卡片与图区（[ProductCard.tsx](../frontend/src/features/catalog/ProductCard.tsx)、[ProductArt.tsx](../frontend/src/features/catalog/ProductArt.tsx)）**：升级卡片摘要区以区分同型号不同轴体/配置版本，增加无实物图时的「暂无实物图」显式标注、缺失关键参数提示及宽松匹配标记。
+- [ ] **筛选栏与顶部搜索（[FilterRail.tsx](../frontend/src/features/catalog/FilterRail.tsx)、[ActiveFilterChips.tsx](../frontend/src/features/catalog/ActiveFilterChips.tsx)、[CatalogGrid.tsx](../frontend/src/features/catalog/CatalogGrid.tsx)）**：补齐轴体类型（线性/段落/磁轴等）、外壳材质、结构、连接方式细分（三模/双模/有线）等新版筛选项，并将搜索框接入混合近似召回而非仅做型号/编号子串匹配。
+- [ ] **详情抽屉与双列对比矩阵（[DetailDrawer.tsx](../frontend/src/features/compare/DetailDrawer.tsx)、[CompareMatrix.tsx](../frontend/src/features/compare/CompareMatrix.tsx)）**：重构参数展示区，分层呈现 24 核心规范参数、长尾扩展参数、真实评测优缺点及带视频来源与时间戳的原话证据，并明确未知项不可比规则。
+- [ ] **多段真实打字音播放器（[SoundPlayer.tsx](../frontend/src/features/compare/SoundPlayer.tsx)）**：支持单张版本卡挂接并切换多段真实打字音切段，清晰区分「同版实录」与「型号参考音」，且对真实商品绝不静默回退到通用 `/demo-typing.wav`。
+- [ ] **语音浮窗实时对比卡（[VoiceHud.tsx](../frontend/src/features/voice/VoiceHud.tsx)）**：同步更新 `VoiceCompareCard` 展示的新版核心规格与真实录音试听，保持桌面 1440 px 与手机 390 px 宽度下不溢出、左右对齐。
+
+#### 三、后端接入改造与召回遗留问题
+
+- [ ] **主站后端接入新台账与召回引擎（[composition.py](../backend/composition.py)、[store.py](../backend/infrastructure/store.py)、[catalog.py](../backend/application/catalog.py)、[api.py](../backend/presentation/api.py)）**：支持只读加载 `catalog_v3.db`、在 `/api/v1/catalog/browse` 与 `/api/v1/catalog/preview/stream` 接入 `ProductRecallEngine`、将语音语义 Schema（[semantic_schema.py](../backend/infrastructure/semantic_schema.py)）对齐 24 核心字段，并安全托管转码后的真实录音媒体文件。
+- [ ] **补齐「组合无解」联合拒答门禁**：当前 [recall.py](../backend/experimental_v3/recall.py) 仅做单字段全库可行性检查，导致 E20 盲测 18 道无解拒答题中有 11 道在宽松模式下放行了未知卡；需增加跨字段联合可行性校验并补单测回归。
+- [ ] **在预览服务器执行 E20 真实 `--live` 五路评测**：使用预览机已配置的真实向量/重排与大模型接口运行 `python -m backend.experimental_v3.eval_recall --live`（含 `--end-to-end-parse`），获取真实模型在四维 OOD 盲测集上的 R@5 / NDCG@5 / 拒答率 / P95 时延，并将结果回填至 [E20 报告](experiments/E20/REPORT.md)。
+
+#### 四、预览机替换发布与远端推送门禁
+
+- [ ] **整包替换预览机并真人实测**：完成上述改造并通过全量后端、Node 及双宽度 Chrome（1440 / 390 px）回归后，将新版代码、`catalog_v3.db` 与转码后的真实录音打包部署为新预览版本替换当前预览机，复测正常检索、空结果、恢复默认、新版卡片详情/对比、真实打字音试听及语音改口。
+- [ ] **确认无误后推送 Git 远端**：预览机实测通过并获用户确认后，再将 `codex/e19-semantic-skydive` 推送至远端分支（数据库与大媒体文件保持 `.gitignore` 不入库）。
+
 ### 2026-12-27 预览环境（preview11）真人语音实测新增问题
 
 > 来源：2026-12-27 部署 `preview11-voice-live-actions` 后真人开麦实测暴露的两项体验与状态 Bug，已完成离线与双宽度浏览器回归修复（待重新部署预览机并真人复测）。
