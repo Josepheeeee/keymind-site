@@ -34,7 +34,7 @@ import {
   caseChips,
 } from "../features/catalog/formatters";
 import { isFilter, resetFilter, resolveCommand } from "./commands";
-import { playKeyboard } from "../features/compare/playback";
+import { playKeyboard, playableClips } from "../features/compare/playback";
 import { Skydive, SpeechAdapter, type VoicePhase } from "../voice";
 
 export type ToastKind = "info" | "cart" | "retry";
@@ -76,7 +76,8 @@ type VoiceDraft = {
   preview?: Result;
   knowledgeCard?: KnowledgeCard | null;
   compareCard?: { actionKey: string; result: Result } | null;
-  overlayKind?: "knowledge" | "compare" | null;
+  listenItem?: Item | null;
+  overlayKind?: "knowledge" | "compare" | "listen" | null;
   highlights: Highlight[];
   semanticPending: boolean;
   draft?: Criteria;
@@ -92,6 +93,7 @@ type VoiceDraft = {
 type AgentRun = { step: string; proposal?: Proposal };
 const idleVoice: VoiceDraft = {
   knowledgeCard: null,
+  listenItem: null,
   compareCard: null,
   overlayKind: null,
   highlights: [],
@@ -150,6 +152,25 @@ function useWorkspace(features: FeatureFlags) {
   const lastKnowledgeCard = useRef<KnowledgeCard | null>(null);
   const executedVoiceActions = useRef<Set<string>>(new Set());
   const activeCompareIds = useRef<string[]>([]);
+  // 流式回调跨越多次渲染，始终按当前可见双列或本帧列表核对版本。
+  const activePair = useRef<Item[]>([]);
+  const listening = useRef<Item | null>(null);
+  useLayoutEffect(() => {
+    activePair.current =
+      voice.overlayKind === "compare"
+        ? (voice.compareCard?.result.items ?? [])
+        : task.compare
+          ? (catalog.pair?.items ?? [])
+          : [];
+    listening.current =
+      voice.overlayKind === "listen" ? (voice.listenItem ?? null) : null;
+  }, [
+    voice.overlayKind,
+    voice.compareCard,
+    voice.listenItem,
+    task.compare,
+    catalog.pair,
+  ]);
   function resetVoiceActions() {
     dismissedKnowledgeQuery.current = null;
     lastKnowledgeCard.current = null;
@@ -306,6 +327,15 @@ function useWorkspace(features: FeatureFlags) {
           if (action.result.items.length !== 2) return setVoice(patch);
           patch.compareCard = action;
           patch.overlayKind = "compare";
+        }
+        if (action.kind === "play") {
+          const item = [...result.items, ...activePair.current].find(
+            (v) => v.versionId === action.versionId,
+          );
+          if (item && playableClips(item).length) {
+            patch.listenItem = item;
+            patch.overlayKind = "listen";
+          }
         }
         // 在下一帧前注册本帧播放器，并同步当前卡的左右编号。
         flushSync(() => setVoice(patch));
@@ -537,6 +567,9 @@ function useWorkspace(features: FeatureFlags) {
     dismissedKnowledgeQuery.current = voice.knowledgeCard?.query ?? null;
     setVoice({ knowledgeCard: null, overlayKind: null });
   }
+  function dismissListenCard() {
+    setVoice({ listenItem: null, overlayKind: null });
+  }
   function dismissCompareCard() {
     setVoice({ compareCard: null, overlayKind: null });
   }
@@ -679,6 +712,10 @@ function useWorkspace(features: FeatureFlags) {
       return true;
     }
     if (command?.kind === "play") {
+      if (playableClips(command.item).length) {
+        setVoice({ listenItem: command.item, overlayKind: "listen" });
+        display({ agent: false });
+      }
       display({ playback: { versionId: command.item.versionId, token } });
       return true;
     }
@@ -756,6 +793,7 @@ function useWorkspace(features: FeatureFlags) {
   ) {
     if (!message.trim()) return;
     if (mic.current) endVoice();
+    else if (listening.current) dismissListenCard();
     // 录音中的待答术语来自知识卡，不能拿它执行本地指令。
     if (
       !(spoken && focus) &&
@@ -955,7 +993,10 @@ function useWorkspace(features: FeatureFlags) {
               const unanswered =
                 card?.status === "empty" &&
                 card.query !== dismissedKnowledgeQuery.current;
+              const keep = listening.current;
               endVoice();
+              // 正常定稿只结束录音，保持同一张实录卡和已注册的播放器。
+              if (keep) setVoice({ listenItem: keep, overlayKind: "listen" });
               display({ input: "" });
               if (result && (changed || result.hint))
                 confirmFilter(text, result);
@@ -1104,6 +1145,7 @@ function useWorkspace(features: FeatureFlags) {
       endVoice,
       dismissKnowledgeCard,
       dismissCompareCard,
+      dismissListenCard,
     },
     agentDomain: {
       agent,

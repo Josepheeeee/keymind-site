@@ -11,7 +11,7 @@ import type { Appearance3D, Keyboard3DMode } from "./types";
 
 export type Keyboard3DHandle = Pick<
   ReturnType<typeof createKeyboardStudio>,
-  "resetView" | "zoomBy"
+  "resetView" | "zoomBy" | "pressKey"
 >;
 
 export interface Keyboard3DCanvasProps {
@@ -22,6 +22,7 @@ export interface Keyboard3DCanvasProps {
   offsetMs?: number;
   className?: string;
   label?: string;
+  onKeyPress?: (keyId: string) => void;
   onError?: () => void;
 }
 
@@ -33,6 +34,7 @@ export function Keyboard3DCanvas({
   offsetMs = 0,
   className,
   label = "3D 键盘预览",
+  onKeyPress,
   onError,
 }: Keyboard3DCanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -40,12 +42,14 @@ export function Keyboard3DCanvas({
   useImperativeHandle(
     ref,
     () => ({
+      pressKey: (keyId) => studio.current?.pressKey(keyId),
       resetView: () => studio.current?.resetView(),
       zoomBy: (factor) => studio.current?.zoomBy(factor),
     }),
     [],
   );
   const [failed, setFailed] = useState(false);
+  const notifyKey = useEffectEvent((keyId: string) => onKeyPress?.(keyId));
   const notifyError = useEffectEvent(() => onError?.());
   function fail() {
     setFailed(true);
@@ -66,6 +70,7 @@ export function Keyboard3DCanvas({
             offsetMs,
             reducedMotion,
             onError: fail,
+            onKeyPress: notifyKey,
           });
           studio.current = scene;
           void scene.ready.then(

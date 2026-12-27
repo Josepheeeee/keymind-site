@@ -11,7 +11,7 @@ import {
 } from "./formatters";
 import { SpecKnowledgePopover } from "./SpecKnowledgePopover";
 import { useTask, useView } from "../../app/store";
-import { SoundPlayer } from "../compare/SoundPlayer";
+import { PlayButton, SoundPlayer } from "../compare/SoundPlayer";
 import "./cards-v3.css";
 
 export function PickButton({ item }: { item: Item }) {
@@ -77,18 +77,21 @@ function VersionCard({ item, position }: { item: Item; position: number }) {
 
   return (
     <article className="product-card v3-card" data-id={item.versionId}>
-      <button
-        type="button"
-        className="picture"
-        aria-label={"查看 " + item.versionId}
-        onClick={open}
-      >
-        <ProductArt item={item} scope="card" />
-        <span className="plate-index">
-          <b>{String(position).padStart(2, "0")}</b>
-          <span title={item.versionId}>{item.versionId}</span>
-        </span>
-      </button>
+      <div className="v3-cover">
+        <button
+          type="button"
+          className="picture"
+          aria-label={"查看 " + item.versionId}
+          onClick={open}
+        >
+          <ProductArt item={item} scope="card" />
+          <span className="plate-index">
+            <b>{String(position).padStart(2, "0")}</b>
+            <span title={item.versionId}>{item.versionId}</span>
+          </span>
+        </button>
+        <PlayButton item={item} scope="card" />
+      </div>
       <CartButton item={item} />
       <div className="v3-card-heading">
         <div>

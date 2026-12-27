@@ -43,7 +43,7 @@ export function resolveCommand(
   const text = raw.replace(/\s/g, "").toUpperCase();
   const cart = /购物车|加购/.test(text),
     play =
-      /听|播放.*(键音|声音)/.test(text) &&
+      /听|(?:播放|放一下).*(?:打字音|键音|声音)/.test(text) &&
       !/为什么|音量|分贝|解释|听不懂|音色.*吗|怎么|知识|有什么/.test(text);
   const compare = /对比|区别|差别|比较|差异|有什么不同/.test(text);
   const clarify: Command = {

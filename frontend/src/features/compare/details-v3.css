@@ -82,6 +82,12 @@
   height: 100%;
   object-fit: contain;
 }
+.v3-stage .v3-cover-play {
+  bottom: 6px;
+  right: 6px;
+  width: 42px;
+  height: 42px;
+}
 .v3-stage canvas {
   cursor: grab;
 }
@@ -114,7 +120,13 @@
   box-shadow: 0 1px 4px #263e2b20;
 }
 .v3-camera small {
+  flex: 1;
+  line-height: 1.8;
   margin-inline-end: auto;
+}
+.v3-review-tag {
+  display: inline-block;
+  margin-left: 5px;
 }
 .v3-camera button {
   flex: none;
@@ -255,6 +267,14 @@
   background: var(--km-bg-highest);
 }
 @media (max-width: 760px) {
+  .matrix-v3 .v3-camera {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .matrix-v3 .v3-camera small {
+    flex-basis: 100%;
+    text-align: center;
+  }
   .matrix-v3 .pair-item {
     grid-row: span 6;
   }

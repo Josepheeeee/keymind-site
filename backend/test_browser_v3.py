@@ -42,7 +42,7 @@ def site():
             thread.join()
 
 
-def voice_compare(page, url, listing, left, right):
+def voice_compare(page, url, listing, left, right, capture, drawn):
     """仅为语音浮窗注入麦克风、识别和语义事件，比较的版本及录音来自真库。"""
     from playwright.sync_api import expect
 
@@ -58,8 +58,13 @@ def voice_compare(page, url, listing, left, right):
     }))
     page.route("**/api/v1/voice/ticket", lambda r: r.fulfill(json={"ticket": "test"}))
     page.add_init_script("""
-        navigator.mediaDevices.getUserMedia = async () => ({getTracks:()=>[]});
+        navigator.mediaDevices.getUserMedia = async opts => {
+            window.constraints=opts.audio; return {getTracks:()=>[]};
+        };
+        // 仅模拟语音采集。按键播放器使用原生 Web Audio 解码、调度。
+        const NativeAudio = window.AudioContext;
         window.AudioContext = class {
+            constructor(opts){if(opts?.sampleRate!==16000) return new NativeAudio(opts)}
             state="running"; audioWorklet={addModule:async()=>{}};
             createMediaStreamSource(){return {connect(){}}}
             close(){}
@@ -78,7 +83,9 @@ def voice_compare(page, url, listing, left, right):
         body = route.request.post_data_json
         meta = {k: body[k] for k in ("requestId", "criteriaRevision", "viewActionRevision")}
         action = dict(kind="compare", actionKey="v3-pair", result={**pair, "criteria": {}})
-        if "试听" in body["transcript"]:
+        if "我想听" in body["transcript"]:
+            action = None  # 不提供服务端动作，验证停录后的本地命令。
+        elif "试听" in body["transcript"]:
             assert body["compareIds"] == ids
             action = dict(kind="play", actionKey="v3-play", versionId=ids[1], name=right["name"])
         result = {**listing, **meta, "criteria": {}, "voiceAction": action}
@@ -107,13 +114,56 @@ def voice_compare(page, url, listing, left, right):
         return Math.abs(l.top-r.top)<1 && l.right<=r.left;
     })""")
     expect(columns.first.locator("[data-listen]")).to_have_count(0)
+    capture("voice_compare")
     page.evaluate("""socket.emit({type:'final', segmentId:1, revision:2,
         text:'试听右边', isFinal:true})""")
-    expect(columns.last.locator("[data-listen]")).to_have_attribute("data-playing", "true")
-    expect(columns.last.locator("canvas")).to_be_visible()
+    listen = page.locator(".voice-listen-card")
+    expect(listen).to_be_visible()
+    expect(panel).to_have_count(0)
+    expect(listen.locator("[data-listen]")).to_have_attribute("data-playing", "true")
+    expect(listen.locator("header")).to_contain_text(right["name"])
+    assert not re.search("语音试听|正在试听", listen.inner_text())
+    assert page.evaluate("constraints") == dict(echoCancellation=True, noiseSuppression=True, autoGainControl=True)
+    drawn(".voice-listen-card canvas")
     expect(page.locator(".v3-card canvas")).to_have_count(0)
-    columns.last.locator("audio").evaluate("a=>a.pause()")
-    expect(columns.last.locator("canvas")).to_have_count(0)
+    expect(listen.locator(".v3-camera")).to_contain_text("实体键盘")
+    capture("voice_listen")
+    listen.locator(".v3-clip").nth(1).click()
+    expect(listen.locator("audio")).to_have_attribute("src", right["audioClips"][1]["url"])
+    expect(listen.locator("[data-listen]")).to_have_attribute("data-playing", "true")
+    before = page.evaluate("taps.length")
+    listen.locator("canvas").click()
+    page.wait_for_function("n=>taps.length===n+1", arg=before)
+    before += 1
+    page.keyboard.press("KeyB")
+    page.wait_for_function("n=>taps.length===n+1", arg=before)
+    expect(listen.locator("[data-listen]")).to_have_attribute("data-playing", "false")
+    # 已执行流式命令后正常定稿仍保留同一播放器。
+    page.get_by_label("停录并确认").click()
+    page.evaluate("socket.emit({type:'finished'})")
+    expect(page.locator(".voice-popover")).to_have_count(0)
+    expect(listen.locator("audio")).to_have_attribute("src", right["audioClips"][1]["url"])
+    listen.get_by_role("button", name="关闭试听卡").click()
+    expect(listen).to_have_count(0)
+    page.evaluate("scrollTo(0,320)")
+    page.get_by_role("button", name="语音筛选").click()
+    expect(page.locator(".voice-popover")).to_have_attribute("data-phase", "listening")
+    y = page.evaluate("scrollY")
+    ordinal = next(i for i, row in enumerate(listing["items"], 1) if row["versionId"] == ids[1])
+    page.evaluate("""n=>socket.emit({type:'final', segmentId:0, revision:1,
+        text:'我想听一下第'+n+'个的声音', isFinal:true})""", ordinal)
+    page.get_by_label("停录并确认").click()
+    page.evaluate("socket.emit({type:'finished'})")
+    expect(listen.locator("[data-listen]")).to_have_attribute("data-playing", "true")
+    expect(page.locator(".voice-popover")).to_have_count(0)
+    assert abs(page.evaluate("scrollY") - y) < 2
+    drawn(".voice-listen-card canvas")
+    capture("voice_final")
+    listen.get_by_text("＋ 对比", exact=True).click()
+    expect(listen.get_by_text("✓ 已加入", exact=True)).to_be_visible()
+    listen.get_by_text("查看详情").click()
+    expect(listen).to_have_count(0)
+    expect(page.get_by_role("dialog", name="版本详情")).to_be_visible()
 
 
 def check(browser, url, width):
@@ -128,6 +178,20 @@ def check(browser, url, width):
     page.on("request", lambda req: requests.append(req.url))
     # 等到模型发生绘制，避免只检查到一个尚未加载 GLB 的空 canvas。
     page.add_init_script("""{
+        window.taps = [];
+        window.buffers = new Set();
+        const decode=OfflineAudioContext.prototype.decodeAudioData;
+        OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
+            const buffer=await decode.call(this,bytes);
+            buffers.add(buffer);
+            return buffer;
+        };
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function(when, offset, duration) {
+            taps.push({offset, duration, rate:this.playbackRate.value, samples:this.buffer.length,
+                buffer:[...buffers].indexOf(this.buffer)});
+            return start.call(this,when,offset,duration);
+        };
         const gl = WebGL2RenderingContext.prototype, draw = gl.drawElements;
         gl.drawElements = function(...args) {
             this.canvas.draws = (this.canvas.draws || 0) + 1;
@@ -144,7 +208,7 @@ def check(browser, url, width):
         assert not errors, errors
         overflow = page.evaluate("""() => [
             document.documentElement, ...document.querySelectorAll(
-              '.v3-card,dialog[open],.matrix-v3,.spec-popover:popover-open,.voice-compare-card,.voice-compare-item'
+              '.v3-card,dialog[open],.matrix-v3,.spec-popover:popover-open,.voice-compare-card,.voice-compare-item,.voice-listen-card,.v3-camera'
             )].filter(el=>el.scrollWidth>el.clientWidth)
             .map(el=>[el.className,el.scrollWidth,el.clientWidth])""")
         assert not overflow, (name, overflow)
@@ -219,6 +283,21 @@ def check(browser, url, width):
     for title in ("轴体类型", "外壳材质", "结构", "连接细分", "带旋钮", "带小屏"):
         expect(rail.get_by_label(title, exact=True)).to_have_count(1)
     expect(rail).to_contain_text("真实商品台账 V3")
+    # TEMP_TEST_ONLY 筛选、撤销与重置。
+    only = rail.get_by_role("checkbox", name="仅看有实录")
+    audio_rows = browse(only.check)
+    assert audio_rows["total"] == 153 and all(r["audioClips"] for r in audio_rows["items"])
+    print(width, "hasAudio", audio_rows["total"], flush=True)
+    page.evaluate("scrollTo(0,0)")
+    capture("has_audio")
+    rail.get_by_text("收起 ×").click()
+    capture("audio_grid")
+    assert browse(lambda: page.locator('.catalog-filters [data-field="hasAudio"]').click())["total"] == 1129
+    page.get_by_label("调整条件").click()
+    browse(only.check)
+    browse(lambda: rail.get_by_text("恢复默认", exact=False).click())
+    page.get_by_label("调整条件").click()
+    expect(only).not_to_be_checked()
     with_screen = browse(lambda: rail.get_by_label("带小屏").check())
     # 台账允许缺证据的版本通过，不能假设每个条件都会改变总数。
     assert with_screen["items"][0]["coreSpecs"]["has_screen"]["value"] is True
@@ -230,21 +309,36 @@ def check(browser, url, width):
     expect(by_id(uncertain).locator(".v3-warning")).to_have_text(uncertain["unknownWarnings"][0])
     browse(lambda: rail.get_by_text("恢复默认", exact=False).click())
     expect(page.locator(".v3-warning")).to_have_count(0)
-    # 翻到影棚样本之外，验证没有图片时的静态示意。
+    # 本机影棚现已全覆盖，只在这一页响应中撤掉一张图，仍验证缺图时的静态示意。
+    def without_photo(route):
+        response = route.fetch()
+        data = response.json()
+        data["items"][0].update(photo=None, realPhotoUrl=None, studioRenderUrl=None)
+        route.fulfill(response=response, json=data)
+
+    page.route(BROWSE, without_photo, times=1)
     second = browse(lambda: page.get_by_text("下一页", exact=True).click())
-    missing = next(item for item in second["items"] if not item["photo"])
-    expect(by_id(missing).locator("svg.v3-keyboard")).to_be_visible()
+    expect(by_id(second["items"][0]).locator("svg.v3-keyboard")).to_be_visible()
     browse(lambda: page.get_by_text("上一页", exact=True).click())
     expect(page.locator("canvas")).to_have_count(0)
     assert not any(re.search(r"/(?:three|scene-|Keyboard3DCanvas-|studioRenderHost-)|\.glb", u) for u in requests)
 
+    by_id(silent).locator(".picture").click()
+    drawn(".v3-gallery canvas")
+    expect(drawer.locator(".v3-camera")).to_contain_text("暂无同版实录")
+    page.keyboard.press("KeyA")
+    assert page.evaluate("taps.length") == 0
+    drawer.get_by_text("关闭详情", exact=False).click()
     card = by_id(recorded)
     clips = recorded["audioClips"]
     expect(card.locator(".v3-clip")).to_have_count(len(clips))
     card.locator(".v3-clip").nth(1).click()
     expect(card.locator("audio")).to_have_attribute("src", clips[1]["url"])
     with page.expect_response("**/api/v1/media/v3/clips/*") as audio:
-        card.locator("[data-listen]").click()
+        card.locator(".v3-cover-play").click()
+    expect(drawer).to_have_count(0)
+    expect(card.locator(".v3-cover-play")).to_have_attribute("aria-pressed", "true")
+    expect(card.locator("button button")).to_have_count(0)
     assert audio.value.ok and audio.value.url.endswith(clips[1]["url"])
     expect(card.locator("canvas")).to_be_visible()
     with page.expect_response("**/api/v1/media/v3/clips/*") as switched:
@@ -255,7 +349,8 @@ def check(browser, url, width):
     expect(page.locator("canvas")).to_have_count(1)
     card.evaluate("el=>el.scrollIntoView({block:'center'})")
     capture("typing")
-    card.locator("audio").evaluate("a => a.pause()")
+    card.locator(".v3-cover-play").click()
+    expect(card.locator(".v3-cover-play")).to_have_attribute("aria-pressed", "false")
     expect(card.locator("canvas")).to_have_count(0)
     studio(card, recorded)
     assert any("/three-" in u for u in requests)
@@ -268,12 +363,42 @@ def check(browser, url, width):
     canvas = drawer.locator(".v3-gallery canvas")
     expect(canvas).to_be_visible()
     drawn(".v3-gallery canvas")
+    expect(drawer.locator(".v3-camera")).to_contain_text("实体键盘")
+    expect(drawer.locator(".v3-review-tag")).to_have_text("大键音待复核")
     capture("detail_3d")
+    toggle = drawer.locator(".v3-cover-play")
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
     canvas.click()
+    page.wait_for_function("taps.length===1")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    # 不再点播放器取回焦点。部分 Chrome 版本会把焦点留给 dialog，显式覆盖失焦到 body。
+    assert page.evaluate("""() => !document.activeElement.matches('input,textarea,select')
+        && !document.activeElement.isContentEditable""")
+    page.evaluate("document.activeElement.blur()")
+    assert page.evaluate("document.activeElement === document.body")
+    for code in ("Space", "KeyA"):
+        before = page.evaluate("taps.length")
+        page.keyboard.press(code)
+        assert page.evaluate("taps.length") == before + 1, code
+    print(width, "canvas → body → Space + KeyA OK", flush=True)
+    toggle.click()
+    expect(toggle).to_have_attribute("aria-pressed", "true")
+    page.keyboard.press("Space")
+    page.wait_for_function("taps.length===4")
+    expect(toggle).to_have_attribute("aria-pressed", "false")
+    assert page.evaluate("taps.every(t=>t.buffer>=0 && t.rate===1 && t.duration>=.179 && t.duration<=.221 && t.samples>190000)")
+    assert page.evaluate("buffers.size") == min(3, len(clips))
+    page.keyboard.press("Control+KeyA")
+    drawer.locator('input[type="range"]').first.focus()
+    page.keyboard.press("KeyA")
+    assert page.evaluate("taps.length") == 4
+    canvas.hover()
     box = canvas.bounding_box()
     page.mouse.down()
     page.mouse.move(box["x"] + box["width"] * .75, box["y"] + box["height"] * .4, steps=3)
     page.mouse.up()
+    assert page.evaluate("taps.length") == 4
     drawer.get_by_label("放大", exact=True).click()
     drawer.get_by_text("复位视角").click()
     drawer.get_by_text("正俯拍静图", exact=True).click()
@@ -285,6 +410,8 @@ def check(browser, url, width):
     drawer.get_by_text("3D 交互模型", exact=True).click()
     drawn(".v3-gallery canvas")
     expect(drawer.locator(".v3-clip")).to_have_count(len(clips))
+    expect(drawer.locator(".v3-review-tag")).to_be_visible()
+    assert page.evaluate("buffers.size") == min(3, len(clips))
     before = canvas.evaluate("el=>el.draws")
     drawer.locator("[data-listen]").click()
     page.wait_for_function("n=>document.querySelector('.v3-gallery canvas').draws>n", arg=before)
@@ -308,9 +435,47 @@ def check(browser, url, width):
     assert not tail.evaluate("el=>el.closest('details').open")
     tail.click()
     expect(drawer).to_contain_text(recorded["longTailSpecs"][0]["value"])
+    # 同样失焦，但反馈弹窗位于详情之上，按键不应穿透。
+    drawer.get_by_role("button", name="反馈资料", exact=True).click()
+    feedback = page.get_by_role("dialog", name="反馈资料", exact=True)
+    expect(feedback).to_be_visible()
+    page.evaluate("document.activeElement.blur()")
+    assert page.evaluate("document.activeElement === document.body")
+    before = page.evaluate("taps.length")
+    page.keyboard.press("KeyA")
+    assert page.evaluate("taps.length") == before
+    page.keyboard.press("Escape")
+    expect(feedback).to_have_count(0)
+    expect(drawer).to_be_visible()
     page.keyboard.press("Escape")
     expect(drawer).to_have_count(0)
 
+    # 多于三段的实录版本。核对分组、缓存复用、非重复抽样及同步触发延迟。
+    separated = browse(lambda: search.fill("KM0020__抹茶拿铁轴_2a2ab0020c45"))["items"][0]
+    assert len(separated["audioClips"]) > 3
+    before = page.evaluate("buffers.size")
+    by_id(separated).locator(".picture").click()
+    drawn(".v3-gallery canvas")
+    expect(drawer.locator(".v3-camera")).to_contain_text("已分大小键")
+    assert page.evaluate("buffers.size") == before + 3
+    capture("detail_separated")
+    timings = page.evaluate("""() => {
+        const elapsed=[], start=taps.length;
+        for (const code of ['Space','Enter','ShiftLeft','KeyA','KeyA','Digit2','KeyB','KeyB']) {
+            const e=new KeyboardEvent('keydown',{code,cancelable:true});
+            const t=performance.now();
+            window.dispatchEvent(e);
+            elapsed.push(performance.now()-t);
+        }
+        return {elapsed, samples:taps.slice(start).map(t=>t.buffer+'@'+t.offset)};
+    }""")
+    samples = timings["samples"]
+    assert len(samples) == 8 and set(samples[:3]).isdisjoint(samples[3:]), samples
+    assert all(a != b for a, b in zip(samples[3:], samples[4:])), samples
+    print(width, "warm dispatch ms", timings["elapsed"], flush=True)
+    assert sorted(timings["elapsed"])[4] < 10
+    drawer.get_by_text("关闭详情", exact=False).click()
+    browse(search.clear)
     for item in (silent, recorded):
         by_id(item).get_by_text("＋ 对比").click()
     page.locator(".head-compare").click()
@@ -342,8 +507,7 @@ def check(browser, url, width):
         if category == "键帽":
             capture("coming_soon")
         browse(lambda: page.get_by_text("查看真实键盘台账").click())
-    voice_compare(page, url, listing, silent, recorded)
-    capture("voice_compare")
+    voice_compare(page, url, listing, silent, recorded, capture, drawn)
     assert not any("demo-typing.wav" in u for u in requests)
     assert not errors, errors
     print(width, "Gasket", filtered["total"], "unknown rows", len(unknown),

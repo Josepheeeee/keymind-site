@@ -51,6 +51,7 @@ export const fields: Record<string, string> = {
   connectivity: "连接细分",
   hasKnob: "旋钮",
   hasScreen: "小屏",
+  hasAudio: "仅看有实录", // TEMP_TEST_ONLY
 };
 type ChoiceField =
   "switchType" | "caseMaterial" | "mountStructure" | "connectivity";
@@ -235,6 +236,7 @@ export function valid(criteria: Criteria) {
   );
 }
 export function describe(key: string, value: unknown) {
+  if (key === "hasAudio") return fields.hasAudio;
   return (
     fields[key] +
     " " +
@@ -246,7 +248,10 @@ export function describe(key: string, value: unknown) {
 export function activeFields(criteria: Criteria) {
   return Object.entries(criteria).filter(
     ([key, value]) =>
-      value != null && String(value) && !(key === "requiredQty" && value === 1),
+      (key !== "hasAudio" || value === true) &&
+      value != null &&
+      String(value) &&
+      !(key === "requiredQty" && value === 1),
   );
 }
 export function clearField(field: string): Criteria {

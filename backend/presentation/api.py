@@ -40,6 +40,7 @@ class Meta(Strict):
 
 class Browse(Meta):
     category: Category
+    # TEMP_TEST_ONLY criteria.hasAudio 只筛选已有同版实录，不参与模型提取。
     criteria: SearchCriteria = SearchCriteria()
     page: int = Field(default=1, ge=1)
     query: str = Field(default="", max_length=800)

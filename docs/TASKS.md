@@ -46,6 +46,8 @@
 
 #### 二、新版前端卡片与交互升级（T4）
 
+- [x] **V12 · 同版实录单键与单品试听**。封面与详情一键播放，3D 点按和实体键盘取同版大小键原声，待复核音先放行。语音卡支持换段、对比、详情。新增[离线复核表与测试筛选移除步骤](上线与维护.md#测试录音与上线前清理)。仅本机验证，媒体转码打包与发布另计。
+
 - [x] **类型与字段格式化层（[types.ts](../frontend/src/features/catalog/types.ts)、[formatters.ts](../frontend/src/features/catalog/formatters.ts)）**：扩展 `Item`、`Criteria` 与 [V3 参数分组](../frontend/src/features/compare/v3Specs.ts)，承载 24 核心规范参数、长尾扩展参数、优缺点/原话证据摘录、未知核心字段清单、多段同版实录列表、3D 外观配置、影棚静图/实拍图地址及 `categoryStatus`。
 - [x] **平铺版本卡片与标签科普联动筛选（[ProductCard.tsx](../frontend/src/features/catalog/ProductCard.tsx)、[ProductArt.tsx](../frontend/src/features/catalog/ProductArt.tsx)）**：保持按 `version_id` 平铺的清爽升级布局（统一 3D 影棚静图 + 品牌/型号/版本 + 透明参考价/待核价 + 最多 5 个已知规格标签 + 1 行动态亮点/命中依据）；点击小标签先弹出白话科普并附「按此条件筛选」按钮；仅在筛选条件缺失被宽松放行时显示黄色提醒。
 - [x] **筛选栏与顶部搜索（[FilterRail.tsx](../frontend/src/features/catalog/FilterRail.tsx)、[ActiveFilterChips.tsx](../frontend/src/features/catalog/ActiveFilterChips.tsx)、[CatalogGrid.tsx](../frontend/src/features/catalog/CatalogGrid.tsx)）**：补齐轴体类型、外壳材质、结构、连接方式细分、旋钮与小屏。搜索沿用 T2 的真实台账召回接口。

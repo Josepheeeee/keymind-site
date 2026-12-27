@@ -106,9 +106,8 @@ export function CompareDock() {
   return (
     <footer ref={dock} className="command-dock" aria-label="导购输入">
       <AgentDrawer />
-      {voiceActive ? (
-        <VoiceHud />
-      ) : (
+      <VoiceHud />
+      {!voiceActive && (
         <form
           className="float-input-bar"
           onSubmit={(event) => {

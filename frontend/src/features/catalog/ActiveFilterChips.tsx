@@ -1,9 +1,14 @@
 import { useTask, useVoice } from "../../app/store";
 import { activeFields, clearField, describe, fields } from "./formatters";
 export function ActiveFilterChips() {
-  const { criteria, manual, list } = useTask();
+  const { criteria, manual, list, features, task } = useTask();
   const { voice, voiceActive } = useVoice();
-  const active = activeFields(criteria);
+  // TEMP_TEST_ONLY 历史条件不在其他品类展示。
+  const active = activeFields(criteria).filter(
+    ([key]) =>
+      key !== "hasAudio" ||
+      (features.catalogMode === "v3" && task.category === "keyboard"),
+  );
   const removed = voice.locked.filter(
     (field) => !active.some(([key]) => key === field),
   );

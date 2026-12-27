@@ -55,6 +55,20 @@ function KeyboardOptions() {
           </div>
         );
       })}
+      {/* TEMP_TEST_ONLY */}
+      <label className="toggle-row">
+        <input
+          type="checkbox"
+          checked={criteria.hasAudio === true}
+          onChange={({ currentTarget }) =>
+            manual({ hasAudio: currentTarget.checked || null })
+          }
+        />
+        {fields.hasAudio}{" "}
+        <small className="v3-test-tag" aria-hidden="true">
+          测试
+        </small>
+      </label>
       {(["hasKnob", "hasScreen"] as const).map((field) => (
         <label className="toggle-row" key={field}>
           <input

@@ -147,6 +147,63 @@
   margin-right: -8px;
   font-size: 22px;
 }
+.command-dock .voice-listen-card {
+  width: min(100%, 740px);
+  background: var(--km-bg-surface);
+  max-height: calc(var(--dock-viewport, 100dvh) - 200px);
+  padding: 10px 16px 16px;
+}
+.voice-listen-card header {
+  margin-bottom: 6px;
+}
+.voice-listen-card header strong {
+  flex: 1;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.voice-listen-card header b {
+  color: var(--km-accent-primary);
+  font-size: 16px;
+}
+.voice-listen-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.voice-listen-body .v3-camera {
+  margin: 6px 0 0;
+  text-align: center;
+}
+.voice-listen-info {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.voice-listen-actions {
+  display: flex;
+  gap: 10px;
+}
+.voice-listen-actions button {
+  flex: 1;
+  min-height: 36px;
+}
+@media (max-width: 640px) {
+  .voice-listen-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .voice-listen-info {
+    gap: 8px;
+  }
+  .voice-listen-card header strong,
+  .voice-listen-card header b {
+    font-size: 14px;
+  }
+  .voice-listen-card .v3-clips {
+    max-height: 4.5rem;
+  }
+}
 .voice-knowledge-card p {
   color: var(--km-text-secondary);
 }

@@ -192,6 +192,10 @@ class _Version:
         self.quiet = card["quiet"]
         self.price = card["priceFen"]
 
+    def playable_clips(self):
+        # 启动后媒体也可能被移走，筛选和出卡使用相同的可用性检查。
+        return [c for c in self._card["audioClips"] if is_media_file(self._clip_paths[c["id"]])]
+
     def present(self, criteria, recall_card=None, query=""):
         card = deepcopy(self._card)
         core = card["coreSpecs"]
@@ -205,11 +209,11 @@ class _Version:
         # 启动后媒体也可能被移走或替换，出卡和实际下载时都重新检查。
         studio = _image_url(self._media, "studio", self._studio_sha)
         photo = _image_url(self._media, "photos", self._photo_sha)
-        clips = [c for c in card["audioClips"] if is_media_file(self._clip_paths[c["id"]])]
+        clips = self.playable_clips()
         summary = _highlight(card, evidence, query)
         return dict(card, photo=studio or photo, studioRenderUrl=studio, realPhotoUrl=photo,
                     photoLevel=card["photoLevel"] if photo else "none",
-                    audioClips=clips, recording=clips[0]["url"] if clips else None,
+                    audioClips=deepcopy(clips), recording=clips[0]["url"] if clips else None,
                     matchTier="lenient_unknown" if missing else "confirmed",
                     matchSummary=summary if len(summary) <= 72 else summary[:71] + "…",
                     matchedEvidence=evidence,
@@ -388,9 +392,10 @@ class CatalogV3UseCase(CatalogQueryUseCase):
         plan = QueryPlan(text, category, _constraints(c), [text] if text else [])
         start = (page - 1) * 12
         stop = start + (3 if formal else 12)
+        audio_only = c.hasAudio is True  # TEMP_TEST_ONLY
         if plan.hard_constraints or text:
             # 引擎始终核对全库，只有后续还要过滤或重排时才需取回全池的逐版证据。
-            full_pool = query or excluded or c.preference or c.equalPriorityGroups
+            full_pool = query or excluded or c.preference or c.equalPriorityGroups or audio_only
             response = self._recall(plan, len(self.by_id) if full_pool else stop)
             checked = response.checked
             total = response.hard_matched_total + response.unknown_passed_total
@@ -401,7 +406,9 @@ class CatalogV3UseCase(CatalogQueryUseCase):
             pool = dict.fromkeys(self.by_id)
         candidates = self._text_hits(response, query) if text else pool
         ids = [k for k in candidates if k not in excluded and (not direct or k in direct)]
-        if query or excluded:
+        if audio_only:
+            ids = [k for k in ids if self.by_id[k].playable_clips()]
+        if query or excluded or audio_only:
             total = len(ids)
         self._order(ids, c)
         items = [self.by_id[key].present(c, pool[key], query) for key in ids[start:stop]]

@@ -1,8 +1,11 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useView } from "../../app/store";
 import type { Item } from "../catalog/types";
 import {
   notifyAudio,
+  playbackFor,
+  subscribeAudio,
+  togglePlayback,
   playableClips,
   registerPlayback,
   releaseAudio,
@@ -11,6 +14,31 @@ import {
 } from "./playback";
 import "./sound.css";
 import "../catalog/cards-v3.css";
+
+export function PlayButton({
+  item,
+  scope,
+}: {
+  item: Item;
+  scope: PlaybackScope;
+}) {
+  const playing = useSyncExternalStore(
+    subscribeAudio,
+    () => playbackFor(item.versionId)?.scope === scope,
+  );
+  if (!playableClips(item).length) return null;
+  return (
+    <button
+      type="button"
+      className="v3-cover-play"
+      aria-label={(playing ? "暂停" : "播放") + item.name + "同版实录"}
+      aria-pressed={playing}
+      onClick={() => togglePlayback(item.versionId, scope)}
+    >
+      <span aria-hidden="true">{playing ? "❚❚" : "▶"}</span>
+    </button>
+  );
+}
 
 export function SoundPlayer({
   item,

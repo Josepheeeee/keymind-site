@@ -3,6 +3,8 @@ import { useTask, useVoice, useView } from "../../app/store";
 import type { Criteria, Highlight, Item } from "../catalog/types";
 import type { VoicePhase } from "../../voice";
 import { ProductArt } from "../catalog/ProductArt";
+import { DetailGallery } from "../compare/DetailGallery";
+import { PickButton } from "../catalog/ProductCard";
 import { SoundPlayer } from "../compare/SoundPlayer";
 import { transcriptMarks } from "./transcript";
 import {
@@ -264,6 +266,62 @@ function VoiceCompareSpecs({ item }: { item: Item }) {
   );
 }
 
+function VoiceListenCard({ item }: { item: Item }) {
+  const { dismissListenCard } = useVoice();
+  const { display } = useView();
+  const variant = item.variantLabel;
+  const name =
+    variant && !item.name.endsWith(variant)
+      ? item.name + " · " + variant
+      : item.name;
+  return (
+    <section
+      className="voice-overlay-card voice-listen-card"
+      aria-label={name}
+      data-version={item.versionId}
+    >
+      <header>
+        <strong>{name}</strong>
+        <b>{formatPriceRange(item)}</b>
+        <button
+          type="button"
+          className="dock-icon"
+          aria-label="关闭试听卡"
+          onClick={dismissListenCard}
+        >
+          ×
+        </button>
+      </header>
+      <div className="voice-listen-body">
+        <DetailGallery item={item} compact />
+        <div className="voice-listen-info">
+          <SoundPlayer item={item} scope="listen" />
+          <small className="voice-v3-chips">
+            {specChips(item)
+              .slice(0, 4)
+              .map((chip) => (
+                <span key={chip.key}>{chip.label}</span>
+              ))}
+          </small>
+          <div className="voice-listen-actions">
+            <PickButton item={item} />
+            <button
+              className="accent"
+              type="button"
+              onClick={() => {
+                dismissListenCard();
+                display({ detail: item });
+              }}
+            >
+              查看详情
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function VoiceCompareCard() {
   const { writePicks } = useTask();
   const { voice, dismissCompareCard } = useVoice();
@@ -333,7 +391,16 @@ function VoiceCompareCard() {
 }
 
 export function VoiceHud() {
-  const { voiceActive, voice, undo, toText, finish, endVoice } = useVoice();
+  const {
+    voiceActive,
+    voice,
+    undo,
+    toText,
+    finish,
+    endVoice,
+    dismissListenCard,
+  } = useVoice();
+  const listen = voice.overlayKind === "listen" && voice.listenItem;
   const { view } = useView();
   const transcript = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -341,20 +408,37 @@ export function VoiceHud() {
     if (el) el.scrollTop = el.scrollHeight;
   }, [voice.final, voice.partial]);
   useEffect(() => {
-    if (!voiceActive || view.dialog || view.feedback || view.detail) return;
+    if (
+      (!voiceActive && !listen) ||
+      view.dialog ||
+      view.feedback ||
+      view.detail
+    )
+      return;
     const escape = (event: KeyboardEvent) => {
       if (
         event.key === "Escape" &&
         !event.isComposing &&
         !document.querySelector("dialog[open]")
       )
-        endVoice();
+        listen ? dismissListenCard() : endVoice();
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
-  }, [voiceActive, view.dialog, view.feedback, view.detail, endVoice]);
+  }, [
+    voiceActive,
+    listen,
+    dismissListenCard,
+    view.dialog,
+    view.feedback,
+    view.detail,
+    endVoice,
+  ]);
   const { phase } = voice;
-  if (!phase) return null;
+  const player = listen && (
+    <VoiceListenCard key={listen.versionId} item={listen} />
+  );
+  if (!phase) return <>{player}</>;
   const hint =
     voice.hint ||
     (voice.preview?.total === 0 && "没有匹配项，可放宽条件或撤销一步。");
@@ -466,6 +550,7 @@ export function VoiceHud() {
   );
   return (
     <>
+      {player}
       {voice.overlayKind === "compare" && <VoiceCompareCard />}
       {voice.overlayKind === "knowledge" && <VoiceKnowledgeCard />}
       {popover}

@@ -23,6 +23,7 @@ interface StudioOptions {
   offsetMs?: number;
   capture?: boolean;
   onError?: () => void;
+  onKeyPress?: (keyId: string) => void;
 }
 
 const radians = THREE.MathUtils.degToRad;
@@ -165,6 +166,7 @@ export function createKeyboardStudio(
     offsetMs = 0,
     capture = false,
     onError,
+    onKeyPress,
   }: StudioOptions = {},
 ) {
   const overhead = mode === "studio";
@@ -223,10 +225,12 @@ export function createKeyboardStudio(
           if (elapsed >= 260) pressed.delete(id);
           else
             depth =
-              elapsed < 55
-                ? 1
-                : Math.exp(-(elapsed - 55) / 50) *
-                  Math.cos((elapsed - 55) / 45);
+              elapsed < 30
+                ? Math.sin((Math.PI * elapsed) / 60)
+                : elapsed < 55
+                  ? 1
+                  : Math.exp(-(elapsed - 55) / 50) *
+                    Math.cos((elapsed - 55) / 45);
         }
         key.position.y = rest.get(id)! - depth * 0.16;
       }
@@ -325,13 +329,34 @@ export function createKeyboardStudio(
     reframe();
   }
 
+  function pressKey(keyId: string) {
+    if (disposed || !model || reducedMotion || mode !== "interactive") return;
+    // 紧凑配列的 Esc 复用反引号槽位。
+    const id = keyId === "KC_ESC" && !model.keys.has(keyId) ? "KC_GRV" : keyId;
+    if (!model.keys.has(id)) return;
+    pressed.set(id, performance.now());
+    invalidate();
+  }
+
+  let origin: PointerEvent | undefined;
   let drag: PointerEvent | undefined;
+  let orbiting = false;
   function pointerDown(event: PointerEvent) {
     if (!model || event.button !== 0 || drag) return;
-    drag = event;
+    origin = drag = event;
+    orbiting = false;
     canvas.setPointerCapture(event.pointerId);
-    // 交互模式下点按独立于录音播放，暂停只结束自动敲击。
-    if (reducedMotion) return;
+  }
+  function moved(event: PointerEvent) {
+    return (
+      !origin ||
+      Math.hypot(
+        event.clientX - origin.clientX,
+        event.clientY - origin.clientY,
+      ) > 6
+    );
+  }
+  function tap(event: PointerEvent) {
     const rect = canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(
@@ -345,15 +370,16 @@ export function createKeyboardStudio(
     if (!hit) return;
     for (const [id, key] of model.keys) {
       if (key.getObjectById(hit.object.id)) {
-        pressed.set(id, performance.now());
-        renderOnce();
-        invalidate();
+        pressKey(id);
+        onKeyPress?.(id);
         break;
       }
     }
   }
   function pointerMove(event: PointerEvent) {
     if (drag?.pointerId !== event.pointerId) return;
+    if (!orbiting && !moved(event)) return;
+    orbiting = true;
     yaw -= (event.clientX - drag.clientX) * 0.009;
     elevation = THREE.MathUtils.clamp(
       elevation + (event.clientY - drag.clientY) * 0.008,
@@ -364,7 +390,10 @@ export function createKeyboardStudio(
     reframe();
   }
   function pointerUp(event: PointerEvent) {
-    if (event.pointerId === drag?.pointerId) drag = undefined;
+    if (event.pointerId !== drag?.pointerId) return;
+    const click = event.type === "pointerup" && !orbiting && !moved(event);
+    origin = drag = undefined;
+    if (click) tap(event);
   }
   function zoomBy(factor: number) {
     zoom = THREE.MathUtils.clamp(zoom * factor, 0.7, 1.85);
@@ -425,6 +454,7 @@ export function createKeyboardStudio(
     resize,
     resetView,
     zoomBy,
+    pressKey,
     renderOnce,
     dispose,
     setActive(value: boolean) {
@@ -432,7 +462,6 @@ export function createKeyboardStudio(
       if (value) start = performance.now();
       else {
         offsetMs += performance.now() - start;
-        pressed.clear();
       }
       active = value;
       invalidate();

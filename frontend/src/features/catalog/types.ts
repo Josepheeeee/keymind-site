@@ -17,6 +17,7 @@ export type Criteria = {
   connectivity?: "wired_only" | "dual_mode" | "tri_mode" | "wireless" | null;
   hasKnob?: boolean | null;
   hasScreen?: boolean | null;
+  hasAudio?: boolean | null; // TEMP_TEST_ONLY
   colors?: string[];
   material?: string | null;
   preference?: "quiet" | "price" | "price_desc" | null;

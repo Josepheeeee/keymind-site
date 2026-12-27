@@ -147,6 +147,17 @@ class CatalogCase(unittest.TestCase):
 
 
 class CatalogTests(CatalogCase):
+    def test_has_audio_filters_valid_versions_before_pagination(self):
+        client = self.client()
+        for flag, total in [(None, 14), (False, 14), (True, 2)]:
+            result = client.post(BROWSE, json=dict(REQUEST, criteria={"hasAudio": flag})).json()
+            self.assertEqual(result["total"], total)
+        self.assertEqual(ids(result), ["K01", "K03"])
+        self.assertEqual(ids(self.browse(hasAudio=True, maxFen=30000)), ["K01"])
+        self.assertEqual(ids(self.browse(hasAudio=True, query="K02")), [])
+        (self.audio / "typing.wav").unlink()
+        self.assertEqual(ids(self.browse(hasAudio=True)), ["K03"])
+
     def test_read_only_flat_pagination(self):
         before = self.db.read_bytes()
         first, second = self.browse(), self.browse(page=2)
