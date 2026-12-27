@@ -12,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.experimental_v3.media_appearance import refresh_appearance
 from backend.experimental_v3.media_manifest import (
-    edit_manifest, entry_key, load_manifest, media_dir, summary, touch, validate_media_name,
+    edit_manifest, entry_key, load_manifest, media_dir, set_selected_photo, summary, touch, validate_media_name,
 )
 from backend.experimental_v3.media_pipeline import MAX_IMAGE_BYTES, store_photo
 from backend.experimental_v3.schema import KEYBOARD_SCHEMA
@@ -152,13 +152,14 @@ def install_media_review(app, folder, valid_origin):
             previous = entry["appearance_3d"].copy()
             yield manifest, entry
             if previous != entry["appearance_3d"]:
-                entry["studio_render_sha"] = None
+                entry.update(studio_render_sha=None, studio_source=None)
             touch(entry)
 
     def select_photo(entry, sha):
         if sha is not None:
             photo_path(sha + ".webp")
-        entry.update(selected_photo_sha=sha, manual_selection=True, status="ok" if sha else "missing")
+        set_selected_photo(entry, sha)
+        entry.update(manual_selection=True, status="ok" if sha else "missing")
         refresh_appearance(entry, root)
 
     @router.post(API + "/select")

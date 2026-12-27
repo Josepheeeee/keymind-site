@@ -44,7 +44,7 @@ function drawLegend(
     y: number,
     span: number,
   ) {
-    ctx.font = "600 " + scale * size + "px " + font;
+    ctx.font = "500 " + scale * size + "px " + font;
     ctx.fillText(label, x * scale, y * scale, span * scale);
   }
   function arrow(

@@ -22,7 +22,7 @@ from PIL import Image, ImageColor, ImageDraw
 from backend.experimental_v3 import media_manifest as manifest
 from backend.experimental_v3 import media_pipeline as pipeline
 from backend.experimental_v3.ingest import ingest_product
-from backend.experimental_v3.media_appearance import make_appearance
+from backend.experimental_v3.media_appearance import compose_real_topdown_studio, make_appearance
 from backend.experimental_v3.normalize import Normalizer
 from backend.experimental_v3.schema import KEYBOARD_SCHEMA, create_schema, register_schema
 from backend.presentation.api import create
@@ -99,6 +99,63 @@ class MediaCase(unittest.TestCase):
             writer.writerow(["原表ID", "来源ID", "来源类型", "公开来源链接（已去参数）", "适用范围", "采集日期"])
             for index, (model, source, url) in enumerate(rows):
                 writer.writerow([model, f"S{index}", source, url, "商品页", "2026-12-24"])
+
+
+class TopDownStudioTest(MediaCase):
+    def test_clean_cutout_preserves_light_caps_and_removes_exterior(self):
+        photo = Image.new("RGB", (950, 600), "#f8f9fa")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((4, 3, 5, 4), "#373739")
+        draw.rectangle((105, 61, 846, 381), "#e5e6e7")
+        draw.rectangle((108, 63, 109, 64), "#111111")
+        photo.paste(keyboard("#f8f9fa").crop((40, 50, 761, 351)), (115, 71))
+        path = self.root / "photo.png"
+        photo.save(path)
+        png = compose_real_topdown_studio(path)
+        self.assertIsNotNone(png)
+        self.assertEqual(png, compose_real_topdown_studio(photo))
+        with Image.open(io.BytesIO(png)) as image:
+            self.assertEqual((image.format, image.mode, image.size), ("PNG", "RGB", (960, 600)))
+            self.assertEqual(image.getpixel((500, 300)), (248, 249, 250))
+            self.check_framing(image, 806, 337)
+
+    def check_framing(self, image, width, height):
+        dark = image.convert("L").point(lambda v: 255 if v < 170 else 0)
+        x0, y0, x1, y1 = dark.getbbox()
+        self.assertAlmostEqual(x1 - x0, width, delta=2)
+        self.assertAlmostEqual(y1 - y0, height, delta=2)
+        self.assertAlmostEqual(x1 + x0, image.width, delta=2)
+        self.assertAlmostEqual(y1 + y0, image.height, delta=2)
+        exterior = image.copy()
+        exterior.paste("white", (x0 - 4, y0 - 4, x1 + 4, y1 + 4))
+        self.assertEqual(exterior.getextrema(), ((255, 255),) * 3)
+
+    def test_height_cap_on_wide_canvas(self):
+        png = compose_real_topdown_studio(keyboard(), width=1200, height=400)
+        with Image.open(io.BytesIO(png)) as image:
+            self.assertEqual(image.size, (1200, 400))
+            self.check_framing(image, 747, 312)
+
+    def test_rejects_posters_dirty_borders_and_bad_geometry(self):
+        banner = keyboard()
+        ImageDraw.Draw(banner).rectangle((120, 8, 639, 22), "red")
+        dirty = keyboard()
+        ImageDraw.Draw(dirty).line((0, 0, 799, 0), "#bbaa99")
+        trapezoid = Image.new("RGB", (800, 400), "white")
+        ImageDraw.Draw(trapezoid).polygon([(100, 50), (700, 50), (760, 350), (40, 350)], "#151617")
+        ellipse = Image.new("RGB", (800, 400), "white")
+        ImageDraw.Draw(ellipse).ellipse((40, 50, 760, 350), "black")
+        desk = Image.new("RGB", (800, 400), "#ebeef2")
+        desk.paste(keyboard().crop((40, 50, 761, 351)), (40, 50))
+        for desc, photo in (
+            ("banner", banner), ("border", dirty), ("off-white", desk),
+            ("perspective", trapezoid), ("oval", ellipse),
+            ("rotated", keyboard().rotate(2, fillcolor="white")),
+            ("narrow", keyboard().resize((300, 160))), ("wide", keyboard().resize((800, 200))),
+            ("blank", Image.new("RGB", (800, 400), "white")), ("missing", self.root / "missing.png"),
+        ):
+            with self.subTest(desc=desc):
+                self.assertIsNone(compose_real_topdown_studio(photo))
 
 
 class AcquisitionTest(MediaCase):
@@ -255,10 +312,38 @@ class AppearanceTest(MediaCase):
             entry = data["entries"][DEFAULT]
             entry["appearance_3d"]["studio_bg"] = "#faf9f5"
             entry["studio_render_sha"] = "a" * 64
+            entry["studio_source"] = "render_3d"
         pipeline.extract_colors(self.media)
         updated = manifest.load_manifest(self.media)["entries"][DEFAULT]
         self.assertEqual(updated["appearance_3d"]["studio_bg"], "#ffffff")
         self.assertIsNone(updated["studio_render_sha"])
+        self.assertIsNone(updated["studio_source"])
+
+    def test_dark_rim_and_saturated_keys_resist_glare_and_ink(self):
+        layout = pipeline.ROOT / "frontend/public/models/keyboard3d/layouts/ansi-75.json"
+        photo = Image.new("RGB", (1000, 650), "white")
+        draw = ImageDraw.Draw(photo)
+        # 黑壳在柔光下有亮度起伏，约四分之一仍为原色。
+        for x in range(70, 931):
+            draw.line((x, 130, x, 490), "#1a1c1e" if x // 2 % 4 == 0 else "#282a2c")
+        yellow = ("KC_ESC", "KC_ENT", "KC_SPC", "KC_F5", "KC_F6", "KC_F7", "KC_F8")
+        for row in json.loads(layout.read_text(encoding="utf-8"))["rows"]:
+            for key in row["keys"]:
+                name = key["keyId"]
+                color = "#44474a"
+                if name in yellow:
+                    color = (254, 218, 40 + 4 * yellow.index(name))
+                x, y = 100 + 50 * key["x"], 150 + 50 * key["y"]
+                end = x + 50 * key["w"] - 2
+                draw.rectangle((x + 2, y + 2, end, y + 48), color)
+                # 内区同时覆盖少量刻字和高光。
+                draw.rectangle((x + 2, y + 17, end, y + 19), "black")
+                draw.rectangle((x + 2, y + 27, end, y + 28), "white")
+        result = make_appearance({}, "", "K75", photo)
+        self.assertEqual(result["case_color"], "#1a1c1e")
+        self.assertEqual(result["key_colors"]["KC_A"], "#44474a")
+        self.assertEqual({result["key_colors"][k] for k in yellow}, {"#feda34"})
+        self.assertEqual(result["accent_color"], "#feda34")
 
     def test_layout_inference_only_when_catalog_evidence_is_missing(self):
         for pct, names in (
@@ -528,6 +613,20 @@ class ReviewTest(MediaCase):
             pipeline.init_manifest(self.db, self.media)
             pipeline.extract_colors(self.media)
             self.assertEqual(manifest.load_manifest(self.media), data)
+
+    def test_changing_photos_invalidates_real_studio_even_with_identical_palette(self):
+        first = self.upload()
+        # 仅改变键盘外的少量像素，逐键取色不变，但主图摘要变化。
+        other = keyboard()
+        ImageDraw.Draw(other).rectangle((2, 2, 10, 10), "#eeeeee")
+        with manifest.edit_manifest(self.media) as data:
+            data["entries"][DEFAULT].update(studio_render_sha="b" * 64, studio_source="real_topdown")
+        image = base64.b64encode(encoded(other)).decode()
+        after = self.post("upload", filename="other.png", dataBase64=image).json()["entry"]
+        self.assertNotEqual(after["selected_photo_sha"], first["selected_photo_sha"])
+        self.assertEqual(after["appearance_3d"], first["appearance_3d"])
+        self.assertIsNone(after["studio_render_sha"])
+        self.assertIsNone(after["studio_source"])
 
     def test_corrupt_upload_invalid_colors_and_enums_leave_manifest_intact(self):
         before = manifest.load_manifest(self.media)

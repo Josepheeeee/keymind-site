@@ -26,6 +26,16 @@ def frame(color="#557762"):
     return data.getvalue()
 
 
+def photo(background="white"):
+    image = Image.new("RGB", (640, 400), background)
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((80, 100, 559, 299), radius=8, fill="#181a1c")
+    for y in range(108, 292, 31):
+        for x in range(88, 552, 31):
+            draw.rectangle((x, y, x + 27, y + 27), "#d4d8dc")
+    return image
+
+
 class StudioRenderTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -42,6 +52,95 @@ class StudioRenderTest(unittest.TestCase):
 
     def entries(self):
         return manifest.load_manifest(self.root)["entries"]
+
+    def select_photo(self, image, *keys):
+        data = io.BytesIO()
+        image.save(data, "WEBP", lossless=True)
+        sha = hashlib.sha256(data.getvalue()).hexdigest()
+        (self.root / "photos" / f"{sha}.webp").write_bytes(data.getvalue())
+        with manifest.edit_manifest(self.root) as current:
+            for key in keys:
+                current["entries"][key]["selected_photo_sha"] = sha
+
+    def test_real_topdown_skips_chromium_and_deduplicates_legacy_and_new_entries(self):
+        self.select_photo(photo("#fafafa"), self.first, self.second)
+        with manifest.edit_manifest(self.root) as current:
+            self.assertIsNone(current["entries"][self.first].pop("studio_source"))
+        with patch.object(studio, "_studio_page") as browser, redirect_stdout(io.StringIO()) as output:
+            studio.main(["--media-dir", str(self.root), "--limit", "2"])
+        browser.assert_not_called()
+        self.assertEqual(json.loads(output.getvalue()), dict(selected=2, rendered=2, stale=0))
+        path, = self.folder.iterdir()
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertEqual(path.name, f"{digest}.webp")
+        rows = self.entries()
+        for key in (self.first, self.second):
+            self.assertEqual(rows[key]["studio_source"], "real_topdown")
+            self.assertEqual(rows[key]["studio_render_sha"], digest)
+        with Image.open(path) as image:
+            self.assertEqual((image.format, image.size), ("WEBP", (960, 600)))
+            self.assertEqual(image.getpixel((0, 0)), (255, 255, 255))
+            left, top, right, bottom = image.convert("L").point(lambda v: 255 if v < 180 else 0).getbbox()
+            self.assertAlmostEqual(right - left, 960 * .84, delta=2)
+            self.assertAlmostEqual((left + right) / 2, 480, delta=1)
+            self.assertAlmostEqual((top + bottom) / 2, 300, delta=1)
+
+    def test_unsuitable_photos_fall_back_to_3d(self):
+        self.select_photo(photo().rotate(12, fillcolor="white"), self.first)
+        self.select_photo(photo("#181a1d"), self.second)
+        banner = photo()
+        ImageDraw.Draw(banner).rectangle((120, 20, 520, 60), "red")
+        self.select_photo(banner, self.last)
+        render = Mock(return_value=frame())
+        studio.render_entries(self.root, render)
+        self.assertEqual(render.call_count, 3)
+        for row in self.entries().values():
+            self.assertEqual(row["studio_source"], "render_3d")
+
+    def test_manual_override_and_force_3d_bypass_photo_and_honor_cli_size(self):
+        self.select_photo(photo(), self.first, self.second)
+        with manifest.edit_manifest(self.root) as current:
+            current["entries"][self.first]["appearance_3d"]["manual_override"] = True
+        args = ["--media-dir", str(self.root), "--limit", "2", "--width", "480", "--height", "300"]
+        with patch.object(studio, "_studio_page"), patch.object(studio, "_capture", return_value=frame()) as capture, \
+                redirect_stdout(io.StringIO()):
+            studio.main(args)
+            capture.assert_called_once()
+            rows = self.entries()
+            self.assertEqual(rows[self.first]["studio_source"], "render_3d")
+            self.assertEqual(rows[self.second]["studio_source"], "real_topdown")
+            with Image.open(self.folder / (rows[self.second]["studio_render_sha"] + ".webp")) as image:
+                self.assertEqual(image.size, (480, 300))
+            studio.main([*args, "--force", "--force-3d"])
+            self.assertEqual(capture.call_count, 3)
+            self.assertEqual(self.entries()[self.second]["studio_source"], "render_3d")
+
+    def test_missing_photo_and_concurrent_reselection(self):
+        with manifest.edit_manifest(self.root) as current:
+            current["entries"][self.first]["selected_photo_sha"] = "a" * 64
+
+        def render(appearance):
+            with manifest.edit_manifest(self.root) as current:
+                current["entries"][self.first]["selected_photo_sha"] = "b" * 64
+            return frame()
+
+        report = studio.render_entries(self.root, render, limit=1)
+        self.assertEqual(report, dict(selected=1, rendered=0, stale=1))
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_invalid_photo_reference_and_damaged_file_fall_back_to_3d(self):
+        photo().save(self.root / "outside.webp", lossless=True)
+        sha = "a" * 64
+        (self.root / "photos" / f"{sha}.webp").write_bytes(b"broken")
+        with manifest.edit_manifest(self.root) as current:
+            current["entries"][self.first]["selected_photo_sha"] = "../outside"
+            current["entries"][self.second]["selected_photo_sha"] = sha
+        render = Mock(return_value=frame())
+        studio.render_entries(self.root, render, limit=2)
+        self.assertEqual(render.call_count, 2)
+        rows = self.entries()
+        for key in (self.first, self.second):
+            self.assertEqual(rows[key]["studio_source"], "render_3d")
 
     def test_webp_hash_atomic_write_and_content_dedup(self):
         with patch.object(studio, "atomic_write", wraps=manifest.atomic_write) as write:

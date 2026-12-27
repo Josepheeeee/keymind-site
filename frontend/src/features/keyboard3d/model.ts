@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { loadKeyboardAssets } from "./assets";
-import { buildMaterials, createResources, keycapProfile } from "./materials";
+import {
+  buildMaterials,
+  createResources,
+  keycapProfile,
+  screenInset,
+} from "./materials";
 import type { Appearance3D, KeyboardBoardSpec, KeySpec } from "./types";
 
 // 离线或模具损坏时，仅为缺失的尺寸绘制简化键帽。
@@ -63,7 +68,17 @@ function fallbackCap(key: KeySpec, profile: string) {
   return geometry;
 }
 
-function caseFrame({ width, depth, bezel }: KeyboardBoardSpec["caseBounds"]) {
+function roundedFrame(
+  {
+    width,
+    depth,
+    bezel,
+  }: Pick<KeyboardBoardSpec["caseBounds"], "width" | "depth" | "bezel">,
+  thickness = 0.45,
+  bevel = 0.045,
+  radius = 0.2,
+  circular = false,
+) {
   function rounded(path: THREE.Path, margin: number, r: number) {
     const x = width / 2 - margin;
     const y = depth / 2 - margin;
@@ -79,16 +94,36 @@ function caseFrame({ width, depth, bezel }: KeyboardBoardSpec["caseBounds"]) {
   }
   const shape = new THREE.Shape();
   const opening = new THREE.Path();
-  rounded(shape, 0.045, 0.2);
-  rounded(opening, bezel - 0.045, 0.15);
+  rounded(shape, bevel, radius);
+  if (circular) opening.absarc(0, 0, width / 2 - bezel + bevel, 0, Math.PI * 2);
+  else rounded(opening, bezel - bevel, radius * 0.75);
   shape.holes.push(opening);
   return new THREE.ExtrudeGeometry(shape, {
-    depth: 0.45,
-    bevelSize: 0.045,
-    bevelThickness: 0.045,
+    depth: thickness,
+    bevelSize: bevel,
+    bevelThickness: bevel,
     bevelSegments: 3,
-    curveSegments: 5,
+    curveSegments: circular ? 48 : 5,
   }).rotateX(-Math.PI / 2);
+}
+
+function knurledBarrel(radius: number, height: number, segments: number) {
+  // 顶部一圈保持正圆，贴合切削倒角。其下每两个面组成一道滚花。
+  const geometry = new THREE.CylinderGeometry(
+    radius,
+    radius,
+    height,
+    segments,
+    2,
+    true,
+  );
+  const vertices = geometry.attributes.position;
+  for (let i = segments + 1; i < vertices.count; ++i) {
+    const scale = (i % (segments + 1)) % 2 ? 1 - 0.01 / radius : 1;
+    const y = i < 2 * (segments + 1) ? height / 2 - 0.01 : -height / 2;
+    vertices.setXYZ(i, vertices.getX(i) * scale, y, vertices.getZ(i) * scale);
+  }
+  return geometry;
 }
 
 function caseBase({ width, depth, tiltDeg }: KeyboardBoardSpec["caseBounds"]) {
@@ -106,6 +141,7 @@ function caseBase({ width, depth, tiltDeg }: KeyboardBoardSpec["caseBounds"]) {
 export async function buildKeyboardModel(
   board: KeyboardBoardSpec,
   appearance: Appearance3D,
+  environment: THREE.Texture | null = null,
 ) {
   const group = new THREE.Group();
   const keys = new Map<string, THREE.Object3D>();
@@ -137,29 +173,31 @@ export async function buildKeyboardModel(
     const { caseBounds, screen, knob } = board;
     const { width, depth, bezel } = caseBounds;
     const assets = track(await loadKeyboardAssets(board, appearance));
-    const materials = buildMaterials(resources, board, appearance, assets.wood);
-    const plate = track(
-      new THREE.MeshStandardMaterial({ color: "#16181c", roughness: 0.72 }),
+    const materials = buildMaterials(
+      resources,
+      board,
+      appearance,
+      assets.wood,
+      environment,
     );
     // 原始外壳已包含按真实开口切割的定位板、脚垫和 USB 接口。
     if (assets.frame) {
       for (const { geometry, materialName } of assets.frame) {
         const material =
-          materialName === "CaseBody_Anodized_Navy"
+          materialName === "CaseBody_Anodized_Navy" ||
+          materialName === "CaseEdge_Anodized"
             ? materials.frame
-            : materialName === "CaseEdge_Anodized"
-              ? materials.base
-              : materialName === "Plate_Dark_Satin"
-                ? plate
-                : materials.socket;
+            : materialName === "Plate_Dark_Satin"
+              ? materials.plate
+              : materials.socket;
         mesh(geometry, material, 0, 0, 0).name = materialName;
       }
     } else {
       part(caseBase(caseBounds), materials.frame, 0, -0.735, 0);
-      part(caseFrame(caseBounds), materials.frame, 0, -0.39, 0);
+      part(roundedFrame(caseBounds), materials.frame, 0, -0.39, 0);
       part(
         new THREE.BoxGeometry(width - bezel, 0.15, depth - bezel),
-        plate,
+        materials.plate,
         0,
         -0.364,
         0,
@@ -189,78 +227,82 @@ export async function buildKeyboardModel(
       keys.set(key.id, cap);
     });
     group.add(switches);
-    if (knob && materials.metal && materials.accent) {
+    if (knob && materials.knob) {
       const { x, y, radius, height } = knob;
-      const top = height;
+      const { well, barrel, ring, face } = materials.knob;
+      const segments = 2 * 72;
+      const outer = radius - 0.035;
+      const inner = outer - 0.028;
+      if (board.layoutKind === "75" && assets.frame) {
+        // 80 键模具的独立方孔宽 21.8 mm，嵌入同色圆孔盖板。
+        const size = 21.8 / 19.05;
+        part(
+          roundedFrame(
+            { width: size, depth: size, bezel: size / 2 - radius },
+            0.37,
+            0.008,
+            0.08,
+            true,
+          ),
+          materials.frame,
+          x,
+          -0.273,
+          y,
+        );
+      }
       part(
-        new THREE.CylinderGeometry(radius, radius, 0.34, 48),
-        materials.socket,
+        new THREE.CylinderGeometry(radius, radius, 0.34, segments),
+        well,
         x,
         -0.13,
         y,
       );
+      const barrelHeight = height - 0.014;
       part(
-        new THREE.CylinderGeometry(radius, radius, 0.05, 48),
-        materials.accent,
+        knurledBarrel(outer, barrelHeight, segments),
+        barrel,
         x,
-        0.065,
+        barrelHeight / 2,
         y,
       );
-      // 交错内外半径形成实体滚花，在斜视角下也能看到细齿高光。
-      const segments = 64;
-      const grip = new THREE.CylinderGeometry(
-        radius,
-        radius,
-        height - 0.14,
-        segments,
-        1,
-        true,
-      );
-      const vertices = grip.attributes.position;
-      for (let i = 0; i < vertices.count; i++) {
-        if ((i % (segments + 1)) % 2)
-          vertices.setXYZ(
-            i,
-            vertices.getX(i) * 0.945,
-            vertices.getY(i),
-            vertices.getZ(i) * 0.945,
-          );
-      }
-      part(grip, materials.metal, x, top - height / 2 + 0.02, y);
-      // 车削边缘的细槽让金属顶盖在不同俯仰角下都能捕捉到轮廓光。
-      const lid = [
-        [radius, -0.05],
-        [radius - 0.04, 0],
-        [radius - 0.065, 0],
-        [radius - 0.08, -0.024],
-        [radius - 0.105, -0.008],
-        [0, -0.008],
-      ].map(([r, h]) => new THREE.Vector2(r, h));
-      part(new THREE.LatheGeometry(lid, segments), materials.metal, x, top, y);
+      const chamfer = [
+        new THREE.Vector2(outer, -0.014),
+        new THREE.Vector2(outer - 0.01, -0.002),
+        new THREE.Vector2(outer - 0.016, 0),
+        new THREE.Vector2(inner, 0),
+      ];
+      part(new THREE.LatheGeometry(chamfer, segments), ring, x, height, y);
       part(
-        new RoundedBoxGeometry(0.035, 0.012, 0.145, 1, 0.006),
-        materials.socket,
+        new THREE.CircleGeometry(inner, segments).rotateX(-Math.PI / 2),
+        face,
         x,
-        top - 0.005,
-        y - radius * 0.53,
+        height,
+        y,
       );
     }
-    if (screen && materials.display) {
+    if (screen && materials.display && materials.bezel) {
       const { x, y, width, height } = screen;
       part(
-        new RoundedBoxGeometry(width, 0.49, height, 3, 0.085),
-        materials.socket,
+        roundedFrame(
+          { width, depth: height, bezel: screenInset },
+          0.45,
+          0.012,
+          0.08,
+        ),
+        materials.bezel,
         x,
-        -0.045,
+        -0.29,
         y,
       );
+      // 液晶面低于玻璃框上沿，四角藏在圆角开口内。
       const panel = part(
-        new THREE.PlaneGeometry(width - 0.14, height - 0.14).rotateX(
-          -Math.PI / 2,
-        ),
+        new THREE.PlaneGeometry(
+          width - 2 * screenInset,
+          height - 2 * screenInset,
+        ).rotateX(-Math.PI / 2),
         materials.display,
         x,
-        0.202,
+        0.155,
         y,
       );
       panel.receiveShadow = panel.castShadow = false;

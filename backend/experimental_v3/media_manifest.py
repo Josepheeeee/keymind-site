@@ -53,11 +53,18 @@ def new_entry(model_id, brand, model_name, color_key, appearance_3d) -> dict:
     entry = dict(
         entry_key=entry_key(model_id, color_key), model_id=model_id, brand=brand,
         model_name=model_name, color_key=normalize_color(color_key), candidates=[],
-        selected_photo_sha=None, studio_render_sha=None, appearance_3d=appearance_3d,
+        selected_photo_sha=None, studio_render_sha=None, studio_source=None, appearance_3d=appearance_3d,
         status="missing",
     )
     touch(entry)
     return entry
+
+
+def set_selected_photo(entry: dict, sha: str | None):
+    # 即使两张照片取色相同，换图后也要重新判断能否直接使用实拍。
+    if entry["selected_photo_sha"] != sha and not entry["appearance_3d"]["manual_override"]:
+        entry.update(studio_render_sha=None, studio_source=None)
+    entry["selected_photo_sha"] = sha
 
 
 def resolve_entry(manifest: dict, model_id: str, color_family: str | None):

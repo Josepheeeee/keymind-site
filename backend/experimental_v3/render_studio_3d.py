@@ -1,4 +1,4 @@
-"""使用本机 Three.js 影棚批量生成键盘 WebP 缩略图。"""
+"""批量生成键盘影棚 WebP，优先使用白底正俯拍，其他情况用本机 Three.js 渲染。"""
 
 import argparse
 import base64
@@ -15,6 +15,7 @@ from pathlib import Path
 
 from PIL import Image, ImageStat
 
+from .media_appearance import compose_real_topdown_studio
 from .media_manifest import (
     atomic_write, edit_manifest, load_manifest, media_dir, touch, validate_media_name,
 )
@@ -36,7 +37,7 @@ def _webp(png: bytes) -> bytes:
     if max(ImageStat.Stat(image).stddev) < 3:
         raise ValueError("影棚画面为空白或接近纯色，请检查 WebGL")
     output = io.BytesIO()
-    image.save(output, "WEBP", quality=86)
+    image.save(output, "WEBP", quality=90)
     return output.getvalue()
 
 
@@ -44,7 +45,21 @@ def _regular(path):
     return path.is_file() and not path.is_symlink() and path.stat().st_nlink == 1
 
 
-def render_entries(media_root, renderer_fn, *, model_id=None, limit=None, force=False, dry_run=False):
+def _real_topdown(root, entry, width, height):
+    name = f"{entry.get('selected_photo_sha')}.webp"
+    if entry["appearance_3d"].get("manual_override") or not validate_media_name(name):
+        return None
+    path = root / "photos" / name
+    try:
+        if not _regular(path) or path.resolve() != path:
+            return None
+    except (OSError, RuntimeError):
+        return None
+    return compose_real_topdown_studio(path, width=width, height=height)
+
+
+def render_entries(media_root, renderer_fn, *, model_id=None, limit=None, force=False, dry_run=False,
+                   prefer_real_topdown=True, width=960, height=600):
     """renderer_fn(appearance_3d) 返回 PNG 字节。仅在写回时重读并锁住最新清单。"""
     root = media_dir(media_root)
     folder = root / "studio"
@@ -52,6 +67,8 @@ def render_entries(media_root, renderer_fn, *, model_id=None, limit=None, force=
         raise ValueError("影棚目录不能指向其他目录")
     if limit is not None and limit < 0:
         raise ValueError("条目数不能为负数")
+    if min(width, height) <= 0:
+        raise ValueError("图片宽高必须为正整数")
     if dry_run:
         # 清单由原子替换发布，预览只读快照，避免 load_manifest 新建锁文件。
         path = root / "manifest.json"
@@ -75,22 +92,29 @@ def render_entries(media_root, renderer_fn, *, model_id=None, limit=None, force=
         # 把浏览器与编码耗时留在锁外。坏帧中止本批，不替换已有图片或引用。
         results = {}
         for key in batch:
+            entry = entries[key]
             try:
-                data = _webp(renderer_fn(entries[key]["appearance_3d"].copy()))
+                png = _real_topdown(root, entry, width, height) if prefer_real_topdown else None
+                source = "real_topdown" if png is not None else "render_3d"
+                if png is None:
+                    png = renderer_fn(entry["appearance_3d"].copy())
+                data = _webp(png)
             except ValueError as exc:
                 raise ValueError(f"{key} 渲染失败，{exc}") from exc
-            results[key] = (hashlib.sha256(data).hexdigest(), data)
+            results[key] = (hashlib.sha256(data).hexdigest(), data, source)
         with edit_manifest(root) as current:
-            for key, (sha, data) in results.items():
+            for key, (sha, data, source) in results.items():
                 latest = current["entries"].get(key)
-                if latest is None or any(latest.get(field) != entries[key].get(field)
-                                         for field in ("appearance_3d", "studio_render_sha")):
+                if latest is None or any(
+                    latest.get(field) != entries[key].get(field)
+                    for field in ("appearance_3d", "selected_photo_sha", "studio_render_sha", "studio_source")
+                ):
                     report["stale"] += 1
                     continue
                 path = folder / f"{sha}.webp"
                 if not _regular(path) or path.stat().st_size != len(data) or path.read_bytes() != data:
                     atomic_write(path, data)
-                latest["studio_render_sha"] = sha
+                latest.update(studio_render_sha=sha, studio_source=source)
                 touch(latest)
                 report["rendered"] += 1
     return report
@@ -157,10 +181,9 @@ def main(argv=None):
     parser.add_argument("--limit", type=int, help="最多处理的待渲染条目数")
     parser.add_argument("--model-id", help="只处理指定型号的条目")
     parser.add_argument("--force", action="store_true", help="重新渲染已有缩略图的条目")
+    parser.add_argument("--force-3d", action="store_true", help="跳过实拍，使用 3D 生成缩略图，已有图需另加 --force")
     parser.add_argument("--dry-run", action="store_true", help="只统计待处理数量，不启动浏览器")
     args = parser.parse_args(argv)
-    if min(args.width, args.height) <= 0:
-        parser.error("图片宽高必须为正整数")
     try:
         with ExitStack() as stack:
             page = None
@@ -172,7 +195,8 @@ def main(argv=None):
                 return _capture(page, appearance, dict(width=args.width, height=args.height))
 
             report = render_entries(args.media_dir, render, model_id=args.model_id, limit=args.limit,
-                                    force=args.force, dry_run=args.dry_run)
+                                    force=args.force, dry_run=args.dry_run, prefer_real_topdown=not args.force_3d,
+                                    width=args.width, height=args.height)
     except (OSError, RuntimeError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(report))

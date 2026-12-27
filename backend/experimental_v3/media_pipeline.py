@@ -26,7 +26,7 @@ from PIL import Image, ImageOps
 from .media_appearance import make_appearance, refresh_appearance
 from .media_manifest import (
     DEFAULT_COLOR, atomic_write, edit_manifest, entry_key, load_manifest,
-    media_dir as resolve_media_dir, new_entry, normalize_color, summary, touch,
+    media_dir as resolve_media_dir, new_entry, normalize_color, set_selected_photo, summary, touch,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -456,7 +456,8 @@ def fetch_photos(media_dir=None, sources_path=SOURCES, *, model_ids=None, limit=
                 if not entry.get("manual_selection"):
                     best = next((c for c in entry["candidates"] if not c["rejected"]), None)
                     if best:
-                        entry.update(selected_photo_sha=best["sha256"], status="needs_review")
+                        set_selected_photo(entry, best["sha256"])
+                        entry["status"] = "needs_review"
                 if force or not entry.get("manual_selection"):
                     refresh_appearance(entry, root, force=force)
                 touch(entry)

@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import {
   createKeyboardCamera,
   defaultElevation,
@@ -28,6 +27,43 @@ interface StudioOptions {
 
 const radians = THREE.MathUtils.degToRad;
 
+function createSoftboxEnvironment(renderer: THREE.WebGLRenderer) {
+  const room = new THREE.Scene();
+  // 暗墙与地面在所有方向只返回炭灰色，避免额外的亮斑和倒影。
+  room.background = new THREE.Color(0x111316);
+  const { track, dispose } = createResources();
+  try {
+    const pmrem = track(new THREE.PMREMGenerator(renderer));
+    const panel = track(new THREE.PlaneGeometry());
+    // 无光照材质直接写入线性 HDR 辐亮度，三块灯板共用平面。
+    const ceiling = track(
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xffffff).multiplyScalar(2.6),
+      }),
+    );
+    const bounce = track(
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(0xf4f5f7).multiplyScalar(0.75),
+      }),
+    );
+    const softbox = new THREE.Mesh(panel, ceiling);
+    softbox.position.y = 8;
+    softbox.rotation.x = Math.PI / 2;
+    softbox.scale.set(18, 11, 1);
+    room.add(softbox);
+    for (const z of [-8, 8]) {
+      const strip = new THREE.Mesh(panel, bounce);
+      strip.position.set(0, 2, z);
+      strip.scale.set(16, 2.5, 1);
+      strip.lookAt(0, 0, 0);
+      room.add(strip);
+    }
+    return pmrem.fromScene(room, 0.04);
+  } finally {
+    dispose();
+  }
+}
+
 // 柔和的近场遮蔽沿机身边缘衰减，方向光负责投射键帽和外壳的真实阴影。
 function createStudioSet(
   scene: THREE.Scene,
@@ -36,18 +72,10 @@ function createStudioSet(
   overhead: boolean,
 ) {
   // 同一个摄影棚贯穿批渲染，只生成一次预过滤环境贴图。
-  const room = new RoomEnvironment();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  try {
-    scene.environment = track(pmrem.fromScene(room, 0.04)).texture;
-    scene.environmentIntensity = 0.78;
-  } finally {
-    pmrem.dispose();
-    room.dispose();
-  }
-  const key = new THREE.DirectionalLight(0xfffaf1, 2.05);
-  if (overhead) key.position.set(-10, 16, -6);
-  else key.position.set(-11, 16, 1);
+  scene.environment = track(createSoftboxEnvironment(renderer)).texture;
+  const key = new THREE.DirectionalLight(0xfffdf9, overhead ? 1.52 : 1.75);
+  if (overhead) key.position.set(0.6, 22, -3.2);
+  else key.position.set(-7, 16, 2);
   key.castShadow = true;
   const shadow = track(key.shadow);
   shadow.mapSize.set(2048, 2048);
@@ -60,13 +88,18 @@ function createStudioSet(
     far: 38,
   });
   shadow.camera.updateProjectionMatrix();
-  shadow.bias = -0.00022;
-  shadow.normalBias = 0.015;
-  shadow.radius = 6;
-  const rim = new THREE.DirectionalLight(0xe3eeff, 1.16);
-  if (overhead) rim.position.set(5, 8, 9);
-  else rim.position.set(5, 6, -11);
-  scene.add(key, rim, new THREE.HemisphereLight(0xfffaf2, 0xe4dcd0, 0.46));
+  shadow.bias = -0.0002;
+  shadow.normalBias = 0.012;
+  shadow.radius = 4;
+  if (overhead) {
+    const fill = new THREE.DirectionalLight(0xf6f8fc, 0.58);
+    fill.position.set(-1.2, 18, 4.2);
+    scene.add(key, fill, new THREE.HemisphereLight(0xfdfcfa, 0x1c1e22, 0.34));
+  } else {
+    const rim = new THREE.DirectionalLight(0xe3eeff, 0.85);
+    rim.position.set(6, 7, -10);
+    scene.add(key, rim, new THREE.HemisphereLight(0xfdfbf7, 0x26282c, 0.42));
+  }
 
   const plane = track(new THREE.PlaneGeometry(1, 1));
   // 俯拍时楔形外壳被摆平，脚垫与桌面不再平行。桌面只保留紧贴机身的柔影，
@@ -93,7 +126,7 @@ function createStudioSet(
   const ctx = pad.getContext("2d")!;
   if (overhead) {
     ctx.fillStyle = "#282839";
-    ctx.filter = "blur(2.4px)";
+    ctx.filter = "blur(1.0px)";
   } else {
     const gradient = ctx.createRadialGradient(256, 112, 0, 256, 112, 255);
     gradient.addColorStop(0, "#342d24");
@@ -111,13 +144,13 @@ function createStudioSet(
       map: texture,
       toneMapped: false,
       transparent: true,
-      opacity: overhead ? 0.36 : 0.48,
+      opacity: overhead ? 0.11 : 0.48,
       depthWrite: false,
     }),
   );
   const contact = new THREE.Mesh(plane, contactMaterial);
   contact.rotation.x = -Math.PI / 2;
-  contact.position.set(overhead ? 0.035 : 0, 0.002, overhead ? 0.21 : 0);
+  contact.position.set(0, 0.002, overhead ? 0.02 : 0);
   scene.add(contact);
   return contact;
 }
@@ -134,6 +167,7 @@ export function createKeyboardStudio(
     onError,
   }: StudioOptions = {},
 ) {
+  const overhead = mode === "studio";
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -142,11 +176,10 @@ export function createKeyboardStudio(
   renderer.shadowMap.enabled = true;
   // r188 已移除 PCFSoftShadowMap，由 PCF 的 radius 控制柔化范围。
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = overhead ? 0.98 : 1.04;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
-  const overhead = mode === "studio";
   const camera = createKeyboardCamera(mode);
   let aspect = canvas.width / canvas.height;
   const resources = createResources();
@@ -238,7 +271,11 @@ export function createKeyboardStudio(
     const signature = JSON.stringify(normalized);
     if (current === signature) return;
     const nextBoard = buildBoardSpec(normalized);
-    const nextModel = await buildKeyboardModel(nextBoard, normalized);
+    const nextModel = await buildKeyboardModel(
+      nextBoard,
+      normalized,
+      scene.environment,
+    );
     // 并发切换配色或卸载时，迟到的纹理不能替换新画面。
     if (disposed || request !== revision) {
       nextModel.dispose();

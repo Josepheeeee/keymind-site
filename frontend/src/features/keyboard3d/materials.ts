@@ -155,8 +155,8 @@ function legendInk(background: THREE.Color) {
   function luminance({ r, g, b }: THREE.Color) {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05;
   }
-  const light = new THREE.Color("#f4f3ef");
-  const dark = new THREE.Color("#1a1c1f");
+  const light = new THREE.Color("#f1f1ed");
+  const dark = new THREE.Color("#141517");
   const bg = luminance(background);
   return luminance(light) / bg > bg / luminance(dark) ? light : dark;
 }
@@ -197,23 +197,32 @@ function projectLegend(
       float topW = smoothstep(0.35, 0.78, N.y);
       vec2 legendUv = 0.5 + (vPartPosition.xz + uLegendOrigin) * uLegendScale;
       float coverage = texture2D(uLegendMap, legendUv).a * topW;
-      // 在固定环境光和 ACES 下按色阶校准反照率，让中灰、米色和白色保持实拍层次。
-      vec3 d = diffuseColor.rgb;
-      diffuseColor.rgb *= 0.55 - 0.85 * d + 1.1 * d * d;
       // 浅键深字的小笔画经三线性采样和色调映射会发灰，先提高边缘覆盖率。
-      if (uInk.g < 0.5) coverage = 1.0 - pow(max(0.0, 1.0 - coverage), 3.0);
+      if (uInk.g < 0.5) coverage = 1.0 - pow(max(0.0, 1.0 - coverage), 2.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, uInk, coverage);
-      // 相邻键帽遮挡了从侧面进入的棚光，越接近定位板，键裙越暗。
-      float skirt = 0.14 + 0.53 * smoothstep(0.04, 0.40, vPartPosition.y);
-      diffuseColor.rgb *= mix(skirt, 1.0, topW);
+      // 只在靠近定位板的键裙底部模拟遮挡，圆肩交给棚光照明。
+      float crevice = mix(0.42, 1.0, smoothstep(0.0, 0.17, vPartPosition.y));
+      float grain = pbtGrainHash(floor(vPartPosition * 96.0)) - 0.5;
+      diffuseColor.rgb *= crevice * (1.0 + grain * 0.016);
     `,
         )
         .replace(
           "#include <roughnessmap_fragment>",
           /* glsl */ `
       #include <roughnessmap_fragment>
-      float grain = pbtGrainHash(floor(vPartPosition * 96.0));
-      roughnessFactor = clamp(roughnessFactor + (grain - 0.5) * 0.10, 0.04, 1.0);
+      roughnessFactor = clamp(roughnessFactor + grain * 0.08, 0.04, 1.0);
+    `,
+        )
+        .replace(
+          "#include <tonemapping_fragment>",
+          /* glsl */ `
+      #include <tonemapping_fragment>
+      // AgX 在高亮处压缩色度。沿用其亮度过渡，按入射光照下的色相还原键帽。
+      const vec3 weights = vec3(0.2126, 0.7152, 0.0722);
+      float lightness = dot(gl_FragColor.rgb, weights);
+      vec3 lit = outgoingLight * lightness / max(dot(outgoingLight, weights), 0.0001);
+      float contrast = mix(lightness, smoothstep(0.18, 0.72, lightness), 0.55);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, lit, 0.9) * contrast / max(lightness, 0.0001);
     `,
         );
   };
@@ -224,11 +233,11 @@ function finish(kind: string): THREE.MeshPhysicalMaterialParameters {
   switch (kind) {
     case "aluminum":
       return {
-        metalness: 0.42,
-        roughness: 0.36,
-        clearcoat: 0.12,
+        metalness: 0.38,
+        roughness: 0.34,
+        clearcoat: 0.08,
         clearcoatRoughness: 0.32,
-        envMapIntensity: 0.95,
+        envMapIntensity: 0.62,
       };
     case "pc":
       return {
@@ -249,29 +258,46 @@ function finish(kind: string): THREE.MeshPhysicalMaterialParameters {
     default:
       return {
         metalness: 0.02,
-        roughness: 0.64,
-        envMapIntensity: 0.55,
-        specularIntensity: 0.4,
+        roughness: 0.66,
+        envMapIntensity: 0.28,
+        specularIntensity: 0.28,
       };
   }
 }
 
-function paintDisplay(ctx: CanvasRenderingContext2D, label: string) {
-  const { width, height } = ctx.canvas;
-  ctx.fillStyle = "#0e1e21";
+export const screenInset = 0.07;
+
+function paintDisplay(ctx: CanvasRenderingContext2D, aspect: number) {
+  // 宽屏配列也使用方形纹理，预先补偿面板横向拉伸。
+  const height = ctx.canvas.height;
+  const width = height * aspect;
+  ctx.scale(1 / aspect, 1);
+  ctx.fillStyle = "#0b0e12";
   ctx.fillRect(0, 0, width, height);
-  const compact = width / height < 1.65;
-  ctx.fillStyle = "#e1fff2";
-  ctx.font = '600 65px "Segoe UI", Arial, sans-serif';
+  ctx.strokeStyle = "#1b2128";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(5, 5, width - 10, height - 10);
+
+  ctx.fillStyle = "#9aa4b0";
+  ctx.font = '500 27px "Segoe UI", sans-serif';
+  ctx.fillText("12/29", 21, 50);
+  ctx.fillStyle = ctx.strokeStyle = "#4de097";
+  ctx.strokeRect(width - 68, 29, 42, 21);
+  ctx.fillRect(width - 23, 35, 4, 9);
+  ctx.fillRect(width - 63, 34, 26, 11);
+
   ctx.textAlign = "center";
-  if (compact) {
-    ctx.fillText("KM", width / 2, 68);
-    ctx.fillText(label.split(" ")[0], width / 2, 146);
-  } else ctx.fillText(label, width / 2, 109, width * 0.9);
-  ctx.fillStyle = "#304643";
-  ctx.fillRect(width * 0.1, height - 34, width * 0.8, 16);
-  ctx.fillStyle = "#86e8ba";
-  ctx.fillRect(width * 0.1, height - 34, width * 0.6, 16);
+  ctx.fillStyle = "#f2f5f8";
+  ctx.font = 'bold 50px Consolas, "Courier New", monospace';
+  ctx.fillText("01:58:51", width / 2, 144, width - 28);
+  ctx.font = '600 24px "Segoe UI", sans-serif';
+  for (const [i, label] of ["2.4G", "WIN", "CAP"].entries()) {
+    const center = width * (0.2 + 0.3 * i);
+    ctx.fillStyle = "#1b2128";
+    ctx.fillRect(center - 34, 194, 68, 38);
+    ctx.fillStyle = i === 0 ? "#55c4a0" : "#64748b";
+    ctx.fillText(label, center, 221, 60);
+  }
 }
 
 export function buildMaterials(
@@ -279,31 +305,16 @@ export function buildMaterials(
   board: KeyboardBoardSpec,
   appearance: Appearance3D,
   wood?: THREE.Texture,
+  environment: THREE.Texture | null = null,
 ) {
+  // 直接绑定影棚持有的贴图，避免 Three.js 用全局光强覆盖各材质的反射强度。
   const physical = (parameters: THREE.MeshPhysicalMaterialParameters) =>
-    resources.track(new THREE.MeshPhysicalMaterial(parameters));
-  const { case_material, case_color } = appearance;
-  const surface = finish(case_material);
-  const bodyColor = new THREE.Color(case_color);
-  if (case_material === "plastic") {
-    // 摄影棚色调映射会抬亮深色 ABS，浅色壳保留较多漫反射。
-    const peak = Math.max(bodyColor.r, bodyColor.g, bodyColor.b);
-    bodyColor.multiplyScalar(
-      0.5 + 0.3 * THREE.MathUtils.smoothstep(peak, 0.4, 1),
+    resources.track(
+      new THREE.MeshPhysicalMaterial({ envMap: environment, ...parameters }),
     );
-  }
-  const frame = physical({ ...surface, color: bodyColor });
-  const base = physical({
-    ...surface,
-    color: bodyColor,
-    ...(case_material === "aluminum"
-      ? { metalness: 0.62, roughness: 0.25 }
-      : {}),
-  });
-  if (case_material === "wood" && wood) {
-    woodGrain(frame, wood);
-    woodGrain(base, wood);
-  }
+  const { case_material, case_color } = appearance;
+  const frame = physical({ ...finish(case_material), color: case_color });
+  if (case_material === "wood" && wood) woodGrain(frame, wood);
 
   const { matrixWidth, matrixDepth } = board;
   const atlas = texture(
@@ -323,39 +334,64 @@ export function buildMaterials(
     const color = appearance.key_colors?.[key.id] ?? colors[key.zone];
     const material = physical({
       color,
-      roughness: 0.59,
+      roughness: 0.66,
       metalness: 0,
-      specularIntensity: 0.25,
-      envMapIntensity: 0.62,
+      specularIntensity: 0.26,
+      envMapIntensity: 0.48,
     });
     projectLegend(material, atlas, scale, key);
     return material;
   }
 
-  const socket = physical({ color: "#191b1c", roughness: 0.74 });
-  const metal =
-    board.knob &&
-    physical({
-      color: frame.color.clone().lerp(new THREE.Color("#aaaaa5"), 0.12),
-      metalness: 0.73,
-      roughness: 0.3,
+  // 定位板和轴座藏在键帽下，只有少量环境反射。
+  const recessed = { envMapIntensity: 0.1, specularIntensity: 0.12 };
+  const plate = physical({
+    color: "#07080a",
+    roughness: 0.9,
+    metalness: 0.02,
+    ...recessed,
+  });
+  const socket = physical({ color: "#0d0e10", roughness: 0.82, ...recessed });
+  const knob = board.knob && {
+    well: physical({ color: "#090a0c", roughness: 0.85, ...recessed }),
+    barrel: physical({
+      color: "#16181b",
+      metalness: 0.48,
+      roughness: 0.44,
       flatShading: true,
-    });
-  const accent =
-    board.knob && physical({ color: appearance.accent_color, roughness: 0.42 });
+    }),
+    ring: physical({ color: "#e4e7ec", metalness: 0.94, roughness: 0.16 }),
+    face: physical({
+      color: "#17191c",
+      metalness: 0.38,
+      roughness: 0.38,
+      anisotropy: 0.4,
+      envMapIntensity: 0.1,
+      specularIntensity: 0.2,
+    }),
+  };
   const screen = board.screen;
+  const bezel =
+    screen &&
+    physical({
+      color: "#090b0d",
+      roughness: 0.12,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.08,
+    });
   const display =
     screen &&
     resources.track(
       new THREE.MeshBasicMaterial({
         toneMapped: false,
-        map: texture(
-          resources,
-          Math.round((192 * screen.width) / screen.height),
-          192,
-          (ctx) => paintDisplay(ctx, screen.label),
+        map: texture(resources, 256, 256, (ctx) =>
+          paintDisplay(
+            ctx,
+            (screen.width - 2 * screenInset) /
+              (screen.height - 2 * screenInset),
+          ),
         ),
       }),
     );
-  return { frame, base, cap, socket, metal, accent, display };
+  return { frame, cap, plate, socket, knob, bezel, display };
 }

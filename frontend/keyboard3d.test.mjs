@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { Vector3 } from "three";
+import { registerHooks } from "node:module";
+import { Texture, Vector3 } from "three";
 import {
   createKeyboardCamera,
   frameCamera,
@@ -142,6 +143,7 @@ test("Cherry 刻字靠左上，数字和标点上下两行，空格键完全留�
       restore() {},
       translate() {},
       fillText(t, x, y) {
+        assert.match(this.font, /^500 /);
         texts.push({ t, x, y });
       },
     };
@@ -167,6 +169,90 @@ test("Cherry 刻字靠左上，数字和标点上下两行，空格键完全留�
       lines[0].x === lines[1].x && lines[0].x < 0 && lines[0].y < lines[1].y,
     );
   }
+});
+
+test("逐键保留颜料本色并选用双色字，旋钮和小屏不继承点缀色", async (t) => {
+  // Node 直接运行 TS 时，补全 Vite 允许省略的扩展名。
+  const path = new URL(
+    "./src/features/keyboard3d/materials.ts",
+    import.meta.url,
+  );
+  const hook = registerHooks({
+    resolve(id, context, next) {
+      if (context.parentURL === path.href && id === "./legends")
+        return next("./legends.ts", context);
+      return next(id, context);
+    },
+  });
+  const { buildMaterials, createResources } = await import(path).finally(() =>
+    hook.deregister(),
+  );
+  const labels = [];
+  globalThis.document = {
+    createElement() {
+      return {
+        getContext() {
+          return {
+            canvas: this,
+            scale() {},
+            fillRect() {},
+            strokeRect() {},
+            fillText(text) {
+              labels.push(text);
+            },
+          };
+        },
+      };
+    },
+  };
+  t.after(() => delete globalThis.document);
+  const appearance = normalizeAppearance3D({
+    has_knob: true,
+    has_screen: true,
+    case_color: "#191a1b",
+    key_colors: { KC_ESC: "#ffd218", KC_A: "#28282a" },
+  });
+  const board = buildBoardSpec(appearance);
+  const resources = createResources();
+  t.after(resources.dispose);
+  const environment = new Texture();
+  t.after(() => environment.dispose());
+  const materials = buildMaterials(
+    resources,
+    { ...board, keys: [] },
+    appearance,
+    undefined,
+    environment,
+  );
+  assert.equal(materials.frame.color.getHexString(), "191a1b");
+  assert.equal(materials.frame.envMap, environment);
+  assert.equal(materials.frame.envMapIntensity, 0.28);
+  assert.equal(materials.plate.color.getHexString(), "07080a");
+  assert.equal(materials.socket.color.getHexString(), "0d0e10");
+  for (const [id, ink] of [
+    ["KC_ESC", "141517"],
+    ["KC_A", "f1f1ed"],
+  ]) {
+    const cap = materials.cap(board.keys.find((k) => k.id === id));
+    assert.equal("#" + cap.color.getHexString(), appearance.key_colors[id]);
+    assert.equal(cap.envMap, environment);
+    assert.equal(cap.envMapIntensity, 0.48);
+    const shader = { uniforms: {}, vertexShader: "", fragmentShader: "" };
+    cap.onBeforeCompile(shader);
+    assert.equal(shader.uniforms.uInk.value.getHexString(), ink);
+  }
+  assert.equal(materials.knob.well.color.getHexString(), "090a0c");
+  assert.equal(materials.knob.ring.color.getHexString(), "e4e7ec");
+  assert.ok(materials.knob.ring.roughness < materials.knob.face.roughness);
+  const { map } = materials.display;
+  assert.deepEqual([map.image.width, map.image.height], [256, 256]);
+  assert.deepEqual(labels, ["12/29", "01:58:51", "2.4G", "WIN", "CAP"]);
+  const disposed = [];
+  map.addEventListener("dispose", () => disposed.push("display"));
+  environment.addEventListener("dispose", () => disposed.push("environment"));
+  resources.dispose();
+  resources.dispose();
+  assert.deepEqual(disposed, ["display"]);
 });
 
 function assertDisjoint(board) {

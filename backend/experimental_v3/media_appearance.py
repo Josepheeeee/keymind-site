@@ -1,5 +1,6 @@
 """从台账与本机照片生成键盘外观。颜色仅用于渲染，不回写商品事实。"""
 
+import io
 import json
 import re
 from collections import Counter
@@ -76,6 +77,91 @@ def _legend(alpha):
     return "#000000" if (luminance + .05) / .05 >= 1.05 / (luminance + .05) else "#ffffff"
 
 
+def _enclosed(mask):
+    """横纵两个方向均有前景包围时视为键盘内部，避免白键被误当作棚底。"""
+    def between(rows):
+        left = np.logical_or.accumulate(rows, axis=1)
+        right = np.logical_or.accumulate(rows[:, ::-1], axis=1)[:, ::-1]
+        return left & right
+
+    return between(mask) & between(mask.T).T
+
+
+def _main_bounds(mask):
+    """按连续行列内的前景总量找主体，忽略零星压缩噪点和分离的小色块。"""
+    def band(rows):
+        counts = rows.sum(axis=1)
+        active = counts > max(2, .03 * counts.max())
+        bands = np.flatnonzero(np.diff(np.r_[False, active, False])).reshape(-1, 2)
+        return slice(*max(bands, key=lambda b: counts[b[0]:b[1]].sum(), default=(0, 0)))
+
+    y = band(mask)
+    return y, band(mask[y].T)
+
+
+def _straight_edges(mask, tolerance):
+    # 只看边缘中间六成，用五点中值忽略一两像素的毛刺。
+    span = mask.shape[1]
+    middle = mask[:, span // 5:span * 4 // 5]
+    for side in (middle, middle[::-1]):
+        edge = side.argmax(axis=0)
+        smooth = np.median(np.lib.stride_tricks.sliding_window_view(edge, 5), axis=1)
+        if np.ptp(smooth) > tolerance:
+            return False
+    return True
+
+
+def compose_real_topdown_studio(photo: Image.Image | Path, width=960, height=600) -> bytes | None:
+    """仅把干净的白底正俯拍合成为影棚 PNG，其他照片留给 3D 渲染。"""
+    try:
+        if isinstance(photo, Image.Image):
+            image = photo.convert("RGB")
+        else:
+            with Image.open(photo) as source:
+                image = source.convert("RGB")
+    except (OSError, SyntaxError, EOFError, Image.DecompressionBombError):
+        return None
+
+    if image.width < 280 or not image.height:
+        return None
+    rgb = np.asarray(image)
+    border = np.concatenate((rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]))
+    bg = np.median(border, axis=0).astype(np.float32)
+    if bg.min() < 236 or (np.abs(border - bg).max(axis=1) <= 18).mean() < .78:
+        return None
+
+    diff = np.abs(rgb - bg).max(axis=2)
+    foreground = diff > 16
+    y, x = _main_bounds(foreground)
+    band = foreground[y, x]
+    if not band.size or foreground.sum() - band.sum() > .025 * band.size:
+        return None
+
+    # 再收紧一圈近白棚底，保留外壳包围的浅色键面。侧边也要检查，以排除正面梯形透视。
+    mask = _enclosed(diff[y, x] >= 26)
+    rows, cols = _main_bounds(mask)
+    body = mask[rows, cols]
+    h, w = body.shape
+    if w < 280 or not 1.85 <= w / h <= 4.1 or body.mean() < .78:
+        return None
+    if not _straight_edges(body, .045 * h) or not _straight_edges(body.T, .045 * h):
+        return None
+
+    # 留两像素纯白余量参与抗锯齿缩放，比例按键盘自身计算。
+    cutout = Image.new("RGB", (w + 4, h + 4), "white")
+    left, top = x.start + cols.start, y.start + rows.start
+    crop = image.crop((left, top, left + w, top + h))
+    cutout.paste(crop, (2, 2), Image.fromarray(body))
+    scale = min(.84 * width / w, .78 * height / h)
+    size = tuple(max(1, round(side * scale)) for side in cutout.size)
+    canvas = Image.new("RGB", (width, height), "white")
+    offset = ((width - size[0]) // 2, (height - size[1]) // 2)
+    canvas.paste(cutout.resize(size, Image.Resampling.LANCZOS), offset)
+    output = io.BytesIO()
+    canvas.save(output, "PNG")
+    return output.getvalue()
+
+
 def _keyboard_samples(photo):
     """用边框估计棚拍底色，保留被外壳包围的白色键帽。"""
     small = photo.convert("RGB")
@@ -93,13 +179,7 @@ def _keyboard_samples(photo):
         rgb, keep = rgb[bounds], keep[bounds]
     height, width = keep.shape
     frontal = clean and width >= 150 and 1.7 <= width / height <= 4.3 and keep.mean() >= .55
-    # 横纵两个方向均有前景包围时视为键盘内部，避免白键被误当作棚底。
-    def enclosed(mask):
-        left = np.logical_or.accumulate(mask, axis=1)
-        right = np.logical_or.accumulate(mask[:, ::-1], axis=1)[:, ::-1]
-        return left & right
-
-    keep = enclosed(keep) & enclosed(keep.T).T
+    keep = _enclosed(keep)
     if keep.mean() < .05:
         keep[:] = True
     return rgb, keep, frontal
@@ -158,6 +238,17 @@ def _has_gradient(samples):
     return False
 
 
+def _pigment(area):
+    """按整像素亮度裁掉两端各 15%，避免把刻字、高光混成键帽色。"""
+    pixels = area.reshape(-1, 3)
+    trim = int(len(pixels) * .15)
+    if trim:
+        order = np.argsort(pixels.mean(axis=1), kind="stable")
+        pixels = pixels[order[trim:-trim]]
+    color = np.median(pixels, axis=0)
+    return np.percentile(pixels, 25, axis=0) if color.mean() < 95 else color
+
+
 def _key_samples(rgb, rows, has_knob):
     """用模具的键位、键宽确定采样区。官图上的导航间隔和 F 分组间隔允许小幅变化。"""
     light = rgb.mean(axis=2)
@@ -185,13 +276,23 @@ def _key_samples(rgb, rows, has_knob):
     score = sum(scores(row[:-1], starts, scales) for row in rows[-5:-1])
     i = score.argmax()
     start, pitch = starts.flat[i], scales.flat[i]
+    # 紧凑 75% 的方向区可能比空格行低半个键位，单独检测它的下沿。
+    arrow_shift = 0
+    if width == 16 and len(rows) == 6:
+        _, lower = _matrix_bounds(light[:, round(right - 3 * pitch):right], .055, .028, .115)
+        if 0 < lower - bottom <= .5 * py:
+            arrow_shift = lower - bottom
     shifts = {}
     if len(rows) == 6:
         offsets = np.arange(-.95 * px, .35 * px)
         for first in (1, 5, 9):
             group = rows[0][first:first + 4]
-            best = (scores(group, start + offsets, pitch) - np.abs(offsets) / px * 8).argmax()
-            shifts.update((k["keyId"], offsets[best]) for k in group)
+            candidates = offsets
+            if width == 16 and has_knob and first == 9:
+                # 旋钮左侧给 Delete 留出一个键，防止 F12 采到 Delete 边缘。
+                candidates = offsets[offsets <= -.35 * pitch]
+            best = (scores(group, start + candidates, pitch) - np.abs(candidates) / px * 8).argmax()
+            shifts.update((k["keyId"], candidates[best]) for k in group)
 
     samples = {}
     for row in rows:
@@ -207,22 +308,22 @@ def _key_samples(rgb, rows, has_knob):
                 # 紧凑配列的右 Alt / Fn 经常缩窄到 1u。
                 cx -= .25 * pitch
             cy = top + py * (key["y"] + key["h"] / 2)
+            if name in {"KC_LEFT", "KC_DOWN", "KC_RGHT", "KC_UP"}:
+                cy += arrow_shift
             # 只读键帽中心偏右的内区，避开左上角字符。深色键取低分位削弱反光。
             area = rgb[round(cy - .23 * py):round(cy + .15 * py),
                        round(cx - .21 * px):round(cx + .25 * px)]
-            color = np.median(area, axis=(0, 1))
-            if color.mean() < 100:
-                color = np.percentile(area, 15, axis=(0, 1))
-            samples[name] = color
+            samples[name] = _pigment(area)
     colors = np.array(list(samples.values()))
     centers, labels = _clusters(colors, separation=75)
     # 渐变套件保留逐键中值，不强行切成几条色带。
     if len(centers) < 6 and not _has_gradient(samples):
         for i in range(len(centers)):
             group = labels == i
-            # 成片浅色容易过曝，少量强调键则取中位色，避免侧墙阴影改变色相。
+            # 大片浅色取低分位抑制过曝。高饱和键即使成片也保留中位色。
             if group.any():
-                colors[group] = np.percentile(colors[group], 20 if group.sum() >= 6 else 50, axis=0)
+                level = 20 if group.sum() >= 6 and np.ptp(centers[i]) < 45 else 50
+                colors[group] = np.percentile(colors[group], level, axis=0)
     return {key: _hex(value) for key, value in zip(samples, colors)}
 
 
@@ -247,7 +348,8 @@ def _photo_colors(photo, layout_pct, has_knob):
         if rows and len(rim):
             key_colors = _key_samples(rgb, rows, has_knob)
             _, labels = _clusters(rim)
-            case = _hex(np.percentile(rim[labels == np.bincount(labels).argmax()], 30, axis=0))
+            body = rim[labels == np.bincount(labels).argmax()]
+            case = _hex(np.percentile(body, 20 if body.mean() < 90 else 30, axis=0))
 
             def group(keys):
                 return Counter(key_colors[k] for k in keys if k in key_colors).most_common(1)[0][0]
@@ -276,6 +378,13 @@ def _photo_colors(photo, layout_pct, has_knob):
     score = (saturation + 10) * np.minimum(1, frequency / .015)
     others = [i for i in range(len(centers)) if i not in (case, alpha, mod) and frequency[i] >= .004]
     accent = max(others, key=score.__getitem__) if others else int(score.argmax())
+    # 无法定位单键时，仍从边缘读取深色外壳，避免键缝和桌面污染。
+    body = pixels[(edge < .055) & (labels == case)]
+    if len(body) and body.mean() < 90:
+        centers[case] = np.percentile(body, 20, axis=0)
+    for i in {alpha, mod, accent} - {case}:
+        if saturation[i] >= 45:
+            centers[i] = np.median(pixels[labels == i], axis=0)
     return tuple(_hex(centers[i]) for i in (case, alpha, mod, accent)), key_colors
 
 
@@ -322,5 +431,5 @@ def refresh_appearance(entry: dict, directory, *, force=False, hardware=None):
         touch(entry)
         return
     if updated != previous:
-        entry.update(appearance_3d=updated, studio_render_sha=None)
+        entry.update(appearance_3d=updated, studio_render_sha=None, studio_source=None)
         touch(entry)
