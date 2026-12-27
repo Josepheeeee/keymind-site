@@ -1,4 +1,8 @@
-import type { FeatureFlags } from "../features/catalog/types";
+import type {
+  Category,
+  FeatureFlags,
+  KnowledgeCard,
+} from "../features/catalog/types";
 
 export const id = () => crypto.randomUUID();
 export type Meta = {
@@ -141,10 +145,50 @@ export async function postStream<T>(
   }
 }
 
-export async function features(): Promise<FeatureFlags> {
-  const response = await fetch("/api/v1/features");
+export async function features(signal?: AbortSignal): Promise<FeatureFlags> {
+  const response = await fetch("/api/v1/features", { signal });
   if (!response.ok) throw await httpError(response);
   return response.json();
+}
+
+const lookups = new Map<string, { card: KnowledgeCard; expires: number }>();
+
+export async function lookupKnowledge(
+  term: string,
+  category: Category,
+  signal?: AbortSignal,
+): Promise<KnowledgeCard> {
+  signal?.throwIfAborted();
+  const query = term.trim();
+  if (!query || Array.from(query).length > 80)
+    throw new ApiError("请使用 1 至 80 字的规格名称。");
+  const key = new URLSearchParams({ term: query, category }).toString();
+  const cached = lookups.get(key);
+  if (cached && cached.expires > Date.now()) return cached.card;
+
+  const response = await fetch("/api/v1/knowledge/lookup?" + key, { signal });
+  if (!response.ok) throw await httpError(response);
+  const card: KnowledgeCard = await response.json();
+  signal?.throwIfAborted();
+  if (
+    typeof card?.query !== "string" ||
+    !["ok", "empty"].includes(card.status) ||
+    !Array.isArray(card.items) ||
+    card.items.some(
+      (item) =>
+        typeof item?.title !== "string" ||
+        typeof item.summary !== "string" ||
+        typeof item.sourceId !== "string" ||
+        typeof item.passageId !== "string",
+    )
+  )
+    throw new ApiError("规格知识格式错误");
+  const now = Date.now();
+  for (const [id, cached] of lookups) {
+    if (cached.expires <= now) lookups.delete(id);
+  }
+  lookups.set(key, { card, expires: now + 10_000 });
+  return card;
 }
 
 export type Evidence = { summary: string; claimIds: string[] };

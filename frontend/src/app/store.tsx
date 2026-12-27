@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useReducer,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
@@ -24,7 +25,14 @@ import type {
   Proposal,
   FeedbackKind,
 } from "../features/catalog/types";
-import { activeFields, valid, money } from "../features/catalog/formatters";
+import {
+  activeFields,
+  valid,
+  money,
+  fields,
+  v3Options,
+  caseChips,
+} from "../features/catalog/formatters";
 import { isFilter, resetFilter, resolveCommand } from "./commands";
 import { playKeyboard } from "../features/compare/playback";
 import { Skydive, SpeechAdapter, type VoicePhase } from "../voice";
@@ -34,6 +42,17 @@ export type Toast = { text: string; kind: ToastKind };
 
 const maxMessageLength = 2000;
 const missingRecording = "暂无可用的同版录音，请从商品详情申请补录。";
+// 仅用于把明确的选项短语交给预览接口，实际取值与改口仍由后端规则确定。
+const optionLabels = Object.values(v3Options)
+  .flatMap(Object.values)
+  .concat(
+    Object.values(caseChips),
+    fields.hasKnob,
+    fields.hasScreen,
+    "蓝牙",
+    "彩屏",
+  )
+  .map((value) => value.replaceAll(" ", "").toLowerCase());
 
 type ViewUI = {
   agent: boolean;
@@ -97,10 +116,11 @@ function merge<State>(state: State, patch: Partial<State>) {
   return { ...state, ...patch };
 }
 
-function useWorkspace() {
+function useWorkspace(features: FeatureFlags) {
+  const mode = features.catalogMode;
   const [task, setTask] = useReducer(
     (_: Task, next: Task) => next,
-    undefined,
+    mode,
     restore,
   );
   const [view, display] = useReducer(merge<ViewUI>, idleView);
@@ -115,21 +135,11 @@ function useWorkspace() {
       list?: Result;
       pair?: Result;
       reload: number;
-      features: FeatureFlags;
     }>,
-    {
-      reload: 0,
-      features: {
-        agent: false,
-        voice: false,
-        voiceModel: null,
-        voiceMode: null,
-        voiceLog: false,
-      },
-    },
+    { reload: 0 },
   );
   const commandNumber = useRef(0);
-  const { features, reload } = catalog;
+  const { reload } = catalog;
   const current = useRef(task),
     initialScroll = useRef(task.y);
   const run = useRef<{ turn: string; abort: AbortController } | null>(null);
@@ -166,7 +176,7 @@ function useWorkspace() {
     current.current = next;
     setTask(next);
     try {
-      persist(next);
+      persist(next, mode);
     } catch {
       warn("本机保存失败，请清理存储空间。");
     }
@@ -315,6 +325,13 @@ function useWorkspace() {
   const scheduler = clock.current;
   const criteria = voice.draft ?? task.c;
   const voiceActive = voice.phase !== null;
+  function isLocalFilter(text: string) {
+    if (isFilter(text)) return true;
+    if (mode !== "v3" || task.category !== "keyboard" || !isFilter(text, true))
+      return false;
+    const phrase = text.replace(/\s/g, "").toLowerCase();
+    return optionLabels.some((value) => phrase.includes(value));
+  }
   // 实时卡优先。手选页本轮换过位置时不再绑定左右，交由服务端澄清。
   useLayoutEffect(() => {
     const stablePair =
@@ -336,9 +353,6 @@ function useWorkspace() {
     scheduler,
   ]);
   useEffect(() => {
-    getFeatures()
-      .then((features) => setCatalog({ features }))
-      .catch(() => warn("导购暂不可用"));
     history.scrollRestoration = "manual";
     let scrollTimer: ReturnType<typeof setTimeout> | undefined;
     let scrollPending = false;
@@ -350,7 +364,7 @@ function useWorkspace() {
         return;
       // 被动滚动只更新已有记录的阅读位置，不能续期或重新创建已删除的任务。
       current.current = { ...current.current, y: scrollY };
-      persistScroll(scrollY);
+      persistScroll(scrollY, mode);
     }
     function scheduleScroll() {
       if (!scrollTimer) {
@@ -453,7 +467,7 @@ function useWorkspace() {
     if (
       voiceActive ||
       task.compare ||
-      !isFilter(transcript) ||
+      !isLocalFilter(transcript) ||
       transcript.length > maxMessageLength
     )
       return;
@@ -492,6 +506,9 @@ function useWorkspace() {
   ]);
 
   function manual(changes: Criteria) {
+    // 细分连接方式和旧版语音的无线条件共用同一控件，改选后不能留下冲突条件。
+    if (mode === "v3" && "connectivity" in changes && criteria.wireless)
+      changes = { ...changes, wireless: null };
     const next = { ...criteria, ...changes };
     scheduler.interrupt();
     setAgent({ proposal: undefined });
@@ -641,7 +658,7 @@ function useWorkspace() {
       visible.pair,
       visible.offset,
     );
-    const localFilter = isFilter(message);
+    const localFilter = isLocalFilter(message);
     if (!command && !localFilter && !resetFilter.test(message)) return false;
     cancel();
     const token = ++commandNumber.current;
@@ -955,7 +972,7 @@ function useWorkspace() {
               filterOnly &&
               result &&
               (result.hint ||
-                isFilter(text) ||
+                isLocalFilter(text) ||
                 result.highlights?.length ||
                 scheduler.locked.size)
             ) {
@@ -1038,7 +1055,7 @@ function useWorkspace() {
         danger: true,
         accept: () => {
           try {
-            forget();
+            forget(mode);
             reset(fresh());
           } catch {
             warn("删除失败，请检查浏览器存储权限。");
@@ -1057,6 +1074,7 @@ function useWorkspace() {
   return {
     taskDomain: {
       task,
+      features,
       criteria,
       update,
       manual,
@@ -1112,7 +1130,41 @@ const [ViewContext, useView] = domain<"viewDomain">();
 const [AgentContext, useAgent] = domain<"agentDomain">();
 export { useTask, useVoice, useView, useAgent };
 export function AppContext({ children }: { children: ReactNode }) {
-  const { taskDomain, viewDomain, voiceDomain, agentDomain } = useWorkspace();
+  // 在恢复对话、手选、购物车之前确认台账，避免真实商品页短暂显示模拟数据。
+  const [features, setFeatures] = useState<FeatureFlags | null>();
+  useEffect(() => {
+    if (features !== undefined) return;
+    const controller = new AbortController();
+    getFeatures(
+      AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+    )
+      .then((data) => {
+        if (!controller.signal.aborted) setFeatures(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFeatures(null);
+      });
+    return () => controller.abort();
+  }, [features]);
+  if (features === undefined) return <main role="status">读取目录中…</main>;
+  if (!features)
+    return (
+      <main className="empty panel">
+        <p role="alert">暂时无法确认商品目录，本机记录已保留。</p>
+        <button onClick={() => setFeatures(undefined)}>重试</button>
+      </main>
+    );
+  return <WorkspaceProvider features={features}>{children}</WorkspaceProvider>;
+}
+function WorkspaceProvider({
+  features,
+  children,
+}: {
+  features: FeatureFlags;
+  children: ReactNode;
+}) {
+  const { taskDomain, viewDomain, voiceDomain, agentDomain } =
+    useWorkspace(features);
   return (
     <TaskContext value={taskDomain}>
       <ViewContext value={viewDomain}>

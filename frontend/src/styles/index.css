@@ -390,13 +390,13 @@ h1 {
 .card-title {
   margin-top: 12px;
 }
-.product-card
+.product-card:where(:not(.v3-card))
   .km-sound:not(.is-playing):has(.km-listen-btn):not(:has([role="alert"])) {
   position: absolute;
   top: 8px;
   right: 52px;
 }
-.product-card
+.product-card:where(:not(.v3-card))
   .km-sound:not(.is-playing):not(:has([role="alert"]))
   .km-listen-btn {
   padding: 0 11px;
@@ -405,7 +405,7 @@ h1 {
   margin-top: 4px;
 }
 @media (max-width: 640px) {
-  .product-card
+  .product-card:where(:not(.v3-card))
     .km-sound:not(.is-playing):has(.km-listen-btn):not(:has([role="alert"])) {
     top: 5px;
     right: 46px;
@@ -437,6 +437,53 @@ h1 {
 }
 .empty button {
   margin-top: 14px;
+}
+.topbar[data-catalog="v3"] .logo small {
+  padding: 4px 7px;
+  background: var(--km-accent-soft);
+  border-radius: var(--km-radius-sm);
+  color: var(--km-accent-primary);
+  white-space: nowrap;
+  letter-spacing: normal;
+}
+.v3-search {
+  width: clamp(220px, 38vw, 440px);
+}
+.v3-search input[type="search"] {
+  font: 1rem var(--km-font-sans);
+}
+.catalog-filters .chips:not(:empty) {
+  margin-bottom: 18px;
+}
+.catalog-filters .chips button {
+  padding: 6px 12px;
+  border-radius: 18px;
+  font-size: 0.9rem;
+  color: var(--km-accent-primary);
+}
+.coming-soon {
+  padding: clamp(52px, 10vh, 108px) 24px;
+  text-align: center;
+  background: linear-gradient(150deg, var(--km-bg-surface) 40%, #edf2e9);
+}
+.coming-soon h2 {
+  font-size: clamp(1.45rem, 3vw, 2.3rem);
+  text-wrap: balance;
+}
+.coming-soon p {
+  margin: 14px auto;
+  color: var(--km-text-secondary);
+  max-width: 36em;
+  line-height: 1.8;
+  text-wrap: pretty;
+}
+.coming-soon button {
+  padding: 11px 22px;
+  background: var(--km-accent-primary);
+  color: white;
+}
+.coming-soon button:hover:not(:disabled) {
+  background: var(--km-accent-hover);
 }
 dialog {
   color: inherit;
@@ -653,6 +700,25 @@ dialog.drawer {
   }
   .search-box input[type="search"] {
     font-size: 16px;
+  }
+  .catalog-head:has(.v3-search) {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 6px;
+  }
+  .catalog-head:has(.v3-search) .heading {
+    gap: 10px;
+  }
+  .catalog-tools:has(.v3-search) {
+    display: contents;
+  }
+  .v3-search {
+    width: 100%;
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .v3-search input::placeholder {
+    font-size: clamp(12px, 3.15vw, 15px);
   }
   .count {
     font-size: 1.18rem;

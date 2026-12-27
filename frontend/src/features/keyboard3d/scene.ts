@@ -127,7 +127,7 @@ export function createKeyboardStudio(
   appearance: AppearanceInput,
   {
     mode = "studio",
-    active = true,
+    active = mode === "typing",
     reducedMotion = false,
     offsetMs = 0,
     capture = false,
@@ -179,7 +179,7 @@ export function createKeyboardStudio(
     const now = performance.now();
     if (mode !== "studio") {
       const offsets =
-        mode === "typing" && active && !reducedMotion
+        active && !reducedMotion
           ? typingKeyOffsets(board, now - start + offsetMs)
           : undefined;
       for (const [id, key] of model.keys) {
@@ -213,8 +213,7 @@ export function createKeyboardStudio(
     frame = requestAnimationFrame(() => {
       frame = undefined;
       renderOnce();
-      if ((mode === "typing" && active && !reducedMotion) || pressed.size)
-        invalidate();
+      if ((!overhead && active && !reducedMotion) || pressed.size) invalidate();
     });
   }
 
@@ -294,7 +293,8 @@ export function createKeyboardStudio(
     if (!model || event.button !== 0 || drag) return;
     drag = event;
     canvas.setPointerCapture(event.pointerId);
-    if (reducedMotion || !active) return;
+    // 交互模式下点按独立于录音播放，暂停只结束自动敲击。
+    if (reducedMotion) return;
     const rect = canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(
@@ -329,14 +329,13 @@ export function createKeyboardStudio(
   function pointerUp(event: PointerEvent) {
     if (event.pointerId === drag?.pointerId) drag = undefined;
   }
+  function zoomBy(factor: number) {
+    zoom = THREE.MathUtils.clamp(zoom * factor, 0.7, 1.85);
+    reframe();
+  }
   function wheel(event: WheelEvent) {
     event.preventDefault();
-    zoom = THREE.MathUtils.clamp(
-      zoom * Math.exp(-event.deltaY * 0.001),
-      0.7,
-      1.85,
-    );
-    reframe();
+    zoomBy(Math.exp(-event.deltaY * 0.001));
   }
 
   const events = new AbortController();
@@ -388,6 +387,7 @@ export function createKeyboardStudio(
     updateAppearance,
     resize,
     resetView,
+    zoomBy,
     renderOnce,
     dispose,
     setActive(value: boolean) {

@@ -1,9 +1,19 @@
 import type { Item } from "./types";
 import { CartButton } from "../compare/ShoppingCart";
 import { ProductArt } from "./ProductArt";
-import { money, groups, label } from "./formatters";
+import {
+  money,
+  groups,
+  label,
+  formatPriceRange,
+  priceBasisLabel,
+  specChips,
+} from "./formatters";
+import { SpecKnowledgePopover } from "./SpecKnowledgePopover";
 import { useTask, useView } from "../../app/store";
 import { SoundPlayer } from "../compare/SoundPlayer";
+import "./cards-v3.css";
+
 export function PickButton({ item }: { item: Item }) {
   const {
     task: { picks },
@@ -34,6 +44,15 @@ export function PickButton({ item }: { item: Item }) {
 }
 
 export function Price({ item }: { item: Item }) {
+  if (item.simulated === false) {
+    const basis = priceBasisLabel(item);
+    return (
+      <div className="v3-price">
+        <strong>{formatPriceRange(item)}</strong>
+        {basis !== "待核价" && <small>{basis}</small>}
+      </div>
+    );
+  }
   return (
     <div>
       <small>
@@ -43,6 +62,73 @@ export function Price({ item }: { item: Item }) {
     </div>
   );
 }
+
+function VersionCard({ item, position }: { item: Item; position: number }) {
+  const { display } = useView();
+  const open = () => display({ detail: item });
+  // 服务端 name 已合并品牌、型号与版本，保留其去重结果。
+  const variant = item.variantLabel;
+  const title =
+    variant && item.name.endsWith(" · " + variant)
+      ? item.name.slice(0, -variant.length - 3)
+      : item.name;
+  const chips = specChips(item);
+  const warning = item.unknownWarnings?.[0];
+
+  return (
+    <article className="product-card v3-card" data-id={item.versionId}>
+      <button
+        type="button"
+        className="picture"
+        aria-label={"查看 " + item.versionId}
+        onClick={open}
+      >
+        <ProductArt item={item} scope="card" />
+        <span className="plate-index">
+          <b>{String(position).padStart(2, "0")}</b>
+          <span title={item.versionId}>{item.versionId}</span>
+        </span>
+      </button>
+      <CartButton item={item} />
+      <div className="v3-card-heading">
+        <div>
+          <h3 className="v3-card-title">
+            <button type="button" onClick={open}>
+              {title}
+            </button>
+          </h3>
+          {variant && <p className="v3-card-version">{variant}</p>}
+        </div>
+        <Price item={item} />
+      </div>
+      {chips.length > 0 && (
+        <div className="v3-card-specs">
+          {chips.map(({ key, label, filter }) => (
+            <SpecKnowledgePopover
+              className="v3-chip"
+              key={key}
+              term={label}
+              filter={filter}
+            >
+              {label}
+            </SpecKnowledgePopover>
+          ))}
+        </div>
+      )}
+      {item.matchSummary && <p className="v3-summary">{item.matchSummary}</p>}
+      {warning && (
+        <p className="v3-warning" title={item.unknownWarnings?.join(" · ")}>
+          {warning}
+        </p>
+      )}
+      <div className="v3-card-controls">
+        <SoundPlayer item={item} scope="card" />
+        <PickButton item={item} />
+      </div>
+    </article>
+  );
+}
+
 export function ProductCard({
   item,
   position,
@@ -51,6 +137,8 @@ export function ProductCard({
   position: number;
 }) {
   const { display } = useView();
+  if (item.simulated === false)
+    return <VersionCard item={item} position={position} />;
   const specs = Object.keys(groups[item.category])
     .slice(0, 3)
     .map((field) => {

@@ -1,8 +1,21 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { createKeyboardStudio } from "./scene";
 import type { Appearance3D, Keyboard3DMode } from "./types";
 
+export type Keyboard3DHandle = Pick<
+  ReturnType<typeof createKeyboardStudio>,
+  "resetView" | "zoomBy"
+>;
+
 export interface Keyboard3DCanvasProps {
+  ref?: Ref<Keyboard3DHandle>;
   appearance?: Partial<Appearance3D> | null;
   mode: Keyboard3DMode;
   active?: boolean;
@@ -13,9 +26,10 @@ export interface Keyboard3DCanvasProps {
 }
 
 export function Keyboard3DCanvas({
+  ref,
   appearance,
   mode,
-  active = true,
+  active = mode === "typing",
   offsetMs = 0,
   className,
   label = "3D 键盘预览",
@@ -23,6 +37,14 @@ export function Keyboard3DCanvas({
 }: Keyboard3DCanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const studio = useRef<ReturnType<typeof createKeyboardStudio> | null>(null);
+  useImperativeHandle(
+    ref,
+    () => ({
+      resetView: () => studio.current?.resetView(),
+      zoomBy: (factor) => studio.current?.zoomBy(factor),
+    }),
+    [],
+  );
   const [failed, setFailed] = useState(false);
   const notifyError = useEffectEvent(() => onError?.());
   function fail() {
@@ -46,9 +68,14 @@ export function Keyboard3DCanvas({
             onError: fail,
           });
           studio.current = scene;
-          void scene.ready.catch(() => {
-            if (studio.current === scene) fail();
-          });
+          void scene.ready.then(
+            () => {
+              if (studio.current === scene) element.dataset.ready = "true";
+            },
+            () => {
+              if (studio.current === scene) fail();
+            },
+          );
         }
         studio.current.resize(
           box.width,

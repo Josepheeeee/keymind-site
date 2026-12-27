@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTask, useView } from "../../app/store";
 import { ActiveFilterChips } from "./ActiveFilterChips";
-import { fields } from "./formatters";
+import { fields, v3Options } from "./formatters";
 import type { Criteria } from "./types";
 const swatchColors: Record<string, string> = {
   白色: "#f1f3f5",
@@ -16,6 +16,61 @@ const swatchColors: Record<string, string> = {
   金色: "#eab308",
   棕色: "#925c36",
 };
+
+function KeyboardOptions() {
+  const { criteria, manual } = useTask();
+  const connection =
+    criteria.wireless === "must" ? "wireless" : criteria.wireless;
+  return (
+    <>
+      {(
+        [
+          "switchType",
+          "caseMaterial",
+          "mountStructure",
+          "connectivity",
+        ] as const
+      ).map((field) => {
+        return (
+          <div key={field}>
+            <h4>{fields[field]}</h4>
+            <select
+              aria-label={fields[field]}
+              value={
+                criteria[field] ??
+                (field === "connectivity" ? connection : null) ??
+                ""
+              }
+              onChange={({ currentTarget }) =>
+                manual({ [field]: currentTarget.value || null })
+              }
+            >
+              <option value="">不限</option>
+              {Object.entries(v3Options[field]).map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+      })}
+      {(["hasKnob", "hasScreen"] as const).map((field) => (
+        <label className="toggle-row" key={field}>
+          <input
+            type="checkbox"
+            checked={criteria[field] === true}
+            onChange={({ currentTarget }) =>
+              manual({ [field]: currentTarget.checked || null })
+            }
+          />
+          {field === "hasKnob" ? "带旋钮" : "带小屏"}
+        </label>
+      ))}
+    </>
+  );
+}
+
 export function FilterRail() {
   const {
     criteria,
@@ -25,6 +80,10 @@ export function FilterRail() {
     defaults,
   } = useTask();
   const { display, view } = useView();
+  const v3 = features.catalogMode === "v3";
+  const layouts = ["", "60%", "65%", "75%", "TKL", "98%", "100%"];
+  if (v3 && criteria.layout && !layouts.includes(criteria.layout))
+    layouts.push(criteria.layout);
   const [quantityDraft, setQuantityDraft] = useState<string>();
   const [expanded, setExpanded] = useState(false);
   useEffect(() => {
@@ -64,7 +123,7 @@ export function FilterRail() {
               ↺ 恢复默认
             </button>
           </div>
-          <ActiveFilterChips />
+          {!v3 && <ActiveFilterChips />}
           <h4>参考预算 / 元</h4>
 
           <div className="prices">
@@ -98,21 +157,27 @@ export function FilterRail() {
           </div>
           {category === "keyboard" && (
             <>
-              <h4>连接方式</h4>
-              <select
-                aria-label="连接方式"
-                value={criteria.wireless || ""}
-                onChange={(event) =>
-                  manual({
-                    wireless:
-                      (event.target.value as Criteria["wireless"]) || null,
-                  })
-                }
-              >
-                <option value="">不限连接</option>
-                <option value="must">必须无线</option>
-                <option value="wired_only">仅有线</option>
-              </select>
+              {v3 ? (
+                <KeyboardOptions />
+              ) : (
+                <>
+                  <h4>连接方式</h4>
+                  <select
+                    aria-label="连接方式"
+                    value={criteria.wireless || ""}
+                    onChange={(event) =>
+                      manual({
+                        wireless:
+                          (event.target.value as Criteria["wireless"]) || null,
+                      })
+                    }
+                  >
+                    <option value="">不限连接</option>
+                    <option value="must">必须无线</option>
+                    <option value="wired_only">仅有线</option>
+                  </select>
+                </>
+              )}
               <h4>配列</h4>
               <select
                 aria-label="配列"
@@ -121,13 +186,11 @@ export function FilterRail() {
                   manual({ layout: event.target.value || null })
                 }
               >
-                {["", "60%", "65%", "75%", "TKL", "98%", "100%"].map(
-                  (field) => (
-                    <option key={field} value={field}>
-                      {field || "全部配列"}
-                    </option>
-                  ),
-                )}
+                {layouts.map((field) => (
+                  <option key={field} value={field}>
+                    {field || "全部配列"}
+                  </option>
+                ))}
               </select>
               <label className="toggle-row">
                 <input
@@ -234,11 +297,13 @@ export function FilterRail() {
             </details>
           )}
           <p className="note">
-            {features.simulatedCatalog === false
-              ? "正式快照"
-              : features.simulatedCatalog
-                ? "内部联调 · 模拟商品、报价与声级"
-                : "目录状态待核对"}{" "}
+            {v3
+              ? "真实商品台账 V3"
+              : features.simulatedCatalog === false
+                ? "正式快照"
+                : features.simulatedCatalog
+                  ? "内部联调 · 模拟商品、报价与声级"
+                  : "目录状态待核对"}{" "}
             · {features.catalogRevision}。参考小计不含运费，不代表到手价。
           </p>
         </div>

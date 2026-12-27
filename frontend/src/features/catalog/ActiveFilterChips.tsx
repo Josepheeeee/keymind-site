@@ -7,10 +7,14 @@ export function ActiveFilterChips() {
   const removed = voice.locked.filter(
     (field) => !active.some(([key]) => key === field),
   );
+  if (!active.length && !removed.length) return null;
   return (
-    <div className="chips">
+    <div className="chips" role="group" aria-label="已选筛选条件">
       {active.map(([field, value]) => (
         <button
+          type="button"
+          aria-label={"移除" + describe(field, value)}
+          data-field={field}
           key={field + JSON.stringify(value)}
           className={
             (voice.pulse.includes(field) ? "pulse " : "") +

@@ -6,6 +6,9 @@ import { ProductArt, Summary } from "../catalog/ProductArt";
 import { Price } from "../catalog/ProductCard";
 import { groups, money, label } from "../catalog/formatters";
 import { SoundPlayer } from "./SoundPlayer";
+import { DetailGallery } from "./DetailGallery";
+import { V3Sections } from "./V3Sections";
+import "./details-v3.css";
 
 type Props = {
   variant: "full" | "compact" | "single";
@@ -30,6 +33,13 @@ export function CompareMatrix({ variant, result, change }: Props) {
   const { ask } = useAgent();
   const [left, right] = result.items;
   if (!left) return <p>没有符合全部条件的商品，请放宽条件。</p>;
+  const v3 = !!left.coreSpecs;
+  const scope =
+    variant === "single"
+      ? "dialog"
+      : variant === "compact"
+        ? "reply"
+        : "compare";
   const gap = result.difference;
   const comparable =
     right &&
@@ -58,18 +68,31 @@ export function CompareMatrix({ variant, result, change }: Props) {
     return !["dba", "condition"].includes(field) || !!comparable;
   }
   return (
-    <section className={"matrix " + variant}>
+    <section
+      className={[
+        "matrix",
+        variant,
+        v3 && "matrix-v3",
+        v3 && !right && variant === "compact" && "single",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {right && (
         <div className="bar matrix-heading">
           {variant === "full" ? <h1>手选对比</h1> : <b>版本对比</b>}
           <div className="difference font-mono">
             <span>
-              参考小计相差{" "}
+              {v3 ? "参考起价相差 " : "参考小计相差 "}
               {gap?.priceFen == null ? "未知" : money(gap.priceFen)}
             </span>
-            <span>
-              {comparable ? "同条件声级相差 " + gap.dba + " dBA" : "声级不可比"}
-            </span>
+            {!v3 && (
+              <span>
+                {comparable
+                  ? "同条件声级相差 " + gap.dba + " dBA"
+                  : "声级不可比"}
+              </span>
+            )}
           </div>
           <label>
             <input
@@ -83,17 +106,27 @@ export function CompareMatrix({ variant, result, change }: Props) {
       )}
       <div className="pair">
         {result.items.map((item, index) => (
-          <div key={item.versionId} className="pair-item">
+          <div
+            key={item.versionId}
+            className="pair-item"
+            data-version={item.versionId}
+          >
             {item.category && <CartButton item={item} />}
-            {item.category && <ProductArt item={item} />}
+            {v3 && variant === "single" ? (
+              <DetailGallery item={item} />
+            ) : (
+              item.category && <ProductArt item={item} scope={scope} />
+            )}
             <div className="pair-caption">
               <div>
-                <small className="font-mono">{item.versionId}</small>
+                <small className="font-mono" title={item.versionId}>
+                  {item.versionId}
+                </small>
                 <h3>{item.name}</h3>
               </div>
               <Price item={item} />
             </div>
-            <Summary item={item} />
+            {!v3 && <Summary item={item} />}
             {item.category === "switch" &&
               (item.curve?.startsWith("/api/v1/media/") ? (
                 <figure>
@@ -107,16 +140,7 @@ export function CompareMatrix({ variant, result, change }: Props) {
               ) : (
                 <small>压力曲线未知</small>
               ))}
-            <SoundPlayer
-              item={item}
-              scope={
-                variant === "single"
-                  ? "dialog"
-                  : variant === "compact"
-                    ? "reply"
-                    : "compare"
-              }
-            />
+            <SoundPlayer item={item} scope={scope} />
             {item.reason && <p className="warning">{item.reason}</p>}
             <div className="actions mt-2">
               {item.category && (
@@ -133,28 +157,32 @@ export function CompareMatrix({ variant, result, change }: Props) {
           </div>
         ))}
       </div>
-      {Object.entries(sections).map(([name, fields]) => {
-        const rows = Object.entries(fields as Record<string, string>).filter(
-          ([field]) => !hide(field),
-        );
-        return (
-          rows.length > 0 && (
-            <section key={name}>
-              <h4>{name}</h4>
-              {rows.map(([field, title]) => (
-                <div className="row" key={field}>
-                  <button className="link" onClick={() => ask(title)}>
-                    {title}
-                  </button>
-                  {result.items.map((item) => (
-                    <span key={item.versionId}>{valueOf(item, field)}</span>
-                  ))}
-                </div>
-              ))}
-            </section>
-          )
-        );
-      })}
+      {v3 ? (
+        <V3Sections items={result.items} diffOnly={only && !!right} />
+      ) : (
+        Object.entries(sections).map(([name, fields]) => {
+          const rows = Object.entries(fields as Record<string, string>).filter(
+            ([field]) => !hide(field),
+          );
+          return (
+            rows.length > 0 && (
+              <section key={name}>
+                <h4>{name}</h4>
+                {rows.map(([field, title]) => (
+                  <div className="row" key={field}>
+                    <button className="link" onClick={() => ask(title)}>
+                      {title}
+                    </button>
+                    {result.items.map((item) => (
+                      <span key={item.versionId}>{valueOf(item, field)}</span>
+                    ))}
+                  </div>
+                ))}
+              </section>
+            )
+          );
+        })
+      )}
     </section>
   );
 }

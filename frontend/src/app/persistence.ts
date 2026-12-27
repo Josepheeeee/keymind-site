@@ -1,4 +1,4 @@
-import type { Category, Task } from "../features/catalog/types";
+import type { Category, FeatureFlags, Task } from "../features/catalog/types";
 
 const VALID_CATEGORIES: ReadonlySet<string> = new Set<Category>([
   "keyboard",
@@ -18,7 +18,9 @@ export const fresh = (): Task => ({
   sessionId: crypto.randomUUID(),
   compare: false,
 });
-const key = "keymind.v2";
+type CatalogMode = FeatureFlags["catalogMode"];
+const storageKey = (mode: CatalogMode) =>
+  mode === "v3" ? "keymind.v3" : "keymind.v2";
 const MAX_AGE_MS = 90 * 86400000;
 
 function isValidTask(value: unknown): value is Task {
@@ -47,7 +49,8 @@ function isValidTask(value: unknown): value is Task {
   );
 }
 
-export function restore() {
+export function restore(mode?: CatalogMode) {
+  const key = storageKey(mode);
   try {
     const task: unknown = JSON.parse(localStorage.getItem(key) || "null");
     if (isValidTask(task) && (task.keep || Date.now() - task.at < MAX_AGE_MS))
@@ -59,10 +62,11 @@ export function restore() {
   return fresh();
 }
 
-export function persist(task: Task) {
-  localStorage.setItem(key, JSON.stringify(task));
+export function persist(task: Task, mode?: CatalogMode) {
+  localStorage.setItem(storageKey(mode), JSON.stringify(task));
 }
-export function persistScroll(y: number) {
+export function persistScroll(y: number, mode?: CatalogMode) {
+  const key = storageKey(mode);
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return;
@@ -74,6 +78,6 @@ export function persistScroll(y: number) {
     // 被动滚动写入失败不影响前台交互。
   }
 }
-export function forget() {
-  localStorage.removeItem(key);
+export function forget(mode?: CatalogMode) {
+  localStorage.removeItem(storageKey(mode));
 }

@@ -37,16 +37,17 @@
 - [x] **T1 · 照片获取管线 + 配色提取 + 本机相册式挑图工作台**：按「型号 + 颜色」两级粒度，优先复用 [sources.csv](research/2026-12-24/sources.csv) 抓取干净官网/商店/产品库商品图（本地 WebP 自托管、SHA-256 命名），自动提取 3D 键盘配色与外观配置，并提供仅本机开关（`KEYMIND_MEDIA_REVIEW=1`）可见的相册式挑图、本地传图与配色微调页面（21 项单测 + 86 项回归通过，外网实抓待运行 `fetch`）。
 - [x] **T3 · 开源 Three.js 参数化 3D 键盘引擎 + 统一影棚静图批渲染**。[键盘组件](../frontend/src/features/keyboard3d/Keyboard3DCanvas.tsx)支持六种配列的 GLB 模具、逐键取色、顶面刻字、旋钮、小屏、透视视角敲击和交互旋转。[纯白背景正交俯拍批渲染](上线与维护.md#生成键盘影棚缩略图)已用 Rainy 75、AK820 Pro 和 Crush 80 在本机验证。列表、同版试听和详情实拍切换由 T4 接入。
 - [ ] **真实打字音切段转码与媒体打包**：`catalog_v3.db` 中已有 **153 / 1,129** 张版本卡绑定 **436 段**同版实录 WAV（共 344.3 MB）；严格仅播同版实录（未收集到同版录音的版本不提供播放、绝不回退模拟音），支持 `/api/v1/media/v3/` `Range` 试听。
-- [ ] **三品类过渡策略**：V3 真实商品模式下保留顶栏「键帽 / 轴体」页签并提示「真实数据整理中，敬请期待」，不与旧模拟库混用。
+- [x] **三品类过渡策略**：V3 真实商品模式下保留顶栏「键帽 / 轴体」页签并提示「真实数据整理中，敬请期待」，不与旧模拟库混用。
 
 #### 二、新版前端卡片与交互升级（T4）
 
-- [ ] **类型与字段格式化层（[types.ts](../frontend/src/features/catalog/types.ts)、[formatters.ts](../frontend/src/features/catalog/formatters.ts)）**：扩展 `Item`、`Criteria` 与 `groups`，承载 24 核心规范参数、长尾扩展参数、优缺点/原话证据摘录、未知核心字段清单、多段同版实录列表、3D 外观配置、影棚静图/实拍图地址及 `categoryStatus`。
-- [ ] **平铺版本卡片与标签科普联动筛选（[ProductCard.tsx](../frontend/src/features/catalog/ProductCard.tsx)、[ProductArt.tsx](../frontend/src/features/catalog/ProductArt.tsx)）**：保持按 `version_id` 平铺的清爽升级布局（统一 3D 影棚静图 + 品牌/型号/版本 + 透明参考价/待核价 + 4–5 个核心规格小标签 + 1 行动态亮点/命中依据）；点击小标签先弹出白话科普并附「按此条件筛选」按钮；仅在筛选条件缺失被宽松放行时显示黄色提醒。
-- [ ] **筛选栏与顶部搜索（[FilterRail.tsx](../frontend/src/features/catalog/FilterRail.tsx)、[ActiveFilterChips.tsx](../frontend/src/features/catalog/ActiveFilterChips.tsx)、[CatalogGrid.tsx](../frontend/src/features/catalog/CatalogGrid.tsx)）**：补齐轴体类型、外壳材质、结构、连接方式细分等新版筛选项，并将搜索框接入混合近似召回。
-- [ ] **4 块分层详情抽屉与双列对比矩阵（[DetailDrawer.tsx](../frontend/src/features/compare/DetailDrawer.tsx)、[CompareMatrix.tsx](../frontend/src/features/compare/CompareMatrix.tsx)）**：按「真 3D/实拍切换与试听 → 真实评测口碑与原话出处 → 核心 24 参数分组表（未知项永不隐藏）→ 底部折叠更多细节」分层呈现。
-- [ ] **严格同版多段打字音播放器（[SoundPlayer.tsx](../frontend/src/features/compare/SoundPlayer.tsx)）**：支持单张版本卡切换多段同版实录并联动 3D 按键敲击动画，缺同版录音时不放录音、绝不回退 `/demo-typing.wav`。
-- [ ] **语音浮窗实时对比卡（[VoiceHud.tsx](../frontend/src/features/voice/VoiceHud.tsx)）**：同步更新 `VoiceCompareCard` 展示的新版核心规格与严格同版试听，保持桌面 1440 px 与手机 390 px 宽度下不溢出、左右对齐。
+- [x] **类型与字段格式化层（[types.ts](../frontend/src/features/catalog/types.ts)、[formatters.ts](../frontend/src/features/catalog/formatters.ts)）**：扩展 `Item`、`Criteria` 与 [V3 参数分组](../frontend/src/features/compare/v3Specs.ts)，承载 24 核心规范参数、长尾扩展参数、优缺点/原话证据摘录、未知核心字段清单、多段同版实录列表、3D 外观配置、影棚静图/实拍图地址及 `categoryStatus`。
+- [x] **平铺版本卡片与标签科普联动筛选（[ProductCard.tsx](../frontend/src/features/catalog/ProductCard.tsx)、[ProductArt.tsx](../frontend/src/features/catalog/ProductArt.tsx)）**：保持按 `version_id` 平铺的清爽升级布局（统一 3D 影棚静图 + 品牌/型号/版本 + 透明参考价/待核价 + 最多 5 个已知规格标签 + 1 行动态亮点/命中依据）；点击小标签先弹出白话科普并附「按此条件筛选」按钮；仅在筛选条件缺失被宽松放行时显示黄色提醒。
+- [x] **筛选栏与顶部搜索（[FilterRail.tsx](../frontend/src/features/catalog/FilterRail.tsx)、[ActiveFilterChips.tsx](../frontend/src/features/catalog/ActiveFilterChips.tsx)、[CatalogGrid.tsx](../frontend/src/features/catalog/CatalogGrid.tsx)）**：补齐轴体类型、外壳材质、结构、连接方式细分、旋钮与小屏。搜索沿用 T2 的真实台账召回接口。
+- [x] **4 块分层详情抽屉与双列对比矩阵（[DetailDrawer.tsx](../frontend/src/features/compare/DetailDrawer.tsx)、[CompareMatrix.tsx](../frontend/src/features/compare/CompareMatrix.tsx)）**：按「真 3D/实拍切换与试听 → 真实评测口碑与原话出处 → 核心 24 参数分组表（未知项永不隐藏）→ 底部折叠更多细节」分层呈现。
+- [x] **严格同版多段打字音播放器（[SoundPlayer.tsx](../frontend/src/features/compare/SoundPlayer.tsx)）**：支持单张版本卡切换多段同版实录并联动 3D 按键敲击动画，缺同版录音时不放录音、绝不回退 `/demo-typing.wav`。
+- [x] **语音浮窗实时对比卡（[VoiceHud.tsx](../frontend/src/features/voice/VoiceHud.tsx)）**：同步更新 `VoiceCompareCard` 展示的新版核心规格与严格同版试听，保持桌面 1440 px 与手机 390 px 宽度下不溢出、左右对齐。
+- [x] **T4 · 本机双视口验收（待审阅、未提交）**。[真库 Chrome 回归](../backend/test_browser_v3.py)覆盖 1,129 个版本的目录，在 1440×860 和 390×860 下验证静态首屏、同版试听、科普筛选、四块详情及差异对比。语音使用模拟转写。含 [V3 单测](../frontend/v3_catalog.test.mjs)的 Node 测试通过 147/147，指定五组后端测试通过 132/132。额外全量后端检查的既有冻结摘要差异见[设计与验收记录](technical/13-真实商品照片3D建模与新版卡片交互设计.md)。
 
 #### 三、主站后端接入改造与召回联合拒答门禁（T2）
 
@@ -79,7 +80,7 @@
 - [x] **语音「排序」能力**。在 [catalog.py](../backend/domain/catalog.py)、[semantic_schema.py](../backend/infrastructure/semantic_schema.py) 与 [CatalogGrid.tsx](../frontend/src/features/catalog/CatalogGrid.tsx) 打通 5 档排序（新增 `price_desc` 高价优先；键盘/轴体 5 档、键帽 3 档），沿用 E19 Schema 驱动解析无新增正则。离线单测与前端构建通过；真人多说法实测待验收。
 - [x] **结束口令自然口语覆盖不足**。在 [voice.ts](../frontend/src/voice.ts) `finishCommand` 补齐“就这么多 / 就是这么多 / 结束了 / 先这样 / 好了就这样 / 就这样吧 / 就这样”，保留句中、否定、假设、疑问与“预算就这么多 / 钱就这么多”防误触测试。离线 46 项前端语音单测通过；真人连说待验收。
 - [ ] **规则层裸价格误触预算上限（已确认本轮暂缓，未改动）**。吐槽或旁白中提到“变成 109 块”时，[speech_preview.py](../backend/infrastructure/speech_preview.py) 命中 `数字 + 块/元` 直接覆写 `maxFen` 导致候选归零；本轮未修改，后续按语境再评估收紧。
-- [ ] **键盘轴体手感类型（如“线性轴”）（待做）**。两轮实测均高频说出“线性轴”，当前键盘筛选仅有 `quiet`（静音轴）而无线性/段落/点击轴类字段。已明确暂不在模拟库阶段实现，待真实商品数据采集核验完成后，随[商品详细参数采集规范](商品详细参数采集规范.md)与[商品混合召回](technical/10-商品混合召回现状与后续计划.md)一并推进。
+- [x] **键盘轴体手感类型**。真实台账模式已支持 `switchType` 的线性轴、段落轴、有声段落轴、磁轴与矮轴筛选。静音单独使用 `quiet`，保留与轴体类型组合的能力。真人连说效果仍待实测。
 
 #### 二、本轮工程与验证尚未完成项
 

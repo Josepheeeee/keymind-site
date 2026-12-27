@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTask, useVoice, useView } from "../../app/store";
-import type { Criteria, Highlight } from "../catalog/types";
+import type { Criteria, Highlight, Item } from "../catalog/types";
 import type { VoicePhase } from "../../voice";
 import { ProductArt } from "../catalog/ProductArt";
 import { SoundPlayer } from "../compare/SoundPlayer";
@@ -10,9 +10,12 @@ import {
   clearField,
   describe,
   fields,
+  formatPriceRange,
   groups,
   label,
   money,
+  priceBasisLabel,
+  specChips,
 } from "../catalog/formatters";
 
 // 高亮依据服务端已生效的条件，仅标记最后一次提及，半句与锁定字段不冒充识别结果。
@@ -222,6 +225,45 @@ function VoiceKnowledgeCard() {
   );
 }
 
+function VoiceCompareSpecs({ item }: { item: Item }) {
+  if (item.coreSpecs) {
+    const chips = specChips(item);
+    const price = formatPriceRange(item);
+    return (
+      <>
+        <p className="voice-v3-price">
+          <strong>{price}</strong>
+          {price !== "待核价" && <span>{priceBasisLabel(item)}</span>}
+        </p>
+        <small className="voice-v3-chips">
+          {chips.length
+            ? chips.map((chip) => <span key={chip.key}>{chip.label}</span>)
+            : "核心规格待确认"}
+        </small>
+      </>
+    );
+  }
+  const specs = Object.entries(groups[item.category] ?? {})
+    .filter(([field]) => field !== "name" && field !== "quiet")
+    .slice(0, 3)
+    .map(([field, title]) => title + " " + label(item[field]));
+  return (
+    <>
+      <p>
+        <span>官方参考价 {money(item.subtotalFen)}</span>
+        <span>
+          {item.dba != null
+            ? item.dba + " dBA"
+            : item.quiet == null
+              ? "声级未知"
+              : "静音轴 " + label(item.quiet)}
+        </span>
+      </p>
+      <small>{specs.join(" · ")}</small>
+    </>
+  );
+}
+
 function VoiceCompareCard() {
   const { writePicks } = useTask();
   const { voice, dismissCompareCard } = useVoice();
@@ -232,7 +274,10 @@ function VoiceCompareCard() {
   return (
     <section
       key={card.actionKey}
-      className="voice-overlay-card voice-compare-card"
+      className={
+        "voice-overlay-card voice-compare-card" +
+        (a.coreSpecs ? " voice-compare-v3" : "")
+      }
       aria-label="实时对比卡"
     >
       <header>
@@ -241,7 +286,8 @@ function VoiceCompareCard() {
           <span>
             {difference.priceFen == null
               ? "价差待核"
-              : "价差 " + money(difference.priceFen)}
+              : (a.coreSpecs ? "起价差 " : "价差 ") +
+                money(difference.priceFen)}
           </span>
           {difference.dba != null && (
             <span>同条件声级差 {difference.dba} dBA</span>
@@ -264,39 +310,23 @@ function VoiceCompareCard() {
         </button>
       </header>
       <div className="voice-compare-columns">
-        {items.map((item, index) => {
-          const specs = Object.entries(groups[item.category] ?? {})
-            .filter(([field]) => field !== "name" && field !== "quiet")
-            .slice(0, 3)
-            .map(([field, title]) => title + " " + label(item[field]));
-          return (
-            <div
-              className="voice-compare-item"
-              key={item.versionId}
-              data-version={item.versionId}
-            >
-              {item.category && <ProductArt item={item} />}
-              <p>
-                <small>
-                  {index ? "右" : "左"} · {item.versionId}
-                </small>{" "}
-                <strong>{item.name}</strong>
-              </p>
-              <p>
-                <span>官方参考价 {money(item.subtotalFen)}</span>
-                <span>
-                  {item.dba != null
-                    ? item.dba + " dBA"
-                    : item.quiet == null
-                      ? "声级未知"
-                      : "静音轴 " + label(item.quiet)}
-                </span>
-              </p>
-              <small>{specs.join(" · ")}</small>
-              <SoundPlayer item={item} scope="dialog" />
-            </div>
-          );
-        })}
+        {items.map((item, index) => (
+          <div
+            className="voice-compare-item"
+            key={item.versionId}
+            data-version={item.versionId}
+          >
+            {item.category && <ProductArt item={item} scope="dialog" />}
+            <p className="voice-compare-name">
+              <small title={item.versionId}>
+                {index ? "右" : "左"} · {item.versionId}
+              </small>{" "}
+              <strong>{item.name}</strong>
+            </p>
+            <VoiceCompareSpecs item={item} />
+            <SoundPlayer item={item} scope="dialog" />
+          </div>
+        ))}
       </div>
     </section>
   );

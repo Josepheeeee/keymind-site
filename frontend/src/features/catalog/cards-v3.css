@@ -1,0 +1,322 @@
+.v3-card {
+  --card-inset: clamp(14px, 1.45vw, 22px);
+  display: flex;
+  flex-direction: column;
+  background: var(--km-bg-card);
+  border: var(--km-line);
+  border-radius: var(--km-radius-lg);
+  box-shadow: 0 2px 5px #2e392508;
+  transition:
+    box-shadow var(--km-duration),
+    border-color var(--km-duration);
+}
+.v3-card .picture {
+  background: #ffffff;
+  border-radius: 17px 17px 0 0;
+}
+.art.km-art.v3-art {
+  background: #ffffff;
+  aspect-ratio: 16 / 10;
+}
+/* 等 GLB 与材质就绪再覆盖静图，短录音也不会先闪一帧白底。 */
+.v3-art > canvas {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--km-duration) var(--km-ease-out);
+}
+.v3-art > canvas[data-ready] {
+  opacity: 1;
+}
+.v3-art > :is(img, svg) {
+  object-fit: contain;
+  transition: transform 260ms var(--km-ease-out);
+}
+.v3-keyboard {
+  width: 100%;
+  height: 100%;
+  font-family: Arial, sans-serif;
+  font-weight: 600;
+  filter: drop-shadow(0 2px 2px #261c1038) drop-shadow(2px 9px 8px #261c101c);
+}
+.v3-art-caption {
+  position: absolute;
+  bottom: 8px;
+  right: 10px;
+  color: var(--km-text-muted);
+  font-size: 11px;
+}
+.v3-card .plate-index {
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 78px);
+  gap: 8px;
+  text-shadow: none;
+  color: var(--km-text-muted);
+  font: 11px/1.5 var(--km-font-mono);
+  letter-spacing: 0;
+}
+.v3-card .plate-index b {
+  color: var(--km-accent-primary);
+  font-size: 13px;
+}
+.v3-card .plate-index span {
+  border-left: var(--km-line);
+  padding-left: 8px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.v3-card .add-cart:not(:disabled) {
+  color: var(--km-accent-primary);
+  background: var(--km-bg-card);
+  border: var(--km-line);
+  box-shadow: none;
+}
+.v3-card .add-cart:hover:not(:disabled) {
+  background: var(--km-accent-soft);
+}
+@media (hover: hover) {
+  .v3-card:hover {
+    border-color: #c2ccba;
+    box-shadow: 0 7px 20px #26362010;
+  }
+  .v3-card .picture:hover :is(img, .v3-keyboard) {
+    transform: translateY(-3px) scale(1.018);
+  }
+}
+.v3-card > :is(div, p) {
+  margin-inline: var(--card-inset);
+}
+.v3-card-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 15px;
+}
+.v3-card-title {
+  font-size: clamp(1.2rem, 1.45vw, 1.55rem);
+  text-wrap: balance;
+}
+.v3-card-title button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+}
+.v3-card-title button:hover {
+  color: var(--km-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.v3-card-version,
+.v3-price small {
+  display: block;
+  margin-top: 4px;
+  color: var(--km-text-muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+.v3-price strong {
+  font-size: clamp(1.04rem, 1.28vw, 1.34rem);
+  font-weight: 620;
+  color: var(--km-accent-primary);
+}
+.v3-card-heading .v3-price {
+  flex: none;
+  max-width: 48%;
+  text-align: right;
+}
+.v3-card-specs {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v3-chip {
+  background: var(--km-bg-highest);
+  color: var(--km-accent-hover);
+  border: 1px solid transparent;
+  border-radius: var(--km-radius-sm);
+  font-size: 0.82rem;
+  padding: 5px 8px;
+}
+.v3-chip:is(:hover, [aria-expanded="true"]) {
+  background: var(--km-accent-soft);
+  border-color: var(--km-accent-border);
+}
+.v3-summary,
+.v3-warning {
+  font-size: 0.88rem;
+  margin-block: 10px 0;
+  line-height: 1.65;
+  color: var(--km-text-secondary);
+}
+.v3-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.v3-warning {
+  align-self: flex-start;
+  padding: 3px 8px;
+  background: var(--km-warn-bg);
+  color: var(--km-warn-text);
+  border-radius: 6px;
+}
+.v3-card-controls {
+  margin-top: auto;
+  padding-block: 13px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+}
+.v3-card-controls > button {
+  color: var(--km-accent-primary);
+  min-height: 36px;
+  font-size: 0.88rem;
+  border-radius: 18px;
+  padding: 6px 12px;
+}
+.v3-card-controls > button[aria-pressed="true"] {
+  color: white;
+  background: var(--km-accent-primary);
+}
+.v3-card-controls > button:disabled {
+  opacity: 0.56;
+}
+.v3-sound .km-sound-line {
+  min-height: 36px;
+}
+.km-sound.v3-sound .km-listen-btn {
+  min-height: 36px;
+  flex: none;
+  padding: 0 11px;
+  border-radius: 18px;
+  background: var(--km-accent-soft);
+}
+.km-sound.v3-sound .km-listen-btn:is(:hover, [data-playing="true"]) {
+  color: white;
+  background: var(--km-accent-primary);
+}
+.v3-sound .km-no-recording {
+  color: var(--km-text-muted);
+}
+.v3-clips {
+  display: flex;
+  align-items: center;
+  flex: 1 1 6rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-height: 7rem;
+  gap: 5px;
+  padding: 3px 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+.v3-clip {
+  flex: none;
+  padding: 5px 7px;
+  font-size: 0.8rem;
+  border-radius: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v3-clip:focus-visible {
+  outline-offset: -2px;
+}
+.v3-clip[aria-pressed="true"] {
+  color: var(--km-accent-primary);
+  border-color: var(--km-accent-border);
+  background: var(--km-bg-highest);
+}
+.v3-clips span span,
+.v3-clip span {
+  color: var(--km-text-muted);
+  font-size: 0.74rem;
+}
+.v3-sound .km-sound-line input[type="range"] {
+  flex-basis: 100%;
+}
+.v3-sound .km-volume,
+.v3-sound .km-sound-note {
+  margin-top: 6px;
+}
+.spec-popover {
+  position: fixed;
+  inset: auto;
+  width: min(336px, calc(100vw - 24px));
+  margin: 0;
+  padding: 14px 18px 18px;
+  border: var(--km-line);
+  border-radius: var(--km-radius-md);
+  background: var(--km-bg-surface);
+  color: var(--km-text-primary);
+  font: 0.9rem/1.65 var(--km-font-sans);
+  text-align: left;
+  box-shadow: var(--km-shadow-float);
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.spec-popover:empty {
+  visibility: hidden;
+}
+.spec-popover .bar {
+  font-size: 1.1rem;
+  margin-bottom: 6px;
+}
+.spec-popover .bar button {
+  border: 0;
+  padding: 0;
+  text-align: center;
+  height: 32px;
+  width: 32px;
+  font-size: 20px;
+}
+.spec-popover p {
+  color: var(--km-text-secondary);
+  margin-block: 4px;
+}
+.spec-popover [aria-live] > div + div {
+  border-top: var(--km-line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.spec-popover small {
+  font-size: 0.78rem;
+  color: var(--km-text-muted);
+}
+.spec-popover button.accent {
+  margin-top: 12px;
+  text-align: center;
+  color: white;
+  padding: 7px 14px;
+}
+@media (max-width: 760px) {
+  .v3-card-heading .v3-price strong {
+    font-size: 1rem;
+  }
+  .v3-card-specs {
+    gap: 5px;
+  }
+  .v3-chip {
+    padding: 6px 7px;
+  }
+  :is(.matrix-v3:not(.single), .voice-compare-item) .v3-clips {
+    order: 1;
+    flex-basis: 100%;
+  }
+  :is(.matrix-v3:not(.single), .voice-compare-item) .v3-clip {
+    padding-inline: 5px;
+  }
+  :is(.matrix-v3:not(.single), .voice-compare-item)
+    .v3-sound
+    .km-sound-line
+    input[type="range"] {
+    flex-basis: 0;
+  }
+}

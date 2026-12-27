@@ -99,7 +99,7 @@ function Compared({ result }: { result: Result }) {
             return (
               <div key={item.versionId} className="guide-product">
                 <div className="guide-product-head">
-                  {item.category && <ProductArt item={item} />}
+                  {item.category && <ProductArt item={item} scope="reply" />}
                   <div className="guide-product-copy">
                     <b>{item.name}</b> <small>{item.versionId}</small>
                     <p>{[...spec, money(item.subtotalFen)].join(" / ")}</p>

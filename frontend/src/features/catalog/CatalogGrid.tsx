@@ -1,18 +1,59 @@
 import { useTask, useView, useVoice } from "../../app/store";
 import { ProductCard } from "./ProductCard";
 import { FilterRail } from "./FilterRail";
+import { ActiveFilterChips } from "./ActiveFilterChips";
 import { cats, type Criteria } from "./types";
 import { CompareMatrix } from "../compare/CompareMatrix";
 export function CatalogGrid() {
-  const { task, list, pair, criteria, manual, update, previewing, defaults } =
-    useTask();
+  const {
+    task,
+    list,
+    pair,
+    criteria,
+    manual,
+    update,
+    previewing,
+    defaults,
+    features,
+    switchCategory,
+  } = useTask();
   const { category } = task;
   const { view, display } = useView();
   const { voiceActive } = useVoice();
   const compare = task.compare;
+  const v3 = features.catalogMode === "v3";
+  const searchLabel = v3
+    ? "搜索型号、轴体、手感或特色（如 麻将音、彩屏、静音）"
+    : "搜索品牌、型号或编号";
   function pageTo(page: number) {
     update({ page });
     scrollTo(0, 0);
+  }
+  if (
+    list?.categoryStatus === "coming_soon" ||
+    (v3 && category !== "keyboard")
+  ) {
+    return (
+      <main>
+        <div className="catalog-head">
+          <h1>{cats[category]}</h1>
+        </div>
+        <section className="coming-soon empty panel" aria-live="polite">
+          <h2>真实数据整理中，敬请期待</h2>
+          <p>
+            目前仅开放真实键盘台账。为保证商品信息一致，{cats[category]}
+            页暂不展示旧版模拟商品。
+          </p>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => switchCategory("keyboard")}
+          >
+            查看真实键盘台账
+          </button>
+        </section>
+      </main>
+    );
   }
   return (
     <main>
@@ -31,15 +72,15 @@ export function CatalogGrid() {
             )}
           </div>
           <div className="catalog-tools">
-            <label className="search-box">
+            <label className={v3 ? "search-box v3-search" : "search-box"}>
               <svg viewBox="0 0 24 24" aria-hidden>
                 <circle cx="10" cy="10" r="7.5" />
                 <path d="m16 16 6 6" />
               </svg>
               <input
                 type="search"
-                placeholder="搜索品牌、型号或编号"
-                aria-label="搜索品牌、型号或编号"
+                placeholder={searchLabel}
+                aria-label={searchLabel}
                 maxLength={100}
                 value={task.query ?? ""}
                 disabled={voiceActive}
@@ -78,6 +119,11 @@ export function CatalogGrid() {
             </select>
             <FilterRail key={category} />
           </div>
+        </div>
+      )}
+      {v3 && !compare && !voiceActive && (
+        <div className="catalog-filters">
+          <ActiveFilterChips />
         </div>
       )}
       {!compare && previewing && list && (

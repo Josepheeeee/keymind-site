@@ -25,7 +25,7 @@ function Header() {
     scrollTo(0, 0);
   }
   return (
-    <header className="topbar">
+    <header className="topbar" data-catalog={features.catalogMode}>
       <div className="logo">
         <svg viewBox="0 0 50 46" aria-hidden="true">
           <g fill="#566344" stroke="#36472d" strokeLinejoin="round">
@@ -38,11 +38,13 @@ function Header() {
         </svg>
         KeyMind
         <small title={features.catalogRevision}>
-          {features.simulatedCatalog === false
-            ? "正式库"
-            : features.simulatedCatalog
-              ? "模拟库"
-              : "待核"}
+          {features.catalogMode === "v3"
+            ? "真实台账 V3"
+            : features.simulatedCatalog === false
+              ? "正式库"
+              : features.simulatedCatalog
+                ? "模拟库"
+                : "待核"}
         </small>
       </div>
       <nav aria-label="商品品类">
@@ -141,7 +143,10 @@ function AppShell() {
               aria-label={"取消对比 " + id}
               onClick={() => changePicks(task.picks.filter((v) => v !== id))}
             >
-              {id} {pair?.items[i]?.name} ×
+              {features.catalogMode === "v3" && pair?.items[i]?.versionId === id
+                ? pair.items[i].name
+                : id + " " + (pair?.items[i]?.name ?? "")}{" "}
+              ×
             </button>
           ))}
           {task.picks.length === 2 ? (

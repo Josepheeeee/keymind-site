@@ -913,6 +913,22 @@ def check(browser, url, width):
     overlay = page.locator(".voice-overlay-card")
     live_pair = page.locator(".voice-overlay-card.voice-compare-card")
     first_player = cards.first.locator('[data-listen="K01"]')
+    # 预览读到 done 就会取消 reader，Chrome 偶尔不再通知 Playwright
+    # response.finished()。在拆帧替身之前旁读同一份模拟响应，按请求核对结束帧。
+    page.evaluate("""() => {
+        const fetch = window.fetch;
+        window.finishedPreviews = new Set();
+        window.fetch = async (url, options) => {
+            const response = await fetch(url, options);
+            if (String(url).endsWith("/catalog/preview/stream")) {
+                const {requestId} = JSON.parse(options.body);
+                response.clone().text().then(body => {
+                    if (body.endsWith("event: done\\ndata: {}\\n\\n")) finishedPreviews.add(requestId);
+                });
+            }
+            return response;
+        };
+    }""")
 
     def live(text, segment, action, *, ids=None, card=None, criteria=None, missing_recording=False,
              stable=True, finish=False):
@@ -940,8 +956,9 @@ def check(browser, url, width):
             frame(text, segment, stable=stable)
             if finish:
                 page.evaluate("voiceSocket.emit({type:'finished'})")
-        response.value.finished()
+        assert response.value.ok
         sent = response.value.request.post_data_json
+        page.wait_for_function("id => finishedPreviews.has(id)", arg=sent["requestId"])
         assert sent.get("compareIds") == (ids or [])
         return sent
 

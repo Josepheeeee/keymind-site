@@ -3,12 +3,14 @@ import { useView } from "../../app/store";
 import type { Item } from "../catalog/types";
 import {
   notifyAudio,
+  playableClips,
   registerPlayback,
   releaseAudio,
   takeAudio,
   type PlaybackScope,
 } from "./playback";
 import "./sound.css";
+import "../catalog/cards-v3.css";
 
 export function SoundPlayer({
   item,
@@ -25,14 +27,20 @@ export function SoundPlayer({
   const [progress, setProgress] = useState(0);
   const [volume, setVolume] = useState(1);
   const [failed, setFailed] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const resumeAfterSwitch = useRef(false);
   const failedRef = useRef(failed);
   failedRef.current = failed;
   const volumeRef = useRef(volume);
   volumeRef.current = volume;
-  const recording =
-    item.recording &&
-    URL.canParse(item.recording, location.href) &&
-    new URL(item.recording, location.href).origin === location.origin
+  const real = item.simulated === false;
+  const clips = playableClips(item);
+  const clip = clips.find((entry) => entry.id === selected) ?? clips[0];
+  const recording = real
+    ? clip?.url
+    : item.recording &&
+        URL.canParse(item.recording, location.href) &&
+        new URL(item.recording, location.href).origin === location.origin
       ? item.recording
       : undefined;
   const demo =
@@ -55,7 +63,7 @@ export function SoundPlayer({
     }
     function onPlay() {
       if (element.paused) return;
-      notifyAudio(element, versionId, demo);
+      notifyAudio(element, versionId, demo, real ? scope : undefined);
       setPlaying(true);
     }
     function pause() {
@@ -90,6 +98,11 @@ export function SoundPlayer({
           control.scrollIntoView({ block: "center" });
       },
     });
+    // 旧音源已在上一次清理时暂停并释放，只延续用户正在进行的试听。
+    if (resumeAfterSwitch.current) {
+      resumeAfterSwitch.current = false;
+      play(element);
+    }
     return () => {
       unregister();
       element.removeEventListener("play", onPlay);
@@ -104,7 +117,7 @@ export function SoundPlayer({
       releaseAudio(element);
       player.current = null;
     };
-  }, [source, versionId, demo, scope]);
+  }, [source, versionId, demo, real, scope]);
 
   function play(element: HTMLAudioElement) {
     takeAudio(element);
@@ -127,9 +140,14 @@ export function SoundPlayer({
     else play(element);
   }
   return (
-    <div className={"km-sound" + (playing ? " is-playing" : "")}>
+    <div
+      className={
+        "km-sound" + (real ? " v3-sound" : "") + (playing ? " is-playing" : "")
+      }
+    >
       {recording && (
         <audio
+          key={recording}
           aria-label={versionId + " 同版录音"}
           ref={audio}
           preload="none"
@@ -157,19 +175,57 @@ export function SoundPlayer({
         )}
         {!recording && (
           <span className="km-no-recording">
-            暂无同版录音
-            {item.category && (
-              <button
-                className="link"
-                type="button"
-                onClick={() =>
-                  display({ feedback: { versionId, kind: "missing" } })
-                }
-              >
-                申请补录
-              </button>
-            )}
+            {real ? "暂无同版实录" : "暂无同版录音"}
+            {item.category &&
+              (!real || scope === "dialog" || scope === "compare") && (
+                <button
+                  className="link"
+                  type="button"
+                  onClick={() =>
+                    display({ feedback: { versionId, kind: "missing" } })
+                  }
+                >
+                  申请补录
+                </button>
+              )}
           </span>
+        )}
+        {clip && (
+          <div
+            className="v3-clips"
+            role="group"
+            aria-label={versionId + " 同版实录"}
+          >
+            {clips.map((entry, i) => {
+              const duration = entry.durationSec;
+              const caption = (
+                <>
+                  {entry.label || "实录 " + (i + 1)}
+                  {duration != null && duration > 0 && (
+                    <span> {Math.round(duration * 10) / 10}s</span>
+                  )}
+                </>
+              );
+              return clips.length === 1 ? (
+                <span key={entry.id}>{caption}</span>
+              ) : (
+                <button
+                  key={entry.id}
+                  type="button"
+                  className="v3-clip"
+                  aria-pressed={entry === clip}
+                  onClick={() => {
+                    if (entry === clip) return;
+                    resumeAfterSwitch.current =
+                      !failed && player.current?.paused === false;
+                    setSelected(entry.id);
+                  }}
+                >
+                  {caption}
+                </button>
+              );
+            })}
+          </div>
         )}
         {recording && (
           <input
@@ -221,11 +277,13 @@ export function SoundPlayer({
           )}
         </p>
       )}
-      {source && (
+      {source && (!real || item.dba != null || scope !== "card") && (
         <small className="km-sound-note">
           {demo
             ? "通用模拟音 · 不代表商品实录"
-            : `实测 ${item.dba == null ? "未知" : item.dba + " dBA"} · 音量仅影响播放`}
+            : real && item.dba == null
+              ? "同版实录仅供判断音色"
+              : `实测 ${item.dba == null ? "未知" : item.dba + " dBA"} · 音量仅影响播放`}
         </small>
       )}
     </div>

@@ -1,12 +1,215 @@
 import KeyboardArt from "./KeyboardArt";
-import { playbackFor, subscribeAudio } from "../compare/playback";
-import { memo, useSyncExternalStore, type CSSProperties } from "react";
+import {
+  playbackFor,
+  subscribeAudio,
+  type PlaybackScope,
+} from "../compare/playback";
+import { useDrawerOpen } from "../../components/ConfirmDialog";
+import {
+  lazy,
+  memo,
+  Suspense,
+  useId,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
+import { buildBoardSpec } from "../keyboard3d/layouts";
+import { normalizeAppearance3D } from "../keyboard3d/types";
 import type { Item } from "./types";
 import { groups, label } from "./formatters";
-export const ProductArt = memo(function ProductArt({ item }: { item: Item }) {
+import "./cards-v3.css";
+
+export const Keyboard3DCanvas = lazy(
+  () => import("../keyboard3d/Keyboard3DCanvas"),
+);
+
+export function mediaImage(url?: string | null) {
+  return url?.startsWith("/api/v1/media/") ? url : undefined;
+}
+
+// 与 3D 模型共用键位和分区色。无图时也只画静态 SVG，不申请 WebGL 上下文。
+export const KeyboardPlaceholder = memo(function KeyboardPlaceholder({
+  item,
+}: {
+  item: Item;
+}) {
+  const id = useId();
+  const paint = normalizeAppearance3D(
+    item.appearance3d ?? { case_color: item.color },
+  );
+  const {
+    caseBounds: { width, depth },
+    keys,
+    knob,
+    screen,
+  } = buildBoardSpec(paint);
+  const frame = width / 0.84;
+  return (
+    <svg
+      className="v3-keyboard"
+      viewBox={`${-frame / 2} ${(-frame * 5) / 16} ${frame} ${(frame * 5) / 8}`}
+      aria-label={item.name + " 外观示意"}
+      role="img"
+    >
+      <defs>
+        <linearGradient id={id} x2="0.25" y2="1">
+          <stop stopColor="#fff" stopOpacity=".48" />
+          <stop offset=".42" stopColor="#fff" stopOpacity=".06" />
+          <stop offset="1" stopColor="#16150f" stopOpacity=".24" />
+        </linearGradient>
+      </defs>
+      <rect
+        x={-width / 2}
+        y={-depth / 2}
+        width={width}
+        height={depth}
+        rx=".34"
+        fill={paint.case_color}
+        stroke="#14140d"
+        strokeOpacity=".25"
+        strokeWidth=".06"
+      />
+      <rect
+        x={-width / 2}
+        y={-depth / 2}
+        width={width}
+        height={depth}
+        rx=".34"
+        fill={`url(#${id})`}
+      />
+      {keys.map(({ id: code, x, y, width: w, height: h, zone, label }) => {
+        const color = paint.key_colors?.[code] ?? paint[`${zone}_color`];
+        return (
+          <g
+            key={code}
+            transform={`translate(${x - w / 2} ${y - h / 2})`}
+            fill={color}
+          >
+            <rect
+              width={w}
+              height={h}
+              rx=".11"
+              stroke="#171612"
+              strokeOpacity=".56"
+              strokeWidth=".065"
+            />
+            <rect width={w} height={h} rx=".11" fill={`url(#${id})`} />
+            <rect
+              x=".08"
+              y=".04"
+              width={w - 0.16}
+              height={h - 0.18}
+              rx=".09"
+              stroke="#fff"
+              strokeOpacity=".32"
+              strokeWidth=".03"
+            />
+            {code !== "KC_SPC" && (
+              <text
+                x=".17"
+                y=".4"
+                fill={paint.legend_color}
+                fontSize={Math.min(0.31, (w - 0.3) / (0.56 * label.length))}
+              >
+                {label}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {knob && (
+        <circle
+          cx={knob.x}
+          cy={knob.y}
+          r={knob.radius}
+          fill={paint.accent_color}
+          stroke="#ffffff99"
+          strokeWidth=".07"
+        />
+      )}
+      {screen && (
+        <rect
+          x={screen.x - screen.width / 2}
+          y={screen.y - screen.height / 2}
+          width={screen.width}
+          height={screen.height}
+          rx=".09"
+          fill="#263033"
+        />
+      )}
+    </svg>
+  );
+});
+
+function VersionArt({ item, offsetMs }: { item: Item; offsetMs?: number }) {
+  const drawerOpen = useDrawerOpen();
+  const [broken, setBroken] = useState<string[]>([]);
+  const [failed, setFailed] = useState(false);
+  const image = [item.studioRenderUrl, item.realPhotoUrl, item.photo]
+    .map(mediaImage)
+    .find((url) => url && !broken.includes(url));
+  const caption =
+    image === item.studioRenderUrl
+      ? "影棚渲染图"
+      : item.photoLevel === "color_match"
+        ? "同色实拍"
+        : "型号参考图";
+  const still = image ? (
+    <img
+      key={image}
+      src={image}
+      alt={item.name + " " + caption}
+      loading="lazy"
+      decoding="async"
+      onError={() => setBroken((urls) => [...urls, image])}
+    />
+  ) : (
+    <KeyboardPlaceholder item={item} />
+  );
+  // 打开详情后由详情画布接管，列表、购物车等不重复申请上下文。
+  const typing =
+    !drawerOpen && offsetMs !== undefined && !!item.appearance3d && !failed;
+  return (
+    <span className="art km-art v3-art" data-typing={typing}>
+      {still}
+      {typing && (
+        <Suspense fallback={null}>
+          <Keyboard3DCanvas
+            appearance={item.appearance3d}
+            mode="typing"
+            active={true}
+            offsetMs={offsetMs}
+            label={item.name + " 键位示意"}
+            onError={() => setFailed(true)}
+          />
+        </Suspense>
+      )}
+      {!typing && (!image || image !== item.studioRenderUrl) && (
+        <span className="v3-art-caption">{image ? caption : "外观示意"}</span>
+      )}
+    </span>
+  );
+}
+
+export const ProductArt = memo(function ProductArt({
+  item,
+  scope,
+}: {
+  item: Item;
+  scope?: PlaybackScope;
+}) {
   const motion = useSyncExternalStore(subscribeAudio, () =>
     playbackFor(item.versionId),
   );
+  if (item.simulated === false && item.category === "keyboard")
+    return (
+      <VersionArt
+        key={item.versionId}
+        item={item}
+        offsetMs={motion?.scope === scope ? motion?.offsetMs : undefined}
+      />
+    );
   const photo = item.photo?.startsWith("/api/v1/media/")
     ? item.photo
     : undefined;
