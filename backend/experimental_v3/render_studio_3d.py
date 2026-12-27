@@ -1,4 +1,4 @@
-"""批量生成键盘影棚 WebP，优先使用白底正俯拍，其他情况用本机 Three.js 渲染。"""
+"""批量生成键盘影棚 WebP，依次尝试白底实拍、可选 AI 转正和本机 Three.js。"""
 
 import argparse
 import base64
@@ -17,7 +17,7 @@ from PIL import Image, ImageStat
 
 from .media_appearance import compose_real_topdown_studio
 from .media_manifest import (
-    atomic_write, edit_manifest, load_manifest, media_dir, touch, validate_media_name,
+    atomic_write, edit_manifest, entry_key, load_manifest, media_dir, touch, validate_media_name,
 )
 
 DIST = Path(__file__).resolve().parents[2] / "frontend/dist"
@@ -45,9 +45,9 @@ def _regular(path):
     return path.is_file() and not path.is_symlink() and path.stat().st_nlink == 1
 
 
-def _real_topdown(root, entry, width, height):
+def _photo_path(root, entry):
     name = f"{entry.get('selected_photo_sha')}.webp"
-    if entry["appearance_3d"].get("manual_override") or not validate_media_name(name):
+    if not validate_media_name(name):
         return None
     path = root / "photos" / name
     try:
@@ -55,11 +55,31 @@ def _real_topdown(root, entry, width, height):
             return None
     except (OSError, RuntimeError):
         return None
-    return compose_real_topdown_studio(path, width=width, height=height)
+    return path
+
+
+def _cover(root, entry, renderer_fn, ai_topdown_fn, prefer_real_topdown, width, height):
+    prefer = entry.get("studio_prefer", "auto")
+    appearance = entry["appearance_3d"]
+    if prefer_real_topdown and prefer != "render_3d" and not appearance.get("manual_override"):
+        path = _photo_path(root, entry)
+        if path and prefer in ("auto", "real_topdown"):
+            png = compose_real_topdown_studio(path, width=width, height=height)
+            if png is not None:
+                return _webp(png), "real_topdown", None
+        if path and ai_topdown_fn is not None and prefer in ("auto", "ai_topdown"):
+            try:
+                result = ai_topdown_fn(path, entry, width=width, height=height)
+                if result is not None:
+                    png, meta = result
+                    return _webp(png), "ai_topdown", meta["model"]
+            except Exception as exc:
+                print(f"AI 转正失败，改用 3D（{type(exc).__name__}）", file=sys.stderr)
+    return _webp(renderer_fn(appearance.copy())), "render_3d", None
 
 
 def render_entries(media_root, renderer_fn, *, model_id=None, limit=None, force=False, dry_run=False,
-                   prefer_real_topdown=True, width=960, height=600):
+                   prefer_real_topdown=True, ai_topdown_fn=None, width=960, height=600):
     """renderer_fn(appearance_3d) 返回 PNG 字节。仅在写回时重读并锁住最新清单。"""
     root = media_dir(media_root)
     folder = root / "studio"
@@ -94,27 +114,26 @@ def render_entries(media_root, renderer_fn, *, model_id=None, limit=None, force=
         for key in batch:
             entry = entries[key]
             try:
-                png = _real_topdown(root, entry, width, height) if prefer_real_topdown else None
-                source = "real_topdown" if png is not None else "render_3d"
-                if png is None:
-                    png = renderer_fn(entry["appearance_3d"].copy())
-                data = _webp(png)
+                data, source, model = _cover(root, entry, renderer_fn, ai_topdown_fn,
+                                             prefer_real_topdown, width, height)
             except ValueError as exc:
                 raise ValueError(f"{key} 渲染失败，{exc}") from exc
-            results[key] = (hashlib.sha256(data).hexdigest(), data, source)
+            results[key] = (hashlib.sha256(data).hexdigest(), data, source, model)
         with edit_manifest(root) as current:
-            for key, (sha, data, source) in results.items():
+            for key, (sha, data, source, model) in results.items():
                 latest = current["entries"].get(key)
                 if latest is None or any(
                     latest.get(field) != entries[key].get(field)
-                    for field in ("appearance_3d", "selected_photo_sha", "studio_render_sha", "studio_source")
+                    for field in ("appearance_3d", "selected_photo_sha", "studio_render_sha", "studio_source",
+                                  "studio_prefer", "ai_topdown_source_sha", "ai_topdown_model", "brand", "model_name")
                 ):
                     report["stale"] += 1
                     continue
                 path = folder / f"{sha}.webp"
                 if not _regular(path) or path.stat().st_size != len(data) or path.read_bytes() != data:
                     atomic_write(path, data)
-                latest.update(studio_render_sha=sha, studio_source=source)
+                latest.update(studio_render_sha=sha, studio_source=source, ai_topdown_model=model,
+                              ai_topdown_source_sha=latest["selected_photo_sha"] if source == "ai_topdown" else None)
                 touch(latest)
                 report["rendered"] += 1
     return report
@@ -172,8 +191,24 @@ def _capture(page, appearance, size):
     return png
 
 
+def _ai_converter(args):
+    from .media_pipeline import _catalog
+    from .topdown_ai import generate_ai_topdown, make_generator
+
+    generator = make_generator(provider=args.ai_provider, model=args.ai_model, enabled=args.enable_ai_topdown)
+    # 外观中有从型号推断的配列和缺省的硬件开关。提示词只能引用台账证据。
+    db = media_dir(args.media_dir).parent / "catalog_v3.db"
+    facts = {entry_key(mid, color): values for mid, _, _, color, values in _catalog(db)} if db.is_file() else {}
+
+    def convert(path, entry, **size):
+        verified = facts.get(entry["entry_key"], {})
+        return generate_ai_topdown(path, entry | {"verified_hardware": verified}, generator_fn=generator, **size)
+
+    return convert
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--media-dir", type=Path, help="本机媒体清单目录")
     parser.add_argument("--dist-dir", type=Path, default=DIST, help="前端构建产物目录")
     parser.add_argument("--width", type=int, default=960)
@@ -182,6 +217,9 @@ def main(argv=None):
     parser.add_argument("--model-id", help="只处理指定型号的条目")
     parser.add_argument("--force", action="store_true", help="重新渲染已有缩略图的条目")
     parser.add_argument("--force-3d", action="store_true", help="跳过实拍，使用 3D 生成缩略图，已有图需另加 --force")
+    parser.add_argument("--enable-ai-topdown", action="store_true", help="允许将参考图发送到图像编辑服务，可能计费")
+    parser.add_argument("--ai-provider", choices=("openai", "gemini"), help="本次图像编辑服务")
+    parser.add_argument("--ai-model", help="本次图像编辑模型")
     parser.add_argument("--dry-run", action="store_true", help="只统计待处理数量，不启动浏览器")
     args = parser.parse_args(argv)
     try:
@@ -194,9 +232,15 @@ def main(argv=None):
                     page = stack.enter_context(_studio_page(args.dist_dir))
                 return _capture(page, appearance, dict(width=args.width, height=args.height))
 
+            ai = None
+            if args.enable_ai_topdown and not args.force_3d and not args.dry_run:
+                try:
+                    ai = _ai_converter(args)
+                except ValueError:
+                    print("图像编辑服务配置无效或缺少密钥，本次仅使用实拍和 3D。", file=sys.stderr)
             report = render_entries(args.media_dir, render, model_id=args.model_id, limit=args.limit,
                                     force=args.force, dry_run=args.dry_run, prefer_real_topdown=not args.force_3d,
-                                    width=args.width, height=args.height)
+                                    ai_topdown_fn=ai, width=args.width, height=args.height)
     except (OSError, RuntimeError, ValueError) as exc:
         parser.error(str(exc))
     print(json.dumps(report))

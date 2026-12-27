@@ -102,6 +102,21 @@ class MediaCase(unittest.TestCase):
 
 
 class TopDownStudioTest(MediaCase):
+    def test_soft_shadow_does_not_shrink_or_offset_light_keyboard(self):
+        image = Image.new("RGB", (960, 600), "white")
+        draw = ImageDraw.Draw(image)
+        for distance in reversed(range(49)):
+            level = 155 + 2 * distance
+            draw.rectangle((117, 165, 837 + distance, 465 + distance), (level,) * 3)
+        draw.rectangle((117, 165, 837, 465), "#ededed")
+        image.paste(keyboard().crop((48, 58, 753, 343)), (125, 173))
+        with Image.open(io.BytesIO(compose_real_topdown_studio(image))) as result:
+            left, top, right, bottom = result.convert("L").point(lambda v: 255 if v < 170 else 0).getbbox()
+            self.assertAlmostEqual(left + right, 960, delta=4)
+            self.assertAlmostEqual(top + bottom, 600, delta=4)
+            self.assertAlmostEqual(right - left, 788, delta=4)
+            self.assertEqual(result.getpixel((905, 300)), (255, 255, 255))
+
     def test_clean_cutout_preserves_light_caps_and_removes_exterior(self):
         photo = Image.new("RGB", (950, 600), "#f8f9fa")
         draw = ImageDraw.Draw(photo)
@@ -159,6 +174,120 @@ class TopDownStudioTest(MediaCase):
 
 
 class AcquisitionTest(MediaCase):
+    def test_color_requires_case_evidence_not_switch_backplate_or_backdrop(self):
+        colors = {"银色", "白色", "粉色"}
+        for label in ("Anodized Navy (RGB/FR4/Silver SUS304/7000mAh)", "Pink switch",
+                      "White background", "Black / White", "Pink and blue", "Silver backplate",
+                      "黑色键盘 白色背景", "白色轴体", "White Keycaps"):
+            self.assertIsNone(pipeline._gallery_color([label], colors), label)
+        self.assertEqual(pipeline._gallery_color(["Anodized Silver (Glass/Violet Switch)"], colors), "银色")
+        self.assertEqual(pipeline._gallery_color(["K75 - Pink top view"], colors), "粉色")
+        self.assertEqual(pipeline._gallery_color(["樱花限定"], {"樱花限定"}), "樱花限定")
+
+    def test_shopify_gallery_prioritizes_topdown_and_only_matches_unambiguous_colors(self):
+        self.init()
+        self.sources((MODEL, "品牌官网", "https://example.test/products/k75/?variant=4#pic"))
+        hero = keyboard().rotate(10, fillcolor="#28282a").resize((1600, 1600))
+        gallery = {
+            "variants": [
+                {"id": 4, "title": "Pink / Linear", "option1": "Pink", "option2": "Linear"},
+                {"id": 5, "title": "Blue / Pink", "featured_image": {"src": "//cdn.test/pair.png"}},
+            ],
+            "images": [{"src": f"/banner-{n}.jpg"} for n in range(18)] + [
+                {"src": "/hero.png"}, {"src": "/tiny.png", "width": 99, "height": 99},
+                {"src": "/a.png", "alt": "Top view", "variant_ids": [4], "width": 800, "height": 400},
+                {"src": "http://127.0.0.1/front.png"},
+            ],
+        }
+        photos = {"/hero.png": encoded(hero), "/a.png": encoded(keyboard("#ffaacc")),
+                  "/pair.png": encoded(keyboard().rotate(8, fillcolor="white"))}
+        calls = []
+
+        def respond(request):
+            calls.append(str(request.url))
+            if request.url.path == "/products/k75.json":
+                return httpx.Response(200, json={"product": gallery})
+            if request.url.path in photos:
+                return httpx.Response(200, content=photos[request.url.path])
+            return httpx.Response(404)
+
+        def fetch():
+            pipeline.fetch_photos(self.media, self.csv, transport=httpx.MockTransport(respond))
+            return manifest.load_manifest(self.media)["entries"]
+
+        entries = fetch()
+        self.assertEqual(calls[:2], ["https://example.test/products/k75.json", "https://example.test/a.png"])
+        self.assertLessEqual(len(calls), 17)
+        self.assertFalse(any("127.0.0.1" in url or "tiny" in url for url in calls))
+        best, *rest = entries[DEFAULT]["candidates"]
+        self.assertTrue(best["is_topdown"])
+        self.assertTrue(all(not item["is_topdown"] and item["quality_score"] < best["quality_score"]
+                            for item in rest))
+        self.assertEqual(len(rest), 2)
+        self.assertEqual(entries[DEFAULT]["selected_photo_sha"], best["sha256"])
+        self.assertEqual(entries[PINK]["selected_photo_sha"], best["sha256"])
+        self.assertFalse(entries[BLUE]["candidates"])
+        with manifest.edit_manifest(self.media) as data:
+            data["entries"][PINK].update(manual_selection=True, selected_photo_sha=None)
+            data["entries"][BLUE]["appearance_3d"]["manual_override"] = True
+        gallery["variants"][1]["title"] = "Blue"
+        saved = fetch()
+        self.assertIsNone(saved[PINK]["selected_photo_sha"])
+        self.assertFalse(saved[BLUE]["candidates"])
+        self.assertEqual(saved[DEFAULT], entries[DEFAULT])
+
+    def test_broken_gallery_falls_back_to_html_and_upgrades_legacy_candidates(self):
+        self.init()
+        self.sources((MODEL, "品牌官网", "https://example.test/products/k75"))
+        content = encoded(keyboard())
+        calls = []
+
+        def respond(request):
+            path = request.url.path
+            calls.append(path)
+            if path.endswith(".json"):
+                return httpx.Response(200, json={"product": {"images": [None]}})
+            if path.endswith("/k75"):
+                return httpx.Response(200, html="".join(f'<img src="/{i}.png">' for i in range(18)))
+            return httpx.Response(200, content=content) if path == "/15.png" else httpx.Response(404)
+
+        with manifest.edit_manifest(self.media) as data:
+            old = pipeline.store_photo(content, self.media, source_type="品牌官网", origin="fetched")
+            old.pop("is_topdown")
+            old["quality_score"] -= 28
+            data["entries"][DEFAULT]["candidates"].append(old)
+        pipeline.fetch_photos(self.media, self.csv, transport=httpx.MockTransport(respond))
+        entry = manifest.load_manifest(self.media)["entries"][DEFAULT]
+        candidate, = entry["candidates"]
+        self.assertTrue(candidate["is_topdown"])
+        self.assertAlmostEqual(candidate["quality_score"], old["quality_score"] + 28)
+        self.assertEqual(entry["selected_photo_sha"], candidate["sha256"])
+        self.assertEqual(calls[-1], "/15.png")
+
+    def test_gallery_redirect_guard_scan_budget_and_retention(self):
+        self.init()
+        self.sources((MODEL, "品牌官网", "https://example.test/products/k75"),
+                     (MODEL, "品牌商品页", "https://example.test/products/k75.html"))
+        paths = []
+
+        def respond(request):
+            path = request.url.path
+            paths.append(path)
+            if path.endswith(".json"):
+                return httpx.Response(302, headers={"Location": "http://127.0.0.1/private"})
+            if path.startswith("/products"):
+                return httpx.Response(200, html="".join(f'<img src="/photo/{path[-1]}{j}.png">' for j in range(18)))
+            index = int(path.split("/")[-1][1:-4])
+            if path.startswith("/photo/5") and index > 1:
+                return httpx.Response(404)
+            return httpx.Response(200, content=encoded(keyboard(f"#{len(paths):02x}6080").resize((400, 200))))
+
+        pipeline.fetch_photos(self.media, self.csv, transport=httpx.MockTransport(respond))
+        self.assertNotIn("/private", paths)
+        self.assertNotIn("/products/k75.html.json", paths)
+        self.assertEqual(sum(path.startswith("/photo/") for path in paths), 28)
+        self.assertEqual(len(manifest.load_manifest(self.media)["entries"][DEFAULT]["candidates"]), 12)
+
     def test_priorities_and_firmware(self):
         sources = ["品牌官网", "品牌商品页", "品牌或零售商店", "RTINGS 评测摘要", "中关村在线", "太平洋产品库", "其他"]
         pages = [(source, f"https://example.test/{i}") for i, source in enumerate(sources)]
@@ -516,8 +645,30 @@ class ReviewTest(MediaCase):
         client = self.local_client(None)
         for path in (PAGE, API + "/entries", API + "/photo/a.webp"):
             self.assertEqual(client.get(path).status_code, 404)
-        for name in ("upload", "select", "reject", "appearance"):
+        for name in ("upload", "select", "reject", "appearance", "studio-prefer"):
             self.assertEqual(client.post(f"{API}/{name}", json={}).status_code, 404)
+
+    def test_local_studio_preference_clears_only_changed_cover_without_generation(self):
+        sha = self.upload()["selected_photo_sha"]
+        with manifest.edit_manifest(self.media) as data:
+            row = data["entries"][DEFAULT]
+            row.pop("studio_prefer")
+            row.update(studio_source="ai_topdown", studio_render_sha="a" * 64,
+                       ai_topdown_model="mock", ai_topdown_source_sha=sha)
+        self.assertIn("AI 转正俯拍", self.client.get(PAGE).text)
+        remote = self.local_client(self.media, "192.0.2.1")
+        self.assertEqual(remote.post(API + "/studio-prefer", json={}).status_code, 403)
+        self.assertEqual(self.post("studio-prefer", studioPrefer="bogus").status_code, 422)
+        with patch("backend.experimental_v3.topdown_ai.make_generator") as generate:
+            entry = self.post("studio-prefer", studioPrefer="auto").json()["entry"]
+            self.assertEqual(entry["studio_render_sha"], "a" * 64)
+            for prefer in ("render_3d", "ai_topdown", "real_topdown", "auto"):
+                entry = self.post("studio-prefer", studioPrefer=prefer).json()["entry"]
+                self.assertEqual(entry["studio_prefer"], prefer)
+                self.assertEqual(entry["selected_photo_sha"], sha)
+                for key in ("studio_render_sha", "studio_source", "ai_topdown_source_sha", "ai_topdown_model"):
+                    self.assertIsNone(entry[key])
+            generate.assert_not_called()
 
     def test_local_only_origin_and_json_guards(self):
         self.assertEqual(self.local_client(self.media, "192.0.2.1").get(PAGE).status_code, 403)

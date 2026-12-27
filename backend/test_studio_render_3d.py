@@ -7,6 +7,7 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -15,6 +16,7 @@ from PIL import Image, ImageDraw
 from backend.experimental_v3 import media_manifest as manifest
 from backend.experimental_v3 import render_studio_3d as studio
 from backend.experimental_v3.media_appearance import make_appearance
+from backend.experimental_v3.topdown_ai import generate_ai_topdown
 
 
 def frame(color="#557762"):
@@ -84,6 +86,103 @@ class StudioRenderTest(unittest.TestCase):
             self.assertAlmostEqual(right - left, 960 * .84, delta=2)
             self.assertAlmostEqual((left + right) / 2, 480, delta=1)
             self.assertAlmostEqual((top + bottom) / 2, 300, delta=1)
+
+    def test_ai_audit_atomic_webp_and_reselection_clear_derived_fields(self):
+        self.select_photo(photo("#222222"), self.first)
+        sha = self.entries()[self.first]["selected_photo_sha"]
+        original = self.root / "photos" / f"{sha}.webp"
+        png = io.BytesIO()
+        photo().save(png, "PNG")
+        generate = Mock(return_value=png.getvalue())
+        generate.model = "offline/test"
+        convert = partial(generate_ai_topdown, generator_fn=generate)
+        with patch.object(studio, "atomic_write", wraps=manifest.atomic_write) as write:
+            report = studio.render_entries(self.root, self.fail, limit=1, ai_topdown_fn=convert)
+        write.assert_called_once()
+        self.assertEqual(report, dict(selected=1, rendered=1, stale=0))
+        entry = self.entries()[self.first]
+        self.assertEqual((entry["studio_source"], entry["ai_topdown_model"]), ("ai_topdown", "offline/test"))
+        self.assertEqual(entry["selected_photo_sha"], sha)
+        self.assertEqual(entry["ai_topdown_source_sha"], sha)
+        self.assertEqual(hashlib.sha256(original.read_bytes()).hexdigest(), sha)
+        with Image.open(self.folder / (entry["studio_render_sha"] + ".webp")) as image:
+            self.assertEqual((image.format, image.size), ("WEBP", (960, 600)))
+        manifest.set_selected_photo(entry, sha)
+        self.assertTrue(entry["studio_render_sha"])
+        manifest.set_selected_photo(entry, None)
+        with manifest.edit_manifest(self.root) as data:
+            data["entries"][self.first]["selected_photo_sha"] = "a" * 64
+        for row in (entry, self.entries()[self.first]):
+            for field in ("ai_topdown_source_sha", "ai_topdown_model", "studio_render_sha", "studio_source"):
+                self.assertIsNone(row[field])
+
+    def test_failed_qc_retries_once_and_never_writes_bad_images(self):
+        self.select_photo(photo("#232323"), self.first)
+        render = Mock(return_value=frame())
+        for image in (photo("gray"), photo().rotate(10, fillcolor="white"), photo().resize((850, 400)),
+                      photo().convert("L").point(lambda x: 0 if x < 245 else 255).convert("RGB")):
+            data = io.BytesIO()
+            image.save(data, "PNG")
+            generator = Mock(return_value=data.getvalue())
+            with self.assertLogs("backend.experimental_v3.topdown_ai"):
+                studio.render_entries(self.root, render, limit=1, force=True,
+                                      ai_topdown_fn=partial(generate_ai_topdown, generator_fn=generator))
+            self.assertEqual(generator.call_count, 2)
+            entry = self.entries()[self.first]
+            self.assertEqual(entry["studio_source"], "render_3d")
+            self.assertIsNone(entry["ai_topdown_source_sha"])
+            self.assertIsNone(entry["ai_topdown_model"])
+        self.assertEqual(render.call_count, 4)
+        self.assertEqual(len(list(self.folder.iterdir())), 1)
+
+    def test_preference_order_override_and_concurrent_preference_change(self):
+        self.select_photo(photo(), self.first, self.second)
+        self.select_photo(photo("gray"), self.last)
+        with manifest.edit_manifest(self.root) as data:
+            rows = data["entries"]
+            rows[self.second]["studio_prefer"] = "ai_topdown"
+            rows[self.last]["studio_prefer"] = "real_topdown"
+        ai = Mock(return_value=(frame(), {"model": "offline"}))
+        render = Mock(return_value=frame())
+        studio.render_entries(self.root, render, ai_topdown_fn=ai)
+        self.assertEqual([row["studio_source"] for row in self.entries().values()],
+                         ["real_topdown", "ai_topdown", "render_3d"])
+        with manifest.edit_manifest(self.root) as data:
+            rows = data["entries"]
+            rows[self.first]["studio_prefer"] = "render_3d"
+            rows[self.second]["appearance_3d"]["manual_override"] = True
+        studio.render_entries(self.root, render, ai_topdown_fn=ai, force=True)
+        studio.render_entries(self.root, render, ai_topdown_fn=ai, force=True, prefer_real_topdown=False)
+        ai.assert_called_once()
+        self.assertEqual(render.call_count, 7)
+        self.assertIsNone(self.entries()[self.second]["ai_topdown_source_sha"])
+
+        def change(appearance):
+            with manifest.edit_manifest(self.root) as data:
+                data["entries"][self.first]["studio_prefer"] = "auto"
+            return frame()
+
+        report = studio.render_entries(self.root, change, limit=1, force=True)
+        self.assertEqual(report, dict(selected=1, rendered=0, stale=1))
+
+    def test_cli_requires_explicit_ai_opt_in_even_with_provider_and_model(self):
+        self.select_photo(photo("gray"), self.first)
+        args = ["--media-dir", str(self.root), "--limit", "1", "--force",
+                "--ai-provider", "gemini", "--ai-model", "test"]
+        with patch.object(studio, "_capture", return_value=frame()), patch.object(studio, "_studio_page"), \
+                patch("backend.experimental_v3.topdown_ai.make_generator") as factory, redirect_stdout(io.StringIO()):
+            studio.main(args)
+            studio.main([*args, "--enable-ai-topdown", "--dry-run"])
+            studio.main([*args, "--enable-ai-topdown", "--force-3d"])
+            factory.assert_not_called()
+            self.assertEqual(self.entries()[self.first]["studio_source"], "render_3d")
+            image = io.BytesIO()
+            photo().save(image, "PNG")
+            factory.return_value.return_value = image.getvalue()
+            studio.main([*args, "--enable-ai-topdown"])
+            factory.assert_called_once_with(enabled=True, provider="gemini", model="test")
+            factory.return_value.assert_called_once()
+            self.assertEqual(self.entries()[self.first]["studio_source"], "ai_topdown")
 
     def test_unsuitable_photos_fall_back_to_3d(self):
         self.select_photo(photo().rotate(12, fillcolor="white"), self.first)

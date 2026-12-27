@@ -5,6 +5,7 @@ import binascii
 import re
 from contextlib import contextmanager
 from ipaddress import ip_address
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
@@ -12,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.experimental_v3.media_appearance import refresh_appearance
 from backend.experimental_v3.media_manifest import (
-    edit_manifest, entry_key, load_manifest, media_dir, set_selected_photo, summary, touch, validate_media_name,
+    clear_studio, edit_manifest, entry_key, load_manifest, media_dir, set_selected_photo, summary, touch,
+    validate_media_name,
 )
 from backend.experimental_v3.media_pipeline import MAX_IMAGE_BYTES, store_photo
 from backend.experimental_v3.schema import KEYBOARD_SCHEMA
@@ -44,6 +46,10 @@ class Upload(Edit):
 
 class Appearance(Edit):
     appearance3d: dict[str, str | int | bool] = Field(min_length=1)
+
+
+class StudioPrefer(Edit):
+    studioPrefer: Literal["auto", "real_topdown", "ai_topdown", "render_3d"]
 
 
 def _body(model):
@@ -152,7 +158,7 @@ def install_media_review(app, folder, valid_origin):
             previous = entry["appearance_3d"].copy()
             yield manifest, entry
             if previous != entry["appearance_3d"]:
-                entry.update(studio_render_sha=None, studio_source=None)
+                clear_studio(entry)
             touch(entry)
 
     def select_photo(entry, sha):
@@ -195,6 +201,14 @@ def install_media_review(app, folder, valid_origin):
             else:
                 entry["candidates"].append(image)
             select_photo(entry, sha)
+        return {"entry": entry, "summary": summary(manifest)}
+
+    @router.post(API + "/studio-prefer")
+    def studio_prefer(body: StudioPrefer = _body(StudioPrefer)):
+        with editing(body.entryKey) as (manifest, entry):
+            if entry.get("studio_prefer", "auto") != body.studioPrefer:
+                entry["studio_prefer"] = body.studioPrefer
+                clear_studio(entry)
         return {"entry": entry, "summary": summary(manifest)}
 
     @router.post(API + "/appearance")
@@ -252,6 +266,8 @@ aside { display:flex; flex-direction:column; gap:12px; max-height:calc(100dvh - 
 #list button { display:grid; gap:3px; width:100%; text-align:left; padding:11px; border:0; overflow-wrap:anywhere }
 #list [aria-current=true] { background:var(--soft); box-shadow:inset 3px 0 var(--pine) }
 #list small { display:flex; gap:6px; align-items:baseline }
+#list .tag { justify-self:start; padding:1px 6px }
+#studioPrefer { width:auto; margin:0 }
 #list i { margin-left:auto; font-style:normal; font-size:12px; white-space:nowrap; color:#946129 }
 #list i.ok { color:#306b44 }
 #blank { grid-column:2/-1; text-align:center; padding:12vh 18px }
@@ -348,6 +364,16 @@ form { display:grid; gap:16px }
     </div>
     <div class="row muted"><span id="source"></span><span id="position"></span></div>
     <div id="strip" aria-label="候选相册"></div>
+    <div class="row">
+      <label>封面偏好
+        <select id="studioPrefer">
+          <option value="auto">自动</option><option value="real_topdown">实拍优先</option>
+          <option value="ai_topdown">AI 转正优先</option><option value="render_3d">仅 3D 影棚</option>
+        </select>
+      </label>
+      <span class="tag" id="studioSource"></span>
+    </div>
+    <small>修改后需要离线重绘。工作台不会调用 AI。手动外观始终使用 3D 影棚。</small>
     <div class="row" id="actions">
       <button id="primary" class="primary">设为主图</button>
       <button id="reject">剔除</button>
@@ -381,6 +407,7 @@ const api = "/api/v1/local/media-review/";
 const entries = new Map();
 const models = new Map();
 const tags = {missing:"缺图", needs_review:"待复核", ok:"已选"};
+const studioTags = {real_topdown:"实拍正俯拍", ai_topdown:"AI 转正俯拍", render_3d:"3D 影棚"};
 const colors = {case_color:"外壳",alpha_color:"主键区",mod_color:"功能区",accent_color:"强调色",legend_color:"字符"};
 let current, photos, index, timer, dirty = false;
 let statusFilter = "all", search = "";
@@ -432,7 +459,7 @@ function renderList(preferred, preferredPhoto) {
     button.append(node("strong", entry.brand + " " + entry.model_name));
     const meta = node("small", colorName(entry));
     meta.append(node("i", tags[entry.status], entry.status));
-    button.append(meta);
+    button.append(meta, node("span", studioTags[entry.studio_source] || "未生成", "tag"));
     button.setAttribute("aria-current", entry === next);
     button.onclick = () => {
       if (current === entry || !discard()) return;
@@ -455,6 +482,8 @@ function showEntry(entry, preferredPhoto) {
   $("title").textContent = entry.brand + " " + entry.model_name;
   $("subtitle").textContent = entry.model_id + "　·　" + colorName(entry);
   $("badge").textContent = tags[entry.status];
+  $("studioSource").textContent = studioTags[entry.studio_source] || "未生成";
+  $("studioPrefer").value = entry.studio_prefer || "auto";
   const available = new Map(entry.candidates.map(photo => [photo.sha256, photo]));
   for (const photo of models.get(entry.model_id)?.candidates || []) {
     if (!available.has(photo.sha256)) available.set(photo.sha256, photo);
@@ -602,6 +631,10 @@ for (const button of $("filters").children) button.onclick = () => {
 $("prev").onclick = () => showPhoto((index + photos.length - 1) % photos.length);
 $("next").onclick = () => showPhoto((index + 1) % photos.length);
 $("primary").onclick = () => save("select", {sha256:photos[index].sha256}, "已设为主图");
+$("studioPrefer").onchange = async () => {
+  await save("studio-prefer", {studioPrefer:$("studioPrefer").value}, "封面偏好已保存，请离线重绘");
+  $("studioPrefer").value = current.studio_prefer || "auto";
+};
 $("clear").onclick = () => save("select", {sha256:null}, "已标为缺图");
 $("reject").onclick = () => {
   const {sha256, rejected} = photos[index];

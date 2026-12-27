@@ -23,16 +23,19 @@ import httpx
 import numpy as np
 from PIL import Image, ImageOps
 
-from .media_appearance import make_appearance, refresh_appearance
+from .media_appearance import is_clean_white_topdown, make_appearance, refresh_appearance
 from .media_manifest import (
     DEFAULT_COLOR, atomic_write, edit_manifest, entry_key, load_manifest,
-    media_dir as resolve_media_dir, new_entry, normalize_color, set_selected_photo, summary, touch,
+    media_dir as resolve_media_dir, new_entry, normalize_color, set_selected_photo, summary, touch, validate_media_name,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / ".local/experimental_v3/catalog_v3.db"
 SOURCES = ROOT / "docs/research/2026-12-24/sources.csv"
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
+MAX_PAGE_BYTES = 3 * 1024 * 1024
+MAX_CANDIDATES = 12
+TOPDOWN_BONUS = 28.0
 PRIORITY = {name: rank for rank, name in enumerate((
     "品牌官网", "品牌商品页", "品牌或零售商店", "RTINGS 评测摘要", "中关村在线", "太平洋产品库",
 ), 1)}
@@ -193,7 +196,7 @@ def _decode(data):
         raise ValueError("图片不完整或格式不受支持") from exc
 
 
-def _quality(photo, source_type):
+def _quality(photo, source_type, *, topdown=None):
     pixels = np.asarray(photo.resize((240, 135)), dtype=np.float32)
     low, high = np.percentile(pixels, [0.5, 99.5], axis=(0, 1))
     if pixels.std(axis=(0, 1)).max() < 5 or (high - low).max() < 12:
@@ -207,16 +210,21 @@ def _quality(photo, source_type):
     resolution = min(1, (photo.width * photo.height / 1_440_000) ** 0.5)
     score = (25 * resolution + 20 * shape + 20 * studio + 17 * min(1, detail / 30)
              + 3 * (7 - PRIORITY.get(source_type, 7)))
-    return round(float(score), 2)
+    if topdown is None:
+        topdown = is_clean_white_topdown(photo)
+    return round(float(score) + (TOPDOWN_BONUS if topdown else 0), 2)
 
 
 def store_photo(data, media_dir, *, source_url="", source_type="本地上传", origin="uploaded"):
     """下载和人工上传共用同一质检流程。哈希指向实际提供给浏览器的字节。"""
     photo = _decode(data)
-    quality = _quality(photo, source_type)
     output = io.BytesIO()
     photo.save(output, format="WEBP", quality=90)
     content = output.getvalue()
+    # 有损压缩可能改变浅色边缘，门禁与批渲染必须以同一份 WebP 为准。
+    with Image.open(io.BytesIO(content)) as saved:
+        topdown = is_clean_white_topdown(saved)
+    quality = _quality(photo, source_type, topdown=topdown)
     sha = hashlib.sha256(content).hexdigest()
     filename = f"{sha}.webp"
     path = resolve_media_dir(media_dir) / "photos" / filename
@@ -227,7 +235,7 @@ def store_photo(data, media_dir, *, source_url="", source_type="本地上传", o
         atomic_write(path, content)
     return dict(sha256=sha, filename=filename, source_url=source_url, source_type=source_type,
                 width=photo.width, height=photo.height, aspect_ratio=round(photo.width / photo.height, 4),
-                quality_score=quality, rejected=False, origin=origin)
+                quality_score=quality, is_topdown=topdown, rejected=False, origin=origin)
 
 
 def _catalog(db_path):
@@ -300,7 +308,7 @@ def init_manifest(db_path=CATALOG, media_dir=None, *, force=False):
     return manifest
 
 
-def extract_colors(media_dir=None, *, force=False, db_path=None):
+def extract_colors(media_dir=None, *, force=False, db_path=None, model_ids=None):
     root = resolve_media_dir(media_dir)
     # 旧版清单已将未知配列填成 75。回查原台账才能区分默认值和真实 75%。
     catalog = Path(db_path) if db_path else root.parent / "catalog_v3.db"
@@ -309,6 +317,8 @@ def extract_colors(media_dir=None, *, force=False, db_path=None):
         evidence = {entry_key(model, color): hardware for model, _, _, color, hardware in _catalog(catalog)}
     with edit_manifest(root) as manifest:
         for key, entry in manifest["entries"].items():
+            if model_ids is not None and entry["model_id"] not in model_ids:
+                continue
             hardware = entry["appearance_3d"]
             if key in evidence:
                 hardware = hardware | {"layout_pct": evidence[key].get("layout_pct")}
@@ -377,20 +387,111 @@ class _Downloader:
         return None
 
 
-def _collect(downloader, pages, root):
+_STUDIO = re.compile(r"(?<![a-z])(?:top(?:[-_ ]?down)?|front|main|straight|studio|flat[-_ ]?lay)(?![a-z])|正面|俯拍|俯视", re.I)
+_DETAIL = re.compile(r"banner|lifestyle|spec|size|switch|layer|structure|exploded|dimension|detail|close[-_ ]?up|\.gif|尺寸|拆解|细节", re.I)
+_COLOR = re.compile(r"(?<![a-z])(?:white|black|pink|blue|green|gr[ae]y|purple|silver|red|orange|yellow)(?![a-z])|[白黑粉蓝绿灰紫银红橙黄]色?", re.I)
+_COMPONENT = re.compile(r"background|backdrop|switch|back[-_ ]?plate|keycaps?|badge|leds?\b|轴|键帽|背板|背景|底图|铭牌", re.I)
+
+
+def _gallery_rank(url, alt="", variant=False):
+    name = unquote(urlsplit(url).path.rsplit("/", 1)[-1]) + " " + alt
+    return (6 * bool(_STUDIO.search(name)) + 3 * variant + bool(_COLOR.search(name))
+            - 8 * bool(_DETAIL.search(name)))
+
+
+def _gallery_color(labels, colors):
+    """只认完整配色或单一基础色。多色图和互相冲突的标注留给人工复核。"""
+    found = set()
+    for label in labels:
+        if not isinstance(label, str):
+            continue
+        # 括号内往往列的是背板材质、轴体或电池，不能用作机身配色。
+        for part in re.split(r"[/|]", re.sub(r"[(（][^()（）]*[)）]", "", label)):
+            if _COMPONENT.search(part):
+                continue
+            exact = normalize_color(part)
+            if exact in colors:
+                found.add(exact)
+            else:
+                found.update(normalize_color(value) for value in _COLOR.findall(part))
+    if len(found) == 1 and found <= colors:
+        return found.pop()
+    return None
+
+
+def _shopify_gallery(downloader, page_url, colors):
+    parts = urlsplit(page_url)
+    path = parts.path.rstrip("/")
+    if not re.search(r"/products/[^/.]+$", path, re.I):
+        return {}
+    url = parts._replace(path=path + ".json", query="", fragment="").geturl()
+    page = downloader.read(url, MAX_PAGE_BYTES)
+    if not page:
+        return {}
+    try:
+        product = json.loads(page[0])["product"]
+        images, variants = product.get("images") or [], product.get("variants") or []
+        if not isinstance(images, list) or not isinstance(variants, list):
+            return {}
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return {}
+
+    def absolute(src):
+        if isinstance(src, str) and src.strip():
+            try:
+                resolved = urldefrag(urljoin(page[1], src.strip())).url
+                if _http_url(resolved):
+                    return resolved
+            except ValueError:
+                pass
+
+    by_id, featured = {}, defaultdict(list)
+    for variant in variants:
+        if not isinstance(variant, dict):
+            continue
+        labels = [variant.get(k) for k in ("title", "option1", "option2", "option3")]
+        if variant.get("id") is not None:
+            by_id[str(variant["id"])] = labels
+        image = variant.get("featured_image")
+        if isinstance(image, dict) and (src := absolute(image.get("src"))):
+            featured[src].extend(labels)
+    links = {}
+    for image in images:
+        if not isinstance(image, dict) or not (src := absolute(image.get("src"))):
+            continue
+        if any(isinstance(image.get(k), (int, float)) and image[k] < minimum
+               for k, minimum in (("width", 320), ("height", 180))):
+            continue
+        alt = image.get("alt") if isinstance(image.get("alt"), str) else ""
+        labels = featured.pop(src, [])
+        if isinstance(image.get("variant_ids"), list):
+            for variant_id in image["variant_ids"]:
+                labels.extend(by_id.get(str(variant_id), []))
+        links[src] = (_gallery_rank(src, alt, bool(labels)), _gallery_color([alt, *labels], colors))
+    for src, labels in featured.items():
+        links[src] = (_gallery_rank(src, variant=True), _gallery_color(labels, colors))
+    return dict(sorted(links.items(), key=lambda pair: -pair[1][0]))
+
+
+def _collect(downloader, pages, root, colors):
     candidates = {}
     visited = set()
+    matches = defaultdict(set)
     # 商店常有数百张推荐商品图，限制每页、每型号的下载量。
     for kind, page_url in pages[:8]:
-        page = downloader.read(page_url, 3 * 1024 * 1024)
-        if not page:
-            continue
-        data, base, encoding = page
-        try:
-            links = extract_image_urls(data.decode(encoding, "replace"), base)
-        except (ValueError, LookupError, AssertionError):
-            continue
-        for url in links[:6]:
+        gallery = _shopify_gallery(downloader, page_url, colors)
+        links = list(gallery)
+        if not links:
+            page = downloader.read(page_url, MAX_PAGE_BYTES)
+            if not page:
+                continue
+            data, base, encoding = page
+            try:
+                links = extract_image_urls(data.decode(encoding, "replace"), base)
+                links.sort(key=lambda url: -_gallery_rank(url))
+            except (ValueError, LookupError, AssertionError):
+                continue
+        for url in links[:16]:
             if url in visited:
                 continue
             visited.add(url)
@@ -399,15 +500,64 @@ def _collect(downloader, pages, root):
                 try:
                     item = store_photo(result[0], root, source_url=result[1], source_type=kind, origin="fetched")
                     candidates.setdefault(item["sha256"], item)
+                    if gallery and (color := gallery[url][1]):
+                        matches[item["sha256"]].add(color)
                 except ValueError:
                     pass
-            if len(candidates) >= 8 or len(visited) >= 18:
-                return candidates
-    return candidates
+            if len(visited) >= 28:
+                break
+        if len(candidates) >= MAX_CANDIDATES or len(visited) >= 28:
+            break
+    best = sorted(candidates.values(), key=lambda c: -c["quality_score"])[:MAX_CANDIDATES]
+    return best, matches
+
+
+def _merge_candidates(entry, photos, root, force=False):
+    existing = {c["sha256"]: c for c in entry["candidates"]}
+    incoming = {c["sha256"]: c for c in photos}
+    changed = False
+    for sha, old in existing.items():
+        if sha in incoming:
+            topdown = incoming[sha]["is_topdown"]
+        elif "is_topdown" not in old:
+            # 本次图库可能已不再提供原主图，离线补判并保留原来源分与人工状态。
+            name = f"{sha}.webp"
+            path = root / "photos" / name
+            if not validate_media_name(name) or path.resolve() != path or not path.is_file():
+                continue
+            topdown = is_clean_white_topdown(path)
+        else:
+            continue
+        if old.get("is_topdown") != topdown:
+            delta = TOPDOWN_BONUS * (int(topdown) - int(old.get("is_topdown", False)))
+            old.update(is_topdown=topdown, quality_score=round(old["quality_score"] + delta, 2))
+            changed = True
+    for sha, photo in incoming.items():
+        if sha not in existing:
+            entry["candidates"].append(photo.copy())
+            changed = True
+    if not changed and not force:
+        return
+    entry["candidates"].sort(key=lambda c: -c["quality_score"])
+    if not entry.get("manual_selection"):
+        best = next((c for c in entry["candidates"] if not c["rejected"]), None)
+        if best:
+            set_selected_photo(entry, best["sha256"])
+            entry["status"] = "needs_review"
+    # 人工上传、剔除记录和锁定主图不参与自动候选淘汰。
+    kept = [c for c in entry["candidates"] if c.get("origin") != "fetched" or c["rejected"]
+            or c["sha256"] == entry["selected_photo_sha"]]
+    for item in entry["candidates"]:
+        if len(kept) < MAX_CANDIDATES and item not in kept:
+            kept.append(item)
+    entry["candidates"] = sorted(kept, key=lambda c: -c["quality_score"])
+    if force or not entry.get("manual_selection"):
+        refresh_appearance(entry, root, force=force)
+    touch(entry)
 
 
 def fetch_photos(media_dir=None, sources_path=SOURCES, *, model_ids=None, limit=None, transport=None, force=False):
-    """每个型号完成后合并一次。型号候选不自动认定为特定配色的实拍。"""
+    """每个型号完成后合并一次，只有明确同色的图库照片才同步到配色条目。"""
     root = resolve_media_dir(media_dir)
     sources = load_sources(sources_path)
     manifest = load_manifest(root)
@@ -428,11 +578,16 @@ def fetch_photos(media_dir=None, sources_path=SOURCES, *, model_ids=None, limit=
     with httpx.Client(transport=transport, timeout=httpx.Timeout(7, connect=4), trust_env=False,
                       headers={"User-Agent": "KeyMind/1.0"}) as client, ThreadPoolExecutor(3) as pool:
         downloader = _Downloader(client, offline=isinstance(transport, httpx.MockTransport))
-        tasks = {pool.submit(_collect, downloader, sources[model], root): model for model in targets[:limit]}
+        colors = defaultdict(set)
+        for entry in manifest["entries"].values():
+            if entry["color_key"] != DEFAULT_COLOR:
+                colors[entry["model_id"]].add(entry["color_key"])
+        tasks = {pool.submit(_collect, downloader, sources[model], root, colors[model]): model
+                 for model in targets[:limit]}
         for task in as_completed(tasks):
             model = tasks[task]
             try:
-                photos = task.result()
+                photos, matches = task.result()
             except OSError:
                 # 网络异常已在下载阶段隔离，保留本地落盘错误以便及时排查。
                 raise
@@ -447,20 +602,14 @@ def fetch_photos(media_dir=None, sources_path=SOURCES, *, model_ids=None, limit=
                 # 下载期间工作台可能已人工保存，须以落盘前重读的状态为准。
                 if entry["appearance_3d"]["manual_override"] and not force:
                     continue
-                for item in entry["candidates"]:
-                    photos.pop(item["sha256"], None)
-                if not photos and not force:
-                    continue
-                entry["candidates"].extend(photos.values())
-                entry["candidates"].sort(key=lambda c: -c["quality_score"])
-                if not entry.get("manual_selection"):
-                    best = next((c for c in entry["candidates"] if not c["rejected"]), None)
-                    if best:
-                        set_selected_photo(entry, best["sha256"])
-                        entry["status"] = "needs_review"
-                if force or not entry.get("manual_selection"):
-                    refresh_appearance(entry, root, force=force)
-                touch(entry)
+                _merge_candidates(entry, photos, root, force)
+                for color in colors[model]:
+                    specific = manifest["entries"].get(entry_key(model, color))
+                    if not specific or specific.get("manual_selection") or specific["appearance_3d"]["manual_override"]:
+                        continue
+                    same = [c for c in photos if matches[c["sha256"]] == {color}]
+                    if same:
+                        _merge_candidates(specific, same, root)
     return manifest
 
 
@@ -480,6 +629,7 @@ def main(argv=None):
             sub.add_argument("--db", type=Path, default=CATALOG, help="商品台账路径")
         if command == "extract-colors":
             sub.add_argument("--db", type=Path, help="回查配列证据，默认查找媒体目录上一级的 catalog_v3.db")
+            sub.add_argument("--model-ids", nargs="+", help="只更新指定型号的取色")
         if command == "fetch":
             sub.add_argument("--sources", type=Path, default=SOURCES, help="公开来源表路径")
             target = sub.add_mutually_exclusive_group(required=True)
@@ -496,7 +646,7 @@ def main(argv=None):
         ids = {model for group in args.model_ids for model in group.split(",")} if args.model_ids else None
         manifest = fetch_photos(args.media_dir, args.sources, model_ids=ids, limit=args.limit, force=args.force)
     elif args.command == "extract-colors":
-        manifest = extract_colors(args.media_dir, force=args.force, db_path=args.db)
+        manifest = extract_colors(args.media_dir, force=args.force, db_path=args.db, model_ids=args.model_ids)
     else:
         manifest = load_manifest(args.media_dir)
     print(json.dumps(summary(manifest), ensure_ascii=False))

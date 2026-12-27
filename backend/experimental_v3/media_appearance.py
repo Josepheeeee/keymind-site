@@ -6,11 +6,12 @@ import re
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image
 
-from .media_manifest import DEFAULT_COLOR, media_dir, touch, validate_media_name
+from .media_manifest import DEFAULT_COLOR, clear_studio, media_dir, touch, validate_media_name
 from .schema import KEYBOARD_SCHEMA
 
 
@@ -111,11 +112,63 @@ def _straight_edges(mask, tolerance):
     return True
 
 
-def compose_real_topdown_studio(photo: Image.Image | Path, width=960, height=600) -> bytes | None:
-    """仅把干净的白底正俯拍合成为影棚 PNG，其他照片留给 3D 渲染。"""
+class Topdown(NamedTuple):
+    image: Image.Image
+    left: int
+    top: int
+    body: np.ndarray
+
+    @property
+    def aspect_ratio(self):
+        h, w = self.body.shape
+        return w / h
+
+
+def _trim_shadow(rgb, left, top, body, background):
+    """通过几何门禁后，剔除从白底缓慢变暗、到浅色外壳突然变亮的棚拍投影。"""
+    h, w = body.shape
+
+    def edges(strip, start, span):
+        line = strip.mean(axis=(1, 2))
+
+        def shadow(profile, offset):
+            band = profile[max(0, offset - round(.06 * h)):offset + round(.17 * h)]
+            steps = np.diff(band)
+            strong = np.flatnonzero(np.abs(steps) > 12)
+            if not strong.size:
+                return 0
+            i = strong[0]
+            inset = max(0, offset - round(.06 * h)) + i + 1 - offset
+            if (steps[i] > 0 and inset > .025 * h and band[i] < 200
+                    and band[0] - band[i] > 45 and np.max(steps[:i], initial=0) < 10):
+                return inset
+            return 0
+
+        def light_rim(profile, offset):
+            # 反侧的白色边框可能接近棚底，按连续亮度变化找回其外沿。
+            lo = max(0, offset - round(.06 * h))
+            rim = np.flatnonzero(profile[lo:offset] < background - 6)
+            return lo + rim[0] - offset if rim.size else 0
+
+        end = len(line) - start - span
+        a, b = shadow(line, start), shadow(line[::-1], end)
+        if a or b:
+            a = a or light_rim(line, start)
+            b = b or light_rim(line[::-1], end)
+        return start + a, start + span - b
+
+    y0, y1 = edges(rgb[:, left + w // 5:left + 4 * w // 5], top, h)
+    x0, x1 = edges(rgb[top + h // 5:top + 4 * h // 5].transpose(1, 0, 2), left, w)
+    if (x0, y0, x1, y1) == (left, top, left + w, top + h):
+        return left, top, body
+    return x0, y0, np.ones((y1 - y0, x1 - x0), dtype=bool)
+
+
+def analyze_topdown(photo: Image.Image | Path) -> Topdown | None:
+    """采集、合成和 AI 质检共用原图上的白底、主体和四边判断。"""
     try:
         if isinstance(photo, Image.Image):
-            image = photo.convert("RGB")
+            image = photo if photo.mode == "RGB" else photo.convert("RGB")
         else:
             with Image.open(photo) as source:
                 image = source.convert("RGB")
@@ -147,9 +200,26 @@ def compose_real_topdown_studio(photo: Image.Image | Path, width=960, height=600
     if not _straight_edges(body, .045 * h) or not _straight_edges(body.T, .045 * h):
         return None
 
+    left, top, body = _trim_shadow(rgb, x.start + cols.start, y.start + rows.start, body, bg.mean())
+    h, w = body.shape
+    if w < 280 or not 1.85 <= w / h <= 4.1:
+        return None
+    return Topdown(image, left, top, body)
+
+
+def is_clean_white_topdown(photo: Image.Image | Path) -> bool:
+    return analyze_topdown(photo) is not None
+
+
+def compose_real_topdown_studio(photo: Image.Image | Path | Topdown, width=960, height=600) -> bytes | None:
+    """仅把干净的白底正俯拍合成为影棚 PNG。"""
+    analysis = photo if isinstance(photo, Topdown) else analyze_topdown(photo)
+    if analysis is None:
+        return None
+    image, left, top, body = analysis
+    h, w = body.shape
     # 留两像素纯白余量参与抗锯齿缩放，比例按键盘自身计算。
     cutout = Image.new("RGB", (w + 4, h + 4), "white")
-    left, top = x.start + cols.start, y.start + rows.start
     crop = image.crop((left, top, left + w, top + h))
     cutout.paste(crop, (2, 2), Image.fromarray(body))
     scale = min(.84 * width / w, .78 * height / h)
@@ -160,6 +230,45 @@ def compose_real_topdown_studio(photo: Image.Image | Path, width=960, height=600
     output = io.BytesIO()
     canvas.save(output, "PNG")
     return output.getvalue()
+
+
+def layout_aspect_range(layout_pct: int) -> tuple[float, float]:
+    for cutoff, bounds in ((62, (2.45, 3.35)), (70, (2.45, 3.45)), (78, (2.05, 2.85)),
+                           (90, (2.20, 3.05)), (99, (2.45, 3.40))):
+        if layout_pct <= cutoff:
+            return bounds
+    return 2.65, 3.60
+
+
+def foreground_palette_distance(source_photo: Image.Image, generated_photo: Image.Image) -> float:
+    """按占比匹配最接近的前景主色，返回加权 RGB 欧氏距离。"""
+    def palette(photo):
+        small = photo.convert("RGB")
+        small.thumbnail((360, 360), Image.Resampling.BOX)
+        rgb, keep, frontal = _keyboard_samples(small)
+        # 深色棚底常与键缝同色，已定位的正面矩形内部不能再按棚底颜色剔除。
+        if frontal:
+            keep[:] = True
+        pixels = rgb[keep & (rgb.min(axis=2) < 246)]
+        if not len(pixels):
+            return None
+        colors, labels = _clusters(pixels)
+        return colors, np.bincount(labels, minlength=len(colors)) / len(labels)
+
+    source, generated = palette(source_photo), palette(generated_photo)
+    if source is None or generated is None:
+        return float("inf")
+    a, weights_a = source
+    b, weights_b = generated
+    costs = np.linalg.norm(a[:, None] - b, axis=2)
+    distance = 0.
+    for index in costs.argsort(axis=None):
+        i, j = divmod(index, len(b))
+        weight = min(weights_a[i], weights_b[j])
+        distance += weight * costs[i, j]
+        weights_a[i] -= weight
+        weights_b[j] -= weight
+    return float(distance)
 
 
 def _keyboard_samples(photo):
@@ -431,5 +540,6 @@ def refresh_appearance(entry: dict, directory, *, force=False, hardware=None):
         touch(entry)
         return
     if updated != previous:
-        entry.update(appearance_3d=updated, studio_render_sha=None, studio_source=None)
+        entry["appearance_3d"] = updated
+        clear_studio(entry)
         touch(entry)

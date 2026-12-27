@@ -54,16 +54,20 @@ def new_entry(model_id, brand, model_name, color_key, appearance_3d) -> dict:
         entry_key=entry_key(model_id, color_key), model_id=model_id, brand=brand,
         model_name=model_name, color_key=normalize_color(color_key), candidates=[],
         selected_photo_sha=None, studio_render_sha=None, studio_source=None, appearance_3d=appearance_3d,
-        status="missing",
+        studio_prefer="auto", ai_topdown_source_sha=None, ai_topdown_model=None, status="missing",
     )
     touch(entry)
     return entry
 
 
+def clear_studio(entry: dict):
+    entry.update(studio_render_sha=None, studio_source=None, ai_topdown_source_sha=None, ai_topdown_model=None)
+
+
 def set_selected_photo(entry: dict, sha: str | None):
     # 即使两张照片取色相同，换图后也要重新判断能否直接使用实拍。
-    if entry["selected_photo_sha"] != sha and not entry["appearance_3d"]["manual_override"]:
-        entry.update(studio_render_sha=None, studio_source=None)
+    if entry["selected_photo_sha"] != sha:
+        clear_studio(entry)
     entry["selected_photo_sha"] = sha
 
 
@@ -86,7 +90,7 @@ def summary(manifest: dict) -> dict:
     return dict(
         total_entries=len(entries), with_photo=with_photo,
         missing_photo=len(entries) - with_photo,
-        with_studio_render=sum(bool(e["studio_render_sha"]) for e in entries),
+        with_studio_render=sum(bool(e.get("studio_render_sha")) for e in entries),
         manual_overrides=sum(bool(e["appearance_3d"]["manual_override"]) for e in entries),
     )
 
@@ -123,14 +127,27 @@ def _locked(root: Path):
         yield
 
 
+def _invalidate_stale_ai(manifest):
+    # 兼容直接修改清单的脚本，不能继续引用另一张主图生成的封面。
+    for entry in manifest["entries"].values():
+        source = entry.get("ai_topdown_source_sha")
+        if (source or entry.get("studio_source") == "ai_topdown") and (
+            not source or source != entry.get("selected_photo_sha")
+        ):
+            clear_studio(entry)
+
+
 def _read(root: Path) -> dict:
     path = root / "manifest.json"
     if not path.exists():
         return {"entries": {}}
-    return json.loads(path.read_text(encoding="utf-8"))
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    _invalidate_stale_ai(manifest)
+    return manifest
 
 
 def _write(root: Path, manifest: dict):
+    _invalidate_stale_ai(manifest)
     for folder in ("photos", "studio", "audio"):
         (root / folder).mkdir(exist_ok=True)
     data = json.dumps(manifest, ensure_ascii=False, allow_nan=False, indent=2)
