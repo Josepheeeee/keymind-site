@@ -361,7 +361,9 @@ def create(
             raise HTTPException(404)
         if path is None or not is_media_file(path):
             raise HTTPException(404)
-        return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})
+        # 部分 Windows 主机没有注册 WebP，按 V3 文件格式显式返回图片类型。
+        media_type = "image/webp" if path.suffix == ".webp" else None
+        return FileResponse(path, media_type=media_type, headers={"X-Content-Type-Options": "nosniff"})
 
     @app.api_route("/api/v1/media/{revision}/{name:path}", methods=["GET", "HEAD"])
     def get_media(revision: str, name: str):

@@ -249,6 +249,93 @@ class AcquisitionTest(MediaCase):
 
 
 class AppearanceTest(MediaCase):
+    def test_white_studio_background_invalidates_old_thumbnail(self):
+        self.init()
+        with manifest.edit_manifest(self.media) as data:
+            entry = data["entries"][DEFAULT]
+            entry["appearance_3d"]["studio_bg"] = "#faf9f5"
+            entry["studio_render_sha"] = "a" * 64
+        pipeline.extract_colors(self.media)
+        updated = manifest.load_manifest(self.media)["entries"][DEFAULT]
+        self.assertEqual(updated["appearance_3d"]["studio_bg"], "#ffffff")
+        self.assertIsNone(updated["studio_render_sha"])
+
+    def test_layout_inference_only_when_catalog_evidence_is_missing(self):
+        for pct, names in (
+            (60, ["K60", "RK61"]), (65, ["R65", "RK68"]),
+            (75, ["Rainy 75", "AK820 Pro", "K82", "A84 Pro", "No number"]),
+            (80, ["Crush 80", "V87 Pro", "GX87", "TKL"]),
+            (98, ["V98", "F99", "1800 compact"]), (100, ["S104", "F108"]),
+        ):
+            for name in names:
+                with self.subTest(model=name):
+                    result = make_appearance({"layout_pct": None}, "", name)
+                    self.assertEqual(result["layout_pct"], pct)
+                    self.assertEqual(result["key_colors"], {})
+                    self.assertEqual(make_appearance({"layout_pct": 75}, "", name)["layout_pct"], 75)
+
+    def test_extract_rechecks_missing_catalog_layout_for_old_manifest(self):
+        self.init()
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("DELETE FROM version_attributes WHERE canonical_key='layout_pct'")
+            db.execute("UPDATE product_models SET model_name='Crush 80' WHERE model_id=?", (MODEL,))
+            db.commit()
+        with manifest.edit_manifest(self.media) as data:
+            row = data["entries"][DEFAULT]
+            row["model_name"] = "Crush 80"
+            row["appearance_3d"]["layout_pct"] = 75
+        pipeline.extract_colors(self.media, force=True)
+        self.assertEqual(manifest.load_manifest(self.media)["entries"][DEFAULT]["appearance_3d"]["layout_pct"], 80)
+
+    def test_all_layout_ids_and_unavailable_coordinates(self):
+        photo = keyboard()
+        for pct, count in ((60, 61), (65, 68), (75, 80), (80, 87), (98, 99), (100, 104)):
+            with self.subTest(layout=pct):
+                colors = make_appearance({"layout_pct": pct}, "", "K", photo)["key_colors"]
+                self.assertEqual(len(colors), count)
+                self.assertIn("KC_SPC", colors)
+                for value in colors.values():
+                    self.assertRegex(value, r"^#[a-f0-9]{6}$")
+        with patch("backend.experimental_v3.media_appearance._layout", return_value=[]):
+            self.assertEqual(make_appearance({}, "", "K75", photo)["key_colors"], {})
+
+    def test_continuous_gradient_not_reduced_to_flat_palette(self):
+        photo = Image.new("RGB", (840, 360), "white")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((20, 30, 820, 330), "#363834")
+        for i in range(15):
+            for j in range(5):
+                x, y = 45 + i * 50, 55 + j * 50
+                draw.rectangle((x + 1, y + 1, x + 49, y + 49), (65 + i * 10, 112, 206 - i * 8))
+        colors = make_appearance({}, "", "K60", photo)["key_colors"]
+        gradient = [ImageColor.getrgb(colors[f"KC_{letter}"])[0] for letter in "QWERTYUIOP"]
+        self.assertGreaterEqual(len(set(gradient)), 8)
+        self.assertEqual(gradient, sorted(gradient))
+
+    def test_per_key_colors_follow_layout_and_ignore_legends_and_background(self):
+        layout = pipeline.ROOT / "frontend/public/models/keyboard3d/layouts/ansi-75.json"
+        photo = Image.new("RGB", (1000, 650), "white")
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((70, 130, 930, 490), "#eeebde")
+        expected = {}
+        for row in json.loads(layout.read_text(encoding="utf-8"))["rows"]:
+            for key in row["keys"]:
+                name = key["keyId"]
+                color = "#222628"
+                if name in {"KC_ESC", "KC_ENT", "KC_SPC"}:
+                    color = "#c1bdb2"
+                elif name in {"KC_F5", "KC_F6", "KC_F7", "KC_F8", "KC_DEL", "KC_HOME", "KC_PGUP",
+                              "KC_PGDN", "KC_LSFT", "KC_TAB", "KC_CAPS", "KC_LCTL", "KC_BSPC"}:
+                    color = "#f4f2ec"
+                expected[name] = color
+                x, y = 100 + 50 * key["x"], 150 + 50 * key["y"]
+                draw.rectangle((x + 2, y + 2, x + 50 * key["w"] - 2, y + 50 * key["h"] - 2), color)
+                draw.rectangle((x + 9, y + 7, x + 17, y + 21), "white")
+        result = make_appearance({}, "", "K75", photo)
+        self.assertEqual(result["key_colors"], expected)
+        self.assertEqual([result[k] for k in COLORS[:4]], ["#eeebde", "#222628", "#f4f2ec", "#c1bdb2"])
+        self.assertEqual(make_appearance({}, "", "K75", photo.transpose(Image.Transpose.ROTATE_90))["key_colors"], {})
+
     def test_color_aliases_do_not_merge_multi_color_editions(self):
         for raw, normalized in ((" 粉 ", "粉色"), ("blue", "蓝色"), ("蓝白橙", "蓝白橙"),
                                 ("未知", "__default__"), (None, "__default__")):
@@ -372,7 +459,7 @@ class ReviewTest(MediaCase):
         self.assertEqual(response.headers["Content-Type"], "image/webp")
         self.assertEqual(hashlib.sha256(response.content).hexdigest(), sha)
         with Image.open(io.BytesIO(response.content)) as photo:
-            expected = make_appearance({}, "粉色", "K75", photo)
+            expected = make_appearance({"layout_pct": 87, "has_knob": True}, "粉色", "K87", photo)
         self.assertEqual(entry["appearance_3d"]["alpha_color"], expected["alpha_color"])
         listing = self.client.get(API + "/entries").json()
         self.assertIn(entry, listing["entries"])
@@ -452,7 +539,7 @@ class ReviewTest(MediaCase):
         self.assertEqual(manifest.load_manifest(self.media), before)
 
     def test_manual_appearance_is_preserved_until_force(self):
-        custom = dict(alpha_color="#123456", case_material="wood", layout_pct=75, has_knob=False)
+        custom = dict(alpha_color="#123456", studio_bg="#d8dde0", case_material="wood", layout_pct=75, has_knob=False)
         result = self.post("appearance", appearance3d=custom).json()
         a = result["entry"]["appearance_3d"]
         self.assertTrue(a["manual_override"])
@@ -466,3 +553,11 @@ class ReviewTest(MediaCase):
         new = manifest.load_manifest(self.media)["entries"][DEFAULT]["appearance_3d"]
         self.assertFalse(new["manual_override"])
         self.assertNotEqual(new["alpha_color"], a["alpha_color"])
+        self.assertEqual(new["studio_bg"], "#ffffff")
+
+    def test_case_edits_keep_key_colors_but_manual_key_edits_replace_them(self):
+        original = self.upload()["appearance_3d"]["key_colors"]
+        self.assertTrue(original)
+        for field, value, expected in (("case_material", "wood", original), ("alpha_color", "#cafeef", {})):
+            result = self.post("appearance", appearance3d={field: value}).json()["entry"]["appearance_3d"]
+            self.assertEqual(result["key_colors"], expected)

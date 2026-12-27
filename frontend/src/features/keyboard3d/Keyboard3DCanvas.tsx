@@ -1,0 +1,127 @@
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { createKeyboardStudio } from "./scene";
+import type { Appearance3D, Keyboard3DMode } from "./types";
+
+export interface Keyboard3DCanvasProps {
+  appearance?: Partial<Appearance3D> | null;
+  mode: Keyboard3DMode;
+  active?: boolean;
+  offsetMs?: number;
+  className?: string;
+  label?: string;
+  onError?: () => void;
+}
+
+export function Keyboard3DCanvas({
+  appearance,
+  mode,
+  active = true,
+  offsetMs = 0,
+  className,
+  label = "3D 键盘预览",
+  onError,
+}: Keyboard3DCanvasProps) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const studio = useRef<ReturnType<typeof createKeyboardStudio> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const notifyError = useEffectEvent(() => onError?.());
+  function fail() {
+    setFailed(true);
+  }
+
+  const resize = useEffectEvent(
+    (
+      element: HTMLCanvasElement,
+      box: DOMRectReadOnly,
+      reducedMotion: boolean,
+    ) => {
+      if (box.width <= 0 || box.height <= 0) return;
+      try {
+        if (!studio.current) {
+          const scene = createKeyboardStudio(element, appearance, {
+            mode,
+            active,
+            offsetMs,
+            reducedMotion,
+            onError: fail,
+          });
+          studio.current = scene;
+          void scene.ready.catch(() => {
+            if (studio.current === scene) fail();
+          });
+        }
+        studio.current.resize(
+          box.width,
+          box.height,
+          Math.min(window.devicePixelRatio, 2),
+        );
+      } catch {
+        fail();
+      }
+    },
+  );
+
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    function motionChanged() {
+      studio.current?.setReducedMotion(preference.matches);
+    }
+    // 首次量到可见尺寸再占用上下文，避免 StrictMode 预挂载申请两次。
+    const observer = new ResizeObserver(([entry]) => {
+      if (canvas.current === element)
+        resize(element, entry.contentRect, preference.matches);
+    });
+    observer.observe(element);
+    preference.addEventListener("change", motionChanged);
+    element.addEventListener("webglcontextlost", fail);
+    return () => {
+      observer.disconnect();
+      preference.removeEventListener("change", motionChanged);
+      element.removeEventListener("webglcontextlost", fail);
+      studio.current?.dispose();
+      studio.current = null;
+    };
+  }, [mode, failed]);
+
+  useEffect(() => {
+    if (failed) notifyError();
+  }, [failed]);
+  useEffect(() => {
+    const scene = studio.current;
+    void scene?.updateAppearance(appearance).catch(() => {
+      if (studio.current === scene) fail();
+    });
+  }, [appearance]);
+  useEffect(() => {
+    studio.current?.setActive(active);
+  }, [active]);
+  useEffect(() => {
+    studio.current?.setOffsetMs(offsetMs);
+  }, [offsetMs]);
+
+  if (failed)
+    return (
+      <span className={className} role="status">
+        {label}暂不可用
+      </span>
+    );
+  return (
+    <canvas
+      key={mode}
+      ref={canvas}
+      role="img"
+      aria-label={label}
+      className={className}
+      style={{
+        display: "block",
+        width: "100%",
+        height: "100%",
+        aspectRatio: "8 / 5",
+      }}
+    />
+  );
+}
+
+export default Keyboard3DCanvas;

@@ -541,6 +541,13 @@ class ApiTests(CatalogCase):
         self.assertTrue(first["recording"])
         self.assertEqual((second["audioClips"], second["recording"]), ([], None))
 
+    def test_studio_webp_without_system_mime_mapping(self):
+        client = self.client()
+        url = f"{MEDIA}/studio/{self.studio_sha}.webp"
+        with patch("starlette.responses.guess_type", return_value=(None, None)):
+            for request in (client.get, client.head):
+                self.assertEqual(request(url).headers["content-type"], "image/webp")
+
     def test_media_allowlist_and_traversal(self):
         client = self.client()
         for kind, name in (("photos", self.photo_sha + ".webp"), ("studio", self.studio_sha + ".webp"),

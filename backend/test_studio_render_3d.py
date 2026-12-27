@@ -1,0 +1,181 @@
+"""影棚批渲染回归。用内存 PNG 代替 WebGL，无需安装浏览器。"""
+
+import base64
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+from PIL import Image, ImageDraw
+
+from backend.experimental_v3 import media_manifest as manifest
+from backend.experimental_v3 import render_studio_3d as studio
+from backend.experimental_v3.media_appearance import make_appearance
+
+
+def frame(color="#557762"):
+    image = Image.new("RGB", (160, 100), "#ffffff")
+    if color:
+        ImageDraw.Draw(image).rectangle((16, 28, 144, 72), color)
+    data = io.BytesIO()
+    image.save(data, "PNG")
+    return data.getvalue()
+
+
+class StudioRenderTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = self.root / "studio"
+        self.file = self.root / "manifest.json"
+        entries = {}
+        for model, color in (("KM0001", "白色"), ("KM0041", "白色"), ("KM0041", "黑色")):
+            appearance = make_appearance({"layout_pct": 75}, color, model)
+            row = manifest.new_entry(model, "键盘", model, color, appearance)
+            row["updated_at"] = "原时间"
+            entries[row["entry_key"]] = row
+        self.first, self.second, self.last = entries
+        manifest.save_manifest(self.root, {"entries": entries})
+
+    def entries(self):
+        return manifest.load_manifest(self.root)["entries"]
+
+    def test_webp_hash_atomic_write_and_content_dedup(self):
+        with patch.object(studio, "atomic_write", wraps=manifest.atomic_write) as write:
+            report = studio.render_entries(self.root, lambda appearance: frame(), limit=2)
+        self.assertEqual(report["rendered"], 2)
+        self.assertEqual(write.call_count, 1)
+        path, = self.folder.iterdir()
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertEqual(path.name, f"{digest}.webp")
+        with Image.open(path) as image:
+            self.assertEqual((image.format, image.size), ("WEBP", (160, 100)))
+            image.load()
+        entries = self.entries()
+        for key in (self.first, self.second):
+            self.assertEqual(entries[key]["studio_render_sha"], digest)
+            self.assertNotEqual(entries[key]["updated_at"], "原时间")
+        self.assertIsNone(entries[self.last]["studio_render_sha"])
+
+    def test_skip_filter_limit_repair_and_force(self):
+        render = Mock(return_value=frame())
+        studio.render_entries(self.root, render, model_id="KM0041", limit=1)
+        before = self.entries()
+        digest = before[self.second]["studio_render_sha"]
+        self.assertTrue(digest)
+        self.assertIsNone(before[self.first]["studio_render_sha"])
+        self.assertIsNone(before[self.last]["studio_render_sha"])
+        studio.render_entries(self.root, render, model_id="KM0041", limit=1)
+        self.assertEqual(self.entries()[self.second], before[self.second])
+        self.assertEqual(render.call_args.args, (before[self.last]["appearance_3d"],))
+        studio.render_entries(self.root, render, model_id="KM0041")
+        self.assertEqual(render.call_count, 2)
+        path = self.folder / f"{digest}.webp"
+        path.unlink()
+        studio.render_entries(self.root, render, model_id="KM0041", limit=1)
+        self.assertTrue(path.is_file())
+        self.assertEqual(render.call_count, 3)
+        render.return_value = frame("#ef8900")
+        studio.render_entries(self.root, render, model_id="KM0041", force=True)
+        self.assertEqual(render.call_count, 5)
+        self.assertNotEqual(self.entries()[self.second]["studio_render_sha"], digest)
+
+    def test_cli_dry_run_and_no_matches_need_no_browser(self):
+        before = self.file.read_bytes()
+        args = ["--media-dir", str(self.root), "--dist-dir", str(self.root / "missing")]
+        with patch.object(studio, "_studio_page") as browser, redirect_stdout(io.StringIO()) as output:
+            studio.main([*args, "--dry-run", "--model-id", "KM0041", "--limit", "1"])
+            self.assertEqual(json.loads(output.getvalue())["selected"], 1)
+            studio.main([*args, "--model-id", "absent"])
+        browser.assert_not_called()
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_dry_run_does_not_create_lock_in_read_only_snapshot(self):
+        snapshot = self.root / "snapshot"
+        snapshot.mkdir()
+        (snapshot / "manifest.json").write_bytes(self.file.read_bytes())
+        report = studio.render_entries(snapshot, self.fail, dry_run=True)
+        self.assertEqual(report, dict(selected=3, rendered=0, stale=0))
+        self.assertEqual([path.name for path in snapshot.iterdir()], ["manifest.json"])
+
+    def test_atomic_replace_failure_leaves_no_temp_file_or_manifest_change(self):
+        before = self.file.read_bytes()
+        with patch.object(manifest.os, "replace", side_effect=OSError("磁盘写入失败")), self.assertRaises(OSError):
+            studio.render_entries(self.root, lambda appearance: frame(), limit=1)
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_missing_build_points_to_build_command(self):
+        with redirect_stderr(io.StringIO()) as error, self.assertRaises(SystemExit):
+            studio.main(["--media-dir", str(self.root), "--dist-dir", str(self.root)])
+        self.assertIn("corepack pnpm --dir frontend build", error.getvalue())
+
+    def test_corrupt_or_blank_frame_preserves_previous_manifest_and_webp(self):
+        studio.render_entries(self.root, lambda appearance: frame(), limit=1)
+        before = self.file.read_bytes()
+        original, = self.folder.iterdir()
+        data = original.read_bytes()
+        for broken in (b"", b"broken", frame()[:64], frame(None), frame("#fefefe")):
+            with self.subTest(size=len(broken)), self.assertRaises(ValueError):
+                studio.render_entries(self.root, lambda appearance: broken, force=True, limit=1)
+            self.assertEqual(self.file.read_bytes(), before)
+            self.assertEqual(list(self.folder.iterdir()), [original])
+            self.assertEqual(original.read_bytes(), data)
+
+    def test_concurrent_edits_preserved_and_obsolete_results_skipped(self):
+        def render(appearance):
+            with manifest.edit_manifest(self.root) as current:
+                rows = current["entries"]
+                rows[self.first]["status"] = "reviewed"
+                rows[self.second]["appearance_3d"]["case_color"] = "#fe8122"
+                rows[self.last]["studio_render_sha"] = "a" * 64
+            return frame()
+
+        report = studio.render_entries(self.root, render)
+        self.assertEqual(report, dict(selected=3, rendered=1, stale=2))
+        rows = self.entries()
+        self.assertEqual(rows[self.first]["status"], "reviewed")
+        self.assertTrue(rows[self.first]["studio_render_sha"])
+        self.assertIsNone(rows[self.second]["studio_render_sha"])
+        self.assertEqual(rows[self.last]["studio_render_sha"], "a" * 64)
+
+    def test_cli_default_supersampled_output_and_per_key_payload(self):
+        with manifest.edit_manifest(self.root) as current:
+            appearance = current["entries"][self.first]["appearance_3d"]
+            appearance["key_colors"] = {"KC_SPC": "#c1bdb2", "KC_Q": "#1c2022"}
+        with patch.object(studio, "_capture", return_value=frame()) as capture, \
+                patch.object(studio, "_studio_page"), redirect_stdout(io.StringIO()):
+            studio.main(["--media-dir", str(self.root), "--limit", "1"])
+        _, sent, size = capture.call_args.args
+        self.assertEqual(size, dict(width=960, height=600))
+        self.assertEqual(sent["studio_bg"], "#ffffff")
+        self.assertEqual(sent, appearance)
+
+    def test_cli_reuses_page_and_checks_png_dimensions(self):
+        payload = dict(dataUrl="data:image/png;base64," + base64.b64encode(frame()).decode(),
+                       width=160, height=100, keyCount=80, layoutKind="75")
+        args = ["--media-dir", str(self.root), "--width", "160", "--height", "100"]
+        with patch.object(studio, "_studio_page") as browser, redirect_stdout(io.StringIO()):
+            page = browser.return_value.__enter__.return_value
+            page.evaluate.return_value = payload
+            studio.main(args)
+            browser.assert_called_once()
+            self.assertEqual(page.evaluate.call_count, 3)
+            self.assertEqual(page.evaluate.call_args.args[1]["size"], dict(width=160, height=100))
+            before = self.file.read_bytes()
+            page.evaluate.return_value = dict(payload, width=320)
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                studio.main([*args, "--width", "320", "--force"])
+            self.assertEqual(self.file.read_bytes(), before)
+            page.evaluate.return_value = dict(payload, fallback=True)
+            with redirect_stderr(io.StringIO()) as warning:
+                studio.main([*args, "--limit", "1", "--force"])
+            self.assertIn("备用外观", warning.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

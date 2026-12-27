@@ -1,0 +1,414 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import {
+  createKeyboardCamera,
+  defaultElevation,
+  defaultYaw,
+  frameCamera,
+} from "./camera";
+import { buildBoardSpec, typingKeyOffsets } from "./layouts";
+import { createResources } from "./materials";
+import { buildKeyboardModel } from "./model";
+import {
+  normalizeAppearance3D,
+  type Appearance3D,
+  type Keyboard3DMode,
+  type KeyboardBoardSpec,
+} from "./types";
+
+type AppearanceInput = Partial<Appearance3D> | null | undefined;
+interface StudioOptions {
+  mode?: Keyboard3DMode;
+  active?: boolean;
+  reducedMotion?: boolean;
+  offsetMs?: number;
+  capture?: boolean;
+  onError?: () => void;
+}
+
+const radians = THREE.MathUtils.degToRad;
+
+// 柔和的近场遮蔽沿机身边缘衰减，方向光负责投射键帽和外壳的真实阴影。
+function createStudioSet(
+  scene: THREE.Scene,
+  renderer: THREE.WebGLRenderer,
+  { track }: ReturnType<typeof createResources>,
+  overhead: boolean,
+) {
+  // 同一个摄影棚贯穿批渲染，只生成一次预过滤环境贴图。
+  const room = new RoomEnvironment();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  try {
+    scene.environment = track(pmrem.fromScene(room, 0.04)).texture;
+    scene.environmentIntensity = 0.78;
+  } finally {
+    pmrem.dispose();
+    room.dispose();
+  }
+  const key = new THREE.DirectionalLight(0xfffaf1, 2.05);
+  if (overhead) key.position.set(-10, 16, -6);
+  else key.position.set(-11, 16, 1);
+  key.castShadow = true;
+  const shadow = track(key.shadow);
+  shadow.mapSize.set(2048, 2048);
+  Object.assign(shadow.camera, {
+    left: -13,
+    right: 13,
+    top: 13,
+    bottom: -13,
+    near: 2,
+    far: 38,
+  });
+  shadow.camera.updateProjectionMatrix();
+  shadow.bias = -0.00022;
+  shadow.normalBias = 0.015;
+  shadow.radius = 6;
+  const rim = new THREE.DirectionalLight(0xe3eeff, 1.16);
+  if (overhead) rim.position.set(5, 8, 9);
+  else rim.position.set(5, 6, -11);
+  scene.add(key, rim, new THREE.HemisphereLight(0xfffaf2, 0xe4dcd0, 0.46));
+
+  const plane = track(new THREE.PlaneGeometry(1, 1));
+  // 俯拍时楔形外壳被摆平，脚垫与桌面不再平行。桌面只保留紧贴机身的柔影，
+  // 方向光仍为所有键帽和边框投影，避免在机身下方出现第二道轮廓。
+  if (!overhead) {
+    const shadowMaterial = track(
+      new THREE.ShadowMaterial({
+        color: 0x413a31,
+        opacity: 0.14,
+        toneMapped: false,
+        depthWrite: false,
+      }),
+    );
+    const desk = new THREE.Mesh(plane, shadowMaterial);
+    desk.rotation.x = -Math.PI / 2;
+    desk.scale.setScalar(80);
+    desk.receiveShadow = true;
+    scene.add(desk);
+  }
+
+  const pad = document.createElement("canvas");
+  pad.width = 512;
+  pad.height = 224;
+  const ctx = pad.getContext("2d")!;
+  if (overhead) {
+    ctx.fillStyle = "#282839";
+    ctx.filter = "blur(2.4px)";
+  } else {
+    const gradient = ctx.createRadialGradient(256, 112, 0, 256, 112, 255);
+    gradient.addColorStop(0, "#342d24");
+    gradient.addColorStop(1, "#342d2499");
+    ctx.fillStyle = gradient;
+    ctx.shadowColor = "#342d24";
+    ctx.shadowBlur = 19;
+  }
+  ctx.roundRect(42, 32, 428, 160, overhead ? 6 : 10);
+  ctx.fill();
+  const texture = track(new THREE.CanvasTexture(pad));
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const contactMaterial = track(
+    new THREE.MeshBasicMaterial({
+      map: texture,
+      toneMapped: false,
+      transparent: true,
+      opacity: overhead ? 0.36 : 0.48,
+      depthWrite: false,
+    }),
+  );
+  const contact = new THREE.Mesh(plane, contactMaterial);
+  contact.rotation.x = -Math.PI / 2;
+  contact.position.set(overhead ? 0.035 : 0, 0.002, overhead ? 0.21 : 0);
+  scene.add(contact);
+  return contact;
+}
+
+export function createKeyboardStudio(
+  canvas: HTMLCanvasElement,
+  appearance: AppearanceInput,
+  {
+    mode = "studio",
+    active = true,
+    reducedMotion = false,
+    offsetMs = 0,
+    capture = false,
+    onError,
+  }: StudioOptions = {},
+) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    preserveDrawingBuffer: capture,
+  });
+  renderer.shadowMap.enabled = true;
+  // r188 已移除 PCFSoftShadowMap，由 PCF 的 radius 控制柔化范围。
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  const overhead = mode === "studio";
+  const camera = createKeyboardCamera(mode);
+  let aspect = canvas.width / canvas.height;
+  const resources = createResources();
+  let contact: THREE.Mesh;
+  let current = "";
+  let revision = 0;
+  let board: KeyboardBoardSpec;
+  let model: Awaited<ReturnType<typeof buildKeyboardModel>>;
+  const rest = new Map<string, number>();
+  const pressed = new Map<string, number>();
+  let start = performance.now();
+  let frame: number | undefined;
+  let disposed = false;
+  let yaw = defaultYaw;
+  let elevation = defaultElevation;
+  let zoom = 1;
+
+  function renderOnce() {
+    if (disposed || !model) return;
+    if (capture) {
+      const gl = renderer.getContext();
+      if (
+        gl.isContextLost() ||
+        gl.drawingBufferWidth !== canvas.width ||
+        gl.drawingBufferHeight !== canvas.height
+      ) {
+        throw new Error("WebGL 上下文丢失或影棚画布超出可绘制尺寸");
+      }
+    }
+    const now = performance.now();
+    if (mode !== "studio") {
+      const offsets =
+        mode === "typing" && active && !reducedMotion
+          ? typingKeyOffsets(board, now - start + offsetMs)
+          : undefined;
+      for (const [id, key] of model.keys) {
+        let depth = offsets?.get(id) ?? 0;
+        const down = pressed.get(id);
+        if (down !== undefined) {
+          const elapsed = now - down;
+          if (elapsed >= 260) pressed.delete(id);
+          else
+            depth =
+              elapsed < 55
+                ? 1
+                : Math.exp(-(elapsed - 55) / 50) *
+                  Math.cos((elapsed - 55) / 45);
+        }
+        key.position.y = rest.get(id)! - depth * 0.16;
+      }
+    }
+    try {
+      renderer.render(scene, camera);
+    } catch (error) {
+      if (!onError || capture) throw error;
+      dispose();
+      onError();
+    }
+  }
+
+  // 影棚由调用方显式截帧。实时模式只在状态变化、播放或按键回弹时重绘。
+  function invalidate() {
+    if (disposed || !model || capture || frame !== undefined) return;
+    frame = requestAnimationFrame(() => {
+      frame = undefined;
+      renderOnce();
+      if ((mode === "typing" && active && !reducedMotion) || pressed.size)
+        invalidate();
+    });
+  }
+
+  function reframe() {
+    if (!model) return;
+    frameCamera(
+      camera,
+      aspect,
+      board.caseBounds,
+      model.group.position.y,
+      yaw,
+      elevation,
+      zoom,
+    );
+    invalidate();
+  }
+
+  async function updateAppearance(next: AppearanceInput) {
+    if (disposed) return;
+    const request = ++revision;
+    const normalized = normalizeAppearance3D(next);
+    const signature = JSON.stringify(normalized);
+    if (current === signature) return;
+    const nextBoard = buildBoardSpec(normalized);
+    const nextModel = await buildKeyboardModel(nextBoard, normalized);
+    // 并发切换配色或卸载时，迟到的纹理不能替换新画面。
+    if (disposed || request !== revision) {
+      nextModel.dispose();
+      return;
+    }
+    if (model) {
+      scene.remove(model.group);
+      model.dispose();
+    }
+    current = signature;
+    board = nextBoard;
+    model = nextModel;
+    pressed.clear();
+    rest.clear();
+    for (const [id, obj] of model.keys) rest.set(id, obj.position.y);
+    const { width, depth, tiltDeg } = board.caseBounds;
+    model.group.rotation.x = overhead ? 0 : radians(tiltDeg);
+    // 旋转后以脚垫的实际最低点为准，包围盒角点不能代替楔形下壳的底面。
+    model.group.position.y = -new THREE.Box3().setFromObject(model.group, true)
+      .min.y;
+    // 旧清单或人工设置的底色只用于实时预览。静态商品卡始终使用纯白。
+    scene.background = new THREE.Color(
+      overhead ? "#ffffff" : normalized.studio_bg,
+    );
+    scene.add(model.group);
+    contact.scale.set((width * 512) / 428, (depth * 224) / 160, 1);
+    reframe();
+  }
+
+  function resize(width: number, height: number, dpr = 1) {
+    if (disposed || width <= 0 || height <= 0) return;
+    if (
+      canvas.width === Math.floor(width * dpr) &&
+      canvas.height === Math.floor(height * dpr) &&
+      aspect === width / height
+    )
+      return;
+    renderer.setDrawingBufferSize(width, height, dpr);
+    aspect = width / height;
+    reframe();
+  }
+
+  function resetView() {
+    yaw = defaultYaw;
+    elevation = defaultElevation;
+    zoom = 1;
+    reframe();
+  }
+
+  let drag: PointerEvent | undefined;
+  function pointerDown(event: PointerEvent) {
+    if (!model || event.button !== 0 || drag) return;
+    drag = event;
+    canvas.setPointerCapture(event.pointerId);
+    if (reducedMotion || !active) return;
+    const rect = canvas.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(
+      new THREE.Vector2(
+        (2 * (event.clientX - rect.left)) / rect.width - 1,
+        1 - (2 * (event.clientY - rect.top)) / rect.height,
+      ),
+      camera,
+    );
+    const hit = ray.intersectObject(model.group)[0];
+    if (!hit) return;
+    for (const [id, key] of model.keys) {
+      if (key.getObjectById(hit.object.id)) {
+        pressed.set(id, performance.now());
+        renderOnce();
+        invalidate();
+        break;
+      }
+    }
+  }
+  function pointerMove(event: PointerEvent) {
+    if (drag?.pointerId !== event.pointerId) return;
+    yaw -= (event.clientX - drag.clientX) * 0.009;
+    elevation = THREE.MathUtils.clamp(
+      elevation + (event.clientY - drag.clientY) * 0.008,
+      radians(16),
+      radians(82),
+    );
+    drag = event;
+    reframe();
+  }
+  function pointerUp(event: PointerEvent) {
+    if (event.pointerId === drag?.pointerId) drag = undefined;
+  }
+  function wheel(event: WheelEvent) {
+    event.preventDefault();
+    zoom = THREE.MathUtils.clamp(
+      zoom * Math.exp(-event.deltaY * 0.001),
+      0.7,
+      1.85,
+    );
+    reframe();
+  }
+
+  const events = new AbortController();
+  const oldTouchAction = canvas.style.touchAction;
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    events.abort();
+    if (drag && canvas.hasPointerCapture(drag.pointerId))
+      canvas.releasePointerCapture(drag.pointerId);
+    canvas.style.touchAction = oldTouchAction;
+    model?.dispose();
+    resources.dispose();
+    scene.clear();
+    renderer.dispose();
+    // WebGLRenderer 仍有内部占位纹理。彻底归还这个专用画布的上下文。
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+  }
+
+  let ready: Promise<void>;
+  try {
+    contact = createStudioSet(scene, renderer, resources, overhead);
+    ready = updateAppearance(appearance);
+    if (mode === "interactive") {
+      canvas.style.touchAction = "none";
+      const { signal } = events;
+      canvas.addEventListener("pointerdown", pointerDown, { signal });
+      canvas.addEventListener("pointermove", pointerMove, { signal });
+      canvas.addEventListener("pointerup", pointerUp, { signal });
+      canvas.addEventListener("pointercancel", pointerUp, { signal });
+      canvas.addEventListener("lostpointercapture", pointerUp, { signal });
+      canvas.addEventListener("wheel", wheel, { signal, passive: false });
+      canvas.addEventListener("dblclick", resetView, { signal });
+    }
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+
+  return {
+    ready,
+    get fallback() {
+      return model.fallback;
+    },
+    get board() {
+      return board;
+    },
+    updateAppearance,
+    resize,
+    resetView,
+    renderOnce,
+    dispose,
+    setActive(value: boolean) {
+      if (active === value) return;
+      if (value) start = performance.now();
+      else {
+        offsetMs += performance.now() - start;
+        pressed.clear();
+      }
+      active = value;
+      invalidate();
+    },
+    setOffsetMs(value: number) {
+      offsetMs = value;
+      start = performance.now();
+      invalidate();
+    },
+    setReducedMotion(value: boolean) {
+      reducedMotion = value;
+      if (value) pressed.clear();
+      invalidate();
+    },
+  };
+}

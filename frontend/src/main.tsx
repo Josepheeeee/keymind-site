@@ -27,10 +27,16 @@ class AppErrorBoundary extends Component<
   }
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <AppErrorBoundary>
-      <Root />
-    </AppErrorBoundary>
-  </StrictMode>,
-);
+if (new URLSearchParams(window.location.search).get("studio-render") === "1") {
+  void import("./features/keyboard3d/studioRenderHost").then(
+    ({ mountStudio }) => mountStudio(),
+  );
+} else {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <AppErrorBoundary>
+        <Root />
+      </AppErrorBoundary>
+    </StrictMode>,
+  );
+}

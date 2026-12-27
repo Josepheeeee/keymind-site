@@ -200,8 +200,12 @@ def install_media_review(app, folder, valid_origin):
     def appearance(body: Appearance = _body(Appearance)):
         _validate_appearance(body.appearance3d)
         with editing(body.entryKey) as (manifest, entry):
-            entry["appearance_3d"].update(body.appearance3d)
-            entry["appearance_3d"]["manual_override"] = True
+            current = entry["appearance_3d"]
+            # 材质、边框等单独调整应保留逐键取色。人工改键帽分区色时让新颜色生效。
+            if any(key in body.appearance3d and body.appearance3d[key] != current[key]
+                   for key in ("layout_pct", "alpha_color", "mod_color", "accent_color")):
+                current["key_colors"] = {}
+            current.update(body.appearance3d, manual_override=True)
         return {"entry": entry, "summary": summary(manifest)}
 
     app.include_router(router)

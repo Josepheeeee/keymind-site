@@ -300,11 +300,19 @@ def init_manifest(db_path=CATALOG, media_dir=None, *, force=False):
     return manifest
 
 
-def extract_colors(media_dir=None, *, force=False):
+def extract_colors(media_dir=None, *, force=False, db_path=None):
     root = resolve_media_dir(media_dir)
+    # 旧版清单已将未知配列填成 75。回查原台账才能区分默认值和真实 75%。
+    catalog = Path(db_path) if db_path else root.parent / "catalog_v3.db"
+    evidence = {}
+    if db_path or catalog.is_file():
+        evidence = {entry_key(model, color): hardware for model, _, _, color, hardware in _catalog(catalog)}
     with edit_manifest(root) as manifest:
-        for entry in manifest["entries"].values():
-            refresh_appearance(entry, root, force=force)
+        for key, entry in manifest["entries"].items():
+            hardware = entry["appearance_3d"]
+            if key in evidence:
+                hardware = hardware | {"layout_pct": evidence[key].get("layout_pct")}
+            refresh_appearance(entry, root, force=force, hardware=hardware)
     return manifest
 
 
@@ -469,6 +477,8 @@ def main(argv=None):
             sub.add_argument("--force", action="store_true", help="允许自动重算手动外观")
         if command == "init":
             sub.add_argument("--db", type=Path, default=CATALOG, help="商品台账路径")
+        if command == "extract-colors":
+            sub.add_argument("--db", type=Path, help="回查配列证据，默认查找媒体目录上一级的 catalog_v3.db")
         if command == "fetch":
             sub.add_argument("--sources", type=Path, default=SOURCES, help="公开来源表路径")
             target = sub.add_mutually_exclusive_group(required=True)
@@ -485,7 +495,7 @@ def main(argv=None):
         ids = {model for group in args.model_ids for model in group.split(",")} if args.model_ids else None
         manifest = fetch_photos(args.media_dir, args.sources, model_ids=ids, limit=args.limit, force=args.force)
     elif args.command == "extract-colors":
-        manifest = extract_colors(args.media_dir, force=args.force)
+        manifest = extract_colors(args.media_dir, force=args.force, db_path=args.db)
     else:
         manifest = load_manifest(args.media_dir)
     print(json.dumps(summary(manifest), ensure_ascii=False))
