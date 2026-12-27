@@ -1,0 +1,436 @@
+"""实验台账双轨召回。只读快照，按版本先核对硬条件，再对完整合格池排序。"""
+
+import asyncio
+import json
+import sqlite3
+import time
+from collections import defaultdict
+from contextlib import closing
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Protocol
+
+import numpy as np
+from rank_bm25 import BM25Okapi
+
+from backend.infrastructure.retrieval import Embeddings, Reranker, rrf_fuse, tokens, validate_vectors
+
+from .query import AttributeSchemaRetriever, QueryParser, QueryPlan
+
+__all__ = ["AttributeSchemaRetriever", "QueryParser", "QueryPlan", "ProductRecallEngine", "RecallResponse"]
+
+_LOCAL = Path(__file__).resolve().parents[2] / ".local/experimental_v3"
+_MODES = ("rule", "bm25", "vector", "hybrid", "hybrid_rerank")
+_CHOICES = (list, tuple, set, frozenset)
+
+
+class Encoder(Protocol):
+    async def encode(self, texts: list[str]) -> list[list[float]]: ...
+
+
+class Ranker(Protocol):
+    async def rank(self, query: str, documents: list[str], top_n: int) -> list[int]: ...
+
+
+@dataclass
+class RecallResponse:
+    """mode 保留请求路线。确认、未知放行、排除三项互斥，合计为 checked。"""
+
+    query_plan: QueryPlan
+    mode: str
+    checked: int
+    hard_matched_total: int
+    unknown_passed_total: int
+    rejected_total: int
+    degraded: bool
+    degrade_reason: str | None
+    latency_ms: float
+    results: list[dict]
+
+
+@dataclass
+class _Candidate:
+    card: dict
+    missing: list[str]
+    attributes: list[dict]
+    doc: str = ""
+    digest: str = ""
+    scores: dict = field(default_factory=lambda: dict.fromkeys(("bm25", "vector", "rrf", "rerank", "final")))
+
+
+def _constraints(raw):
+    """合并多个预算写法的交集，所有金额在比较前必须已经是整数分。"""
+    constraints = dict(raw)
+    price = constraints.pop("price_fen", {})
+    bounds = dict(price) if isinstance(price, dict) else {"min": price, "max": price}
+    for name, combine in (("min", max), ("max", min)):
+        value = constraints.pop(f"price_{name}_fen", None)
+        if value is not None:
+            bounds[name] = combine(value, bounds[name]) if bounds.get(name) is not None else value
+    if bounds:
+        if set(bounds) - {"min", "max"} or any(
+                v is not None and (type(v) is not int or v < 0) for v in bounds.values()):
+            raise ValueError("预算必须使用非负整数分")
+        constraints["price_fen"] = bounds
+    return constraints
+
+
+def _impossible(wanted):
+    if isinstance(wanted, dict):
+        low, high = wanted.get("min"), wanted.get("max")
+        return low is not None and high is not None and low > high
+    return isinstance(wanted, _CHOICES) and not wanted
+
+
+def _overlap(low, high, wanted):
+    """同一行证据与条件相交。起售价只能证明下界，未知上界不可当作低于预算下限。"""
+    if isinstance(wanted, dict):
+        lower, upper = wanted.get("min"), wanted.get("max")
+    else:
+        lower = upper = wanted
+    if upper is not None and low is not None and low > upper:
+        return False
+    if lower is not None and high is not None and high < lower:
+        return False
+    if low is None or (lower is not None and high is None and low < lower):
+        return None
+    return True
+
+
+def _matches(row, wanted):
+    if isinstance(wanted, _CHOICES):
+        outcomes = {_matches(row, choice) for choice in wanted}
+        return True if True in outcomes else None if None in outcomes else False
+    value = row["value_norm_str"]
+    if value is None:
+        return _overlap(row["value_norm_num"], row["value_norm_num_max"], wanted)
+    if row["canonical_key"] == "connectivity" and wanted == "wireless":
+        return value in ("wireless", "dual_mode", "tri_mode")
+    return value == (str(wanted).lower() if isinstance(wanted, bool) else wanted)
+
+
+def _check_field(version, key, wanted, rows):
+    """单个版本的单个条件，返回明确命中、明确冲突或未知，以及命中的原始证据。"""
+    summary = None
+    if key == "price_fen":
+        # 先用整数分否决越界，再逐条检查，不能用多条离散报价填补中间空档。
+        summary = _overlap(version["price_min_fen"], version["price_max_fen"], wanted)
+        if summary is False:
+            return False, []
+    if not rows:
+        return summary, []
+    effective = [r for r in rows if not r["inherited_from_model"]] or rows
+    outcomes = [(_matches(r, wanted), r) for r in effective]
+    hits = [r for ok, r in outcomes if ok]
+    if hits:
+        return True, hits
+    # 起售价等开放区间不足以判断是否满足下限，不能作为确定的反例。
+    return (None if any(ok is None for ok, _ in outcomes) else False), []
+
+
+def _candidate(version, missing, matched):
+    card = dict(version)
+    del card["data_tier"], card["unknown_core_fields_json"]
+    card["match_tier"] = "lenient_unknown" if missing else "confirmed"
+    warnings = [f"{key} 未知" for key in missing]
+    if card["price_basis"] != "official_verified":
+        note = "视频口述参考价，未经官网核价" if card["price_basis"] == "video_estimate" else "价格未知"
+        warnings.append(f"price_basis={card['price_basis']}（{note}）")
+    card["unknown_warnings"] = warnings
+    return _Candidate(card, missing, matched)
+
+
+def _filter(db, plan, lenient):
+    constraints = _constraints(plan.hard_constraints)
+    if any(_impossible(value) for value in constraints.values()):
+        # 条件本身无解，连证据未知的版本也不可能满足。
+        total, = db.execute("SELECT count(*) FROM product_versions WHERE category=?", (plan.category,)).fetchone()
+        return total, {}
+    cursor = db.cursor()
+    cursor.row_factory = sqlite3.Row
+    evidence = defaultdict(list)
+    if constraints:
+        for row in cursor.execute("""
+            SELECT version_id,canonical_key,value_raw,value_norm_num,value_norm_num_max,value_norm_str,
+                   unit,inherited_from_model,source_bvid,source_ts,source_quote AS quote
+            FROM version_attributes JOIN product_versions USING(version_id)
+            WHERE category=? AND attr_tier='core_normalized'
+              AND canonical_key IN (SELECT value FROM json_each(?))
+            ORDER BY attr_id""", (plan.category, json.dumps(list(constraints)))):
+            evidence[row["version_id"], row["canonical_key"]].append(dict(row))
+
+    pool, checked = {}, 0
+    known, feasible = set(), set()
+    for row in cursor.execute("""
+        SELECT version_id,model_id,category,brand,model_name,variant_label,switch_name_norm,
+               price_min_fen,price_max_fen,price_basis,unknown_core_fields_json,data_tier
+        FROM product_versions JOIN product_models USING(model_id,category)
+        WHERE category=? ORDER BY version_id""", (plan.category,)):
+        checked += 1
+        version_id = row["version_id"]
+        masked = set(json.loads(row["unknown_core_fields_json"]))
+        missing, matched = [], []
+        conflict = False
+        # 即使当前版本已违反某个条件，仍可能为另一个条件提供全品类唯一的命中证据。
+        for key, wanted in constraints.items():
+            if key in masked:
+                missing.append(key)
+                continue
+            outcome, hits = _check_field(row, key, wanted, evidence.get((version_id, key)))
+            if outcome is None:
+                missing.append(key)
+                continue
+            known.add(key)
+            if outcome:
+                feasible.add(key)
+                matched.extend(hits)
+            else:
+                conflict = True
+        if conflict or (missing and not (lenient and row["data_tier"] == "experimental_v3")):
+            continue
+        pool[version_id] = _candidate(row, missing, matched)
+
+    # 仅在某一字段有明确证据且全部冲突时拒绝。全品类未采集的字段仍走未知策略。
+    return checked, {} if known - feasible else pool
+
+
+def _explain(db, item, terms):
+    cursor = db.cursor()
+    cursor.row_factory = sqlite3.Row
+    rows = cursor.execute("""
+        SELECT facet,text,quote,source_bvid,source_ts,inherited_from_model
+        FROM version_narratives WHERE version_id=? AND facet!='competitor_or_noise'
+        ORDER BY inherited_from_model,narrative_id""", (item.card["version_id"],))
+    if terms:
+        snippets = sorted((dict(row) for row in rows),
+                          key=lambda r: len(terms.intersection(tokens(r["text"]))), reverse=True)[:3]
+    else:
+        snippets = [dict(row) for row in rows.fetchmany(3)]
+    return dict(item.card, scores=item.scores,
+                matched_evidence=dict(attributes=item.attributes, narratives=snippets))
+
+
+def _lexical(pool, text):
+    corpus = [tokens(item.doc) for item in pool.values()]
+    query = tokens(text)
+    terms = set(query)
+    # 小池中高频词 IDF 可能为负，两篇中各自独有的词 IDF 为零。同分看实际命中量。
+    scores = BM25Okapi(corpus, epsilon=0).get_scores(query) if any(corpus) else [0.] * len(pool)
+    overlap = {}
+    for (key, item), words, score in zip(pool.items(), corpus, scores, strict=True):
+        item.scores["bm25"] = float(score)
+        overlap[key] = sum(word in terms for word in words)
+    return overlap
+
+
+class _VectorIndex:
+    """模型名与正文摘要构成复合主键。SQLite 事务原子提交，缓存中没有查询和文档正文。"""
+
+    def __init__(self, encoder, model_name, cache_path):
+        self.encoder = encoder
+        self.model = model_name or getattr(encoder, "model", None) or getattr(encoder, "model_name", None)
+        self.path = Path(cache_path) if cache_path and self.model else None
+        self.lock = asyncio.Lock()
+
+    def _cache(self, digests, updates=None):
+        if not self.path:
+            return {}
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS embeddings(
+                model TEXT, digest TEXT, vector BLOB NOT NULL, PRIMARY KEY(model,digest))""")
+            if updates is not None:
+                db.executemany("INSERT OR REPLACE INTO embeddings VALUES (?,?,?)",
+                               [(self.model, key, np.asarray(v, dtype="<f8").tobytes())
+                                for key, v in updates.items()])
+                return {}
+            rows = db.execute("""SELECT digest,vector FROM embeddings WHERE model=?
+                              AND digest IN (SELECT value FROM json_each(?))""",
+                              (self.model, json.dumps(list(digests))))
+            return {key: np.frombuffer(blob, dtype="<f8").tolist() for key, blob in rows}
+
+    async def score(self, pool, text):
+        if not self.encoder:
+            raise RuntimeError("向量服务未配置")
+        docs = {item.digest: item.doc for item in pool.values()}
+        async with self.lock:
+            cached = await asyncio.to_thread(self._cache, docs)
+            missing = [key for key in docs if key not in cached]
+            if missing:
+                vectors = await self.encoder.encode([docs[key] for key in missing])
+                updates = dict(zip(missing, validate_vectors(vectors, len(missing)), strict=True))
+                await asyncio.to_thread(self._cache, docs, updates)
+                cached.update(updates)
+        query, = validate_vectors(await self.encoder.encode([text]), 1)
+        vectors = [cached[item.digest] for item in pool.values()]
+        validate_vectors([query, *vectors], len(pool) + 1)
+        matrix = np.asarray(vectors, dtype=float)
+        similarity = (matrix @ query) / (np.linalg.norm(matrix, axis=1) * np.linalg.norm(query))
+        if not np.isfinite(similarity).all():
+            raise ValueError("余弦相似度无效")
+        for item, score in zip(pool.values(), similarity, strict=True):
+            item.scores["vector"] = float(score)
+
+
+async def _rerank(ranker, query, documents):
+    """共享客户端在失败时静默返回原序。仅对它观察本次响应，以区分真正的原序成功。"""
+    size = len(documents)
+    if ranker is None:
+        raise RuntimeError("重排服务未配置")
+    if getattr(ranker.rank, "__func__", None) is Reranker.rank:
+        task = asyncio.current_task()
+        response = None
+
+        async def observe(received):
+            nonlocal response
+            if asyncio.current_task() is task:
+                response = received
+
+        hooks = ranker._pool.get(ranker.transport).event_hooks["response"]
+        hooks.append(observe)
+        try:
+            order = await ranker.rank(query, documents, size)
+        finally:
+            hooks.remove(observe)
+        if response is None or not response.is_success:
+            raise RuntimeError("重排服务不可用")
+        if order == list(range(size)):
+            payload = response.json()
+            indices = [r["index"] for r in payload.get("output", payload)["results"]]
+            if indices != order or any(type(i) is not int for i in indices):
+                raise ValueError("上游重排编号无效")
+    else:
+        order = await ranker.rank(query, documents, size)
+    if any(type(i) is not int for i in order) or sorted(order) != list(range(size)):
+        raise ValueError("重排结果不是完整排列")
+    return order
+
+
+def _ordinal_scores(order, pool, channel):
+    # RRF 和重排只提供顺序。final 同样用全池倒序名次分，各通道的原始分数单独保留。
+    for i, key in enumerate(order):
+        pool[key].scores[channel] = float(len(order) - i)
+
+
+class ProductRecallEngine:
+    """传入 SQLite 连接或文件路径。默认离线，live=True 才装配环境中的服务。
+
+    await engine.recall(text, category, mode=...) 或直接传入同一个 QueryPlan。
+    调用方拥有注入的连接和提供方。引擎打开的资源用 await engine.aclose() 释放。
+    无 model 或 model_name 属性的自定义编码器需显式传入 model_name 才启用磁盘缓存。
+    """
+
+    def __init__(self, db: sqlite3.Connection | str | Path = _LOCAL / "catalog_v3.db", *,
+                 encoder: Encoder | None = None, reranker: Ranker | None = None,
+                 model_name: str | None = None, cache_path=_LOCAL / "embeddings_cache.sqlite3",
+                 parser: QueryParser | None = None, live=False, lenient_unknown_pass=True,
+                 vector_timeout=30., rerank_timeout=1.5):
+        self._owns_db = not isinstance(db, sqlite3.Connection)
+        self.db = sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True) if self._owns_db else db
+        self._owned = []
+        if parser is None:
+            parser = QueryParser(self.db, live=live)
+            self._owned.append(parser)
+        if live and encoder is None:
+            encoder = Embeddings.configured()
+            if encoder:
+                self._owned.append(encoder)
+        if live and reranker is None:
+            reranker = Reranker.configured()
+            if reranker:
+                self._owned.append(reranker)
+        self.parser = parser
+        self.index = _VectorIndex(encoder, model_name, cache_path)
+        self.reranker = reranker
+        self.lenient = lenient_unknown_pass
+        self.vector_timeout = vector_timeout
+        self.rerank_timeout = rerank_timeout
+
+    async def aclose(self):
+        if self._owns_db:
+            self.db.close()
+        for client in self._owned:
+            await client.aclose()
+
+    async def _semantic_order(self, pool, text, mode):
+        for key, doc, digest in self.db.execute("""
+                SELECT version_id,doc_full_text,doc_sha256 FROM version_search_docs
+                WHERE version_id IN (SELECT value FROM json_each(?))""", (json.dumps(list(pool)),)):
+            pool[key].doc, pool[key].digest = doc, digest
+
+        reason = None
+        if mode != "bm25":
+            try:
+                async with asyncio.timeout(self.vector_timeout):
+                    await self.index.score(pool, text)
+            except Exception as exc:
+                reason = f"vector_{type(exc).__name__} -> bm25"
+                mode = "bm25"
+
+        def vector(key):
+            return pool[key].scores["vector"]
+
+        if mode == "vector":
+            return sorted(pool, key=vector, reverse=True), None
+        overlap = _lexical(pool, text)
+
+        def lexical(key):
+            return pool[key].scores["bm25"], overlap[key]
+
+        if mode == "bm25":
+            return sorted(pool, key=lexical, reverse=True), reason
+
+        # 单通道平分时另一通道决定次序，最后以稳定的 version_id 消解平分。
+        bm = sorted(pool, key=lambda k: (lexical(k), vector(k)), reverse=True)
+        vec = sorted(pool, key=lambda k: (vector(k), lexical(k)), reverse=True)
+        order = rrf_fuse([bm, vec])
+        _ordinal_scores(order, pool, "rrf")
+        return order, None
+
+    async def _rank(self, pool, text, mode):
+        order, reason = list(pool), None
+        if pool and mode != "rule":
+            order, reason = await self._semantic_order(pool, text, mode)
+
+        def missing_count(key):
+            return len(pool[key].missing)
+
+        # 稳定分层，先分配重排名额，重排后仍只允许同一缺失数内部换位。
+        order.sort(key=missing_count)
+        if order and mode == "hybrid_rerank" and not reason:
+            head = order[:20]
+            try:
+                async with asyncio.timeout(self.rerank_timeout):
+                    indices = await _rerank(self.reranker, text, [pool[k].doc for k in head])
+                reranked = [head[i] for i in indices]
+                _ordinal_scores(reranked, pool, "rerank")
+                order[:len(head)] = sorted(reranked, key=missing_count)
+            except Exception as exc:
+                reason = f"rerank_{type(exc).__name__} -> hybrid"
+        _ordinal_scores(order, pool, "final")
+        return order, reason
+
+    async def recall(self, query: str | QueryPlan, category: str | None = None, *,
+                     mode="hybrid", top_k=10, lenient_unknown_pass=None) -> RecallResponse:
+        start = time.perf_counter()
+        if mode not in _MODES or top_k < 0:
+            raise ValueError("召回模式或 top_k 无效")
+        if isinstance(query, QueryPlan):
+            if category is not None and category != query.category:
+                raise ValueError("品类与查询计划不一致")
+            plan = query
+        else:
+            if not category:
+                raise ValueError("文本查询必须指定品类")
+            plan = await self.parser.parse(query, category)
+        lenient = self.lenient if lenient_unknown_pass is None else lenient_unknown_pass
+        checked, pool = _filter(self.db, plan, lenient)
+        unknown = sum(bool(item.missing) for item in pool.values())
+        text = " ".join(plan.soft_query_facets).strip() or plan.raw_query
+        order, reason = await self._rank(pool, text, mode)
+        terms = set(tokens(text)) if plan.soft_query_facets or not plan.hard_constraints else set()
+        results = [_explain(self.db, pool[key], terms) for key in order[:top_k]]
+        return RecallResponse(query_plan=plan, mode=mode, checked=checked,
+                              hard_matched_total=len(pool) - unknown, unknown_passed_total=unknown,
+                              rejected_total=checked - len(pool), degraded=bool(reason), degrade_reason=reason,
+                              latency_ms=(time.perf_counter() - start) * 1000, results=results)
