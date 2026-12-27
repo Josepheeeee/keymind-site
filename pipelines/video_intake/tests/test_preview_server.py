@@ -10,12 +10,13 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
-from threading import Barrier, Thread
+from threading import Barrier, Event, Thread
 import unittest
 from unittest.mock import patch
 
 from pipelines.video_intake import preview_server as preview
 from pipelines.video_intake.config import IntakeConfig
+from pipelines.video_intake.state import atomic_json
 
 
 CLIP = {"platform": "bilibili", "source_id": "BV1test123", "file": "clip_01.wav"}
@@ -407,6 +408,172 @@ class PrecutTests(unittest.TestCase):
     def precut(self, **kwargs):
         kwargs.setdefault("sleep", self.sleeps.append)
         return preview.precut_video_clips(self.config, out=self.out, **kwargs)
+
+    def test_quality_presets_and_atomic_source_metadata(self):
+        self.clips(3)
+        path = self.video / "video_clips_meta.json"
+        presets = (
+            ("480p", "bv[height<=480]/bv[width<=480]/b[height<=480]/wv", "24"),
+            ("1080p", "bv[height<=1080]/bv[width<=1920]/b[height<=1080]/bv/b", "18"),
+            ("best", "bv/b", "18"),
+        )
+        with patch.object(preview, "atomic_json", wraps=atomic_json) as write:
+            for n, (quality, fmt, crf) in enumerate(presets, 1):
+                with self.subTest(quality=quality):
+                    self.run.reset_mock()
+                    name = f"clip_{n:02}.wav"
+                    result = preview.ensure_video_clip(self.config, "bilibili", CLIP["source_id"],
+                                                       name, quality=quality)
+                    self.assertEqual((result["cached"], result["quality"]), (False, quality))
+                    download, mux = [call.args[0] for call in self.run.call_args_list]
+                    self.assertEqual(download[download.index("-f") + 1], fmt)
+                    self.assertEqual(mux[mux.index("-crf") + 1], crf)
+                    self.assertEqual(write.call_args.args[0], path)
+                    entries = json.loads(path.read_text(encoding="utf-8"))["clips"]
+                    self.assertEqual(len(entries), n)
+                    entry = entries[f"clip_{n:02}.mp4"]
+                    self.assertEqual((entry["quality"], entry["crf"], entry["size_bytes"]),
+                                     (quality, int(crf), len(MP4)))
+                    self.assertEqual(entry["wav_mtime_ns"], (self.audio / name).stat().st_mtime_ns)
+                    self.assertTrue(entry["updated_at"])
+
+    def test_upgrade_legacy_cache_only_on_request_and_never_downgrade(self):
+        self.product(1, self.clips(1))
+        self.video.mkdir(parents=True)
+        cached = self.video / "clip_01.mp4"
+        cached.write_bytes(b"legacy")
+        args = (self.config, "bilibili", CLIP["source_id"], CLIP["file"])
+        self.assertEqual(preview.ensure_video_clip(*args, quality="1080p")["quality"], "480p")
+        self.assertEqual(self.precut(quality="1080p")["already_cached"], 1)
+        self.run.assert_not_called()
+        opts = dict(quality="1080p", upgrade_quality=True)
+        self.assertTrue(preview.collect_precut_targets(self.config, **opts)[0]["needs_cut"])
+        self.assertTrue(preview.load_preview_catalog(self.config)["products"][0]
+                        ["clips_by_variant"][0]["clips"][0]["has_video"])
+        result = self.precut(**opts)
+        self.assertEqual((result["already_cached"], result["newly_cut"]), (0, 1))
+        self.assertEqual(cached.read_bytes(), MP4)
+        self.run.reset_mock()
+        self.assertEqual(self.precut(**opts)["already_cached"], 1)
+        for quality in ("480p", "1080p"):
+            result = preview.ensure_video_clip(*args, quality=quality, upgrade_quality=True)
+            self.assertEqual((result["cached"], result["quality"]), (True, "1080p"))
+        self.run.assert_not_called()
+
+    def test_failed_upgrade_keeps_previous_video_and_quality(self):
+        self.product(1, self.clips(1))
+        self.precut()
+        meta = self.video / "video_clips_meta.json"
+        before = meta.read_bytes()
+        self.run.side_effect = OSError("下载失败")
+        self.assertEqual(self.precut(quality="1080p", upgrade_quality=True)["failed"], 1)
+        self.assertEqual((self.video / "clip_01.mp4").read_bytes(), MP4)
+        self.assertEqual(meta.read_bytes(), before)
+
+    def test_simultaneous_clips_for_one_source_share_metadata(self):
+        self.clips(2)
+        barrier = Barrier(2, timeout=3)
+
+        def simultaneous(cmd, **options):
+            if "yt_dlp" in cmd:
+                barrier.wait()
+            return fake_run(cmd, **options)
+
+        with ThreadPoolExecutor(2) as pool:
+            futures = [pool.submit(preview.ensure_video_clip, self.config, "bilibili", CLIP["source_id"],
+                                   f"clip_{n:02}.wav", quality="1080p", runner=simultaneous)
+                       for n in (1, 2)]
+            self.assertTrue(all(f.result()["ok"] for f in futures))
+        entries = json.loads((self.video / "video_clips_meta.json").read_bytes())["clips"]
+        self.assertEqual(set(entries), {"clip_01.mp4", "clip_02.mp4"})
+
+    def test_concurrent_upgrade_waits_for_legacy_cut_then_upgrades_once(self):
+        self.clips(1)
+        started, waiting = Event(), Event()
+        downloads = []
+
+        class PendingCut(preview.Future):
+            def result(self, timeout=None):
+                waiting.set()
+                return super().result(timeout=3)
+
+        def run(cmd, **options):
+            if "yt_dlp" in cmd:
+                downloads.append(cmd[cmd.index("-f") + 1])
+                if len(downloads) == 1:
+                    started.set()
+                    self.assertTrue(waiting.wait(3))
+            return fake_run(cmd, **options)
+
+        args = (self.config, "bilibili", CLIP["source_id"], CLIP["file"])
+        with patch.object(preview, "Future", PendingCut), ThreadPoolExecutor(2) as pool:
+            original = pool.submit(preview.ensure_video_clip, *args, runner=run)
+            self.assertTrue(started.wait(3))
+            upgrade = pool.submit(preview.ensure_video_clip, *args, runner=run, quality="1080p", upgrade_quality=True)
+            self.assertEqual(original.result()["quality"], "480p")
+            self.assertEqual(upgrade.result()["quality"], "1080p")
+        self.assertEqual(len(downloads), 2)
+        self.assertIn("height<=480", downloads[0])
+        self.assertIn("height<=1080", downloads[1])
+
+    def test_product_filter_applies_before_deduplication_and_precut(self):
+        a, b = self.clips(2)
+        self.product(1, [a, b])
+        self.product(2, [b])
+        for ids in (["KM0002"], {"KM0002"}, ("KM0002",)):
+            target, = preview.collect_precut_targets(self.config, product_ids=ids)
+            self.assertEqual((target["product_id"], target["file"]), ("KM0002", b["file"]))
+        self.assertEqual(self.precut(product_ids=[])["total_targets"], 0)
+        self.assertEqual(self.precut(product_ids=["KM0002"])["newly_cut"], 1)
+        self.assertFalse((self.video / "clip_01.mp4").exists())
+        self.assertTrue((self.video / "clip_02.mp4").is_file())
+
+    def test_invalid_quality_rejected_before_cut_or_scan(self):
+        with self.assertRaises(ValueError):
+            preview.ensure_video_clip(self.config, "bilibili", CLIP["source_id"], CLIP["file"], quality="hd")
+        with self.assertRaises(ValueError):
+            preview.collect_precut_targets(self.config, quality="hd")
+        with self.assertRaises(ValueError):
+            self.precut(quality="hd")
+        self.run.assert_not_called()
+
+    def test_cli_routes_shared_precut_options_and_showcase_only(self):
+        root = ["--root", str(self.config.root)]
+        options = ["--precut", "--quality", "1080p", "--upgrade-quality", "--delay", "1",
+                   "--cooldown", "20", "--limit", "2", "--product-ids", "KM0001", "KM0002"]
+        summary = dict(total_targets=3, already_cached=1, newly_cut=2, failed=0, stopped_reason="limit")
+        with patch.object(preview, "precut_video_clips", return_value=summary) as typing, \
+                patch("pipelines.video_intake.showcase.precut_showcase_clips",
+                      return_value=dict(summary, total_assets=1, no_window=0)) as showcase, \
+                redirect_stdout(self.out):
+            self.assertEqual(preview.main(root + options + ["--showcase"]), 0)
+            for cut in (typing, showcase):
+                self.assertEqual(cut.call_args.args[0].root, self.config.root)
+                for name, value in dict(quality="1080p", upgrade_quality=True, delay_sec=1, cooldown_sec=20,
+                                        limit=2, product_ids=["KM0001", "KM0002"]).items():
+                    self.assertEqual(cut.call_args.kwargs[name], value)
+            self.assertIn("评测", self.out.getvalue())
+            self.assertEqual(preview.main(root + options + ["--showcase-only"]), 0)
+            self.assertEqual((typing.call_count, showcase.call_count), (1, 2))
+        self.run.assert_not_called()
+
+    def test_cli_rejects_invalid_combinations_before_serving(self):
+        with patch.object(preview, "serve") as serve, redirect_stderr(self.out):
+            for flags in (["--showcase"], ["--showcase-only"], ["--product-ids", "KM0001"],
+                          ["--precut", "--quality", "hd"]):
+                with self.subTest(flags=flags), self.assertRaises(SystemExit):
+                    preview.main(["--root", str(self.config.root)] + flags)
+            serve.assert_not_called()
+
+    def test_cli_interrupt_and_breaker_also_stop_showcase_downloads(self):
+        with patch.object(preview, "precut_video_clips") as typing, \
+                patch("pipelines.video_intake.showcase.precut_showcase_clips") as showcase, \
+                redirect_stdout(self.out):
+            for reason in ("interrupted", "circuit_breaker"):
+                typing.return_value = dict(total_targets=1, already_cached=0, newly_cut=0, failed=1,
+                                           stopped_reason=reason)
+                preview.main(["--root", str(self.config.root), "--precut", "--showcase"])
+                showcase.assert_not_called()
 
     def test_collect_prioritizes_globally_before_deduplicating(self):
         a, b, c, d, e, f = self.clips(6)

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from queue import Queue
 import random
+import sys
 import tempfile
 from threading import Lock
 import time
@@ -17,6 +18,7 @@ from .derived import DerivedWorker
 from .download import AudioCorruptError, Downloader
 from .matcher import Matcher, classify, normalize
 from .ocr import OcrEngine, needs_ocr, needs_switch_ocr
+from .preview_server import VIDEO_QUALITIES
 from .providers.base import CookieExpiredError, RiskControlError, SearchParseError
 from .report import export_snapshots
 from .schemas import Candidate, ErrorCode, IssueRecord, RawMeta, RETRYABLE, archive_fields, public_title
@@ -187,24 +189,35 @@ class FetchWorker:
             if code in RETRYABLE and issue.query and stage != "ocr":
                 self.runner.retries[pid, platform].add(issue.query)
 
-    def _pace(self, platform):
+    def _pace(self, platform, stage="search"):
         if platform in self.last_request:
             lo, hi = self.config.delays[platform]
             with self.lock:
                 scale = self.config.delay_scale * self._pace_multiplier[platform]
             self.runner.sleep(random.uniform(lo * scale, hi * scale))
         self.last_request.add(platform)
+        if stage == "search" and self.config.search_min_interval > 0:
+            with self.lock:
+                min_gap = self.config.search_min_interval * self._pace_multiplier[platform]
+            # 只补齐两次搜索之间的差额，期间的详情、下载和常规等待均计入。
+            last = self.runner._last_search_at.get(platform)
+            if last is not None:
+                elapsed = self.runner.monotonic() - last
+                if elapsed < min_gap:
+                    self.runner.sleep(min_gap - elapsed)
 
     def _call(self, pid, platform, stage, func, *, query="", candidate=None):
         breaker = self.breakers[platform]
         source = "download" if stage == "download" else "api"
         if stage != "download" and not self._blocked(platform):
-            self._pace(platform)
+            self._pace(platform, stage)
         # 在排队或限速等待期间，其他请求可能已触发熔断或登录失效。
         blocked = self._blocked(platform)
         if blocked:
             self._issue(pid, platform, stage, blocked, query=query, candidate=candidate)
             return None
+        if stage == "search":
+            self.runner._last_search_at[platform] = self.runner.monotonic()
         try:
             result = func()
             if stage == "download" and result is None:
@@ -303,7 +316,7 @@ class FetchWorker:
                     if not match:
                         continue
                 if match.is_compilation:
-                    # 两遍所有平台的单品均优先于任何合集。
+                    # 所选遍次和平台的单品均优先于任何合集。
                     if not self._has_title(pid, match.title):
                         self.runner.compilations[platform][match.key][pid] = self.runner.with_hints(match)
                 else:
@@ -548,7 +561,7 @@ class FetchWorker:
                         break
                     if job is _DRAIN:
                         self._wait_downloads()
-                        if self.pass_no == 2 and not self.hard_blocked:
+                        if self.pass_no == self.config.max_passes and not self.hard_blocked:
                             self._fill_compilations()
                         if self.media is None:
                             # 下载池已停止投递，最后一批补画面请求排在退出信号前。
@@ -643,7 +656,7 @@ class GpuWorker:
 
 class Runner:
     def __init__(self, state, catalog, *, providers=None, downloader=None,
-                 transcriber=None, ocr=None, sleep=time.sleep):
+                 transcriber=None, ocr=None, sleep=time.sleep, monotonic=time.monotonic):
         self.config = state.config
         self.state, self.catalog = state, catalog
         self.derived = None
@@ -655,6 +668,8 @@ class Runner:
         self.matcher = Matcher(catalog, self.config)
         self.variants = VariantExtractor(catalog)
         self.providers, self.sleep = providers, sleep
+        self.monotonic = monotonic
+        self._last_search_at: dict[str, float] = {}
         self.downloader = downloader or Downloader(self.config)
         self.transcriber = transcriber or Transcriber(self.config)
         self.ocr = ocr or OcrEngine(self.config)
@@ -716,11 +731,49 @@ class Runner:
     def _all_expired(self):
         return self.expired.issuperset(self.config.platforms)
 
+    def _cut_hd_video_clips(self, product_ids: set[str], *, quality: str, upgrade_quality: bool) -> dict:
+        """本批各线程已退出。预切只写视频缓存，不改变原料、派生状态或费用。"""
+        from .preview_server import precut_video_clips
+        from .showcase import precut_showcase_clips
+
+        stats = {}
+        lines = []
+        for key, label, cut, options in (
+            ("typing", "打字音", precut_video_clips, {"scope": "all"}),
+            ("showcase", "评测外观拆解", precut_showcase_clips, {"state": self.state}),
+        ):
+            try:
+                result = cut(self.config, product_ids=product_ids, quality=quality,
+                             upgrade_quality=upgrade_quality, sleep=self.sleep, out=sys.stdout, **options)
+            except Exception:
+                # 异常可能含子进程命令、路径、请求头。两类预切各自记账。
+                print(f"警告：{label}视频预切异常，已保留本批采集结果。", flush=True)
+                result = {"failed": 1}
+            if result.get("stopped_reason") == "interrupted":
+                raise KeyboardInterrupt
+            counts = stats[key] = {name: result.get(name, 0) for name in
+                                   ("total_targets", "newly_cut", "already_cached", "failed")}
+            if key == "showcase":
+                counts.update(total_assets=result.get("total_assets", 0), no_window=result.get("no_window", 0))
+            lines.append(f"{label}新切 {counts['newly_cut']} / 缓存 {counts['already_cached']} / 失败 {counts['failed']}")
+            if result.get("stopped_reason") == "circuit_breaker":
+                lines.append("视频预切已熔断")
+                break
+        print(f"本批高清视频片段（{quality}）：" + "，".join(lines), flush=True)
+        return stats
+
     def run(self, products, stage="all", retry_issues=False, *, batch_size=0, with_derived=False,
             multi_switch_ocr_only=False, derive_only="all", force_derived=False,
-            llm_max_calls=None, llm_budget_cny=None, resume=False):
+            llm_max_calls=None, llm_budget_cny=None, resume=False, with_hd_video_clips=False,
+            video_quality="1080p", upgrade_video_quality=False):
         if stage not in ("all", "fetch", "gpu", "derive"):
             raise ValueError(stage)
+        if video_quality not in VIDEO_QUALITIES:
+            raise ValueError("--video-quality 仅支持 480p、1080p 或 best")
+        if upgrade_video_quality and not with_hd_video_clips:
+            raise ValueError("--upgrade-video-quality 需要 --with-hd-video-clips")
+        if with_hd_video_clips and (stage == "fetch" or multi_switch_ocr_only):
+            raise ValueError("--with-hd-video-clips 仅用于 all、gpu 或 derive，不可与 --multi-switch-ocr-only 同用")
         if resume and (retry_issues or multi_switch_ocr_only or stage == "derive"):
             raise ValueError("--resume 不可与 --retry-issues、--multi-switch-ocr-only 或 --stage derive 同用")
         if type(batch_size) is not int or batch_size < 0:
@@ -735,12 +788,14 @@ class Runner:
         self.last_pass_circuit_tripped = False
         self.hard_blocked = False
         self.searched = set()
+        self._last_search_at.clear()
         self.expired, self.corrupt, self.out_of_range = set(), set(), set()
         self.retries = defaultdict(set)
         full_products = list(products)
         products = full_products
         if resume and stage in ("all", "fetch"):
-            pending = self.state.resumable_products(products, self.config.platforms)
+            pending = self.state.resumable_products(products, self.config.platforms,
+                                                    max_passes=self.config.max_passes)
             skipped = len(products) - len(pending)
             print(f"断点续跑：跳过 {skipped} 款已覆盖或已完成商品，待采集 {len(pending)} 款", flush=True)
             products = pending
@@ -764,6 +819,30 @@ class Runner:
                                    budget_cny=llm_budget_cny, standalone=stage == "derive")
             if resume:
                 derived_options["report_products"] = full_products
+
+        hd_video = dict(quality=video_quality, failures=0,
+                        typing=Counter(total_targets=0, newly_cut=0, already_cached=0, failed=0),
+                        showcase=Counter(total_targets=0, newly_cut=0, already_cached=0, failed=0,
+                                         total_assets=0, no_window=0))
+
+        def finish_batch(coverage, batch):
+            if not with_hd_video_clips:
+                return coverage
+            coverage["hd_video"] = hd_video
+            if not batch or self._all_expired or self.hard_blocked:
+                return coverage
+            try:
+                stats = self._cut_hd_video_clips({p.product_id for p in batch}, quality=video_quality,
+                                                 upgrade_quality=upgrade_video_quality)
+                for kind, counts in stats.items():
+                    hd_video[kind].update(counts)
+                    hd_video["failures"] += counts["failed"]
+            except Exception:
+                # 连预切模块加载或汇总失败也不能中止后续批次。
+                hd_video["failures"] += 1
+                print("警告：本批高清视频预切异常，已保留采集进度。", flush=True)
+            return coverage
+
         if not products and (resume or batch_size):
             # 空续跑仍按原范围汇总，只生成报告，不启动采集或重新派生已跳过的素材。
             coverage = export_snapshots(self.state, self.catalog)
@@ -773,9 +852,9 @@ class Runner:
                 if resume and full_products:
                     worker.run()
                 coverage["derived"] = worker.result()
-            return coverage
+            return finish_batch(coverage, [])
         if not batch_size:
-            return self._run_batch(products, stage, derived_options)
+            return finish_batch(self._run_batch(products, stage, derived_options), products)
 
         starts = range(0, len(products), batch_size)
         before = self.state.rows("SELECT COUNT(*) FROM raw_assets")[0][0]
@@ -786,6 +865,7 @@ class Runner:
             if with_derived and not resume:
                 derived_options["report_products"] = products[:max(end, reported)]
             coverage = self._run_batch(batch, stage, derived_options, batched=True)
+            finish_batch(coverage, batch)
             self._progress(i, len(starts), batch, coverage, before)
             if self.hard_blocked:
                 print("平台持续风控已触发保护性停止，已保存当前进度，可使用 --resume 继续。", flush=True)
@@ -850,7 +930,8 @@ class Runner:
         run_id = self.state.start_run(stage, ids)
         self._pass(products, stage, 1)
         passes = 1
-        if (stage != "gpu" and not self.hard_blocked and not (batched and self._all_expired)
+        if (self.config.max_passes >= 2 and stage != "gpu" and not self.hard_blocked
+                and not (batched and self._all_expired)
                 and (self.state.under_quota(products) or self.state.pending(ids, video=True)
                      or (stage == "all" and self.state.pending(ids)))):
             self.sleep(self.config.cooldown)
@@ -864,6 +945,9 @@ class Runner:
                     if platform in self.expired or (pid, platform) in self._batch_incomplete:
                         continue
                     if full or (passes == 2 and (pid, platform) in self._pass_completed[2]):
-                        self.state.mark_product_done(pid, platform)
+                        self.state.mark_product_done(pid, platform, status="done")
+                    elif (self.config.max_passes == 1 and passes == 1
+                          and (pid, platform) in self._pass_completed[1]):
+                        self.state.mark_product_done(pid, platform, status="pass1_done")
         self.state.finish_run(run_id, passes)
         return export_snapshots(self.state, self.catalog)

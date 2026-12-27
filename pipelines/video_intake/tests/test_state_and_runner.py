@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import tempfile
 from threading import Barrier, Event, Lock, get_ident
 import unittest
@@ -154,6 +155,58 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(reopened.resumable_products(self.catalog[2::-1], platforms),
                              [self.catalog[2], self.catalog[0]])
 
+    def test_pass_checkpoints_validate_and_never_downgrade_done(self):
+        platforms = ("bilibili", "douyin")
+        self.state.mark_product_done("KM0001", "bilibili")
+        for platform in platforms:
+            self.state.mark_product_done("KM0001", platform, status="pass1_done")
+        self.assertEqual(self.state.checkpoint_done_ids(platforms, max_passes=1), {"KM0001"})
+        self.assertEqual(self.state.checkpoint_done_ids(platforms), set())
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), {"KM0001"})
+        with self.assertRaises(ValueError):
+            self.state.mark_product_done("KM0001", "douyin", status="pending")
+        for value in (0, 3, 1.0, True, "1"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.state.checkpoint_done_ids([], max_passes=value)
+
+    def test_resume_skips_clean_first_pass_only_until_two_passes_requested(self):
+        self.state.config = replace(self.config, max_passes=1)
+        provider = Provider("bilibili", [])
+        runner = self.runner(provider)
+        runner.run(self.one, "fetch")
+        self.assertTrue(provider.queries)
+        self.assertNotIn("Rainy75", provider.queries)
+        self.assertEqual(self.state.rows("SELECT status FROM product_checkpoints")[0][0], "pass1_done")
+        self.state.mark_product_done("KM0002", "bilibili")
+        provider.queries.clear()
+        with redirect_stdout(io.StringIO()):
+            runner.run(self.catalog[:2], "fetch", resume=True)
+            self.assertFalse(provider.queries)
+            self.state.config = self.config
+            self.runner(provider).run(self.catalog[:2], "fetch", resume=True)
+        self.assertIn("Rainy75", provider.queries)
+        self.assertEqual([(json.loads(row[0]), row[1]) for row in self.state.rows(
+            "SELECT product_ids, passes_completed FROM runs ORDER BY id")],
+            [(["KM0001"], 1), (["KM0001"], 2)])
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), {"KM0001", "KM0002"})
+
+    def test_single_pass_fills_quota_with_compilation_and_marks_done(self):
+        self.state.config = replace(self.config, max_passes=1, review_target=3, typing_target=2)
+        shared = candidate("shared", "Rainy75 横评")
+        singles = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(2)]
+        singles += [candidate(f"t{i}", f"Rainy75 试打 {i}") for i in range(2)]
+        result = self.runner(Provider("bilibili", [shared, *singles])).run(self.one)
+        self.assertEqual(result["by_pass"], {"1": 5})
+        self.assertIn(shared.key, self.media.fetches)
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), {"KM0001"})
+
+    def test_single_pass_risk_retains_resume_eligibility(self):
+        self.state.config = replace(self.config, max_passes=1)
+        provider = Provider("bilibili", [])
+        with patch.object(provider, "search", side_effect=RiskControlError("风控")):
+            self.runner(provider).run(self.one, "fetch")
+        self.assertEqual(self.state.resumable_products(self.one, ["bilibili"], max_passes=1), self.one)
+
     def test_resume_skips_fetched_assets_and_clean_zero_hits_but_gpu_still_runs(self):
         def search(query):
             if len(provider.queries) == 1:
@@ -258,6 +311,131 @@ class PipelineTests(unittest.TestCase):
             with self.subTest(options=options), self.assertRaisesRegex(ValueError, "--resume 不可与"):
                 self.runner().run(self.one, resume=True, **options)
         self.assertEqual(self.state.rows("SELECT id FROM runs"), [])
+
+    def test_hd_options_validate_before_collection_and_default_off(self):
+        runner = self.runner()
+        for options in (dict(upgrade_video_quality=True), dict(video_quality="720p"),
+                        dict(with_hd_video_clips=True, stage="fetch"),
+                        dict(with_hd_video_clips=True, stage="gpu", multi_switch_ocr_only=True)):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                runner.run(self.one, **options)
+        self.assertFalse(self.state.rows("SELECT id FROM runs"))
+        with patch.object(runner, "_cut_hd_video_clips") as cut:
+            self.assertNotIn("hd_video", runner.run(self.one, "gpu"))
+            cut.assert_not_called()
+
+    def test_hd_clips_run_after_each_derived_batch_for_selected_ids_only(self):
+        self.state.mark_product_done("KM0001", "bilibili")
+        runner = self.runner(Provider("bilibili", []))
+        events = []
+        run_batch = runner._run_batch
+
+        def batch(products, *args, **kwargs):
+            result = run_batch(products, *args, **kwargs)
+            self.assertFalse(runner.derived.is_alive())
+            events.append(("完成", {p.product_id for p in products}))
+            return result
+
+        def precut(config, **kwargs):
+            events.append(("评测" if "state" in kwargs else "打字音", kwargs["product_ids"]))
+            return dict(total_targets=3, newly_cut=1, already_cached=2, failed=0)
+
+        with (patch.object(runner, "_run_batch", side_effect=batch),
+              patch("pipelines.video_intake.preview_server.precut_video_clips", side_effect=precut) as typing,
+              patch("pipelines.video_intake.showcase.precut_showcase_clips", side_effect=precut) as reviews,
+              redirect_stdout(io.StringIO()) as logs):
+            result = runner.run(self.catalog[:3], resume=True, batch_size=1, with_derived=True,
+                                derive_only="clips", with_hd_video_clips=True, video_quality="1080p",
+                                upgrade_video_quality=True)
+        self.assertEqual(events, [(step, {pid}) for pid in ("KM0002", "KM0003")
+                                  for step in ("完成", "打字音", "评测")])
+        for call in typing.call_args_list + reviews.call_args_list:
+            self.assertEqual(call.kwargs["quality"], "1080p")
+            self.assertTrue(call.kwargs["upgrade_quality"])
+        self.assertIs(reviews.call_args.kwargs["state"], self.state)
+        self.assertEqual(typing.call_args.kwargs["scope"], "all")
+        self.assertEqual(logs.getvalue().count("本批高清视频片段（1080p）"), 2)
+        for kind in ("typing", "showcase"):
+            counts = result["hd_video"][kind]
+            self.assertEqual((counts["newly_cut"], counts["already_cached"], counts["failed"]), (2, 4, 0))
+
+    def test_hd_skips_expired_and_empty_resume(self):
+        def expired(query):
+            raise CookieExpiredError("已过期")
+
+        runner = self.runner(Provider("bilibili", expired))
+        with patch.object(runner, "_cut_hd_video_clips") as cut, redirect_stdout(io.StringIO()):
+            result = runner.run(self.one, with_hd_video_clips=True)
+            self.assertEqual(result["hd_video"]["typing"]["newly_cut"], 0)
+            self.state.mark_product_done("KM0001", "bilibili")
+            self.assertIn("hd_video", runner.run(self.one, resume=True, with_hd_video_clips=True))
+            cut.assert_not_called()
+
+    def test_hd_failures_are_isolated_from_derive_and_each_other(self):
+        with (patch("pipelines.video_intake.preview_server.precut_video_clips",
+                    side_effect=RuntimeError("Cookie: PRIVATE")) as typing,
+              patch("pipelines.video_intake.showcase.precut_showcase_clips",
+                    return_value=dict(newly_cut=1, already_cached=0, failed=0)) as showcase,
+              redirect_stdout(io.StringIO()) as logs):
+            result = self.runner().run(self.one, "derive", derive_only="clips",
+                                       with_hd_video_clips=True, video_quality="best")
+        self.assertEqual(typing.call_args.kwargs["quality"], "best")
+        showcase.assert_called_once()
+        self.assertNotIn("PRIVATE", logs.getvalue())
+        self.assertEqual(result["derived"]["failures"], 0)
+        self.assertEqual(result["hd_video"]["typing"]["failed"], 1)
+        self.assertEqual(result["hd_video"]["showcase"]["newly_cut"], 1)
+        self.assertFalse(self.state.issues())
+
+    def test_hd_unexpected_batch_error_cannot_invalidate_or_stop_collection(self):
+        runner = self.runner(Provider("bilibili", []))
+        with (patch.object(runner, "_cut_hd_video_clips", side_effect=RuntimeError("PRIVATE")),
+              redirect_stdout(io.StringIO()) as logs):
+            result = runner.run(self.catalog[:2], batch_size=1, with_hd_video_clips=True)
+        self.assertEqual(result["hd_video"]["failures"], 2)
+        self.assertNotIn("PRIVATE", logs.getvalue())
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), {"KM0001", "KM0002"})
+
+    def test_hd_real_batch_outputs_then_preview_only_upgrades_both_caches(self):
+        from pipelines.video_intake.preview_server import main as preview
+
+        source = candidate("BVreview", chapters=[dict(start_sec=0, end_sec=20, title="拆解")])
+        self.state.config = replace(self.config, max_passes=1)
+        runner = self.runner(Provider("bilibili", [source]))
+        runner.sleep = lambda seconds: None
+
+        def slice_clip(config, asset):
+            folder = config.clips_dir(*source.key)
+            folder.mkdir(parents=True)
+            manifest = {"clips": [dict(file="clip_01.wav", score=90, sample_rate=48000,
+                                       start_sec=22, end_sec=26)]}
+            (folder / "clip_01.wav").write_bytes(b"wav")
+            (folder / "clips.json").write_text(json.dumps(manifest), "utf-8")
+            return manifest
+
+        def run(cmd, **options):
+            target = cmd[cmd.index("-o") + 1] if "yt_dlp" in cmd else cmd[-1]
+            Path(target).write_bytes(b"video")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        with (patch("pipelines.video_intake.derived.slice_asset", side_effect=slice_clip) as cut,
+              patch("pipelines.video_intake.preview_server.resolve_ffmpeg", return_value="ffmpeg"),
+              patch("pipelines.video_intake.showcase.resolve_ffmpeg", return_value="ffmpeg"),
+              patch("subprocess.run", side_effect=run) as tool, redirect_stdout(io.StringIO())):
+            result = runner.run(self.one, with_derived=True, derive_only="clips",
+                                with_hd_video_clips=True, video_quality="480p")
+            self.assertEqual(result["hd_video"]["typing"]["newly_cut"], 1)
+            self.assertEqual(result["hd_video"]["showcase"]["newly_cut"], 1)
+            self.assertEqual(tool.call_count, 4)
+            args = ["--root", str(self.config.root), "--precut", "--quality", "1080p",
+                    "--upgrade-quality", "--showcase", "--delay", "0", "--product-ids", "KM0001"]
+            self.assertEqual(preview(args), 0)
+            self.assertEqual(tool.call_count, 8)
+            self.assertEqual(preview(args), 0)
+            self.assertEqual(tool.call_count, 8)
+            cut.assert_called_once()
+        self.assertEqual(self.media.transcripts, [source.key])
+        self.assertEqual(len(self.state.rows("SELECT id FROM runs")), 1)
 
     def test_batch_size_cli_validates_and_partitions_selected_products(self):
         for args in (["--stage", "gpu", "--batch-size", "-1"],
@@ -1553,6 +1731,51 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([d for d in delays if d], [60, 120, 750])
         self.assertEqual([call.args for call in uniform.call_args_list[:13]],
                          [(6, 12), (9, 18)] + [(12, 24)] * 10 + [(10.5, 21)])
+
+    def test_search_gap_counts_normal_pacing_and_elapsed_work_but_not_enrich(self):
+        self.state.config = replace(self.config, platforms=("bilibili", "douyin"),
+                                    delays={p: (2, 2) for p in PLATFORMS}, delay_scale=1.5,
+                                    search_min_interval=12)
+        waits = []
+        elapsed_work = 0
+        runner = Runner(self.state, self.catalog, sleep=waits.append,
+                        monotonic=lambda: sum(waits) + elapsed_work)
+        runner.expired = set()
+        worker = FetchWorker(runner, 1, None, None)
+
+        def call(stage, platform="bilibili"):
+            return worker._call("KM0001", platform, stage, runner.monotonic)
+
+        self.assertEqual(call("search"), 0)
+        self.assertEqual(call("enrich"), 3)
+        self.assertEqual(call("search", "douyin"), 3)
+        self.assertEqual(call("search"), 12)
+        self.assertEqual(waits, [3, 3, 6])
+        self.assertEqual(call("download"), 12)
+        elapsed_work += 25
+        self.assertEqual(call("search"), 40)
+        self.assertEqual(waits, [3, 3, 6, 3])
+
+    def test_search_gap_scales_with_risk_and_survives_batches_until_new_run(self):
+        self.state.config = replace(self.config, search_min_interval=12, risk_backoff=True)
+        waits, starts = [], []
+
+        def search(query):
+            starts.append(sum(waits))
+            if len(starts) == 1:
+                raise RiskControlError("风控")
+            return []
+
+        runner = Runner(self.state, self.catalog, providers={"bilibili": Provider("bilibili", search)},
+                        sleep=waits.append, monotonic=lambda: sum(waits))
+        with redirect_stdout(io.StringIO()):
+            runner.run(self.catalog[:2], "fetch", batch_size=1)
+            self.assertEqual(starts[:2], [0, 18])
+            self.assertTrue(all(b - a >= 12 for a, b in zip(starts, starts[1:])))
+            starts.clear()
+            waits.clear()
+            runner.run(self.one, "fetch")
+            self.assertEqual(starts[0], 0)
 
     def test_bilibili_roundup_cache_spans_batches_but_not_runs(self):
         provider = Provider("bilibili", [])

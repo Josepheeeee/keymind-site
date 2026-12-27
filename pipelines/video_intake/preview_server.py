@@ -22,7 +22,8 @@ import time
 
 from .config import ALL_PLATFORMS, IntakeConfig, intake_root
 from .download import resolve_ffmpeg
-from .schemas import sanitize_detail
+from .schemas import now, sanitize_detail
+from .state import atomic_json
 
 _UI_PATH = Path(__file__).with_name("preview_ui.html")
 _HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -30,14 +31,35 @@ _PRECUT_TIERS = ("per_product", "per_variant", "all")
 _DEFAULT_IDLE_ROUNDS = 12
 _CUTS: dict[Path, Future] = {}
 _CUT_GUARD = Lock()
+_META_GUARD = Lock()
+VIDEO_QUALITIES = ("480p", "1080p", "best")
+_QUALITY_RANK = {"480p": 1, "1080p": 2, "best": 3}
+_TYPING_QUALITY_PRESETS = {
+    "480p": ("bv[height<=480]/bv[width<=480]/b[height<=480]/wv", "24"),
+    "1080p": ("bv[height<=1080]/bv[width<=1920]/b[height<=1080]/bv/b", "18"),
+    "best": ("bv/b", "18"),
+}
 
 
-def _validate_media(platform, source_id, filename, kind):
+def _validate_quality(quality):
+    if quality not in VIDEO_QUALITIES:
+        raise ValueError("视频画质仅支持 480p、1080p 或 best")
+
+
+def _quality_sufficient(recorded, quality):
+    return _QUALITY_RANK.get(_text(recorded), 1) >= _QUALITY_RANK[quality]
+
+
+def _validate_source(platform, source_id):
     if (platform not in ALL_PLATFORMS or not isinstance(source_id, str)
             or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", source_id)
             or re.fullmatch(r"(?i)con|prn|aux|nul|com\d|lpt\d", source_id)
             or (platform == "bilibili" and not re.fullmatch(r"BV[a-zA-Z0-9]{1,62}", source_id))):
         raise ValueError("非法来源")
+
+
+def _validate_media(platform, source_id, filename, kind):
+    _validate_source(platform, source_id)
     pattern = r"clip_[0-9]{2,4}\.wav" if kind == "wav" else r"clip_[0-9]{2,4}\.mp4"
     if not isinstance(filename, str) or not re.fullmatch(pattern, filename):
         raise ValueError("非法片段名称")
@@ -161,8 +183,9 @@ def _compact_specs(product):
             "cons": unique(_rows(product.get("cons")), "point", 5)}
 
 
-def load_preview_catalog(config: IntakeConfig) -> dict:
+def load_preview_catalog(config: IntakeConfig, *, product_ids=None) -> dict:
     items = []
+    selected = set(product_ids) if product_ids is not None else None
     # 合集可能关联多款。组内按商品展示，全库按实际片段计数。
     videos = {}
     try:
@@ -170,6 +193,8 @@ def load_preview_catalog(config: IntakeConfig) -> dict:
     except OSError:
         paths = []
     for path in paths:
+        if selected is not None and path.stem not in selected:
+            continue
         data = _read_json(path)
         if not data or data.get("product_id", path.stem) != path.stem:
             continue
@@ -215,12 +240,33 @@ def _clip_key(clip):
     return clip["platform"], clip["source_id"], clip["file"]
 
 
-def collect_precut_targets(config: IntakeConfig, *, scope: str = "all") -> list[dict]:
+def _video_meta_path(config, source_id):
+    directory = config.derived_dir / "video_clips" / "bilibili" / source_id
+    _checked_path(config, directory / "video_clips_meta.json.tmp")
+    return _checked_path(config, directory / "video_clips_meta.json")
+
+
+def _video_entries(path):
+    entries = _read_json(path).get("clips")
+    return entries if isinstance(entries, dict) else {}
+
+
+def _recorded_quality(path, filename):
+    entry = _video_entries(path).get(filename)
+    quality = entry.get("quality") if isinstance(entry, dict) else None
+    # 历史缓存没有清单，按旧版画质参与升级判断。
+    return quality if quality in VIDEO_QUALITIES else "480p"
+
+
+def collect_precut_targets(config: IntakeConfig, *, scope: str = "all",
+                           product_ids: set[str] | list[str] | tuple[str, ...] | None = None,
+                           quality: str = "480p", upgrade_quality: bool = False) -> list[dict]:
     """先按商品和版本选首段，再按全库优先级合并共享片段。"""
+    _validate_quality(quality)
     if scope not in _PRECUT_TIERS:
         raise ValueError("未知预切范围")
     tiers = {name: [] for name in _PRECUT_TIERS}
-    for product in load_preview_catalog(config)["products"]:
+    for product in load_preview_catalog(config, product_ids=product_ids)["products"]:
         first_product = True
         for group in product["clips_by_variant"]:
             first_variant = True
@@ -247,6 +293,17 @@ def collect_precut_targets(config: IntakeConfig, *, scope: str = "all") -> list[
             targets.setdefault(_clip_key(clip), clip)
         if tier == scope:
             break
+    if upgrade_quality:
+        for target in targets.values():
+            target["needs_cut"] = True
+            if target["has_video"]:
+                try:
+                    path = _video_meta_path(config, target["source_id"])
+                except (OSError, RuntimeError, ValueError):
+                    # 非法路径交由单段切片处理，不能阻断其他商品的预切。
+                    continue
+                recorded = _recorded_quality(path, Path(target["file"]).with_suffix(".mp4").name)
+                target["needs_cut"] = not _quality_sufficient(recorded, quality)
     return list(targets.values())
 
 
@@ -274,8 +331,32 @@ def _run_tool(tool, runner, command, output):
         raise _tool_error(tool, result.stderr or result.stdout or "")
 
 
-def _cut_video(config, wav, mp4, source_id, runner, ffmpeg_bin):
-    manifest = _read_json(_checked_path(config, wav.with_name("clips.json")))
+def _download_section(config, source_id, start, end, *, fmt, ffmpeg, runner, raw, merge=False):
+    """只下载指定区间。评测保留原声，打字音另用本地 WAV 合成。"""
+    command = [
+        sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist", "--no-cache-dir",
+        "--no-progress", "--no-warnings", "--socket-timeout", "20", "--retries", "1",
+        "--ffmpeg-location", ffmpeg, "--download-sections", f"*{start:.2f}-{end:.2f}",
+        "--force-keyframes-at-cuts", "-f", fmt,
+    ]
+    if merge:
+        command.extend(["--merge-output-format", "mp4"])
+    command.extend(["-o", str(raw)])
+    with ExitStack() as stack:
+        cookie = config.cookie_file("bilibili")
+        if cookie.is_file():
+            # yt-dlp 退出时会回写 Cookie。只在 runtime 下使用独立副本。
+            private = stack.enter_context(TemporaryDirectory(dir=cookie.parent.resolve()))
+            copy = shutil.copyfile(cookie, Path(private) / "cookies.txt")
+            command.extend(["--cookies", str(copy)])
+        command.append(f"https://www.bilibili.com/video/{source_id}?p=1")
+        _run_tool("yt-dlp", runner, command, raw)
+
+
+def _cut_video(config, wav, mp4, source_id, runner, ffmpeg_bin, *, quality: str = "480p",
+               upgrade_quality: bool = False, implicit_480p: bool = False):
+    _validate_quality(quality)
+    manifest = _read_json(_checked_path(config, config.clips_dir("bilibili", source_id) / "clips.json"))
     clip = next((c for c in _rows(manifest.get("clips")) if c.get("file") == wav.name), None)
     audio = _nonempty(wav)
     if not clip or not audio:
@@ -285,13 +366,16 @@ def _cut_video(config, wav, mp4, source_id, runner, ffmpeg_bin):
             or not (0 <= start < end and 3 <= round(end - start, 3) <= 5)):
         raise ValueError("切片清单与请求不符")
 
-    def response(cached, size):
-        return {"ok": True, "cached": cached, "size_kb": round(size / 1024, 1),
+    def response(cached, size, recorded):
+        return {"ok": True, "cached": cached, "size_kb": round(size / 1024, 1), "quality": recorded,
                 "video_url": f"/media/video/bilibili/{source_id}/{mp4.name}"}
 
+    meta_path = _video_meta_path(config, source_id)
     cached = _nonempty(mp4)
     if cached and cached.st_mtime_ns >= audio.st_mtime_ns:
-        return response(True, cached.st_size)
+        recorded = _recorded_quality(meta_path, mp4.name)
+        if not upgrade_quality or _quality_sufficient(recorded, quality):
+            return response(True, cached.st_size, recorded)
     if clip.get("sha256"):
         with wav.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != clip["sha256"]:
@@ -301,65 +385,67 @@ def _cut_video(config, wav, mp4, source_id, runner, ffmpeg_bin):
     except Exception as exc:
         raise _tool_error("FFmpeg", exc) from None
 
+    fmt, crf = _TYPING_QUALITY_PRESETS[quality]
     mp4.parent.mkdir(parents=True, exist_ok=True)
-    with ExitStack() as stack:
-        # 下载的 .part、分片等全部隔离，只有合成成功的 MP4 原子移入缓存。
-        work = Path(stack.enter_context(TemporaryDirectory(dir=mp4.parent)))
+    # 下载的 .part、分片等全部隔离，只有合成成功的 MP4 原子移入缓存。
+    with TemporaryDirectory(dir=mp4.parent) as directory:
+        work = Path(directory)
         raw, output = work / "picture.mp4", work / "mux.mp4"
-        command = [
-            sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-playlist", "--no-cache-dir",
-            "--no-progress", "--no-warnings", "--socket-timeout", "20", "--retries", "1",
-            "--ffmpeg-location", ffmpeg, "--download-sections", f"*{start:.2f}-{end:.2f}",
-            "--force-keyframes-at-cuts", "-f", "bv[height<=480]/bv[width<=480]/b[height<=480]/wv",
-            "-o", str(raw),
-        ]
-        cookie = config.cookie_file("bilibili")
-        if cookie.is_file():
-            # yt-dlp 退出时会回写 Cookie。只在 runtime 下使用独立副本。
-            private = stack.enter_context(TemporaryDirectory(dir=cookie.parent.resolve()))
-            copy = shutil.copyfile(cookie, Path(private) / "cookies.txt")
-            command.extend(["--cookies", str(copy)])
-        command.append(f"https://www.bilibili.com/video/{source_id}?p=1")
-        _run_tool("yt-dlp", runner, command, raw)
+        _download_section(config, source_id, start, end, fmt=fmt, ffmpeg=ffmpeg, runner=runner, raw=raw)
         _run_tool("FFmpeg", runner, [
             ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
             "-protocol_whitelist", "file,pipe", "-i", str(raw),
             "-protocol_whitelist", "file,pipe", "-i", str(wav),
             "-map", "0:v:0", "-map", "1:a:0", "-map_metadata", "-1",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "256k", "-shortest", "-movflags", "+faststart", str(output),
         ], output)
-        # 批量重切会复用 clip_01.wav 等文件名。切换批次期间不发布旧声轨。
-        current = wav.stat()
-        if (current.st_ino, current.st_mtime_ns, current.st_size) != (audio.st_ino, audio.st_mtime_ns, audio.st_size):
-            raise _CutError("录音已更新，请刷新目录后重试")
-        output.replace(mp4)
-        return response(False, mp4.stat().st_size)
+        # 同源不同片段可以并行下载，发布时须串行合并清单，避免相互覆盖。
+        with _META_GUARD:
+            current = wav.stat()
+            if (current.st_ino, current.st_mtime_ns, current.st_size) != (audio.st_ino, audio.st_mtime_ns, audio.st_size):
+                raise _CutError("录音已更新，请刷新目录后重试")
+            output.replace(mp4)
+            size = mp4.stat().st_size
+            # 保留旧版网页默认按需切片只生成 MP4 的目录约定。
+            if not implicit_480p or quality != "480p" or upgrade_quality or meta_path.exists():
+                entries = _video_entries(meta_path)
+                entries[mp4.name] = {"quality": quality, "crf": int(crf), "size_bytes": size,
+                                     "wav_mtime_ns": audio.st_mtime_ns, "updated_at": now()}
+                atomic_json(meta_path, {"clips": entries})
+        return response(False, size, quality)
 
 
 def ensure_video_clip(config: IntakeConfig, platform: str, source_id: str, wav_file: str,
-                      *, runner=None, ffmpeg_bin: str | None = None) -> dict:
+                      *, quality: str = "480p", upgrade_quality: bool = False,
+                      runner=None, ffmpeg_bin: str | None = None, implicit_480p: bool = False) -> dict:
+    _validate_quality(quality)
     if platform != "bilibili":
         raise ValueError("仅支持 B 站来源")
     wav = _checked_path(config, _media_path(config, "wav", platform, source_id, wav_file))
     mp4 = _checked_path(config, _media_path(config, "video", platform, source_id, wav.with_suffix(".mp4").name))
     # 同一文件的并发请求共享结果（包括失败），不同片段可并行。完成后立即释放条目。
-    with _CUT_GUARD:
-        pending = _CUTS.get(mp4)
-        if pending is None:
-            future = _CUTS[mp4] = Future()
-    if pending is not None:
-        return dict(pending.result(), cached=True)
+    while True:
+        with _CUT_GUARD:
+            pending = _CUTS.get(mp4)
+            if pending is None:
+                future = _CUTS[mp4] = Future()
+                break
+        result = pending.result()
+        if not upgrade_quality or _quality_sufficient(result["quality"], quality):
+            return dict(result, cached=True)
+        # 若前一请求只切了低画质，重新竞争同一文件的升级权。
     try:
-        result = _cut_video(config, wav, mp4, source_id, runner or subprocess.run, ffmpeg_bin)
-        future.set_result(result)
-        return result
-    except Exception as exc:
+        result = _cut_video(config, wav, mp4, source_id, runner or subprocess.run, ffmpeg_bin,
+                            quality=quality, upgrade_quality=upgrade_quality, implicit_480p=implicit_480p)
+    except BaseException as exc:
         future.set_exception(exc)
         raise
     finally:
         with _CUT_GUARD:
             del _CUTS[mp4]
+    future.set_result(result)
+    return result
 
 
 def _precut_error(exc):
@@ -372,11 +458,22 @@ def _precut_error(exc):
     return "无法生成视频，请检查本地环境"
 
 
-def precut_video_clips(config: IntakeConfig, *, scope: str = "all", delay_sec: float = 3.5,
+def _precut_stop(streak, max_consecutive_failures, cooldown_sec, attempts, limit):
+    if streak > max_consecutive_failures or (not cooldown_sec and streak == max_consecutive_failures):
+        return "circuit_breaker"
+    if limit is not None and attempts >= limit:
+        return "limit"
+    return None
+
+
+def precut_video_clips(config: IntakeConfig, *, scope: str = "all",
+                       product_ids: set[str] | list[str] | tuple[str, ...] | None = None,
+                       quality: str = "480p", upgrade_quality: bool = False, delay_sec: float = 3.5,
                        cooldown_sec: float = 300.0, max_consecutive_failures: int = 3,
                        limit: int | None = None, follow_sec: float = 0.0, max_idle_rounds: int = 0,
                        runner=None, ffmpeg_bin: str | None = None, sleep=time.sleep, out=sys.stdout) -> dict:
     """串行预切。按片段统计目标和已有缓存，按实际尝试统计新切与失败。"""
+    _validate_quality(quality)
     if any(not 0 <= value < math.inf for value in (delay_sec, cooldown_sec, follow_sec)):
         raise ValueError("等待秒数必须是有限非负数")
     if max_consecutive_failures < 1 or max_idle_rounds < 0 or (limit is not None and limit < 1):
@@ -410,12 +507,13 @@ def precut_video_clips(config: IntakeConfig, *, scope: str = "all", delay_sec: f
     try:
         first_pass = True
         while True:
-            targets = collect_precut_targets(config, scope=scope)
+            targets = collect_precut_targets(config, scope=scope, product_ids=product_ids,
+                                             quality=quality, upgrade_quality=upgrade_quality)
             pending = deque()
             for target in targets:
                 key = _clip_key(target)
                 # 同名 WAV 可被采集进程重切。seen 仅用于统计，每轮重新判断缓存。
-                if not target["has_video"]:
+                if target.get("needs_cut", not target["has_video"]):
                     pending.append(target)
                 elif key not in seen:
                     cached.add(key)
@@ -436,6 +534,7 @@ def precut_video_clips(config: IntakeConfig, *, scope: str = "all", delay_sec: f
                 prefix = f"[{len(targets) - len(pending)}/{len(targets)}] {product} {source_id} {filename}"
                 try:
                     result = ensure_video_clip(config, platform, source_id, filename,
+                                               quality=quality, upgrade_quality=upgrade_quality,
                                                runner=limited_run, ffmpeg_bin=ffmpeg_bin)
                 except Exception as exc:
                     failed += 1
@@ -449,10 +548,9 @@ def precut_video_clips(config: IntakeConfig, *, scope: str = "all", delay_sec: f
                     streak = 0
                     print(prefix, result["size_kb"], "KB", file=out, flush=True)
 
-                if streak > max_consecutive_failures or (not cooldown_sec and streak == max_consecutive_failures):
-                    return summary("circuit_breaker")
-                if limit is not None and newly_cut + failed >= limit:
-                    return summary("limit")
+                reason = _precut_stop(streak, max_consecutive_failures, cooldown_sec, newly_cut + failed, limit)
+                if reason:
+                    return summary(reason)
                 if streak == max_consecutive_failures:
                     print(f"连续失败 {streak} 次，冷却 {cooldown_sec:g} 秒后再试一次。", file=out, flush=True)
                     pause(cooldown_sec)
@@ -490,7 +588,9 @@ def _request_fields(pairs):
     return data
 
 
-def make_handler(config: IntakeConfig):
+def make_handler(config: IntakeConfig, *, quality: str = "480p", upgrade_quality: bool = False):
+    _validate_quality(quality)
+
     class PreviewHandler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
         timeout = 15
@@ -638,7 +738,8 @@ def make_handler(config: IntakeConfig):
                 body = json.loads(raw.decode("utf-8"), object_pairs_hook=_request_fields)
                 if len(raw) != int(lengths[0]) or not isinstance(body, dict):
                     raise ValueError
-                result = ensure_video_clip(config, body["platform"], body["source_id"], body["file"])
+                result = ensure_video_clip(config, body["platform"], body["source_id"], body["file"],
+                                           quality=quality, upgrade_quality=upgrade_quality, implicit_480p=True)
             except (ValueError, RecursionError):
                 self._reject(HTTPStatus.BAD_REQUEST, "请提供有效的 B 站片段参数和 JSON 请求体")
             except FileNotFoundError:
@@ -657,13 +758,15 @@ class _IPv6Server(ThreadingHTTPServer):
     address_family = socket.AF_INET6
 
 
-def serve(root: Path | None = None, host: str = "127.0.0.1", port: int = 8765):
+def serve(root: Path | None = None, host: str = "127.0.0.1", port: int = 8765, *,
+          quality: str = "480p", upgrade_quality: bool = False):
     if host not in _HOSTS:
         raise ValueError("仅支持 127.0.0.1、localhost 或 ::1")
     config = IntakeConfig(root=root or intake_root())
     server_type = _IPv6Server if host == "::1" else ThreadingHTTPServer
     address = "127.0.0.1" if host == "localhost" else host
-    with server_type((address, port), make_handler(config)) as server:
+    handler = make_handler(config, quality=quality, upgrade_quality=upgrade_quality)
+    with server_type((address, port), handler) as server:
         name = "[::1]" if host == "::1" else host
         print(f"KeyMind 键音视听台已启动 http://{name}:{server.server_port}/", flush=True)
         try:
@@ -678,11 +781,17 @@ def main(argv=None):
     cli.add_argument("--host", choices=_HOSTS, default="127.0.0.1", help="仅监听本机回环地址")
     cli.add_argument("--port", type=int, default=8765, help="监听端口（默认 8765）")
     cli.add_argument("--precut", action="store_true", help="批量预切 B 站短视频，不启动预览服务")
+    cli.add_argument("--quality", choices=VIDEO_QUALITIES, default="480p", help="视频画质（默认 480p）")
+    cli.add_argument("--upgrade-quality", action="store_true", help="重切低于指定画质的缓存片段")
+    modes = cli.add_mutually_exclusive_group()
+    modes.add_argument("--showcase", action="store_true", help="预切时同步切出评测视频外观/结构/拆解高清片段")
+    modes.add_argument("--showcase-only", action="store_true", help="仅预切评测视频外观/结构/拆解高清片段")
+    cli.add_argument("--product-ids", nargs="+", metavar="KMID", help="仅预切指定商品的片段")
     cli.add_argument("--scope", choices=_PRECUT_TIERS[::-1], default="all",
                      help="预切全部、每个版本首段或每款商品首段（默认全部）")
     cli.add_argument("--delay", type=float, default=3.5, help="相邻下载间隔秒数（默认 3.5）")
     cli.add_argument("--cooldown", type=float, default=300.0, help="连续失败 3 次后冷却秒数（默认 300，0 立即停止）")
-    cli.add_argument("--limit", type=int, help="最多尝试的未缓存片段数")
+    cli.add_argument("--limit", type=int, help="最多尝试的未缓存片段数，打字音和评测分别计数")
     cli.add_argument("--follow", type=float, default=0.0, help="每轮结束后等待多少秒再扫描（默认 0，只扫一遍）")
     cli.add_argument("--idle-rounds", type=int, default=_DEFAULT_IDLE_ROUNDS,
                      help="跟随时连续空闲多少轮后退出（默认 %(default)s）")
@@ -696,19 +805,37 @@ def main(argv=None):
         cli.error("--idle-rounds 必须是正整数")
 
     if not args.precut:
-        serve(args.root, args.host, args.port)
+        if args.showcase or args.showcase_only or args.product_ids:
+            cli.error("--showcase、--showcase-only、--product-ids 需要 --precut")
+        if args.quality == "480p" and not args.upgrade_quality:
+            serve(args.root, args.host, args.port)
+        else:
+            serve(args.root, args.host, args.port, quality=args.quality, upgrade_quality=args.upgrade_quality)
         return 0
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    result = precut_video_clips(IntakeConfig(root=args.root), scope=args.scope, delay_sec=args.delay,
-                                cooldown_sec=args.cooldown, limit=args.limit, follow_sec=args.follow,
-                                max_idle_rounds=args.idle_rounds if args.follow else 0,
-                                sleep=time.sleep, out=sys.stdout)
+    config = IntakeConfig(root=args.root)
+    options = dict(product_ids=args.product_ids, quality=args.quality, upgrade_quality=args.upgrade_quality,
+                   delay_sec=args.delay, cooldown_sec=args.cooldown, limit=args.limit, sleep=time.sleep, out=sys.stdout)
     reasons = {"completed": "完成", "limit": "达到上限", "circuit_breaker": "连续失败，已熔断",
                "interrupted": "已中断"}
-    print(f"预切{reasons[result['stopped_reason']]}，目标 {result['total_targets']}，"
-          f"已有缓存 {result['already_cached']}，新切 {result['newly_cut']}，失败 {result['failed']}。", flush=True)
+
+    def summary(label, result):
+        print(f"{label}预切{reasons[result['stopped_reason']]}，目标 {result['total_targets']}，"
+              f"已有缓存 {result['already_cached']}，新切 {result['newly_cut']}，失败 {result['failed']}。", flush=True)
+
+    if not args.showcase_only:
+        result = precut_video_clips(config, scope=args.scope, follow_sec=args.follow,
+                                    max_idle_rounds=args.idle_rounds if args.follow else 0, **options)
+        summary("打字音" if args.showcase else "", result)
+        if result["stopped_reason"] in ("interrupted", "circuit_breaker"):
+            return 0
+    if args.showcase or args.showcase_only:
+        from .showcase import precut_showcase_clips
+
+        result = precut_showcase_clips(config, **options)
+        summary(f"评测外观/结构/拆解（{result['total_assets']} 条，未定位 {result['no_window']} 条）", result)
     return 0
 
 

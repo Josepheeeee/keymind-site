@@ -6,6 +6,7 @@ import sys
 
 from .catalog import PILOT_IDS, load_catalog, video_products
 from .config import ALL_PLATFORMS, DEFAULT_PLATFORMS, IntakeConfig, intake_root
+from .preview_server import VIDEO_QUALITIES
 from .report import check_env, export_snapshots, verify
 from .runner import Runner
 from .schemas import sanitize_detail
@@ -30,6 +31,12 @@ def parser():
     cli.add_argument("--resume", action="store_true",
                      help="断点续跑，采集时跳过已有原料或全部所选平台均已完成的商品")
     cli.add_argument("--with-derived", action="store_true", help="在 all 或 gpu 阶段并发切片、提取")
+    cli.add_argument("--with-hd-video-clips", action="store_true",
+                     help="在 all、gpu 或 derive 每批结束后串行预切 B 站打字音与评测视频片段")
+    cli.add_argument("--video-quality", choices=VIDEO_QUALITIES, default="1080p",
+                     help="批末视频片段的画质，默认 %(default)s")
+    cli.add_argument("--upgrade-video-quality", action="store_true",
+                     help="批末预切时重切低于目标画质的缓存片段")
     cli.add_argument("--multi-switch-ocr-only", action="store_true",
                      help="仅为已转写的多轴素材补低清画面（fetch）或识别本地画面（gpu），不搜源")
     cli.add_argument("--derive-only", choices=("all", "clips", "specs"), default="all",
@@ -44,10 +51,14 @@ def parser():
                           "搜索与详情仍按单线程限速（B 站间隔 3–6 秒）")
     cli.add_argument("--batch-size", type=int, default=0, metavar="N",
                      help="每批商品数，每批结束更新快照，默认 0 不分批")
+    cli.add_argument("--max-passes", type=int, choices=(1, 2), default=IntakeConfig.max_passes,
+                     help="最多采集遍数，1 仅搜标准词，默认 2 允许扩词补采")
     cli.add_argument("--cooldown", type=float, default=600, metavar="SECONDS",
                      help="两遍间隔及末遍熔断后的批间冷却，默认 600 秒")
     cli.add_argument("--delay-scale", type=float, default=IntakeConfig.delay_scale,
                      help="搜索和详情请求的间隔倍率，默认 %(default)s")
+    cli.add_argument("--search-min-interval", type=float, default=IntakeConfig.search_min_interval,
+                     metavar="SECONDS", help="同平台两次搜索的最短间隔秒数，默认 0，不限制详情请求")
     cli.add_argument("--max-circuit-recoveries", type=int, default=IntakeConfig.max_circuit_recoveries,
                      metavar="N", help="熔断后连续原地冷却并重试的次数上限，默认 0 关闭")
     cli.add_argument("--risk-backoff", action="store_true",
@@ -87,6 +98,10 @@ def main(argv=None):
         cli.error("--batch-size 必须是非负整数")
     if args.batch_size and (args.multi_switch_ocr_only or args.stage == "derive"):
         cli.error("--batch-size 大于 0 时不可与 --multi-switch-ocr-only 或 --stage derive 同用")
+    if args.upgrade_video_quality and not args.with_hd_video_clips:
+        cli.error("--upgrade-video-quality 需要 --with-hd-video-clips")
+    if args.with_hd_video_clips and (args.stage not in ("all", "gpu", "derive") or args.multi_switch_ocr_only):
+        cli.error("--with-hd-video-clips 仅用于 all、gpu 或 derive，不可与 --multi-switch-ocr-only 同用")
     if args.multi_switch_ocr_only and (args.stage not in ("fetch", "gpu") or args.with_derived
                                        or not (args.pilot or args.ids or args.range)):
         cli.error("--multi-switch-ocr-only 需要明确试点、编号或区间及 fetch / gpu，不可并发派生")
@@ -105,6 +120,7 @@ def main(argv=None):
     try:
         config = IntakeConfig(root=args.root, cooldown=args.cooldown, platforms=tuple(args.platforms),
                               download_workers=args.download_workers, delay_scale=args.delay_scale,
+                              max_passes=args.max_passes, search_min_interval=args.search_min_interval,
                               max_circuit_recoveries=args.max_circuit_recoveries,
                               risk_backoff=args.risk_backoff)
     except ValueError as exc:
@@ -142,6 +158,8 @@ def main(argv=None):
                 products = [p for p in products if p.product_id in ids]
             coverage = Runner(state, catalog).run(
                 products, args.stage, args.retry_issues, resume=args.resume, with_derived=args.with_derived,
+                with_hd_video_clips=args.with_hd_video_clips, video_quality=args.video_quality,
+                upgrade_video_quality=args.upgrade_video_quality,
                 multi_switch_ocr_only=args.multi_switch_ocr_only, batch_size=args.batch_size,
                 derive_only=args.derive_only, force_derived=args.force_derived,
                 llm_max_calls=args.llm_max_calls, llm_budget_cny=args.llm_budget_cny)

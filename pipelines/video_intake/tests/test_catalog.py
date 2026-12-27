@@ -163,6 +163,53 @@ class CatalogTests(unittest.TestCase):
                 expected = "--resume 不可与" if args[0] == "--resume" else args[0]
                 self.assertIn(expected, errors.getvalue().splitlines()[-1])
 
+    def test_search_limits_config_validate_types_and_bounds(self):
+        defaults = IntakeConfig()
+        self.assertEqual((defaults.max_passes, defaults.search_min_interval), (2, 0.0))
+        IntakeConfig(max_passes=1, search_min_interval=0)
+        IntakeConfig(max_passes=2, search_min_interval=12.5)
+        for name, values in (
+            ("max_passes", (0, 3, 1.0, "2", True, False, None)),
+            ("search_min_interval", (-1, float("nan"), float("inf"), None, "1", True, False)),
+        ):
+            for value in values:
+                with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                    IntakeConfig(**{name: value})
+
+    def test_search_limits_and_hd_cli_defaults_and_forwarding(self):
+        defaults = parser().parse_args([])
+        self.assertEqual((defaults.max_passes, defaults.search_min_interval), (2, 0.0))
+        self.assertEqual((defaults.with_hd_video_clips, defaults.video_quality,
+                          defaults.upgrade_video_quality), (False, "1080p", False))
+        with (tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()),
+              patch("pipelines.video_intake.__main__.Runner") as runner):
+            runner.return_value.run.return_value = {
+                "fetched_assets": 0, "completed_assets": 0,
+                "pilot": {"covered_products": 0}, "full": {"covered_products": 0},
+            }
+            self.assertEqual(main(["--root", tmp, "--all", "--resume", "--max-passes", "1",
+                                   "--search-min-interval", "12.5", "--with-hd-video-clips",
+                                   "--video-quality", "best", "--upgrade-video-quality"]), 0)
+        config = runner.call_args.args[0].config
+        self.assertEqual((config.max_passes, config.search_min_interval), (1, 12.5))
+        options = runner.return_value.run.call_args.kwargs
+        self.assertEqual((options["with_hd_video_clips"], options["video_quality"],
+                          options["upgrade_video_quality"]), (True, "best", True))
+
+    def test_search_limits_and_hd_cli_reject_invalid_values_and_conflicts(self):
+        for args in (["--max-passes", "0"], ["--max-passes", "3"], ["--max-passes", "1.5"],
+                     ["--search-min-interval", "nan"], ["--search-min-interval", "-1"],
+                     ["--search-min-interval", "inf"], ["--video-quality", "720p"],
+                     ["--upgrade-video-quality"], ["--with-hd-video-clips", "--stage", "fetch"],
+                     ["--with-hd-video-clips", "--stage", "gpu", "--multi-switch-ocr-only"]):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as tmp:
+                errors = io.StringIO()
+                with (redirect_stderr(errors), patch("pipelines.video_intake.__main__.Runner"),
+                      self.assertRaises(SystemExit) as caught):
+                    main(["--root", tmp, "--pilot", *args])
+                self.assertEqual(caught.exception.code, 2)
+                self.assertIn(args[0], errors.getvalue().splitlines()[-1])
+
     def test_download_workers_config(self):
         self.assertEqual(IntakeConfig().download_workers, 3)
         for count in (1, 2, 4):

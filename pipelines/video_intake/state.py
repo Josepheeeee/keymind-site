@@ -7,7 +7,7 @@ from pathlib import Path
 import sqlite3
 from threading import RLock
 
-from .config import TYPES
+from .config import TYPES, validate_max_passes
 from .matcher import normalize
 from .schemas import Candidate, IssueRecord, RawMeta, RETRYABLE, archive_fields, now, public_title
 
@@ -105,11 +105,14 @@ class IntakeState:
             db.execute("UPDATE runs SET finished_at=?,passes_completed=? WHERE id=?",
                        (now(), passes, run_id))
 
-    def mark_product_done(self, product_id: str, platform: str):
+    def mark_product_done(self, product_id: str, platform: str, *, status: str = "done"):
+        if status not in ("done", "pass1_done"):
+            raise ValueError("商品检查点仅支持 done 或 pass1_done")
         with self.transaction() as db:
             db.execute("""INSERT INTO product_checkpoints(product_id,platform,status,updated_at)
-                VALUES(?,?,'done',?) ON CONFLICT(product_id,platform) DO UPDATE SET
-                status=excluded.status, updated_at=excluded.updated_at""", (product_id, platform, now()))
+                VALUES(?,?,?,?) ON CONFLICT(product_id,platform) DO UPDATE SET
+                status=CASE WHEN product_checkpoints.status='done' THEN 'done' ELSE excluded.status END,
+                updated_at=excluded.updated_at""", (product_id, platform, status, now()))
 
     def covered_product_ids(self) -> set[str]:
         """续跑按原料下载成功判断覆盖，不要求已转写或两桶满额。"""
@@ -117,18 +120,20 @@ class IntakeState:
             JOIN raw_assets USING(platform,source_id) WHERE fetch_status='done'""")
         return {row[0] for row in rows}
 
-    def checkpoint_done_ids(self, platforms) -> set[str]:
+    def checkpoint_done_ids(self, platforms, *, max_passes: int = 2) -> set[str]:
+        validate_max_passes(max_passes)
         platforms = tuple(dict.fromkeys(platforms))
         if not platforms:
             return set()
+        completed = "status='done'" if max_passes == 2 else "status IN ('done', 'pass1_done')"
         placeholders = ",".join("?" for _ in platforms)
         rows = self.rows(f"""SELECT product_id FROM product_checkpoints
-            WHERE status='done' AND platform IN ({placeholders})
+            WHERE {completed} AND platform IN ({placeholders})
             GROUP BY product_id HAVING COUNT(*)=?""", (*platforms, len(platforms)))
         return {row[0] for row in rows}
 
-    def resumable_products(self, products, platforms) -> list:
-        skip = self.covered_product_ids() | self.checkpoint_done_ids(platforms)
+    def resumable_products(self, products, platforms, *, max_passes: int = 2) -> list:
+        skip = self.covered_product_ids() | self.checkpoint_done_ids(platforms, max_passes=max_passes)
         return [p for p in products if p.product_id not in skip]
 
     def cache(self, platform, query, candidates, page=1):

@@ -15,6 +15,11 @@ def intake_root() -> Path:
     return Path(os.environ.get("KEYMIND_INTAKE_ROOT") or r"E:\keymind_intake_v3")
 
 
+def validate_max_passes(max_passes: int):
+    if type(max_passes) is not int or max_passes not in (1, 2):
+        raise ValueError("--max-passes 仅支持 1 或 2")
+
+
 @dataclass(frozen=True)
 class IntakeConfig:
     root: Path = field(default_factory=intake_root)
@@ -35,6 +40,8 @@ class IntakeConfig:
     max_circuit_recoveries: int = field(default=0, kw_only=True)
     max_cooldown: float = field(default=1800.0, kw_only=True)
     risk_backoff: bool = field(default=False, kw_only=True)
+    max_passes: int = field(default=2, kw_only=True)
+    search_min_interval: float = field(default=0.0, kw_only=True)
 
     def __post_init__(self):
         object.__setattr__(self, "root", Path(self.root))
@@ -47,7 +54,9 @@ class IntakeConfig:
             raise ValueError("评测目标 3–5，打字音目标 2–6，单款上限须覆盖两桶合计且最多 12")
         if self.risk_threshold < 1 or not math.isfinite(self.cooldown) or self.cooldown < 0:
             raise ValueError("熔断阈值或冷却时间非法")
-        for label, value in (("--delay-scale", self.delay_scale), ("最大冷却时间", self.max_cooldown)):
+        validate_max_passes(self.max_passes)
+        for label, value in (("--delay-scale", self.delay_scale), ("最大冷却时间", self.max_cooldown),
+                             ("--search-min-interval", self.search_min_interval)):
             if (isinstance(value, bool) or not isinstance(value, (int, float))
                     or not math.isfinite(value) or value < 0):
                 raise ValueError(f"{label} 必须是有限非负数")
