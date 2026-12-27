@@ -27,6 +27,8 @@ def parser():
     action.add_argument("--report", action="store_true", help="从 SQLite 重建索引和报告")
     cli.add_argument("--stage", choices=("all", "fetch", "gpu", "derive"), default="all",
                      help="联合采集、只抓取、只转写或从已转写原料生成派生文件")
+    cli.add_argument("--resume", action="store_true",
+                     help="断点续跑，采集时跳过已有原料或全部所选平台均已完成的商品")
     cli.add_argument("--with-derived", action="store_true", help="在 all 或 gpu 阶段并发切片、提取")
     cli.add_argument("--multi-switch-ocr-only", action="store_true",
                      help="仅为已转写的多轴素材补低清画面（fetch）或识别本地画面（gpu），不搜源")
@@ -44,6 +46,12 @@ def parser():
                      help="每批商品数，每批结束更新快照，默认 0 不分批")
     cli.add_argument("--cooldown", type=float, default=600, metavar="SECONDS",
                      help="两遍间隔及末遍熔断后的批间冷却，默认 600 秒")
+    cli.add_argument("--delay-scale", type=float, default=IntakeConfig.delay_scale,
+                     help="搜索和详情请求的间隔倍率，默认 %(default)s")
+    cli.add_argument("--max-circuit-recoveries", type=int, default=IntakeConfig.max_circuit_recoveries,
+                     metavar="N", help="熔断后连续原地冷却并重试的次数上限，默认 0 关闭")
+    cli.add_argument("--risk-backoff", action="store_true",
+                     help="遇到风控时延长请求间隔，连续成功后逐步恢复")
     cli.add_argument("--root", type=Path, default=intake_root(), metavar="PATH", help="覆盖原料根目录")
     return cli
 
@@ -73,6 +81,8 @@ def _select(cli, args, catalog):
 def main(argv=None):
     cli = parser()
     args = cli.parse_args(argv)
+    if args.resume and (args.retry_issues or args.multi_switch_ocr_only or args.stage == "derive"):
+        cli.error("--resume 不可与 --retry-issues、--multi-switch-ocr-only 或 --stage derive 同用")
     if args.batch_size < 0:
         cli.error("--batch-size 必须是非负整数")
     if args.batch_size and (args.multi_switch_ocr_only or args.stage == "derive"):
@@ -94,7 +104,9 @@ def main(argv=None):
         cli.error("派生选项需要 --stage derive 或 --with-derived")
     try:
         config = IntakeConfig(root=args.root, cooldown=args.cooldown, platforms=tuple(args.platforms),
-                              download_workers=args.download_workers)
+                              download_workers=args.download_workers, delay_scale=args.delay_scale,
+                              max_circuit_recoveries=args.max_circuit_recoveries,
+                              risk_backoff=args.risk_backoff)
     except ValueError as exc:
         cli.error(str(exc))
     if args.check_env:
@@ -129,7 +141,7 @@ def main(argv=None):
                 ids = {pid for row in state.derived_rows() for pid in row["product_ids"]}
                 products = [p for p in products if p.product_id in ids]
             coverage = Runner(state, catalog).run(
-                products, args.stage, args.retry_issues, with_derived=args.with_derived,
+                products, args.stage, args.retry_issues, resume=args.resume, with_derived=args.with_derived,
                 multi_switch_ocr_only=args.multi_switch_ocr_only, batch_size=args.batch_size,
                 derive_only=args.derive_only, force_derived=args.force_derived,
                 llm_max_calls=args.llm_max_calls, llm_budget_cny=args.llm_budget_cny)

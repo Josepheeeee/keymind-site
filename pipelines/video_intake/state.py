@@ -28,6 +28,13 @@ CREATE TABLE IF NOT EXISTS asset_products (
     FOREIGN KEY(platform,source_id) REFERENCES raw_assets(platform,source_id)
 );
 CREATE INDEX IF NOT EXISTS by_product ON asset_products(product_id);
+CREATE TABLE IF NOT EXISTS product_checkpoints (
+    product_id TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    status TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY(product_id, platform)
+);
 CREATE TABLE IF NOT EXISTS derived_audio (
     platform TEXT, source_id TEXT, status TEXT NOT NULL, clip_count INTEGER NOT NULL,
     best_score REAL NOT NULL, updated_at TEXT NOT NULL, error_detail TEXT NOT NULL,
@@ -97,6 +104,32 @@ class IntakeState:
         with self.transaction() as db:
             db.execute("UPDATE runs SET finished_at=?,passes_completed=? WHERE id=?",
                        (now(), passes, run_id))
+
+    def mark_product_done(self, product_id: str, platform: str):
+        with self.transaction() as db:
+            db.execute("""INSERT INTO product_checkpoints(product_id,platform,status,updated_at)
+                VALUES(?,?,'done',?) ON CONFLICT(product_id,platform) DO UPDATE SET
+                status=excluded.status, updated_at=excluded.updated_at""", (product_id, platform, now()))
+
+    def covered_product_ids(self) -> set[str]:
+        """续跑按原料下载成功判断覆盖，不要求已转写或两桶满额。"""
+        rows = self.rows("""SELECT DISTINCT product_id FROM asset_products
+            JOIN raw_assets USING(platform,source_id) WHERE fetch_status='done'""")
+        return {row[0] for row in rows}
+
+    def checkpoint_done_ids(self, platforms) -> set[str]:
+        platforms = tuple(dict.fromkeys(platforms))
+        if not platforms:
+            return set()
+        placeholders = ",".join("?" for _ in platforms)
+        rows = self.rows(f"""SELECT product_id FROM product_checkpoints
+            WHERE status='done' AND platform IN ({placeholders})
+            GROUP BY product_id HAVING COUNT(*)=?""", (*platforms, len(platforms)))
+        return {row[0] for row in rows}
+
+    def resumable_products(self, products, platforms) -> list:
+        skip = self.covered_product_ids() | self.checkpoint_done_ids(platforms)
+        return [p for p in products if p.product_id not in skip]
 
     def cache(self, platform, query, candidates, page=1):
         # 带签名的直链只在当次抓取中使用，重搜可取得新凭证。

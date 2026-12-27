@@ -31,6 +31,10 @@ class IntakeConfig:
     title_noise: str = TITLE_NOISE
     cleanup_video: bool = True
     download_workers: int = 3
+    delay_scale: float = field(default=1.0, kw_only=True)
+    max_circuit_recoveries: int = field(default=0, kw_only=True)
+    max_cooldown: float = field(default=1800.0, kw_only=True)
+    risk_backoff: bool = field(default=False, kw_only=True)
 
     def __post_init__(self):
         object.__setattr__(self, "root", Path(self.root))
@@ -43,6 +47,14 @@ class IntakeConfig:
             raise ValueError("评测目标 3–5，打字音目标 2–6，单款上限须覆盖两桶合计且最多 12")
         if self.risk_threshold < 1 or not math.isfinite(self.cooldown) or self.cooldown < 0:
             raise ValueError("熔断阈值或冷却时间非法")
+        for label, value in (("--delay-scale", self.delay_scale), ("最大冷却时间", self.max_cooldown)):
+            if (isinstance(value, bool) or not isinstance(value, (int, float))
+                    or not math.isfinite(value) or value < 0):
+                raise ValueError(f"{label} 必须是有限非负数")
+        if type(self.max_circuit_recoveries) is not int or self.max_circuit_recoveries < 0:
+            raise ValueError("--max-circuit-recoveries 必须是非负整数")
+        if not isinstance(self.risk_backoff, bool):
+            raise ValueError("风控退避开关必须是布尔值")
         if type(self.download_workers) is not int or not 1 <= self.download_workers <= 4:
             raise ValueError("下载线程数必须是 1–4 的整数")
         for keys, bounds in ((self.platforms, self.delays), (TYPES, self.durations)):

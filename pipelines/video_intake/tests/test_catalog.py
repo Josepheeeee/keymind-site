@@ -117,6 +117,52 @@ class CatalogTests(unittest.TestCase):
             with self.subTest(params=params), self.assertRaises(ValueError):
                 IntakeConfig(**params)
 
+    def test_resilience_config_defaults_and_bounds(self):
+        defaults = IntakeConfig()
+        self.assertEqual((defaults.cooldown, defaults.delay_scale, defaults.max_circuit_recoveries,
+                          defaults.max_cooldown, defaults.risk_backoff), (600, 1.0, 0, 1800.0, False))
+        IntakeConfig(delay_scale=0, max_cooldown=0, max_circuit_recoveries=0)
+        IntakeConfig(delay_scale=1.5, max_cooldown=900.5, max_circuit_recoveries=2, risk_backoff=True)
+        for name, values in (
+            ("delay_scale", (-1, float("nan"), float("inf"), None, "1", True, False)),
+            ("max_cooldown", (-1, float("nan"), float("inf"), None, "1", True, False)),
+            ("max_circuit_recoveries", (-1, 1.5, True, False)),
+            ("risk_backoff", (0, 1, "false", None)),
+        ):
+            for value in values:
+                with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                    IntakeConfig(**{name: value})
+
+    def test_resilience_cli_defaults_and_forwarding(self):
+        defaults = parser().parse_args([])
+        self.assertEqual((defaults.resume, defaults.delay_scale, defaults.max_circuit_recoveries,
+                          defaults.risk_backoff), (False, 1.0, 0, False))
+        with (tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()),
+              patch("pipelines.video_intake.__main__.Runner") as runner):
+            runner.return_value.run.return_value = {
+                "fetched_assets": 0, "completed_assets": 0,
+                "pilot": {"covered_products": 0}, "full": {"covered_products": 0},
+            }
+            self.assertEqual(main(["--root", tmp, "--all", "--resume", "--delay-scale", "2.5",
+                                   "--max-circuit-recoveries", "3", "--risk-backoff"]), 0)
+        config = runner.call_args.args[0].config
+        self.assertEqual((config.delay_scale, config.max_circuit_recoveries, config.risk_backoff),
+                         (2.5, 3, True))
+        self.assertIs(runner.return_value.run.call_args.kwargs["resume"], True)
+
+    def test_resilience_cli_rejects_conflicts_and_invalid_values(self):
+        for args in (["--resume", "--retry-issues"], ["--resume", "--stage", "derive"],
+                     ["--resume", "--pilot", "--stage", "fetch", "--multi-switch-ocr-only"],
+                     ["--delay-scale", "nan"], ["--delay-scale", "-1"],
+                     ["--max-circuit-recoveries", "-1"], ["--max-circuit-recoveries", "1.5"]):
+            with self.subTest(args=args), tempfile.TemporaryDirectory() as tmp:
+                errors = io.StringIO()
+                with redirect_stderr(errors), self.assertRaises(SystemExit) as caught:
+                    main(["--root", tmp, *args])
+                self.assertEqual(caught.exception.code, 2)
+                expected = "--resume 不可与" if args[0] == "--resume" else args[0]
+                self.assertIn(expected, errors.getvalue().splitlines()[-1])
+
     def test_download_workers_config(self):
         self.assertEqual(IntakeConfig().download_workers, 3)
         for count in (1, 2, 4):

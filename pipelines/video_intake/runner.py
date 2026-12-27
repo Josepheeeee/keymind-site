@@ -43,6 +43,10 @@ class CircuitBreaker:
         with self._lock:
             self._streaks[source] += 1
 
+    def reset(self):
+        with self._lock:
+            self._streaks.clear()
+
     def success(self, source="api"):
         # 详情成功不能掩盖连续的下载风控，迟到的成功也不能解除本遍熔断。
         with self._lock:
@@ -90,6 +94,12 @@ class FetchWorker:
         self.runner, self.state, self.config = runner, runner.state, runner.config
         self.pass_no, self.jobs, self.media = pass_no, jobs, media
         self.breakers = {p: CircuitBreaker(self.config.risk_threshold) for p in self.config.platforms}
+        self.hard_blocked = False
+        self.consecutive_recoveries = 0
+        # 仅 Fetch 线程执行非下载请求。None 表示查询外，否则记录本次尝试是否有在线请求成功。
+        self._query_live_ok: bool | None = None
+        self._pace_multiplier = defaultdict(lambda: 1.0)
+        self._clean_streak = Counter()
         self.attempted = set()
         self.last_request = set()
         self.details = {}
@@ -128,6 +138,38 @@ class FetchWorker:
             if self.breakers[platform].is_open:
                 return ErrorCode.CIRCUIT
 
+    def _open_platforms_if_all_blocked(self) -> list[str]:
+        with self.lock:
+            active = self.providers.keys() - self.runner.expired
+            if not active or any(p not in self.breakers or not self.breakers[p].is_open for p in active):
+                return []
+            return [p for p in self.config.platforms if p in self.providers and self.breakers[p].is_open]
+
+    def _recover_or_halt(self, pid: str) -> bool:
+        limit = self.config.max_circuit_recoveries
+        if not limit:
+            return False
+        open_platforms = self._open_platforms_if_all_blocked()
+        if not open_platforms:
+            return False
+        if self.consecutive_recoveries >= limit:
+            self.hard_blocked = self.runner.hard_blocked = True
+            print("平台持续风控，已达原地恢复上限，保存当前进度后停止后续采集。", flush=True)
+            return False
+
+        # 先排空下载，避免上一轮迟到的风控响应污染重置后的计数。
+        self._wait_downloads()
+        cooldown = self.config.cooldown
+        wait_sec = (min(cooldown * (2 ** self.consecutive_recoveries), max(cooldown, self.config.max_cooldown))
+                    if cooldown > 0 else 0.0)
+        self.consecutive_recoveries += 1
+        print(f"平台 {','.join(open_platforms)} 触发熔断，原地冷却 {wait_sec:.0f} 秒后恢复"
+              f"（连续第 {self.consecutive_recoveries}/{limit} 次），继续 {pid}", flush=True)
+        self.runner.sleep(wait_sec)
+        for platform in open_platforms:
+            self.breakers[platform].reset()
+        return True
+
     def _issue(self, pid, platform, stage, code, detail="", query="", candidate=None):
         issue = IssueRecord(pid, platform, stage, code, self.pass_no, str(detail),
                             candidate.matched_query if candidate else query,
@@ -135,13 +177,22 @@ class FetchWorker:
         self.state.record(issue)
         if stage == "ocr" and candidate:
             self.state.mark_status(candidate.key, ocr="needs_video" if code in RETRYABLE else "failed")
-        if code in RETRYABLE and issue.query and stage != "ocr":
-            with self.lock:
+        with self.lock:
+            if code in (ErrorCode.RISK, ErrorCode.CIRCUIT, ErrorCode.COOKIE):
+                # 共享合集只记一条下载故障，所有预留了该来源的商品都需保留续跑资格。
+                ids = (pid,)
+                if stage == "download" and candidate and candidate.key in self.in_flight:
+                    _, ids = self.in_flight[candidate.key]
+                self.runner._batch_incomplete.update((i, platform) for i in ids)
+            if code in RETRYABLE and issue.query and stage != "ocr":
                 self.runner.retries[pid, platform].add(issue.query)
 
     def _pace(self, platform):
         if platform in self.last_request:
-            self.runner.sleep(random.uniform(*self.config.delays[platform]))
+            lo, hi = self.config.delays[platform]
+            with self.lock:
+                scale = self.config.delay_scale * self._pace_multiplier[platform]
+            self.runner.sleep(random.uniform(lo * scale, hi * scale))
         self.last_request.add(platform)
 
     def _call(self, pid, platform, stage, func, *, query="", candidate=None):
@@ -160,9 +211,15 @@ class FetchWorker:
                 raise RuntimeError("下载器未返回音轨")
         except Exception as exc:
             code = _error(exc, stage)
+            backoff = 0.0
             with self.lock:
                 if code == ErrorCode.RISK:
                     breaker.risk(source)
+                    if self.config.risk_backoff:
+                        self._pace_multiplier[platform] = min(3.0, self._pace_multiplier[platform] + 0.5)
+                        self._clean_streak[platform] = 0
+                        if not breaker.is_open and stage != "download" and self.config.cooldown > 0:
+                            backoff = min(self.config.cooldown / 10.0, 60.0) * breaker.streak
                 else:
                     breaker.success(source)
                 if code == ErrorCode.COOKIE:
@@ -170,10 +227,23 @@ class FetchWorker:
                 if code == ErrorCode.AUDIO:
                     self.runner.corrupt.add(candidate.key)
             self._issue(pid, platform, stage, code, exc, query, candidate)
+            if backoff:
+                self.runner.sleep(backoff)
             if stage == "enrich" and code in (ErrorCode.PARSE, ErrorCode.TIMEOUT):
                 return getattr(exc, "partial", None) or candidate
             return None
-        breaker.success(source)
+        with self.lock:
+            breaker.success(source)
+            if stage != "download":
+                if self._query_live_ok is not None:
+                    self._query_live_ok = True
+                elif not self._blocked(platform):
+                    self.consecutive_recoveries = 0
+                if self.config.risk_backoff:
+                    self._clean_streak[platform] += 1
+                    if self._clean_streak[platform] >= 10:
+                        self._pace_multiplier[platform] = max(1.0, self._pace_multiplier[platform] - 0.25)
+                        self._clean_streak[platform] = 0
         return result
 
     def _enrich(self, pid, candidate):
@@ -192,17 +262,18 @@ class FetchWorker:
         return replace(self.details[key], video_type=candidate.video_type,
                        is_compilation=candidate.is_compilation, matched_query=candidate.matched_query)
 
-    def _search(self, product, platform, query, retry, deferred):
+    def _search(self, product, platform, query, retry, deferred) -> bool:
+        """返回是否取得搜索结果，便于详情熔断时复用已取回的公共卡片。"""
         pid = product.product_id
         provider = self.providers[platform]
         # 直链随会话过期，抖音与小红书每次从响应取得最新凭据。
-        # 仅在同一批内复用 B 站公共卡片，后续批次允许缺额款发现新视频。
+        # 同一次运行跨批复用 B 站公共卡片，显式重试和下次运行仍重新搜索。
         cached = platform == "bilibili" and not retry and query in self.runner.searched
         hits = self.state.cached(platform, query) if cached else None
         if hits is None:
             hits = self._call(pid, platform, "search", lambda: provider.search(query), query=query)
             if hits is None:
-                return
+                return False
             self.state.cache(platform, query, hits)
             if platform == "bilibili":
                 self.runner.searched.add(query)
@@ -239,6 +310,40 @@ class FetchWorker:
                     self._collect(match, [pid], deferred)
             except Exception as exc:
                 self._issue(pid, platform, "search", ErrorCode.PARSE, exc, query)
+        return True
+
+    def _run_query(self, product, platform, query, bucket, deferred):
+        """下载可能在搜词前或搜词期间触发熔断。恢复后重试当前词，不能推进到下一个词。"""
+        pid = product.product_id
+        retry = bucket is None
+        while True:
+            blocked = self._blocked(platform)
+            if blocked:
+                if blocked == ErrorCode.CIRCUIT:
+                    if self._recover_or_halt(pid):
+                        continue
+                    if not self.hard_blocked:
+                        self._issue(pid, platform, "search", blocked, query=query)
+                return False
+            self._query_live_ok = False
+            try:
+                searched = self._search(product, platform, query, retry, deferred)
+            except Exception as exc:
+                searched = False
+                self._issue(pid, platform, "search", _error(exc, "search"), exc, query)
+            finally:
+                live_ok = self._query_live_ok
+                self._query_live_ok = None
+            if searched:
+                retry = False  # 详情熔断时可复用刚取回的 B 站搜索卡。
+            blocked = self._blocked(platform)
+            # 搜索成功后详情仍可能熔断，纯缓存命中也不能证明平台已恢复。
+            if searched and live_ok and not blocked:
+                self.consecutive_recoveries = 0
+            if not self.config.max_circuit_recoveries or blocked != ErrorCode.CIRCUIT:
+                return True
+            if not self._recover_or_halt(pid):
+                return False
 
     def _product(self, product):
         pid = product.product_id
@@ -257,15 +362,13 @@ class FetchWorker:
                     return
                 if bucket and not gaps[bucket]:
                     continue
-                blocked = self._blocked(platform)
-                if blocked:
-                    if blocked == ErrorCode.CIRCUIT:
-                        self._issue(pid, platform, "search", blocked, query=query)
+                if not self._run_query(product, platform, query, bucket, deferred):
+                    if self.hard_blocked:
+                        return
                     break
-                try:
-                    self._search(product, platform, query, bucket is None, deferred)
-                except Exception as exc:
-                    self._issue(pid, platform, "search", _error(exc, "search"), exc, query)
+            else:
+                if not self._blocked(platform):
+                    self.runner._pass_completed[self.pass_no].add((pid, platform))
             # 同一遍、同一平台的所有词均已尝试，再用相同轴或未标轴的单品补足。
             for candidate in deferred.values():
                 if not self._deficits(pid)["typing"] or self._blocked(platform):
@@ -301,7 +404,9 @@ class FetchWorker:
             return
         enriched = self._enrich(ids[0], candidate)
         if not enriched:
-            self.attempted.add(key)
+            # 详情触发熔断时尚未提交下载，原地恢复后允许再查同一张卡。
+            if not self.config.max_circuit_recoveries or self._blocked(platform) != ErrorCode.CIRCUIT:
+                self.attempted.add(key)
             return
         enriched = self.runner.with_hints(enriched)
         # 详情标签可能补全试听证据，复核时同时更新分桶和对应缺额。
@@ -443,7 +548,7 @@ class FetchWorker:
                         break
                     if job is _DRAIN:
                         self._wait_downloads()
-                        if self.pass_no == 2:
+                        if self.pass_no == 2 and not self.hard_blocked:
                             self._fill_compilations()
                         if self.media is None:
                             # 下载池已停止投递，最后一批补画面请求排在退出信号前。
@@ -465,7 +570,7 @@ class FetchWorker:
                         except Exception as exc:
                             self._issue(job.product_id, self.config.platforms[0], "search", ErrorCode.PARSE, exc)
                         # 每次只投下一款，防止短时有效的画面请求排在全库之后。
-                        self.jobs.put(next(remaining, _DRAIN))
+                        self.jobs.put(_DRAIN if self.hard_blocked else next(remaining, _DRAIN))
         finally:
             if self.media is not None:
                 self.media.put(None)
@@ -543,6 +648,9 @@ class Runner:
         self.state, self.catalog = state, catalog
         self.derived = None
         self.last_pass_circuit_tripped = False
+        self.hard_blocked = False
+        self._batch_incomplete: set[tuple[str, str]] = set()
+        self._pass_completed: dict[int, set[tuple[str, str]]] = defaultdict(set)
         self.by_id = {p.product_id: p for p in catalog}
         self.matcher = Matcher(catalog, self.config)
         self.variants = VariantExtractor(catalog)
@@ -610,9 +718,11 @@ class Runner:
 
     def run(self, products, stage="all", retry_issues=False, *, batch_size=0, with_derived=False,
             multi_switch_ocr_only=False, derive_only="all", force_derived=False,
-            llm_max_calls=None, llm_budget_cny=None):
+            llm_max_calls=None, llm_budget_cny=None, resume=False):
         if stage not in ("all", "fetch", "gpu", "derive"):
             raise ValueError(stage)
+        if resume and (retry_issues or multi_switch_ocr_only or stage == "derive"):
+            raise ValueError("--resume 不可与 --retry-issues、--multi-switch-ocr-only 或 --stage derive 同用")
         if type(batch_size) is not int or batch_size < 0:
             raise ValueError("--batch-size 必须是非负整数")
         if batch_size and (multi_switch_ocr_only or stage == "derive"):
@@ -623,8 +733,17 @@ class Runner:
             raise ValueError(derive_only)
         self.derived = None
         self.last_pass_circuit_tripped = False
+        self.hard_blocked = False
+        self.searched = set()
         self.expired, self.corrupt, self.out_of_range = set(), set(), set()
         self.retries = defaultdict(set)
+        full_products = list(products)
+        products = full_products
+        if resume and stage in ("all", "fetch"):
+            pending = self.state.resumable_products(products, self.config.platforms)
+            skipped = len(products) - len(pending)
+            print(f"断点续跑：跳过 {skipped} 款已覆盖或已完成商品，待采集 {len(pending)} 款", flush=True)
+            products = pending
         if multi_switch_ocr_only:
             if stage not in ("fetch", "gpu") or with_derived or retry_issues:
                 raise ValueError("补多轴画面仅支持独立 fetch / gpu")
@@ -643,25 +762,34 @@ class Runner:
         if stage == "derive" or with_derived:
             derived_options = dict(only=derive_only, force=force_derived, max_calls=llm_max_calls,
                                    budget_cny=llm_budget_cny, standalone=stage == "derive")
-        if not batch_size:
-            return self._run_batch(products, stage, derived_options)
-        if not products:
-            # 没有可重试商品时，不新增空运行或用空报告覆盖上次进度。
+            if resume:
+                derived_options["report_products"] = full_products
+        if not products and (resume or batch_size):
+            # 空续跑仍按原范围汇总，只生成报告，不启动采集或重新派生已跳过的素材。
             coverage = export_snapshots(self.state, self.catalog)
             if with_derived:
-                coverage["derived"] = DerivedWorker(self.state, self.by_id, [], **derived_options).result()
+                derived_options["standalone"] = True
+                worker = DerivedWorker(self.state, self.by_id, [], **derived_options)
+                if resume and full_products:
+                    worker.run()
+                coverage["derived"] = worker.result()
             return coverage
+        if not batch_size:
+            return self._run_batch(products, stage, derived_options)
 
         starts = range(0, len(products), batch_size)
         before = self.state.rows("SELECT COUNT(*) FROM raw_assets")[0][0]
-        reported = self._reported_prefix(products) if with_derived else 0
+        reported = self._reported_prefix(products) if with_derived and not resume else 0
         for i, start in enumerate(starts, 1):
             end = start + batch_size
             batch = products[start:end]
-            if with_derived:
+            if with_derived and not resume:
                 derived_options["report_products"] = products[:max(end, reported)]
             coverage = self._run_batch(batch, stage, derived_options, batched=True)
             self._progress(i, len(starts), batch, coverage, before)
+            if self.hard_blocked:
+                print("平台持续风控已触发保护性停止，已保存当前进度，可使用 --resume 继续。", flush=True)
+                break
             before = coverage["fetched_assets"]
             if i == len(starts):
                 break
@@ -695,7 +823,8 @@ class Runner:
         print(line, flush=True)
 
     def _run_batch(self, products, stage, derived_options, *, batched=False):
-        self.searched = set()
+        self._batch_incomplete.clear()
+        self._pass_completed.clear()
         self.compilations = defaultdict(lambda: defaultdict(dict))
         if derived_options:
             self.derived = DerivedWorker(self.state, self.by_id, products, previous=self.derived, **derived_options)
@@ -721,11 +850,20 @@ class Runner:
         run_id = self.state.start_run(stage, ids)
         self._pass(products, stage, 1)
         passes = 1
-        if (stage != "gpu" and not (batched and self._all_expired)
+        if (stage != "gpu" and not self.hard_blocked and not (batched and self._all_expired)
                 and (self.state.under_quota(products) or self.state.pending(ids, video=True)
                      or (stage == "all" and self.state.pending(ids)))):
             self.sleep(self.config.cooldown)
             self._pass(products, stage, 2)
             passes += 1
+        if stage in ("all", "fetch") and not self.hard_blocked:
+            # 下载与补画面已收尾。以实际入库量为准，不能把在途预留名额当成满额。
+            for pid in ids:
+                full = not any(self.state.deficits(pid).values())
+                for platform in self.config.platforms:
+                    if platform in self.expired or (pid, platform) in self._batch_incomplete:
+                        continue
+                    if full or (passes == 2 and (pid, platform) in self._pass_completed[2]):
+                        self.state.mark_product_done(pid, platform)
         self.state.finish_run(run_id, passes)
         return export_snapshots(self.state, self.catalog)

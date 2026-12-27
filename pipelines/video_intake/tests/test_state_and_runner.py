@@ -15,12 +15,12 @@ import wave
 
 from pipelines.video_intake.__main__ import main
 from pipelines.video_intake.asr import format_srt
-from pipelines.video_intake.catalog import load_catalog
+from pipelines.video_intake.catalog import load_catalog, video_products
 from pipelines.video_intake.config import IntakeConfig, PLATFORMS
 from pipelines.video_intake.download import AudioCorruptError
 from pipelines.video_intake.providers.base import CookieExpiredError, RiskControlError, SearchParseError
 from pipelines.video_intake.report import verify
-from pipelines.video_intake.runner import CircuitBreaker, Runner
+from pipelines.video_intake.runner import CircuitBreaker, FetchWorker, Runner
 from pipelines.video_intake.schemas import (AudioMeta, Candidate, ErrorCode, IssueRecord, OcrCard,
                                             RawMeta, SubtitleMeta, VoiceInfo, sanitize_detail)
 from pipelines.video_intake.state import IntakeState
@@ -136,6 +136,128 @@ class PipelineTests(unittest.TestCase):
 
     def read(self, name):
         return json.loads((self.index / name).read_text("utf-8"))
+
+    def test_checkpoints_require_every_selected_platform_and_survive_reopen(self):
+        platforms = ("bilibili", "douyin")
+        self.state.mark_product_done("KM0001", "bilibili")
+        self.state.mark_product_done("KM0001", "xiaohongshu")
+        for platform in platforms:
+            self.state.mark_product_done("KM0002", platform)
+        with self.state.transaction() as db:
+            db.execute("UPDATE product_checkpoints SET status='pending' WHERE platform='douyin'")
+        self.assertEqual(self.state.checkpoint_done_ids(platforms), set())
+        self.state.mark_product_done("KM0002", "douyin")
+        with IntakeState(self.config) as reopened:
+            self.assertEqual(reopened.checkpoint_done_ids([]), set())
+            self.assertEqual(reopened.checkpoint_done_ids(["bilibili"]), {"KM0001", "KM0002"})
+            self.assertEqual(reopened.checkpoint_done_ids([*platforms, "douyin"]), {"KM0002"})
+            self.assertEqual(reopened.resumable_products(self.catalog[2::-1], platforms),
+                             [self.catalog[2], self.catalog[0]])
+
+    def test_resume_skips_fetched_assets_and_clean_zero_hits_but_gpu_still_runs(self):
+        def search(query):
+            if len(provider.queries) == 1:
+                raise RiskControlError("v_voucher")
+            return [candidate("partial")]
+
+        provider = Provider("bilibili", search)
+        runner = self.runner(provider)
+        runner.run(self.catalog[:2], "fetch")
+        # 第一款遇过风控，只有下载记录。第二款两遍搜完，零素材也有检查点。
+        self.assertEqual(self.state.covered_product_ids(), {"KM0001"})
+        self.assertEqual(self.state.checkpoint_done_ids(self.config.platforms), {"KM0002"})
+        self.assertEqual(self.state.under_quota(self.catalog[:2]), self.catalog[:2])
+        provider.queries.clear()
+        with redirect_stdout(io.StringIO()) as output:
+            runner.run(iter(self.catalog[:3]), "fetch", resume=True)
+        self.assertIn("断点续跑：跳过 2 款已覆盖或已完成商品，待采集 1 款", output.getvalue())
+        self.assertEqual(json.loads(self.state.rows("SELECT product_ids FROM runs ORDER BY id DESC")[0][0]),
+                         ["KM0003"])
+        self.assertTrue(provider.queries)
+        self.assertFalse(any("Rainy" in q or "Crush" in q for q in provider.queries))
+        runner.run(self.one, "gpu", resume=True)
+        self.assertEqual(self.media.transcripts, [("bilibili", "partial")])
+        with self.state.transaction() as db:
+            db.execute("UPDATE raw_assets SET fetch_status='failed'")
+        self.assertEqual(self.state.covered_product_ids(), set())
+
+    def test_resume_retries_risk_circuit_and_expired_products(self):
+        self.state.config = replace(self.config, risk_threshold=1)
+
+        def blocked(query):
+            raise RiskControlError("v_voucher")
+
+        def expired(query):
+            raise CookieExpiredError("登录失效")
+
+        provider = Provider("bilibili", blocked)
+        runner = self.runner(provider)
+        products = self.catalog[:2]
+        runner.run(products, "fetch")
+        self.assertEqual({(i.product_id, i.code) for i in self.state.issues()},
+                         {("KM0001", ErrorCode.RISK), ("KM0001", ErrorCode.CIRCUIT),
+                          ("KM0002", ErrorCode.CIRCUIT)})
+        for response in (expired, []):
+            self.assertEqual(self.state.resumable_products(products, self.config.platforms), products)
+            provider.response = response
+            provider.queries.clear()
+            with redirect_stdout(io.StringIO()):
+                runner.run(products, "fetch", resume=True)
+            self.assertTrue(provider.queries)
+        self.assertTrue(any(i.code == ErrorCode.COOKIE for i in self.state.issues()))
+        self.assertEqual(self.state.checkpoint_done_ids(self.config.platforms), {"KM0001", "KM0002"})
+
+    def test_full_quota_marks_done_even_without_a_second_pass(self):
+        self.state.config = replace(self.config, review_target=3, typing_target=2)
+        hits = [candidate(f"r{i}", f"Rainy75 评测 {i}") for i in range(3)]
+        hits += [candidate(f"t{i}", f"Rainy75 试打 {i}") for i in range(2)]
+        self.runner(Provider("bilibili", hits)).run(self.one, "fetch")
+        self.assertEqual(self.state.rows("SELECT passes_completed FROM runs")[0][0], 1)
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), {"KM0001"})
+        self.state.config = replace(self.state.config, platforms=("bilibili", "douyin"))
+        self.runner().run(self.one, "fetch")
+        self.assertEqual(self.state.checkpoint_done_ids(self.state.config.platforms), {"KM0001"})
+
+    def test_resume_preserves_full_derived_range_and_empty_resume_adds_no_run(self):
+        self.runner(Provider("bilibili", [candidate("prior")])).run(self.one)
+        provider = Provider("bilibili", [])
+        runner = self.runner(provider)
+        selected = self.catalog[:3]
+        ids = [p.product_id for p in selected]
+        root = self.config.derived_dir / "index"
+        paths = [root / "derived_summary.json", root / "pilot_inspection.md"]
+        options = dict(resume=True, with_derived=True, derive_only="clips")
+        with (patch("pipelines.video_intake.derived.slice_asset") as cut, redirect_stdout(io.StringIO())):
+            result = runner.run(selected, batch_size=1, **options)["derived"]
+            self.assertEqual(list(result["summary"]["products"]), ids)
+            self.assertEqual(result["summary"]["total_assets"], 1)
+            before = [path.read_bytes() for path in paths]
+            self.assertEqual(list(json.loads(before[0])["products"]), ids)
+            for pid in ids:
+                self.assertIn(pid, before[1].decode("utf-8"))
+            provider.queries.clear()
+            for size in (0, 1):
+                empty = runner.run(selected, batch_size=size, **options)["derived"]
+                self.assertEqual(empty["summary"], result["summary"])
+                self.assertEqual([path.read_bytes() for path in paths], before)
+            self.assertEqual(self.state.rows("SELECT COUNT(*) FROM runs")[0][0], 3)
+            self.assertEqual(provider.queries, [])
+            cut.assert_not_called()
+
+    def test_resume_unbatched_derived_report_includes_skipped_products(self):
+        self.state.mark_product_done("KM0001", "bilibili")
+        with redirect_stdout(io.StringIO()):
+            result = self.runner(Provider("bilibili", [])).run(
+                self.catalog[:2], resume=True, with_derived=True, derive_only="clips")
+        self.assertEqual(list(result["derived"]["summary"]["products"]), ["KM0001", "KM0002"])
+        self.assertEqual(json.loads(self.state.rows("SELECT product_ids FROM runs")[0][0]), ["KM0002"])
+
+    def test_runner_validates_resume_conflicts_before_starting(self):
+        for options in (dict(retry_issues=True), dict(multi_switch_ocr_only=True, stage="fetch"),
+                        dict(stage="derive")):
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, "--resume 不可与"):
+                self.runner().run(self.one, resume=True, **options)
+        self.assertEqual(self.state.rows("SELECT id FROM runs"), [])
 
     def test_batch_size_cli_validates_and_partitions_selected_products(self):
         for args in (["--stage", "gpu", "--batch-size", "-1"],
@@ -1241,3 +1363,204 @@ class PipelineTests(unittest.TestCase):
         for sid in ("../unsafe", "CON", "", "a:b"):
             with self.assertRaises(ValueError):
                 candidate(sid)
+
+    def test_recovery_retries_same_query_caps_cooldown_and_resets_after_success(self):
+        self.state.config = replace(self.config, risk_threshold=1, cooldown=10,
+                                    max_circuit_recoveries=3, max_cooldown=25)
+
+        def search(query):
+            # 首词连续熔断三次后成功，第二个词再熔断时应从首次冷却重新计数。
+            if len(provider.queries) in (1, 2, 3, 5):
+                raise RiskControlError("v_voucher")
+            return []
+
+        provider = Provider("bilibili", search)
+        runner = self.runner(provider)
+        delays = []
+        runner.sleep = delays.append
+        with redirect_stdout(io.StringIO()):
+            runner.run(self.catalog[:3], "fetch", batch_size=3)
+        self.assertFalse(runner.hard_blocked)
+        self.assertEqual(provider.queries[:6], ["WOBKEY Rainy 75 评测"] * 4 + ["WOBKEY Rainy 75 拆解"] * 2)
+        self.assertEqual([d for d in delays if d], [10, 20, 25, 10, 10])  # 最后一次为两遍之间的冷却。
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), {"KM0002", "KM0003"})
+        self.assertFalse(any(i.code == ErrorCode.CIRCUIT for i in self.state.issues()))
+
+    def test_full_selection_recovers_first_roundup_and_finishes_remaining_24_products(self):
+        selected = video_products(self.catalog)
+        with self.state.transaction() as db:
+            db.executemany("INSERT INTO product_checkpoints VALUES(?,'bilibili','done',datetime('now'))",
+                           [(p.product_id,) for p in selected[25:]])
+        self.state.config = replace(self.config, risk_threshold=1, max_circuit_recoveries=1)
+        roundup = "WOBKEY 键盘 横评"
+
+        def search(query):
+            if query == roundup and provider.queries.count(query) == 1:
+                raise RiskControlError("v_voucher")
+            return []
+
+        provider = Provider("bilibili", search)
+        runner = self.runner(provider)
+        with redirect_stdout(io.StringIO()) as output:
+            runner.run(selected, "fetch", resume=True, batch_size=25)
+        self.assertIn("跳过 951 款已覆盖或已完成商品，待采集 25 款", output.getvalue())
+        self.assertEqual(provider.queries.count(roundup), 2)
+        self.assertFalse(any(i.code == ErrorCode.CIRCUIT for i in self.state.issues()))
+        self.assertEqual(self.state.resumable_products(selected, self.config.platforms), self.one)
+
+    def test_retry_search_success_cannot_mask_repeated_roundup_detail_risk(self):
+        self.state.config = replace(self.config, risk_threshold=1, max_circuit_recoveries=1)
+        term = "WOBKEY Rainy 75 评测"
+
+        def search(query):
+            # 第一遍零命中。第二遍重搜成功后，只有查详情的请求一直失败。
+            if query == term and 2 <= provider.queries.count(term) <= 4:
+                return [candidate("roundup", "WOBKEY 三款键盘横评")]
+            return []
+
+        def blocked(hit):
+            raise RiskControlError("v_voucher")
+
+        provider = Provider("bilibili", search)
+        provider.enrich = blocked
+        runner = self.runner(provider)
+        with redirect_stdout(io.StringIO()):
+            runner.run(self.one, "fetch")
+        self.assertTrue(runner.hard_blocked)
+        self.assertEqual(provider.queries.count(term), 2)
+        self.assertEqual(sum(i.code == ErrorCode.RISK for i in self.state.issues()), 2)
+
+    def test_douyin_roundup_detail_risk_exhausts_recovery_despite_live_search_success(self):
+        self.state.config = replace(self.config, platforms=("douyin",), risk_threshold=1,
+                                    max_circuit_recoveries=1)
+        hit = candidate("roundup", "WOBKEY 三款键盘横评", "douyin")
+        # 第三次以后返回空结果，防止恢复次数回归时测试本身无限重试。
+        provider = Provider("douyin", lambda q: [hit] if len(provider.queries) <= 3 else [])
+        runner = self.runner(provider)
+        # 现有品牌横评补查仅对 B 站开放，模拟抖音也需要联网查详情的情况。
+        with (patch.object(runner.matcher, "brand_roundup", return_value=True),
+              patch.object(provider, "enrich", side_effect=RiskControlError("风控")) as enrich,
+              redirect_stdout(io.StringIO())):
+            runner.run(self.one, "fetch")
+        self.assertTrue(runner.hard_blocked)
+        self.assertEqual(provider.queries, ["WOBKEY Rainy 75 评测"] * 2)
+        self.assertEqual(enrich.call_count, 2)
+        self.assertEqual(self.state.checkpoint_done_ids(["douyin"]), set())
+
+    def test_detail_trip_does_not_suppress_same_single_video_on_recovery(self):
+        self.state.config = replace(self.config, platforms=("xiaohongshu",), risk_threshold=1,
+                                    max_circuit_recoveries=1)
+        hit = candidate("same", platform="xiaohongshu")
+        provider = Provider("xiaohongshu", lambda q: [hit] if len(provider.queries) <= 3 else [])
+        runner = self.runner(provider)
+        with (patch.object(provider, "enrich", side_effect=RiskControlError("风控")) as enrich,
+              redirect_stdout(io.StringIO())):
+            runner.run(self.one, "fetch")
+        self.assertTrue(runner.hard_blocked)
+        self.assertEqual(len(provider.queries), 2)
+        self.assertEqual(enrich.call_count, 2)
+        self.assertEqual(self.media.fetches, [])
+
+    def test_cached_query_needs_live_detail_success_to_reset_recovery_budget(self):
+        self.state.config = replace(self.config, risk_threshold=1, max_circuit_recoveries=1)
+        provider = Provider("bilibili", [candidate("other", "Crush80 评测")])
+        runner = self.runner(provider)
+        runner.expired, runner.searched = set(), set()
+        worker = FetchWorker(runner, 1, None, None)
+        worker.providers = runner.providers
+        term = "WOBKEY 键盘 横评"
+        args = (self.one[0], "bilibili", term, "review", {})
+        self.assertTrue(worker._run_query(*args))
+        worker.breakers["bilibili"].risk()
+        with redirect_stdout(io.StringIO()):
+            self.assertTrue(worker._run_query(*args))
+        self.assertEqual(worker.consecutive_recoveries, 1)
+        self.state.cache("bilibili", term, [candidate("roundup", "WOBKEY 三款键盘横评")])
+        with patch.object(provider, "enrich", wraps=provider.enrich) as enrich:
+            self.assertTrue(worker._run_query(*args))
+        enrich.assert_called_once()
+        self.assertEqual(provider.queries, [term])
+        self.assertEqual(worker.consecutive_recoveries, 0)
+
+    def test_shared_download_risk_keeps_all_affected_products_resumable(self):
+        shared = candidate("shared", "Rainy75 与 Crush80 对比")
+        self.media.faults = {"shared": [RiskControlError("412")]}
+        products = self.catalog[:2]
+        self.runner(Provider("bilibili", [shared])).run(products, "fetch")
+        self.assertEqual(self.media.fetches, [shared.key])
+        self.assertEqual(self.state.resumable_products(products, self.config.platforms), products)
+
+    def test_persistent_risk_saves_progress_without_skipping_rest_of_batch(self):
+        self.state.config = replace(self.config, risk_threshold=1, cooldown=10, max_circuit_recoveries=2)
+
+        def blocked(query):
+            raise RiskControlError("v_voucher")
+
+        provider = Provider("bilibili", blocked)
+        runner = self.runner(provider)
+        delays = []
+        runner.sleep = delays.append
+        with redirect_stdout(io.StringIO()) as output:
+            coverage = runner.run(self.catalog[:4], batch_size=2)
+        self.assertTrue(runner.hard_blocked)
+        self.assertIn("--resume", output.getvalue())
+        self.assertEqual(provider.queries, ["WOBKEY Rainy 75 评测"] * 3)
+        self.assertEqual([d for d in delays if d], [10, 20])
+        self.assertEqual([r[0] for r in self.state.rows("SELECT passes_completed FROM runs")], [1])
+        self.assertEqual(self.read("coverage.json"), coverage)
+        self.assertEqual(self.read("issue_summary.json")["passes_completed"], 1)
+        self.assertEqual([(i.product_id, i.code) for i in self.state.issues()], [("KM0001", ErrorCode.RISK)] * 3)
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), set())
+
+        provider.response = []
+        with redirect_stdout(io.StringIO()):
+            runner.run(self.catalog[:4], "fetch", batch_size=2, resume=True)
+        self.assertFalse(runner.hard_blocked)
+        self.assertEqual(self.state.checkpoint_done_ids(["bilibili"]), {p.product_id for p in self.catalog[:4]})
+
+    def test_circuit_recovery_does_not_pause_other_available_platforms(self):
+        self.state.config = replace(self.config, platforms=("bilibili", "douyin"), risk_threshold=1,
+                                    cooldown=10, max_circuit_recoveries=1)
+
+        def blocked(query):
+            raise RiskControlError("v_voucher")
+
+        bili, douyin = Provider("bilibili", blocked), Provider("douyin", [])
+        runner = self.runner(bili, douyin)
+        delays = []
+        runner.sleep = delays.append
+        runner.run(self.catalog[:2], "fetch")
+        self.assertFalse(runner.hard_blocked)
+        self.assertEqual(len(bili.queries), 2)
+        self.assertEqual([d for d in delays if d], [10])
+        self.assertEqual(self.state.checkpoint_done_ids(["douyin"]), {"KM0001", "KM0002"})
+
+    def test_nontripping_risk_scales_pacing_then_decays_after_ten_successes(self):
+        self.state.config = replace(self.config, cooldown=750, risk_backoff=True,
+                                    delays={"bilibili": (3, 6)}, delay_scale=2.0)
+
+        def search(query):
+            if len(provider.queries) in (2, 3):
+                raise RiskControlError("v_voucher")
+            return []
+
+        provider = Provider("bilibili", search)
+        runner = self.runner(provider)
+        delays = []
+        runner.sleep = delays.append
+        with patch("pipelines.video_intake.runner.random.uniform", return_value=0) as uniform:
+            runner.run(self.catalog[:3], "fetch")
+        self.assertEqual([d for d in delays if d], [60, 120, 750])
+        self.assertEqual([call.args for call in uniform.call_args_list[:13]],
+                         [(6, 12), (9, 18)] + [(12, 24)] * 10 + [(10.5, 21)])
+
+    def test_bilibili_roundup_cache_spans_batches_but_not_runs(self):
+        provider = Provider("bilibili", [])
+        runner = self.runner(provider)
+        for run_no in (1, 2):
+            with redirect_stdout(io.StringIO()):
+                runner.run(self.catalog[:2], "fetch", batch_size=1)
+            for query in ("WOBKEY 键盘 横评", "WOBKEY 键盘 打字音合集"):
+                self.assertEqual(provider.queries.count(query), run_no)
+                self.assertEqual({i.product_id for i in self.state.issues() if i.query == query},
+                                 {"KM0001", "KM0002"})
