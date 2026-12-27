@@ -86,6 +86,11 @@ def build():
                 speech = SpeechGateway(Local(path), traces)
         except Exception:
             print("所选语音服务未能加载，已停用语音。")
+    review = {}
+    if os.getenv("KEYMIND_MEDIA_REVIEW") == "1":
+        review["media_review_dir"] = Path(
+            os.getenv("KEYMIND_MEDIA_V3_DIR", str(ROOT / ".local/experimental_v3/media"))
+        )
     return create(
         catalog,
         orch,
@@ -97,6 +102,7 @@ def build():
         media_folder=directory(root, rev) if (root := release_root()) else None,
         semantic_preview=SemanticPreviewer(),
         knowledge=knowledge,
+        **review,
     )
 
 

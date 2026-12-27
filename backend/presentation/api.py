@@ -254,6 +254,7 @@ def create(
     traces=None,
     *,
     media_folder=None,
+    media_review_dir=None,
     semantic_preview=None,
     knowledge=None,
 ):
@@ -292,9 +293,19 @@ def create(
 
         install_voice_review(app, traces, valid_origin)
 
+    if media_review_dir is not None:
+        from .media_review_local import install_media_review
+
+        install_media_review(app, media_review_dir, valid_origin)
+
     @app.middleware("http")
     async def check(request: Request, call_next):
         if request.method == "POST":
+            # 发布静态站会将未匹配的 POST 变成 405，关闭工作台时统一隐藏入口。
+            if media_review_dir is None and request.scope["path"].startswith(
+                "/api/v1/local/media-review/"
+            ):
+                return JSONResponse({}, 404)
             if (
                 not valid_origin(request)
                 or request.headers.get("content-type", "").split(";")[0]
