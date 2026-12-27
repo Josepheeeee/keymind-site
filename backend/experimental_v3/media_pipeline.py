@@ -25,7 +25,7 @@ from .media_appearance import is_clean_white_topdown, make_appearance, refresh_a
 from .media_download import MAX_IMAGE_BYTES, MAX_PAGE_BYTES, _Downloader, _http_url
 from .media_match import AlbumIndex
 from .media_manifest import (
-    DEFAULT_COLOR, atomic_write, edit_manifest, entry_key, load_manifest,
+    DEFAULT_COLOR, atomic_write, clear_studio, edit_manifest, entry_key, load_manifest,
     media_dir as resolve_media_dir, new_entry, normalize_color, set_selected_photo, summary, touch, validate_media_name,
 )
 
@@ -329,6 +329,11 @@ def extract_colors(media_dir=None, *, force=False, db_path=None, model_ids=None)
             if model_ids is not None and entry["model_id"] not in model_ids:
                 continue
             hardware = entry["appearance_3d"]
+            if hardware["manual_override"] and not force:
+                continue
+            if _refresh_topdown_scores(entry, root):
+                _rank_candidates(entry)
+                touch(entry)
             if key in evidence:
                 hardware = hardware | {"layout_pct": evidence[key].get("layout_pct")}
             refresh_appearance(entry, root, force=force, hardware=hardware)
@@ -460,15 +465,14 @@ def _collect(downloader, pages, root, colors):
     return best, matches
 
 
-def _merge_candidates(entry, photos, root, force=False):
-    existing = {c["sha256"]: c for c in entry["candidates"]}
-    incoming = {c["sha256"]: c for c in photos}
+def _refresh_topdown_scores(entry, root, incoming=None):
+    """离线取色时重判全部候选，采集时只更新本次图库和缺标记的旧图。"""
     changed = False
-    for sha, old in existing.items():
-        if sha in incoming:
+    for old in entry["candidates"]:
+        sha = old["sha256"]
+        if incoming is not None and sha in incoming:
             topdown = incoming[sha]["is_topdown"]
-        elif "is_topdown" not in old:
-            # 本次图库可能已不再提供原主图，离线补判并保留原来源分与人工状态。
+        elif incoming is None or "is_topdown" not in old:
             name = f"{sha}.webp"
             path = root / "photos" / name
             if not validate_media_name(name) or path.resolve() != path or not path.is_file():
@@ -479,19 +483,32 @@ def _merge_candidates(entry, photos, root, force=False):
         if old.get("is_topdown") != topdown:
             delta = TOPDOWN_BONUS * (int(topdown) - int(old.get("is_topdown", False)))
             old.update(is_topdown=topdown, quality_score=round(old["quality_score"] + delta, 2))
+            if delta and sha == entry["selected_photo_sha"]:
+                clear_studio(entry)
             changed = True
-    for sha, photo in incoming.items():
-        if sha not in existing:
-            entry["candidates"].append(photo.copy())
-            changed = True
-    if not changed and not force:
-        return
+    return changed
+
+
+def _rank_candidates(entry):
     entry["candidates"].sort(key=lambda c: -c["quality_score"])
     if not entry.get("manual_selection"):
         best = next((c for c in entry["candidates"] if not c["rejected"]), None)
         if best:
             set_selected_photo(entry, best["sha256"])
             entry["status"] = "needs_review"
+
+
+def _merge_candidates(entry, photos, root, force=False):
+    existing = {c["sha256"] for c in entry["candidates"]}
+    incoming = {c["sha256"]: c for c in photos}
+    changed = _refresh_topdown_scores(entry, root, incoming)
+    for sha, photo in incoming.items():
+        if sha not in existing:
+            entry["candidates"].append(photo.copy())
+            changed = True
+    if not changed and not force:
+        return
+    _rank_candidates(entry)
     # 人工上传、剔除记录和锁定主图不参与自动候选淘汰。
     kept = [c for c in entry["candidates"] if c.get("origin") not in ("fetched", "web_search") or c["rejected"]
             or c["sha256"] == entry["selected_photo_sha"]]
@@ -714,7 +731,7 @@ def main(argv=None):
     for command, description in (
         ("init", "只读同步台账及默认配色"), ("fetch", "按型号采集候选图"),
         ("import-local", "从本机历史图库按型号和配色导入"), ("search-fetch", "联网搜图补源，可能计费"),
-        ("extract-colors", "从主图重新取色"), ("status", "查看相册覆盖情况"),
+        ("extract-colors", "离线复核候选正俯拍评分并从主图重新取色"), ("status", "查看相册覆盖情况"),
     ):
         sub = commands.add_parser(command, help=description)
         sub.add_argument("--media-dir", type=Path, default=argparse.SUPPRESS, help="本地相册目录")
@@ -726,7 +743,7 @@ def main(argv=None):
             sub.add_argument("--db", type=Path, default=CATALOG, help="商品台账路径")
         if command == "extract-colors":
             sub.add_argument("--db", type=Path, help="回查配列证据，默认查找媒体目录上一级的 catalog_v3.db")
-            sub.add_argument("--model-ids", nargs="+", help="只更新指定型号的取色")
+            sub.add_argument("--model-ids", nargs="+", help="只更新指定型号的评分与取色")
         if command == "search-fetch":
             sub.add_argument("--missing-only", action="store_true", help="缺来源或无可用候选")
             sub.add_argument("--no-topdown-only", action="store_true", help="只补缺白底正俯拍的条目")

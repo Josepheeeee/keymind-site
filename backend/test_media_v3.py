@@ -22,7 +22,9 @@ from PIL import Image, ImageColor, ImageDraw
 from backend.experimental_v3 import media_manifest as manifest
 from backend.experimental_v3 import media_pipeline as pipeline
 from backend.experimental_v3.ingest import ingest_product
-from backend.experimental_v3.media_appearance import compose_real_topdown_studio, make_appearance
+from backend.experimental_v3.media_appearance import (
+    compose_real_topdown_studio, is_clean_white_topdown, make_appearance,
+)
 from backend.experimental_v3.normalize import Normalizer
 from backend.experimental_v3.schema import KEYBOARD_SCHEMA, create_schema, register_schema
 from backend.presentation.api import create
@@ -50,6 +52,16 @@ def keyboard(alpha="#6c97d4"):
             if (row, col) in ((0, 0), (2, 13), (4, 6)):
                 color = "#ed6a2a"
             draw.rectangle((x, y, x + 44, y + 49), color)
+    return photo
+
+
+def dark_keyboard(switch=False):
+    photo = Image.new("RGB", (800, 800), "white")
+    draw = ImageDraw.Draw(photo)
+    draw.rectangle((40, 150, 759, 449), "#141516")
+    draw.rectangle((56, 166, 743, 433), "#303133")
+    if switch:
+        draw.rectangle((632, 620, 741, 729), "#86e34e")
     return photo
 
 
@@ -102,6 +114,41 @@ class MediaCase(unittest.TestCase):
 
 
 class TopDownStudioTest(MediaCase):
+    def test_detached_switch_is_removed_without_changing_white_caps_or_framing(self):
+        photo = dark_keyboard()
+        draw = ImageDraw.Draw(photo)
+        draw.rectangle((80, 180, 719, 419), "white")
+        clean = compose_real_topdown_studio(photo)
+        draw.rectangle((632, 620, 741, 729), "#86e34e")
+        draw.rectangle((10, 20, 11, 21), "black")
+        self.assertTrue(is_clean_white_topdown(photo))
+        png = compose_real_topdown_studio(photo)
+        self.assertEqual(png, clean)
+        with Image.open(io.BytesIO(png)) as image:
+            self.assertEqual(image.size, (960, 600))
+            self.check_framing(image, 806, 336)
+            self.assertEqual(image.getpixel((480, 300)), (255, 255, 255))
+            self.assertEqual(image.crop((700, 480, 960, 600)).getextrema(), ((255, 255),) * 3)
+
+    def test_rejects_detached_boards_badges_and_text_even_with_little_ink(self):
+        # 主体为 720 × 300，分别卡住单块 12% 和合计 15% 的边界。
+        for label, blocks in (
+            ("second board", [(80, 500, 259, 643)]),
+            ("two blocks", [(80, 500, 229, 607), (240, 500, 389, 607)]),
+            ("wide text", [(130, 60, 169, 79), (600, 60, 639, 79)]),
+            ("many words", [(80 + i * 40, 50, 95 + i * 40, 69) for i in range(7)]),
+            ("inside bounds", [(722, 412, 745, 435)]),
+        ):
+            with self.subTest(label=label):
+                photo = dark_keyboard()
+                draw = ImageDraw.Draw(photo)
+                if label == "inside bounds":
+                    draw.rectangle((710, 400, 759, 449), "white")
+                for block in blocks:
+                    draw.rectangle(block, "black")
+                self.assertFalse(is_clean_white_topdown(photo))
+                self.assertIsNone(compose_real_topdown_studio(photo))
+
     def test_soft_shadow_does_not_shrink_or_offset_light_keyboard(self):
         image = Image.new("RGB", (960, 600), "white")
         draw = ImageDraw.Draw(image)
@@ -435,6 +482,54 @@ class AcquisitionTest(MediaCase):
 
 
 class AppearanceTest(MediaCase):
+    def test_switch_does_not_change_dark_key_colors_or_frontal_sampling(self):
+        result = make_appearance({}, "", "G75 Pro", dark_keyboard(switch=True))
+        self.assertEqual(result["mod_color"], "#303133")
+        self.assertEqual(len(result["key_colors"]), 80)
+        self.assertEqual(result, make_appearance({}, "", "G75 Pro", dark_keyboard()))
+
+    def test_angled_rgb_gaps_are_not_accents_but_solid_keycaps_are(self):
+        for thickness, accent in ((1, None), (2, None), (2, "#ef3725"), (2, "#ffcb24")):
+            with self.subTest(thickness=thickness, accent=accent):
+                photo = Image.new("RGB", (480, 420), "white")
+                draw = ImageDraw.Draw(photo)
+                draw.rectangle((60, 135, 419, 284), "#121416")
+                draw.rectangle((75, 148, 404, 271), "#353738")
+                for x in range(100, 400, 25):
+                    draw.line((x, 148, x, 271), "#1be8f4", width=thickness)
+                if accent:
+                    draw.rectangle((76, 149, 98, 171), accent)
+                result = make_appearance({}, "", "K75", photo.rotate(24, fillcolor="white"))
+                self.assertEqual(result["key_colors"], {})
+                if accent:
+                    self.assertEqual(result["accent_color"], accent)
+                else:
+                    self.assertIn(result["accent_color"], ("#121416", "#353738"))
+
+    def test_extract_rescores_cached_candidates_once_and_respects_manual_selection(self):
+        self.init()
+        sku = pipeline.store_photo(encoded(dark_keyboard(switch=True)), self.media)
+        other = pipeline.store_photo(encoded(keyboard().rotate(10, fillcolor="white")), self.media)
+        sku.update(is_topdown=False, quality_score=60.)
+        other.update(is_topdown=False, quality_score=70.)
+        with manifest.edit_manifest(self.media) as data:
+            for key in (DEFAULT, BLUE, PINK, manifest.entry_key("KM0002")):
+                row = data["entries"][key]
+                row.update(candidates=[other.copy(), sku.copy()], selected_photo_sha=other["sha256"])
+            data["entries"][BLUE].update(manual_selection=True, status="ok")
+            data["entries"][PINK]["candidates"][1]["rejected"] = True
+        updated = pipeline.extract_colors(self.media, model_ids=[MODEL])["entries"]
+        best = updated[DEFAULT]["candidates"][0]
+        self.assertTrue(best["is_topdown"])
+        self.assertEqual(best["quality_score"], 88.)
+        self.assertEqual(updated[DEFAULT]["selected_photo_sha"], sku["sha256"])
+        self.assertEqual(len(updated[DEFAULT]["appearance_3d"]["key_colors"]), 87)
+        self.assertEqual(updated[BLUE]["selected_photo_sha"], other["sha256"])
+        self.assertEqual(updated[BLUE]["status"], "ok")
+        self.assertEqual(updated[PINK]["selected_photo_sha"], other["sha256"])
+        self.assertEqual(updated[manifest.entry_key("KM0002")], data["entries"][manifest.entry_key("KM0002")])
+        self.assertEqual(pipeline.extract_colors(self.media, model_ids=[MODEL])["entries"], updated)
+
     def test_white_studio_background_invalidates_old_thumbnail(self):
         self.init()
         with manifest.edit_manifest(self.media) as data:

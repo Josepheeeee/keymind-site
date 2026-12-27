@@ -88,6 +88,60 @@ def _enclosed(mask):
     return between(mask) & between(mask.T).T
 
 
+def _component_labels(mask):
+    """原图上按行给连续段编号，再合并相邻行中重叠的段（四连通）。"""
+    starts = mask.copy()
+    starts[:, 1:] &= ~mask[:, :-1]
+    runs = np.cumsum(starts, dtype=np.int32).reshape(mask.shape)
+    parent = np.arange(runs[-1, -1] + 1, dtype=np.int32)
+    runs[~mask] = 0
+    # 两段首次重叠的位置必是其中一段的起点。
+    link = mask[:-1] & mask[1:] & (starts[:-1] | starts[1:])
+    a, b = runs[:-1][link], runs[1:][link]
+    while np.any(a != b):
+        np.minimum.at(parent, np.maximum(a, b), np.minimum(a, b))
+        while not np.array_equal(parent, roots := parent[parent]):
+            parent = roots
+        a, b = parent[a], parent[b]
+    return parent[runs]
+
+
+def _fill_holes(mask):
+    """只把连到图像边缘的底色当作背景，避免跨过白边连接分离的轴体。"""
+    labels = _component_labels(~mask)
+    outside = np.zeros(labels.max() + 1, dtype=bool)
+    outside[labels[[0, -1], :]] = True
+    outside[labels[:, [0, -1]]] = True
+    outside[0] = False
+    return ~outside[labels]
+
+
+def _main_component(mask, *, strict):
+    labels = _component_labels(_fill_holes(mask))
+    sizes = np.bincount(labels.ravel())
+    if len(sizes) == 1:
+        return None
+    sizes[0] = 0
+    index = sizes.argmax()
+    area = sizes[index]
+    main = labels == index
+    ys = np.flatnonzero(main.any(axis=1))
+    xs = np.flatnonzero(main.any(axis=0))
+    bounds = np.s_[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1]
+    sizes[index] = 0
+    if strict:
+        # 分离的小图标可裁掉，框内角标、第二块键盘及多字横幅仍拒收。
+        other = sizes >= .0005 * area
+        if (other.sum() > 6 or sizes.max() >= .12 * area or sizes[other].sum() >= .15 * area
+                or other[labels[bounds]].any()):
+            return None
+        if other.any():
+            cols = np.flatnonzero(other[labels].any(axis=0))
+            if cols[-1] - cols[0] + 1 > .55 * (xs[-1] - xs[0] + 1):
+                return None
+    return bounds, main
+
+
 def _main_bounds(mask):
     """按连续行列内的前景总量找主体，忽略零星压缩噪点和分离的小色块。"""
     def band(rows):
@@ -185,13 +239,13 @@ def analyze_topdown(photo: Image.Image | Path) -> Topdown | None:
 
     diff = np.abs(rgb - bg).max(axis=2)
     foreground = diff > 16
-    y, x = _main_bounds(foreground)
-    band = foreground[y, x]
-    if not band.size or foreground.sum() - band.sum() > .025 * band.size:
+    component = _main_component(foreground, strict=True)
+    if component is None:
         return None
+    (y, x), main = component
 
     # 再收紧一圈近白棚底，保留外壳包围的浅色键面。侧边也要检查，以排除正面梯形透视。
-    mask = _enclosed(diff[y, x] >= 26)
+    mask = _enclosed((diff[y, x] >= 26) & main[y, x])
     rows, cols = _main_bounds(mask)
     body = mask[rows, cols]
     h, w = body.shape
@@ -200,10 +254,16 @@ def analyze_topdown(photo: Image.Image | Path) -> Topdown | None:
     if not _straight_edges(body, .045 * h) or not _straight_edges(body.T, .045 * h):
         return None
 
+    # 找回浅色外沿时，附近的独立色块不能参与投影测量或进入成图。
+    detached = foreground & ~main
+    if detached.any():
+        rgb = rgb.copy()
+        rgb[detached] = bg
     left, top, body = _trim_shadow(rgb, x.start + cols.start, y.start + rows.start, body, bg.mean())
     h, w = body.shape
     if w < 280 or not 1.85 <= w / h <= 4.1:
         return None
+    body &= ~detached[top:top + h, left:left + w]
     return Topdown(image, left, top, body)
 
 
@@ -280,17 +340,16 @@ def _keyboard_samples(photo):
     bg = np.median(border, axis=0)
     clean = (np.abs(border - bg).max(axis=1) < 15).mean() > .65
     keep = np.abs(rgb - bg).max(axis=2) > 18 if clean else rgb.min(axis=2) < 246
-    # 排除边缘水印和孤立亮点，保留与主体相连的细边框。
-    y = np.flatnonzero(keep.mean(axis=1) > .06)
-    x = np.flatnonzero(keep.mean(axis=0) > .06)
-    if x.size and y.size:
-        bounds = np.s_[y[0]:y[-1]+1, x[0]:x[-1]+1]
-        rgb, keep = rgb[bounds], keep[bounds]
+    component = _main_component(keep, strict=False)
+    if component is None:
+        return rgb, np.ones_like(keep), False
+    bounds, main = component
+    if clean or main.sum() > keep.sum() / 2:
+        rgb, keep = rgb[bounds], main[bounds]
     height, width = keep.shape
-    frontal = clean and width >= 150 and 1.7 <= width / height <= 4.3 and keep.mean() >= .55
-    keep = _enclosed(keep)
-    if keep.mean() < .05:
-        keep[:] = True
+    # 分离背板后斜拍的宽高比也可能接近正面，逐键定位前检查长边。
+    frontal = (clean and width >= 150 and 1.7 <= width / height <= 4.3
+               and keep.mean() >= .55 and _straight_edges(keep, .06 * height))
     return rgb, keep, frontal
 
 
@@ -485,8 +544,24 @@ def _photo_colors(photo, layout_pct, has_knob):
     frequency = np.bincount(labels, minlength=len(centers)) / len(labels)
     saturation = np.ptp(centers, axis=1)
     score = (saturation + 10) * np.minimum(1, frequency / .015)
-    others = [i for i in range(len(centers)) if i not in (case, alpha, mod) and frequency[i] >= .004]
-    accent = max(others, key=score.__getitem__) if others else int(score.argmax())
+    grid = np.full(keep[::step, ::step].shape, -1, dtype=np.int8)
+    grid[iy, ix] = labels
+
+    def solid(i):
+        # 键帽颜色经 3×3 腐蚀仍有实心区域，细长的 RGB 键缝则几乎全部消失。
+        if saturation[i] < 45:
+            return True
+        patch = grid == i
+        if min(patch.shape) < 3:
+            return False
+        core = np.lib.stride_tricks.sliding_window_view(patch, (3, 3)).all(axis=(-2, -1))
+        return core.sum() >= .10 * patch.sum()
+
+    if not solid(mod):
+        mod = alpha
+    others = [i for i in range(len(centers)) if i not in (case, alpha, mod)
+              and frequency[i] >= .004 and solid(i)]
+    accent = max(others, key=score.__getitem__, default=mod)
     # 无法定位单键时，仍从边缘读取深色外壳，避免键缝和桌面污染。
     body = pixels[(edge < .055) & (labels == case)]
     if len(body) and body.mean() < 90:
