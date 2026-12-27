@@ -4,19 +4,17 @@ import argparse
 import csv
 import hashlib
 import io
-import ipaddress
 import json
+import os
 import re
-import socket
 import sqlite3
+import stat
 import sys
-import time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 from html.parser import HTMLParser
 from pathlib import Path
-from threading import Lock
 from urllib.parse import unquote, urldefrag, urljoin, urlsplit
 
 import httpx
@@ -24,6 +22,8 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from .media_appearance import is_clean_white_topdown, make_appearance, refresh_appearance
+from .media_download import MAX_IMAGE_BYTES, MAX_PAGE_BYTES, _Downloader, _http_url
+from .media_match import AlbumIndex
 from .media_manifest import (
     DEFAULT_COLOR, atomic_write, edit_manifest, entry_key, load_manifest,
     media_dir as resolve_media_dir, new_entry, normalize_color, set_selected_photo, summary, touch, validate_media_name,
@@ -32,22 +32,11 @@ from .media_manifest import (
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / ".local/experimental_v3/catalog_v3.db"
 SOURCES = ROOT / "docs/research/2026-12-24/sources.csv"
-MAX_IMAGE_BYTES = 12 * 1024 * 1024
-MAX_PAGE_BYTES = 3 * 1024 * 1024
 MAX_CANDIDATES = 12
 TOPDOWN_BONUS = 28.0
 PRIORITY = {name: rank for rank, name in enumerate((
     "品牌官网", "品牌商品页", "品牌或零售商店", "RTINGS 评测摘要", "中关村在线", "太平洋产品库",
 ), 1)}
-
-
-def _http_url(url):
-    try:
-        parts = urlsplit(url)
-        return (parts.scheme in ("http", "https") and parts.hostname
-                and parts.username is None and parts.port in (None, 80, 443))
-    except ValueError:
-        return False
 
 
 def load_sources(path=SOURCES):
@@ -215,6 +204,24 @@ def _quality(photo, source_type, *, topdown=None):
     return round(float(score) + (TOPDOWN_BONUS if topdown else 0), 2)
 
 
+def _looks_like_product(photo):
+    """搜索副图保守排除竖版参数表、上下促销文字和缺少成排键位的局部特写。"""
+    ratio = photo.width / photo.height
+    if ratio < .95:
+        return False
+    gray = np.asarray(photo.convert("L").resize((256, 160)), dtype=np.int16)
+    dx = np.abs(np.diff(gray, axis=1))
+    peaks = (dx[:, 1:-1] > 12) & (dx[:, 1:-1] > dx[:, 2:]) & (dx[:, 1:-1] >= dx[:, :-2])
+    counts = peaks.sum(axis=1)
+    if (counts[40:120] >= 12).sum() < 24:
+        return False
+    if ratio < 1.4:
+        for band in (slice(0, 32), slice(-32, None)):
+            if counts[band].mean() > 6 or np.ptp(gray[band].mean(axis=1)) > 90:
+                return False
+    return True
+
+
 def store_photo(data, media_dir, *, source_url="", source_type="本地上传", origin="uploaded"):
     """下载和人工上传共用同一质检流程。哈希指向实际提供给浏览器的字节。"""
     photo = _decode(data)
@@ -224,6 +231,8 @@ def store_photo(data, media_dir, *, source_url="", source_type="本地上传", o
     # 有损压缩可能改变浅色边缘，门禁与批渲染必须以同一份 WebP 为准。
     with Image.open(io.BytesIO(content)) as saved:
         topdown = is_clean_white_topdown(saved)
+    if origin == "web_search" and not topdown and not _looks_like_product(photo):
+        raise ValueError("搜索图疑似海报、参数表或局部特写")
     quality = _quality(photo, source_type, topdown=topdown)
     sha = hashlib.sha256(content).hexdigest()
     filename = f"{sha}.webp"
@@ -324,67 +333,6 @@ def extract_colors(media_dir=None, *, force=False, db_path=None, model_ids=None)
                 hardware = hardware | {"layout_pct": evidence[key].get("layout_pct")}
             refresh_appearance(entry, root, force=force, hardware=hardware)
     return manifest
-
-
-class _Downloader:
-    """共享连接池，逐跳检查页面、图片和重定向目标，限制响应大小与同站频率。"""
-
-    def __init__(self, client, offline):
-        self.client = client
-        self.offline = offline
-        self.lock = Lock()
-        self.next_request = {}
-
-    def _check_host(self, url):
-        if not _http_url(url):
-            raise ValueError("仅采集公开网页")
-        host = httpx.URL(url).host
-        if host.rstrip(".").lower().endswith(("localhost", ".local")):
-            raise ValueError("跳过本机地址")
-        try:
-            ips = [ipaddress.ip_address(host)]
-        except ValueError:
-            if self.offline:
-                return
-            ips = [ipaddress.ip_address(item[4][0]) for item in
-                   socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)]
-        if not ips or any(not ip.is_global or ip.is_multicast for ip in ips):
-            raise ValueError("跳过非公网地址")
-        if self.offline:
-            return
-        with self.lock:
-            start = max(time.monotonic(), self.next_request.get(host, 0))
-            self.next_request[host] = start + 0.4
-        time.sleep(max(0, start - time.monotonic()))
-
-    def read(self, url, limit):
-        for attempt in range(2):
-            try:
-                for _ in range(5):
-                    self._check_host(url)
-                    with self.client.stream("GET", url) as response:
-                        if response.has_redirect_location:
-                            url = urljoin(url, response.headers["location"])
-                            continue
-                        if response.status_code >= 500:
-                            break
-                        if not response.is_success:
-                            return None
-                        data = bytearray()
-                        for chunk in response.iter_bytes(64 * 1024):
-                            data.extend(chunk)
-                            if len(data) > limit:
-                                return None
-                        return bytes(data), str(response.url), response.encoding or "utf-8"
-                else:
-                    return None
-            except (httpx.HTTPError, OSError):
-                pass
-            except (httpx.InvalidURL, ValueError):
-                return None
-            if not attempt and not self.offline:
-                time.sleep(0.6)
-        return None
 
 
 _STUDIO = re.compile(r"(?<![a-z])(?:top(?:[-_ ]?down)?|front|main|straight|studio|flat[-_ ]?lay)(?![a-z])|正面|俯拍|俯视", re.I)
@@ -545,7 +493,7 @@ def _merge_candidates(entry, photos, root, force=False):
             set_selected_photo(entry, best["sha256"])
             entry["status"] = "needs_review"
     # 人工上传、剔除记录和锁定主图不参与自动候选淘汰。
-    kept = [c for c in entry["candidates"] if c.get("origin") != "fetched" or c["rejected"]
+    kept = [c for c in entry["candidates"] if c.get("origin") not in ("fetched", "web_search") or c["rejected"]
             or c["sha256"] == entry["selected_photo_sha"]]
     for item in entry["candidates"]:
         if len(kept) < MAX_CANDIDATES and item not in kept:
@@ -613,38 +561,208 @@ def fetch_photos(media_dir=None, sources_path=SOURCES, *, model_ids=None, limit=
     return manifest
 
 
+def _protected(entry):
+    return entry.get("manual_selection") or entry["appearance_3d"]["manual_override"]
+
+
+def _merge_backfill(entry, photos, root, force):
+    if not photos or (_protected(entry) and not force):
+        return 0
+    existing = {photo["sha256"] for photo in entry["candidates"]}
+    if force:
+        entry.pop("manual_selection", None)
+    _merge_candidates(entry, photos, root, force)
+    return len({photo["sha256"] for photo in entry["candidates"]} - existing)
+
+
+def _album_files(directory):
+    def visible(path):
+        try:
+            info = path.lstat()
+        except OSError:
+            return False
+        # Windows 目录联接和隐藏目录同样不能进入。
+        flags = stat.FILE_ATTRIBUTE_REPARSE_POINT | stat.FILE_ATTRIBUTE_HIDDEN
+        return (not path.name.startswith(".") and not stat.S_ISLNK(info.st_mode)
+                and not getattr(info, "st_file_attributes", 0) & flags)
+
+    if not directory.is_dir() or directory.is_symlink() or directory.is_junction():
+        raise ValueError("请选择常规图库目录")
+    for base, dirs, files in os.walk(directory):
+        base = Path(base)
+        dirs[:] = sorted(name for name in dirs if visible(base / name))
+        for name in sorted(files):
+            path = base / name
+            if (path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif")
+                    and visible(path) and path.is_file()):
+                yield path
+
+
+def import_local_photos(directory, media_dir=None, *, force=False):
+    directory = Path(directory)
+    root = resolve_media_dir(media_dir)
+    entries = load_manifest(root)["entries"]
+    index = AlbumIndex(entries)
+    scanned = matched = imported = 0
+    batches = defaultdict(dict)
+    for path in _album_files(directory):
+        scanned += 1
+        key = index.match(path.relative_to(directory))
+        if key not in entries:
+            continue
+        matched += 1
+        if _protected(entries[key]) and not force:
+            continue
+        try:
+            with path.open("rb") as stream:
+                data = stream.read(MAX_IMAGE_BYTES + 1)
+        except OSError:
+            continue
+        try:
+            photo = store_photo(data, root, source_url="", source_type="本地历史图导入", origin="local_import")
+        except ValueError:
+            continue
+        batches[key][photo["sha256"]] = photo
+    if batches:
+        with edit_manifest(root) as current:
+            for key, batch in batches.items():
+                if entry := current["entries"].get(key):
+                    imported += _merge_backfill(entry, batch.values(), root, force)
+    return dict(scanned=scanned, matched=matched, imported=imported, skipped=matched - imported,
+                unmatched=scanned - matched)
+
+
+def _search_entry(entry, downloader, root, provider, transport, colors):
+    from .media_search import build_search_queries, provider_name, rank_hits, search_images, trusted_source
+
+    brand, name, color = entry["brand"], entry["model_name"], entry["color_key"]
+    seen = set()
+    photos = {}
+    rejected = {c["sha256"] for c in entry["candidates"] if c["rejected"]}
+    provider = provider_name(provider)
+    for query in build_search_queries(brand, name, color):
+        # 公开页一次就返回数十张图，整页排序后每个词最多尝试十张。
+        hits = search_images(query, limit=40 if provider == "public" else 10, provider=provider, transport=transport)
+        for hit in rank_hits(hits, name, brand, color, colors)[:10]:
+            if hit.url in seen:
+                continue
+            seen.add(hit.url)
+            result = downloader.read(hit.url, MAX_IMAGE_BYTES)
+            if not result:
+                continue
+            try:
+                photo = store_photo(result[0], root, source_url=result[1], source_type="图片搜索补源",
+                                    origin="web_search")
+            except ValueError:
+                continue
+            if photo["sha256"] in rejected:
+                continue
+            if trusted_source(hit):
+                photo["quality_score"] = round(photo["quality_score"] + 3, 2)
+            photo.update(search_query=query, source_page_url=hit.source_page_url)
+            photos.setdefault(photo["sha256"], photo)
+            if photo["is_topdown"]:
+                return list(photos.values())
+    return sorted(photos.values(), key=lambda item: -item["quality_score"])[:MAX_CANDIDATES]
+
+
+def search_fetch_photos(media_dir=None, sources_path=SOURCES, *, model_ids=None, missing_only=False,
+                        no_topdown_only=False, include_colors=False, limit=None, provider=None,
+                        transport=None, force=False):
+    """仅显式补源时联网，先筛条目再计数；每个条目下载完成后重新核对人工锁。"""
+    root = resolve_media_dir(media_dir)
+    manifest = load_manifest(root)
+    sources = load_sources(sources_path) if missing_only else {}
+    targets = []
+    colors = defaultdict(set)
+    for key, entry in manifest["entries"].items():
+        model = entry["model_id"]
+        colors[model].add(entry["color_key"])
+        if model_ids is not None and model not in model_ids:
+            continue
+        if _protected(entry) and not force:
+            continue
+        valid = [c for c in entry["candidates"] if not c["rejected"]]
+        if no_topdown_only and any(c.get("is_topdown") for c in valid):
+            continue
+        if entry["color_key"] != DEFAULT_COLOR:
+            if not include_colors or any(c["sha256"] == entry["selected_photo_sha"] for c in valid):
+                continue
+        elif (missing_only and (model_ids is None or no_topdown_only or include_colors)
+              and model in sources and valid):
+            continue
+        targets.append(key)
+    with httpx.Client(transport=transport, timeout=httpx.Timeout(8, connect=4), trust_env=False,
+                      headers={"User-Agent": "KeyMind/1.0"}) as client:
+        downloader = _Downloader(client, offline=isinstance(transport, httpx.MockTransport))
+        for key in targets[:limit]:
+            target = manifest["entries"][key]
+            photos = _search_entry(target, downloader, root, provider, transport, colors[target["model_id"]])
+            if not photos:
+                print(f"{key} 未找到通过型号与图片质检的候选", file=sys.stderr)
+                continue
+            with edit_manifest(root) as manifest:
+                if entry := manifest["entries"].get(key):
+                    _merge_backfill(entry, photos, root, force)
+    return manifest
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--media-dir", type=Path, help="本地相册目录")
     commands = parser.add_subparsers(dest="command", required=True)
     for command, description in (
         ("init", "只读同步台账及默认配色"), ("fetch", "按型号采集候选图"),
+        ("import-local", "从本机历史图库按型号和配色导入"), ("search-fetch", "联网搜图补源，可能计费"),
         ("extract-colors", "从主图重新取色"), ("status", "查看相册覆盖情况"),
     ):
         sub = commands.add_parser(command, help=description)
         sub.add_argument("--media-dir", type=Path, default=argparse.SUPPRESS, help="本地相册目录")
         if command != "status":
-            sub.add_argument("--force", action="store_true", help="允许自动重算手动外观")
+            sub.add_argument("--force", action="store_true", help="允许重算手动外观，补源时也解除手选锁")
+        if command == "import-local":
+            sub.add_argument("--dir", type=Path, required=True, help="本机历史图库目录")
         if command == "init":
             sub.add_argument("--db", type=Path, default=CATALOG, help="商品台账路径")
         if command == "extract-colors":
             sub.add_argument("--db", type=Path, help="回查配列证据，默认查找媒体目录上一级的 catalog_v3.db")
             sub.add_argument("--model-ids", nargs="+", help="只更新指定型号的取色")
-        if command == "fetch":
+        if command == "search-fetch":
+            sub.add_argument("--missing-only", action="store_true", help="缺来源或无可用候选")
+            sub.add_argument("--no-topdown-only", action="store_true", help="只补缺白底正俯拍的条目")
+            sub.add_argument("--include-colors", action="store_true", help="同时补缺同色图的配色条目")
+            sub.add_argument("--provider", choices=("serper", "serpapi", "tavily", "bing", "brave", "public"))
+        if command in ("fetch", "search-fetch"):
             sub.add_argument("--sources", type=Path, default=SOURCES, help="公开来源表路径")
-            target = sub.add_mutually_exclusive_group(required=True)
+            target = sub.add_mutually_exclusive_group(required=True) if command == "fetch" else sub
             target.add_argument("--model-ids", nargs="+", help="型号编号，以空格或逗号分隔")
-            target.add_argument("--limit", type=int, help="最多采集的型号数")
+            target.add_argument("--limit", type=int, help="最多采集的条目数")
     args = parser.parse_args(argv)
+    if args.command in ("fetch", "search-fetch", "import-local") and not load_manifest(args.media_dir)["entries"]:
+        parser.error("请先运行 init 初始化台账")
     if args.command == "init":
         manifest = init_manifest(args.db, args.media_dir, force=args.force)
-    elif args.command == "fetch":
+    elif args.command == "import-local":
+        try:
+            result = import_local_photos(args.dir, args.media_dir, force=args.force)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(result, ensure_ascii=False))
+        return
+    elif args.command in ("fetch", "search-fetch"):
         if args.limit is not None and args.limit <= 0:
-            parser.error("型号数必须为正整数")
-        if not load_manifest(args.media_dir)["entries"]:
-            parser.error("请先运行 init 初始化台账")
+            parser.error("条目数必须为正整数")
         ids = {model for group in args.model_ids for model in group.split(",")} if args.model_ids else None
-        manifest = fetch_photos(args.media_dir, args.sources, model_ids=ids, limit=args.limit, force=args.force)
+        if args.command == "fetch":
+            manifest = fetch_photos(args.media_dir, args.sources, model_ids=ids, limit=args.limit, force=args.force)
+        else:
+            try:
+                manifest = search_fetch_photos(
+                    args.media_dir, args.sources, model_ids=ids, limit=args.limit, force=args.force,
+                    missing_only=args.missing_only, no_topdown_only=args.no_topdown_only,
+                    include_colors=args.include_colors, provider=args.provider)
+            except ValueError as exc:
+                parser.error(str(exc))
     elif args.command == "extract-colors":
         manifest = extract_colors(args.media_dir, force=args.force, db_path=args.db, model_ids=args.model_ids)
     else:

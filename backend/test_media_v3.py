@@ -681,6 +681,17 @@ class ReviewTest(MediaCase):
                                                   headers=headers).status_code, 403)
         self.assertEqual(self.client.post(API + "/upload", content=b"{}").status_code, 403)
 
+    def test_backfill_badges_and_search_metadata(self):
+        self.upload()
+        with manifest.edit_manifest(self.media) as data:
+            entry = data["entries"][DEFAULT]
+            entry.update(manual_selection=False, status="needs_review")
+            entry["candidates"][0].update(origin="web_search", search_query="K87 机械键盘 白底 官图")
+        page = self.client.get(PAGE).text
+        for text in ("搜索补源 · 待核对型号", "本地导入", "search_query"):
+            self.assertIn(text, page)
+        self.assertIn(entry, self.client.get(API + "/entries").json()["entries"])
+
     def test_html_listing_upload_and_photo_safety(self):
         page = self.client.get(PAGE, headers={"Origin": LOCAL, "Sec-Fetch-Site": "same-origin"})
         self.assertEqual(page.status_code, 200)

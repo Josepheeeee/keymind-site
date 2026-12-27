@@ -254,6 +254,7 @@ small,.muted { color:var(--muted); font-size:13px }
 header { padding:23px 0 }
 header b { font:700 26px Georgia,serif; letter-spacing:-1px; margin-right:8px }
 .tag { padding:4px 9px; color:var(--pine); background:var(--soft); border-radius:7px; font-size:12px }
+.tag.warning { color:#803b07; background:#ffedcc; font-weight:700; border:1px solid #e9bc72 }
 main { display:grid; grid-template-columns:260px minmax(0,1fr) 294px; align-items:start; gap:18px }
 aside,article,form,#blank { background:white; border:1px solid var(--line); border-radius:20px;
   padding:20px; min-width:0; box-shadow:0 4px 18px #263e2b04 }
@@ -350,7 +351,9 @@ form { display:grid; gap:16px }
   </aside>
   <div id="blank" class="muted">正在读取本机相册…</div>
   <article id="album" hidden>
-    <div class="row"><div><small id="subtitle"></small><h2 id="title"></h2></div><span class="tag" id="badge"></span></div>
+    <div class="row"><div><small id="subtitle"></small><h2 id="title"></h2></div>
+      <div class="row"><span class="tag" id="origin" hidden></span><span class="tag" id="badge"></span></div>
+    </div>
     <div id="viewer">
       <img id="hero" alt="当前候选照片" hidden>
       <div id="empty">
@@ -482,6 +485,12 @@ function showEntry(entry, preferredPhoto) {
   $("title").textContent = entry.brand + " " + entry.model_name;
   $("subtitle").textContent = entry.model_id + "　·　" + colorName(entry);
   $("badge").textContent = tags[entry.status];
+  const selected = entry.candidates.find(p => p.sha256 === entry.selected_photo_sha);
+  const searched = selected?.origin === "web_search";
+  $("origin").hidden = !searched && selected?.origin !== "local_import";
+  $("origin").classList.toggle("warning", searched);
+  $("origin").textContent = searched ? "搜索补源 · 待核对型号" : "本地导入";
+  $("origin").title = selected?.search_query || "";
   $("studioSource").textContent = studioTags[entry.studio_source] || "未生成";
   $("studioPrefer").value = entry.studio_prefer || "auto";
   const available = new Map(entry.candidates.map(photo => [photo.sha256, photo]));
@@ -523,7 +532,8 @@ function showPhoto(i) {
   const shared = photo && !current.candidates.some(p => p.sha256 === photo.sha256);
   const hint = shared ? "型号参考图，请核对配色 · " : "";
   $("source").textContent = photo ? hint + photo.source_type + " · " + photo.width + " × " + photo.height : "暂无候选";
-  $("source").title = photo?.source_url || "";
+  if (photo?.search_query) $("source").textContent += " · 搜索词 " + photo.search_query;
+  $("source").title = photo?.source_page_url || photo?.source_url || "";
   $("position").textContent = photo ? (i + 1) + " / " + photos.length : "";
   if (!photo) return;
   $("hero").src = api + "photo/" + encodeURIComponent(photo.filename);
