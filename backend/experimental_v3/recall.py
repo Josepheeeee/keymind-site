@@ -7,6 +7,7 @@ import time
 from collections import defaultdict
 from contextlib import closing
 from dataclasses import dataclass, field
+from itertools import combinations
 from pathlib import Path
 from typing import Protocol
 
@@ -15,6 +16,7 @@ from rank_bm25 import BM25Okapi
 
 from backend.infrastructure.retrieval import Embeddings, Reranker, rrf_fuse, tokens, validate_vectors
 
+from .normalize import compact
 from .query import AttributeSchemaRetriever, QueryParser, QueryPlan
 
 __all__ = ["AttributeSchemaRetriever", "QueryParser", "QueryPlan", "ProductRecallEngine", "RecallResponse"]
@@ -140,8 +142,29 @@ def _candidate(version, missing, matched):
     return _Candidate(card, missing, matched)
 
 
-def _filter(db, plan, lenient):
+def _check_colors(version, colors, rows):
+    """色系字段接受简称，例如「黑色」可命中「曜石黑」。"""
+    def matches(row):
+        text = compact(row["value_norm_str"] or row["value_raw"])
+        return any(color.removesuffix("色") in text for color in colors)
+
+    effective = [r for r in rows if not r["inherited_from_model"]] or rows
+    hits = [r for r in effective if matches(r)]
+    # 版本名只查原词，且去掉已知轴名，避免把「静音红轴」当成红色外壳。
+    label = compact(version["variant_label"])
+    if switch := version["switch_name_norm"]:
+        label = label.replace(compact(switch), "")
+    if hits or any(color in label for color in colors):
+        return True, hits
+    return (False if effective else None), []
+
+
+def _filter(db, plan, lenient, joint_feasibility=False):
     constraints = _constraints(plan.hard_constraints)
+    color_filter = plan.category == "keyboard" and isinstance(constraints.get("color_family"), list)
+    if color_filter:
+        colors = [compact(c) for c in constraints["color_family"]]
+        constraints["color_family"] = [c for c in colors if c.removesuffix("色")]
     if any(_impossible(value) for value in constraints.values()):
         # 条件本身无解，连证据未知的版本也不可能满足。
         total, = db.execute("SELECT count(*) FROM product_versions WHERE category=?", (plan.category,)).fetchone()
@@ -160,7 +183,7 @@ def _filter(db, plan, lenient):
             evidence[row["version_id"], row["canonical_key"]].append(dict(row))
 
     pool, checked = {}, 0
-    known, feasible = set(), set()
+    known, feasible = defaultdict(set), defaultdict(set)
     for row in cursor.execute("""
         SELECT version_id,model_id,category,brand,model_name,variant_label,switch_name_norm,
                price_min_fen,price_max_fen,price_basis,unknown_core_fields_json,data_tier
@@ -173,16 +196,24 @@ def _filter(db, plan, lenient):
         conflict = False
         # 即使当前版本已违反某个条件，仍可能为另一个条件提供全品类唯一的命中证据。
         for key, wanted in constraints.items():
-            if key in masked:
+            rows = evidence.get((version_id, key), [])
+            if key == "color_family" and color_filter:
+                outcome, hits = _check_colors(row, wanted, [] if key in masked else rows)
+                # 明确选择配色时必须有对应文字；缺少配色证据也不能算作联合测量。
+                if outcome is None:
+                    conflict = True
+                    continue
+            elif key in masked:
                 missing.append(key)
                 continue
-            outcome, hits = _check_field(row, key, wanted, evidence.get((version_id, key)))
+            else:
+                outcome, hits = _check_field(row, key, wanted, rows)
             if outcome is None:
                 missing.append(key)
                 continue
-            known.add(key)
+            known[key].add(version_id)
             if outcome:
-                feasible.add(key)
+                feasible[key].add(version_id)
                 matched.extend(hits)
             else:
                 conflict = True
@@ -190,8 +221,15 @@ def _filter(db, plan, lenient):
             continue
         pool[version_id] = _candidate(row, missing, matched)
 
-    # 仅在某一字段有明确证据且全部冲突时拒绝。全品类未采集的字段仍走未知策略。
-    return checked, {} if known - feasible else pool
+    # 单字段有明确证据却全部冲突时拒绝。全品类未采集的字段仍走未知策略。
+    if not pool or known.keys() - feasible.keys():
+        return checked, {}
+    if joint_feasibility and len(constraints) >= 2 and all(item.missing for item in pool.values()):
+        # 在全品类上比较同版证据。没有共同测量的字段对不能证明组合无解。
+        for left, right in combinations(known, 2):
+            if not known[left].isdisjoint(known[right]) and feasible[left].isdisjoint(feasible[right]):
+                return checked, {}
+    return checked, pool
 
 
 def _explain(db, item, terms):
@@ -324,7 +362,7 @@ class ProductRecallEngine:
                  encoder: Encoder | None = None, reranker: Ranker | None = None,
                  model_name: str | None = None, cache_path=_LOCAL / "embeddings_cache.sqlite3",
                  parser: QueryParser | None = None, live=False, lenient_unknown_pass=True,
-                 vector_timeout=30., rerank_timeout=1.5):
+                 joint_feasibility: bool = False, vector_timeout=30., rerank_timeout=1.5):
         self._owns_db = not isinstance(db, sqlite3.Connection)
         self.db = sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True) if self._owns_db else db
         self._owned = []
@@ -343,6 +381,7 @@ class ProductRecallEngine:
         self.index = _VectorIndex(encoder, model_name, cache_path)
         self.reranker = reranker
         self.lenient = lenient_unknown_pass
+        self.joint_feasibility = joint_feasibility
         self.vector_timeout = vector_timeout
         self.rerank_timeout = rerank_timeout
 
@@ -352,66 +391,71 @@ class ProductRecallEngine:
         for client in self._owned:
             await client.aclose()
 
-    async def _semantic_order(self, pool, text, mode):
-        for key, doc, digest in self.db.execute("""
-                SELECT version_id,doc_full_text,doc_sha256 FROM version_search_docs
-                WHERE version_id IN (SELECT value FROM json_each(?))""", (json.dumps(list(pool)),)):
-            pool[key].doc, pool[key].digest = doc, digest
+    def _prepare(self, plan, mode, lenient_unknown_pass, joint_feasibility):
+        lenient = self.lenient if lenient_unknown_pass is None else lenient_unknown_pass
+        joint = self.joint_feasibility if joint_feasibility is None else joint_feasibility
+        checked, pool = _filter(self.db, plan, lenient, joint)
+        text = " ".join(plan.soft_query_facets).strip() or plan.raw_query
+        if pool and mode != "rule":
+            for key, doc, digest in self.db.execute("""
+                    SELECT version_id,doc_full_text,doc_sha256 FROM version_search_docs
+                    WHERE version_id IN (SELECT value FROM json_each(?))""", (json.dumps(list(pool)),)):
+                pool[key].doc, pool[key].digest = doc, digest
+        return checked, pool, text
 
-        reason = None
-        if mode != "bm25":
-            try:
-                async with asyncio.timeout(self.vector_timeout):
-                    await self.index.score(pool, text)
-            except Exception as exc:
-                reason = f"vector_{type(exc).__name__} -> bm25"
-                mode = "bm25"
+    @staticmethod
+    def _semantic_order(pool, text, mode):
+        if not pool or mode == "rule":
+            return list(pool)
 
         def vector(key):
             return pool[key].scores["vector"]
 
         if mode == "vector":
-            return sorted(pool, key=vector, reverse=True), None
+            return sorted(pool, key=vector, reverse=True)
         overlap = _lexical(pool, text)
 
         def lexical(key):
             return pool[key].scores["bm25"], overlap[key]
 
         if mode == "bm25":
-            return sorted(pool, key=lexical, reverse=True), reason
+            return sorted(pool, key=lexical, reverse=True)
 
         # 单通道平分时另一通道决定次序，最后以稳定的 version_id 消解平分。
         bm = sorted(pool, key=lambda k: (lexical(k), vector(k)), reverse=True)
         vec = sorted(pool, key=lambda k: (vector(k), lexical(k)), reverse=True)
         order = rrf_fuse([bm, vec])
         _ordinal_scores(order, pool, "rrf")
-        return order, None
+        return order
 
-    async def _rank(self, pool, text, mode):
-        order, reason = list(pool), None
-        if pool and mode != "rule":
-            order, reason = await self._semantic_order(pool, text, mode)
+    def _order(self, pool, text, mode):
+        order = self._semantic_order(pool, text, mode)
+        order.sort(key=lambda key: len(pool[key].missing))
+        return order
 
-        def missing_count(key):
-            return len(pool[key].missing)
-
-        # 稳定分层，先分配重排名额，重排后仍只允许同一缺失数内部换位。
-        order.sort(key=missing_count)
-        if order and mode == "hybrid_rerank" and not reason:
-            head = order[:20]
-            try:
-                async with asyncio.timeout(self.rerank_timeout):
-                    indices = await _rerank(self.reranker, text, [pool[k].doc for k in head])
-                reranked = [head[i] for i in indices]
-                _ordinal_scores(reranked, pool, "rerank")
-                order[:len(head)] = sorted(reranked, key=missing_count)
-            except Exception as exc:
-                reason = f"rerank_{type(exc).__name__} -> hybrid"
+    def _response(self, plan, mode, top_k, start, checked, pool, text, order, reason=None):
         _ordinal_scores(order, pool, "final")
-        return order, reason
+        unknown = sum(bool(item.missing) for item in pool.values())
+        terms = set(tokens(text)) if plan.soft_query_facets or not plan.hard_constraints else set()
+        results = [_explain(self.db, pool[key], terms) for key in order[:top_k]]
+        return RecallResponse(query_plan=plan, mode=mode, checked=checked,
+                              hard_matched_total=len(pool) - unknown, unknown_passed_total=unknown,
+                              rejected_total=checked - len(pool), degraded=bool(reason), degrade_reason=reason,
+                              latency_ms=(time.perf_counter() - start) * 1000, results=results)
+
+    def recall_sync(self, plan: QueryPlan, *, mode="bm25", top_k=10, lenient_unknown_pass=None,
+                    joint_feasibility: bool | None = None) -> RecallResponse:
+        """已解析的主站条件可直接走离线召回，不创建或嵌套事件循环。"""
+        start = time.perf_counter()
+        if mode not in ("rule", "bm25") or top_k < 0:
+            raise ValueError("离线召回模式或 top_k 无效")
+        checked, pool, text = self._prepare(plan, mode, lenient_unknown_pass, joint_feasibility)
+        order = self._order(pool, text, mode)
+        return self._response(plan, mode, top_k, start, checked, pool, text, order)
 
     async def recall(self, query: str | QueryPlan, category: str | None = None, *,
-                     mode="hybrid", top_k=10, lenient_unknown_pass=None) -> RecallResponse:
+                     mode="hybrid", top_k=10, lenient_unknown_pass=None,
+                     joint_feasibility: bool | None = None) -> RecallResponse:
         start = time.perf_counter()
         if mode not in _MODES or top_k < 0:
             raise ValueError("召回模式或 top_k 无效")
@@ -423,14 +467,24 @@ class ProductRecallEngine:
             if not category:
                 raise ValueError("文本查询必须指定品类")
             plan = await self.parser.parse(query, category)
-        lenient = self.lenient if lenient_unknown_pass is None else lenient_unknown_pass
-        checked, pool = _filter(self.db, plan, lenient)
-        unknown = sum(bool(item.missing) for item in pool.values())
-        text = " ".join(plan.soft_query_facets).strip() or plan.raw_query
-        order, reason = await self._rank(pool, text, mode)
-        terms = set(tokens(text)) if plan.soft_query_facets or not plan.hard_constraints else set()
-        results = [_explain(self.db, pool[key], terms) for key in order[:top_k]]
-        return RecallResponse(query_plan=plan, mode=mode, checked=checked,
-                              hard_matched_total=len(pool) - unknown, unknown_passed_total=unknown,
-                              rejected_total=checked - len(pool), degraded=bool(reason), degrade_reason=reason,
-                              latency_ms=(time.perf_counter() - start) * 1000, results=results)
+        checked, pool, text = self._prepare(plan, mode, lenient_unknown_pass, joint_feasibility)
+        reason = None
+        if pool and mode not in ("rule", "bm25"):
+            try:
+                async with asyncio.timeout(self.vector_timeout):
+                    await self.index.score(pool, text)
+            except Exception as exc:
+                reason = f"vector_{type(exc).__name__} -> bm25"
+        order = self._order(pool, text, "bm25" if reason else mode)
+        # 稳定分层，先分配重排名额，重排后仍只允许同一缺失数内部换位。
+        if order and mode == "hybrid_rerank" and not reason:
+            head = order[:20]
+            try:
+                async with asyncio.timeout(self.rerank_timeout):
+                    indices = await _rerank(self.reranker, text, [pool[k].doc for k in head])
+                reranked = [head[i] for i in indices]
+                _ordinal_scores(reranked, pool, "rerank")
+                order[:len(head)] = sorted(reranked, key=lambda key: len(pool[key].missing))
+            except Exception as exc:
+                reason = f"rerank_{type(exc).__name__} -> hybrid"
+        return self._response(plan, mode, top_k, start, checked, pool, text, order, reason)

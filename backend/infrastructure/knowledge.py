@@ -169,7 +169,7 @@ class Knowledge:
                 unique.setdefault((c["sourceId"], c["passageId"]), i)
         return list(unique.values())
 
-    async def retrieve(self, question, category, *, cross_category=False):
+    async def retrieve(self, question, category, *, cross_category=False, top_k=3):
         scope = None if cross_category else category
         eligible = self._eligible(scope)
         if not eligible:
@@ -184,9 +184,9 @@ class Knowledge:
         order = self._rank(question, eligible, scores, category if cross_category else None)
         pool = self._unique(order, scope)[:10]
         if self.reranker and len(pool) > 1:
-            top = await self.reranker.rank(question, [self.docs[i] for i in pool], 3)
+            top = await self.reranker.rank(question, [self.docs[i] for i in pool], top_k)
             pool = [pool[i] for i in top] + pool
-        return [self.cards[i] for i in self._unique(pool, scope)[:3]]
+        return [self.cards[i] for i in self._unique(pool, scope)[:top_k]]
 
     def search(self, question, category, similarity=None):
         order = self._rank(question, self._eligible(category), similarity or {}, None)

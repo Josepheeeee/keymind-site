@@ -20,8 +20,26 @@ from backend.presentation.api import create
 
 def build():
     load_config()
-    rev, items, cards = snapshot()
-    catalog = CatalogQueryUseCase(rev, items)
+    media_folder = media_v3_dir = None
+    if v3_path := os.getenv("KEYMIND_CATALOG_V3", "").strip():
+        from backend.experimental_v3.media_manifest import media_dir
+        from backend.infrastructure.catalog_v3_adapter import CatalogV3UseCase
+        from backend.knowledge_build import build as build_knowledge
+
+        media_v3_dir = media_dir()
+        audio_root = os.getenv("KEYMIND_AUDIO_V3_ROOT")
+        catalog = CatalogV3UseCase(
+            Path(v3_path),
+            media_dir=media_v3_dir,
+            audio_root=Path(audio_root) if audio_root else None,
+        )
+        # 台账只保存商品事实，词卡从已核验的底稿独立加载。
+        cards = build_knowledge()
+    else:
+        rev, items, cards = snapshot()
+        catalog = CatalogQueryUseCase(rev, items)
+        if root := release_root():
+            media_folder = directory(root, rev)
     knowledge = Knowledge(
         cards,
         Embeddings.configured(),
@@ -99,8 +117,9 @@ def build():
         feedback,
         ROOT / "frontend/dist",
         traces,
-        media_folder=directory(root, rev) if (root := release_root()) else None,
-        semantic_preview=SemanticPreviewer(),
+        media_folder=media_folder,
+        media_v3_dir=media_v3_dir,
+        semantic_preview=SemanticPreviewer(v3=bool(v3_path)),
         knowledge=knowledge,
         **review,
     )

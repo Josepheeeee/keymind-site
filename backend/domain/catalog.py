@@ -40,6 +40,12 @@ class SearchCriteria:
     equalPriorityGroups: list[list[Literal["price", "quiet"]]] = field(
         default_factory=list
     )
+    switchType: Literal["linear", "tactile", "clicky", "magnetic", "low_profile"] | None = None
+    caseMaterial: Literal["aluminum", "plastic", "pc", "acrylic", "wood"] | None = None
+    mountStructure: Literal["gasket", "top", "tray", "leaf_spring"] | None = None
+    connectivity: Literal["wired_only", "dual_mode", "tri_mode", "wireless"] | None = None
+    hasKnob: bool | None = None
+    hasScreen: bool | None = None
 
     def __post_init__(self):
         for n in (self.minFen, self.maxFen, self.requiredQty):

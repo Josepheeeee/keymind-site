@@ -16,8 +16,10 @@ from backend.domain.catalog import SearchCriteria
 from backend.infrastructure.semantic_schema import (
     COLORS,
     DEFAULT_RETRIEVER,
+    LEGACY_RETRIEVER,
     MONEY_WIRE,
     SCHEMA_REGISTRY,
+    V3_KEYBOARD_FIELDS,
     WIRE_TO_INTERNAL,
     FieldSpec,
     SchemaRetriever,
@@ -62,8 +64,8 @@ class PreviewSnapshot:
     voiceCommand: VoiceCommand | None = None
 
 
-def _messages(category, text, base, locked):
-    specs = SCHEMA_REGISTRY[category]
+def _messages(category, text, base, locked, retriever):
+    specs = retriever.registry[category]
     schema = [
         f"{MONEY_WIRE.get(key, key)} {spec.label} {'|'.join(spec.choices)}".strip()
         for key, spec in specs.items()
@@ -93,7 +95,7 @@ def _messages(category, text, base, locked):
         + "\n".join(schema)
     )
     examples = {}
-    for name in DEFAULT_RETRIEVER.retrieve(category, text):
+    for name in retriever.retrieve(category, text):
         spec = specs[name]
         if spec.aliases or spec.hints:
             examples[name] = {"explicit": spec.aliases, "inferred": spec.hints}
@@ -146,9 +148,48 @@ def _mark(key, text, start, end, source="explicit"):
     }
 
 
-def _rules(text, base, category, locked):
+_V3_TERMS = {
+    word: (key, value)
+    for key, spec in V3_KEYBOARD_FIELDS.items()
+    for word, value in spec.aliases.items()
+}
+_V3_OPTION = re.compile(
+    r"(取消(?:一下)?|去掉|不用|不想要|不需要|不要带?|不带|没有|无|非|不)?("
+    + "|".join(map(re.escape, sorted(_V3_TERMS, key=len, reverse=True)))
+    + r")(不限)?",
+    re.IGNORECASE,
+)
+
+
+def _keyboard_options(evidence, criteria, spans, locked):
+    """复用语义字段的明确同义词，保留改口后最后一次提及的位置。"""
+    changes = {}
+    for match in _V3_OPTION.finditer(evidence):
+        action, word, unlimited = match.groups()
+        key, value = _V3_TERMS[word.casefold()]
+        if key in locked:
+            continue
+        if key == "caseMaterial" and (
+            evidence[:match.start()].endswith("定位板")
+            or evidence[match.end():].startswith("定位板")
+        ):
+            continue
+        if unlimited or action in ("取消", "取消一下", "去掉", "不用"):
+            value = None
+        elif action:
+            if type(value) is not bool:
+                continue  # 枚举无法表达排除选项，不能把否定当作要求。
+            value = False
+        changes[key] = value
+        spans[key] = match.span()
+    return replace(criteria, **changes) if changes else criteria
+
+
+def _rules(text, base, category, locked, v3):
     evidence = filter_text(text)
     criteria, hint, spans = parse_filter_text(evidence, base, category, locked)
+    if v3 and category == "keyboard" and hint != WIRELESS_HINT:
+        criteria = _keyboard_options(evidence, criteria, spans, locked)
     marks = []
     for key, (start, end) in spans.items():
         word = text[start:end]
@@ -175,7 +216,7 @@ def _normalize(key, value, spec: FieldSpec):
         if not all(c in spec.choices for c in colors):
             raise ValueError
         return colors
-    if key in ("quiet", "numpad") and type(value) is not bool:
+    if key in ("quiet", "numpad", "hasKnob", "hasScreen") and type(value) is not bool:
         raise ValueError
     if key == "equalPriorityGroups" and not isinstance(value, list):
         raise ValueError
@@ -184,6 +225,8 @@ def _normalize(key, value, spec: FieldSpec):
             raise ValueError
         if key in ("layout", "material"):
             value = value.upper()
+        elif key in V3_KEYBOARD_FIELDS:
+            value = value.casefold()
         value = spec.aliases.get(value, value)
         if value not in spec.choices:
             raise ValueError
@@ -355,7 +398,9 @@ async def _lines(response, deadline):
 
 
 class SemanticPreviewer:
-    def __init__(self, *, transport=None, provisional_timeout=2.5, final_timeout=5.0):
+    def __init__(self, *, transport=None, provisional_timeout=2.5, final_timeout=5.0, v3=True):
+        self.v3 = v3
+        self.retriever = DEFAULT_RETRIEVER if v3 else LEGACY_RETRIEVER
         self.model = os.getenv("KEYMIND_MODEL", "").strip()
         self.key = os.getenv("KEYMIND_API_KEY", "").strip()
         self.url = (
@@ -402,7 +447,7 @@ class SemanticPreviewer:
         return self._client
 
     def preview_sync(self, transcript, base, category, locked=()):
-        return _rules(transcript, base, category, locked)[0]
+        return _rules(transcript, base, category, locked, self.v3)[0]
 
     async def _request(self, messages, limit, deadline):
         body = {
@@ -439,7 +484,7 @@ class SemanticPreviewer:
         command_offset: int = 0,
     ):
         locked = frozenset(WIRE_TO_INTERNAL.get(k, k) for k in locked)
-        snapshot, spans, evidence = _rules(transcript, base, category, locked)
+        snapshot, spans, evidence = _rules(transcript, base, category, locked, self.v3)
         if not self.enabled or snapshot.hint == WIRELESS_HINT:
             yield snapshot
             return
@@ -450,7 +495,7 @@ class SemanticPreviewer:
         if snapshot.hint:
             # 预算端点仍待用户确认，不能让模型替用户选定。
             locked = locked.union(MONEY_WIRE)
-        specs = SCHEMA_REGISTRY[category]
+        specs = self.retriever.registry[category]
         # 只为追问启流时，不允许借已解析的“75配列”中的“配列”改写条件。
         model_specs = specs if needs_fields else {}
         # 手改、规则与通过校验的模型字段（含清除）均优先于旧值。
@@ -460,7 +505,7 @@ class SemanticPreviewer:
         yield display
         limit = self.final_timeout if is_final else self.provisional_timeout
         deadline = asyncio.get_running_loop().time() + limit
-        messages = _messages(category, transcript, base, locked)
+        messages = _messages(category, transcript, base, locked, self.retriever)
         try:
             async with aclosing(self._request(messages, limit, deadline)) as lines:
                 while True:

@@ -5,10 +5,11 @@ import time
 from collections import deque
 from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import asdict
+from pathlib import Path
 from string import ascii_lowercase, digits
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -222,10 +223,10 @@ def _voice_action(catalog, command: VoiceCommand, items, criteria, request: Prev
     }
 
 
-async def _knowledge_card(knowledge, query, category):
+async def _knowledge_card(knowledge, query, category, **options):
     label = {"keyboard": "键盘", "keycap": "键帽", "switch": "轴体"}[category]
     try:
-        rows = await knowledge.retrieve(query, label, cross_category=True)
+        rows = await knowledge.retrieve(query, label, cross_category=True, **options)
         fields = ("title", "summary", "category", "sourceId", "passageId")
         items = [
             sanitize_tool_output({key: card[key] for key in fields})
@@ -254,6 +255,7 @@ def create(
     traces=None,
     *,
     media_folder=None,
+    media_v3_dir=None,
     media_review_dir=None,
     semantic_preview=None,
     knowledge=None,
@@ -268,8 +270,10 @@ def create(
 
     app = FastAPI(lifespan=lifespan)
     active_knowledge = knowledge or (orch.knowledge if orch else None)
+    catalog_mode = getattr(catalog, "catalog_mode", "legacy")
+    v3_root = Path(media_v3_dir).absolute() if media_v3_dir is not None else None
     visits = deque()
-    media = {
+    media = set() if catalog_mode == "v3" else {
         url
         for v in catalog.by_id.values()
         for url in (v.photo, v.recording, v.curve)
@@ -329,8 +333,11 @@ def create(
     @app.get("/api/v1/features")
     def features():
         return dict(
-            simulatedCatalog=media_folder is None
-            or any(v.simulated for v in catalog.by_id.values()),
+            catalogMode=catalog_mode,
+            mediaReview=media_review_dir is not None,
+            simulatedCatalog=catalog_mode != "v3" and (
+                media_folder is None or any(v.simulated for v in catalog.by_id.values())
+            ),
             catalogRevision=catalog.revision,
             agent=bool(orch),
             voice=bool(speech),
@@ -339,6 +346,22 @@ def create(
             voiceLog=bool(traces),
             semanticPreview=bool(semantic_preview and semantic_preview.enabled),
         )
+
+    @app.api_route("/api/v1/media/v3/{kind}/{name}", methods=["GET", "HEAD"])
+    def get_v3_media(kind: str, name: str):
+        from backend.experimental_v3.media_manifest import validate_media_name
+        from backend.infrastructure.catalog_v3_adapter import is_media_file
+
+        if kind == "clips":
+            # 只接受台账同版录音登记的编号，不使用请求中的路径定位原始文件。
+            path = getattr(catalog, "clip_paths", {}).get(name)
+        elif kind in ("photos", "studio", "audio") and v3_root and validate_media_name(name):
+            path = v3_root / kind / name
+        else:
+            raise HTTPException(404)
+        if path is None or not is_media_file(path):
+            raise HTTPException(404)
+        return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})
 
     @app.api_route("/api/v1/media/{revision}/{name:path}", methods=["GET", "HEAD"])
     def get_media(revision: str, name: str):
@@ -355,6 +378,16 @@ def create(
         except (OSError, ValueError):
             raise HTTPException(404)
         return FileResponse(path, headers={"X-Content-Type-Options": "nosniff"})
+
+    @app.get("/api/v1/knowledge/lookup")
+    async def lookup(
+        term: Annotated[str, Query(min_length=1, max_length=80)],
+        category: Category = "keyboard",
+    ):
+        if active_knowledge is None:
+            return dict(query=term, status="empty", items=[])
+        card = await _knowledge_card(active_knowledge, term, category, top_k=2)
+        return {key: card[key] for key in ("query", "status", "items")}
 
     @app.get("/api/v1/knowledge/reference")
     def reference(sourceId: str, passageId: str):
@@ -423,9 +456,13 @@ def create(
                     # 只更新词卡、提示、高亮或等待状态时，沿用同一请求的上次查询。
                     if previous is None or snapshot.criteria != previous:
                         previous = snapshot.criteria
-                        page = r.envelope() | catalog.browse(
-                            r.category, previous, r.page, r.query
-                        )
+                        args = (r.category, previous, r.page, r.query)
+                        if catalog_mode == "v3":
+                            # SQLite 和全库排序移出事件循环，避免阻塞其他预览流。
+                            rows = await asyncio.to_thread(catalog.browse, *args)
+                        else:
+                            rows = catalog.browse(*args)
+                        page = r.envelope() | rows
                     result = page | asdict(snapshot)
                     command = result.pop("voiceCommand")
                     if command:

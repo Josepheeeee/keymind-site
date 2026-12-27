@@ -64,7 +64,7 @@ _QUIET = FieldSpec(
         "敲起来比较响": False,
     },
 )
-SCHEMA_REGISTRY = {
+_LEGACY_REGISTRY = {
     "keyboard": {
         **_COMMON,
         "layout": FieldSpec(
@@ -92,6 +92,65 @@ SCHEMA_REGISTRY = {
     },
     "keycap": {**_COMMON, "material": FieldSpec("键帽材质", choices=("PBT", "ABS"))},
 }
+V3_KEYBOARD_FIELDS = {
+    "switchType": FieldSpec(
+        "轴体类型",
+        {
+            "线性轴": "linear",
+            "段落轴": "tactile",
+            "有声段落轴": "clicky",
+            "点击轴": "clicky",
+            "磁轴": "magnetic",
+            "磁性轴": "magnetic",
+            "矮轴": "low_profile",
+        },
+        choices=("linear", "tactile", "clicky", "magnetic", "low_profile"),
+    ),
+    "caseMaterial": FieldSpec(
+        "外壳材质",
+        {
+            "全铝": "aluminum",
+            "铝壳": "aluminum",
+            "铝合金": "aluminum",
+            "铝合金外壳": "aluminum",
+            "塑料外壳": "plastic",
+            "塑料壳": "plastic",
+            "塑胶壳": "plastic",
+            "pc外壳": "pc",
+            "pc壳": "pc",
+            "亚克力外壳": "acrylic",
+            "亚克力壳": "acrylic",
+            "木质外壳": "wood",
+            "木壳": "wood",
+        },
+        choices=("aluminum", "plastic", "pc", "acrylic", "wood"),
+    ),
+    "mountStructure": FieldSpec(
+        "安装结构",
+        {
+            "gasket": "gasket",
+            "gasket结构": "gasket",
+            "top结构": "top",
+            "tray结构": "tray",
+            "船壳": "tray",
+            "板簧": "leaf_spring",
+        },
+        choices=("gasket", "top", "tray", "leaf_spring"),
+    ),
+    "connectivity": FieldSpec(
+        "具体连接模式",
+        {"单模有线": "wired_only", "双模": "dual_mode", "三模": "tri_mode", "蓝牙": "wireless"},
+        choices=("wired_only", "dual_mode", "tri_mode", "wireless"),
+    ),
+    "hasKnob": FieldSpec("旋钮 bool", {"旋钮": True, "音量旋钮": True}),
+    "hasScreen": FieldSpec(
+        "屏幕 bool", {"屏幕": True, "带屏": True, "小屏": True, "小屏幕": True, "显示屏": True, "彩屏": True}
+    ),
+}
+SCHEMA_REGISTRY = {
+    **_LEGACY_REGISTRY,
+    "keyboard": _LEGACY_REGISTRY["keyboard"] | V3_KEYBOARD_FIELDS,
+}
 
 
 def _terms(text):
@@ -107,9 +166,10 @@ def _terms(text):
 class SchemaRetriever:
     """原生品类的 BM25 倒排索引。字段类型常驻提示前缀，只召回相关词例。"""
 
-    def __init__(self):
+    def __init__(self, registry=SCHEMA_REGISTRY):
+        self.registry = registry
         self.index = {}
-        for category, specs in SCHEMA_REGISTRY.items():
+        for category, specs in registry.items():
             docs = {}
             for name, spec in specs.items():
                 phrases = [*spec.aliases, *spec.hints]
@@ -152,6 +212,7 @@ class SchemaRetriever:
 
 
 DEFAULT_RETRIEVER = SchemaRetriever()
+LEGACY_RETRIEVER = SchemaRetriever(_LEGACY_REGISTRY)
 
 
 def from_wire(key, value):
