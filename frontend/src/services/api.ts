@@ -191,7 +191,7 @@ export async function lookupKnowledge(
   return card;
 }
 
-export type Evidence = { summary: string; claimIds: string[] };
+export type Evidence = { summary: string; claimIds: string[]; body?: string };
 type ReferenceRequest = {
   controller: AbortController;
   promise: Promise<Evidence | null>;
@@ -213,6 +213,7 @@ async function loadReference(
   signal.throwIfAborted();
   if (
     typeof evidence?.summary !== "string" ||
+    ("body" in evidence && typeof evidence.body !== "string") ||
     !Array.isArray(evidence.claimIds)
   )
     throw new ApiError("知识出处格式错误");

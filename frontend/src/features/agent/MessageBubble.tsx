@@ -43,10 +43,11 @@ function Reference({
         {evidence === undefined ? "核对出处中…" : "依据已撤销或暂不可用"}
       </small>
     );
-  // RAG 事件的已核验摘要就是回答正文，展开后再查看依据编号。
+  const detail = evidence.body?.trim();
   return (
     <div>
       <p>{evidence.summary}</p>
+      {detail && detail !== evidence.summary.trim() && <p>{detail}</p>}
       <details className="guide-reference">
         <summary>
           <svg

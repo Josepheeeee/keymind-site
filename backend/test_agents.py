@@ -6,18 +6,21 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
 
 from agentscope.credential import OpenAICredential
 from agentscope.model import OpenAIChatModel
 from fastapi.testclient import TestClient
 
+from backend.application.agents import MainAgent, RAGAgent
 from backend.application.catalog import CatalogQueryUseCase
+from backend.application.guard import SequencingTracker, Session, VerificationError
 from backend.application.orchestrator import Orchestrator
 from backend.infrastructure.agentscope_adapter import DispatchContext
 from backend.infrastructure.knowledge import Knowledge
 from backend.infrastructure.store import snapshot
-from backend.presentation.api import Cancel, Turn
+from backend.presentation.api import Cancel, Page, Turn
 
 
 def call(name, **args):
@@ -45,15 +48,24 @@ class ModelStub(BaseHTTPRequestHandler):
         scenario = self.server.fake
         if last["role"] == "tool":
             if "task_dispatch" in tools:
-                if scenario == "switch":
-                    self.server.main_results = [
-                        json.loads(m["content"])
-                        for m in payload["messages"]
-                        if m["role"] == "tool"
+                self.server.main_results = [
+                    json.loads(m["content"])
+                    for m in payload["messages"]
+                    if m["role"] == "tool"
+                ]
+                if scenario == "dependent" and len(self.server.main_results) == 1:
+                    version = self.server.main_results[0]["items"][0]["versionId"]
+                    response["tool_calls"] = [
+                        call(
+                            "task_dispatch",
+                            agent="RAGAgent",
+                            demands=f"{version} 为什么调大试听音量分贝没变",
+                        )
                     ]
-                response["content"] = (
-                    "编造型号 K999999，1 元" if scenario == "fenced" else "done"
-                )
+                else:
+                    response["content"] = (
+                        "编造型号 K999999，1 元" if scenario == "fenced" else "done"
+                    )
             else:
                 data = json.loads(last["content"])
                 if "catalog_search" in tools:
@@ -82,8 +94,10 @@ class ModelStub(BaseHTTPRequestHandler):
                     demands="为什么调大试听音量分贝没变",
                 ),
             ]
-            if scenario == "unknown":
+            if scenario in ("unknown", "knowledge"):
                 response["tool_calls"] = response["tool_calls"][1:]
+            elif scenario == "dependent":
+                response["tool_calls"] = response["tool_calls"][:1]
         elif "catalog_search" in tools:
             response["tool_calls"] = [
                 call(
@@ -100,6 +114,12 @@ class ModelStub(BaseHTTPRequestHandler):
                 )
             ]
         else:
+            if scenario == "dependent":
+                # AgentScope 可能在需求后追加时间提示，正文也可能分块。
+                self.server.rag_demand = json.dumps(
+                    [m["content"] for m in payload["messages"] if m["role"] == "user"],
+                    ensure_ascii=False,
+                )
             response["tool_calls"] = [
                 call(
                     "knowledge_search",
@@ -133,6 +153,59 @@ class ModelStub(BaseHTTPRequestHandler):
         )
 
 
+class Dispatch(unittest.IsolatedAsyncioTestCase):
+    async def test_knowledge_category_fallback(self):
+        for category, label in (
+            ("keyboard", "键盘"),
+            ("keycap", "键帽"),
+            ("switch", "轴体"),
+            ("mouse", "mouse"),
+            ("monitor", "monitor"),
+        ):
+            with self.subTest(category=category):
+                g = SequencingTracker(Session(), 0, 0, "a")
+                knowledge = SimpleNamespace(retrieve=AsyncMock(return_value=[]))
+                page = SimpleNamespace(category=category)
+                ctx = DispatchContext(None, g, page, None, knowledge, None)
+                ctx.agent = lambda role, prompt, tools, iters: tools[0]
+
+                async def result(search, demand):
+                    g.pre("RAGAgent", "knowledge_search", {"question": demand})
+                    await search(demand)
+                    return SimpleNamespace(versionIds=[], refs=[])
+
+                ctx.result = result
+                await RAGAgent(ctx).run("测量条件")
+                knowledge.retrieve.assert_awaited_once_with(
+                    "测量条件", label, cross_category=True
+                )
+
+    async def test_dispatch_limits_even_after_empty(self):
+        g = SequencingTracker(Session(), 0, 0, "a")
+        page = Page(category="keyboard")
+        ctx = DispatchContext(None, g, page, None, None, lambda *args: None)
+        ctx.agent = lambda role, prompt, tools, *args: SimpleNamespace(
+            dispatch=tools[0], state=page
+        )
+
+        async def reply(worker, *args):
+            dispatch = worker.dispatch
+            for demand in (None, "", "  ", "x" * 801):
+                with self.assertRaises(VerificationError):
+                    await dispatch("RAGAgent", demand)
+            g.pre("MainAgent", "task_dispatch", {"agent": "RAGAgent"})
+            await dispatch("RAGAgent", "定义")
+            with self.assertRaises(VerificationError):
+                await dispatch("RAGAgent", "换个说法")
+            return "done"
+
+        ctx.reply = reply
+        empty = dict(status="empty", refs=[])
+        with patch.object(RAGAgent, "run", return_value=(empty, empty)) as run:
+            await MainAgent(ctx).run("定义")
+        run.assert_awaited_once_with("定义")
+
+
 class Integration(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
@@ -163,7 +236,11 @@ class Integration(unittest.IsolatedAsyncioTestCase):
             requestId="req",
             sessionId="test-session",
             turnId="turn",
-            message="预算改到450，解释试听音量",
+            message={
+                "knowledge": "黑色款标价450，试听音量与分贝的关系是什么？",
+                "unknown": "云核紫光谐振系数 ZXQ987 是什么？",
+                "dependent": "推荐450以内的，解释第一款的试听音量与分贝的关系",
+            }.get(fake, "预算改到450，解释试听音量"),
             pageSnapshot=dict(
                 category="keyboard",
                 visibleIds=["K01", "K02"] if fake == "switch" else [],
@@ -174,7 +251,7 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         self.assertIs(run, orch.start(turn))
         await run.task
         names = [v.get("name", v["type"]) for v in run.events]
-        if fake != "unknown":
+        if fake not in ("unknown", "knowledge", "dependent"):
             self.assertEqual(names[1:3], ["STEP_STARTED", "STEP_STARTED"], names)
         self.assertIn("evidence.refs", names, (names, run.guard.failed))
         if fake != "unknown":
@@ -182,6 +259,60 @@ class Integration(unittest.IsolatedAsyncioTestCase):
                 ("sample-playback", "playback"), run.guard.verified_evidence_refs
             )
         return run, names
+
+    async def test_knowledge_done_for_hits_and_misses(self):
+        for scenario, status in (("knowledge", "ok"), ("unknown", "empty")):
+            with self.subTest(status=status):
+                run, names = await self.run_turn(scenario)
+                self.assertEqual(run.guard.calls["task_dispatch"], 1)
+                self.assertEqual(run.guard.calls["catalog_search"], 0)
+                self.assertFalse({"ui.patch", "ui.propose"} & set(names))
+                self.assertEqual(run.status, "ok")
+                (result,) = self.server.main_results
+                self.assertEqual(result["status"], status)
+                self.assertEqual(result["completedAgent"], "RAGAgent")
+                self.assertIn("done", result["notice"])
+
+    async def test_dependent_dispatch_uses_verified_version(self):
+        run, names = await self.run_turn("dependent")
+        self.assertEqual(run.status, "ok")
+        self.assertEqual(run.guard.calls["task_dispatch"], 2)
+        self.assertLess(names.index("ui.patch"), names.index("evidence.refs"))
+        query, knowledge = self.server.main_results
+        self.assertEqual(query["completedAgent"], "QueryAgent")
+        self.assertIn("versionId", query["notice"])
+        version = query["items"][0]["versionId"]
+        self.assertIn(version, run.guard.verified_version_ids)
+        self.assertIn(f"{version} 为什么调大试听音量分贝没变", self.server.rag_demand)
+        self.assertEqual(knowledge["completedAgent"], "RAGAgent")
+        self.assertIn("done", knowledge["notice"])
+
+    async def test_catalog_replaced_before_tool_execution(self):
+        class Waiting(DispatchContext):
+            def agent(self, *args):
+                return None
+
+            async def reply(self, *args):
+                self.guard.current()
+                orch.catalog = SimpleNamespace(revision="replacement")
+                self.guard.pre("QueryAgent", "catalog_search", {"changes": {}})
+                return "done"
+
+        orch = Orchestrator(self.catalog, self.knowledge, None, Waiting)
+        turn = Turn(
+            requestId="r",
+            sessionId="session-a",
+            turnId="t",
+            message="查款",
+            pageSnapshot={"category": "keyboard"},
+        )
+        run = orch.start(turn)
+        with self.assertRaises(asyncio.CancelledError):
+            await run.task
+        self.assertTrue(run.finished)
+        self.assertTrue(run.guard.cancelled)
+        self.assertFalse(run.guard.calls)
+        self.assertEqual([e["type"] for e in run.events], ["RUN_STARTED"])
 
     async def test_mixed(self):
         run, names = await self.run_turn(False)

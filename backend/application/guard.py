@@ -3,6 +3,7 @@ import json
 import logging
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -53,6 +54,7 @@ class Ref(BaseModel):
     passageId: str
     claimIds: list[str] = Field(min_length=1)
     summary: str
+    body: str | None = None
 
 
 class Output(BaseModel):
@@ -113,6 +115,7 @@ class SequencingTracker:
     diagnostics: list[str] = field(default_factory=list)
     facts: list[dict] = field(default_factory=list)
     passages: list[dict] = field(default_factory=list)
+    active_revision: Callable[[], str] | None = None
 
     def diagnose(self, role, tool, stage, exc):
         reason = str(exc) if isinstance(exc, VerificationError) else type(exc).__name__
@@ -121,6 +124,8 @@ class SequencingTracker:
         logging.getLogger("keymind.harness").warning("%s", entry)
 
     def current(self):
+        if self.active_revision is not None and self.active_revision() != self.revision:
+            self.cancelled = True
         if (
             self.cancelled
             or self.session.criteria != self.criteria
@@ -156,6 +161,7 @@ class SequencingTracker:
             raise PermissionError()
 
     def verify(self, ids, refs):
+        self.current()
         if not set(ids) <= self.verified_version_ids:
             raise VerificationError("商品编号未在本轮查库")
         if not set(refs) <= self.verified_evidence_refs:

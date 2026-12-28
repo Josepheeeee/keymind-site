@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Str
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.application.catalog import category_label
 from backend.application.guard import sanitize_tool_output
 from backend.domain.catalog import Category, SearchCriteria
 from backend.infrastructure.semantic_preview import (
@@ -233,7 +234,7 @@ def _voice_action(catalog, command: VoiceCommand, items, criteria, request: Prev
 
 
 async def _knowledge_card(knowledge, query, category, **options):
-    label = {"keyboard": "键盘", "keycap": "键帽", "switch": "轴体"}[category]
+    label = category_label(category)
     try:
         rows = await knowledge.retrieve(query, label, cross_category=True, **options)
         fields = ("title", "summary", "category", "sourceId", "passageId")
@@ -421,7 +422,11 @@ def create(
         card = passages.get((sourceId, passageId))
         if not card or not orch.knowledge.valid(card):
             raise HTTPException(404)
-        return sanitize_tool_output({k: card[k] for k in ("summary", "claimIds")})
+        evidence = {k: card[k] for k in ("summary", "claimIds")}
+        body = card.get("body")
+        if isinstance(body, str) and body.strip():
+            evidence["body"] = body
+        return sanitize_tool_output(evidence)
 
     @app.post("/api/v1/catalog/browse")
     def browse(r: Browse):

@@ -106,6 +106,25 @@ test("预览流拒绝损坏的 JSON 和缺失信封字段，关闭错误不掩�
 
 const evidence = { summary: "已审核摘要", claimIds: ["C1"] };
 
+test("知识出处兼容旧卡和正文，错误类型不写入缓存", async () => {
+  const read = (card) =>
+    api.getKnowledgeReference("body", "detail", {
+      fetcher: async () => Response.json(card),
+    });
+  for (const body of [null, 1, [], {}]) {
+    await assert.rejects(read({ ...evidence, body }), /知识出处格式错误/);
+  }
+  const detail = { ...evidence, body: "仅限相同测量距离。" };
+  assert.deepEqual(await read(detail), detail);
+  assert.deepEqual(await read(evidence), detail);
+  assert.deepEqual(
+    await api.getKnowledgeReference("body", "legacy", {
+      fetcher: async () => Response.json(evidence),
+    }),
+    evidence,
+  );
+});
+
 test("同一知识出处共享请求和短期缓存，聚焦强制刷新也只请求一次，到期重查", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1000 });
   let calls = 0;

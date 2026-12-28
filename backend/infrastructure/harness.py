@@ -38,7 +38,10 @@ class ToolResilienceMiddleware(ToolMiddlewareBase):
                 32 if tool.name == "task_dispatch" else self.timeout
             ):
                 async with s.slots:
+                    # 排队期间页面或目录可能已经切换。
+                    self.guard.current()
                     result = [c async for c in next_handler(**input_kwargs)]
+                    self.guard.current()
                     if len(result) != 1 or result[0].state != ToolResultState.SUCCESS:
                         raise RuntimeError()
             s.failures[key] = 0
@@ -46,6 +49,7 @@ class ToolResilienceMiddleware(ToolMiddlewareBase):
         except VerificationError:
             raise
         except Exception as exc:
+            self.guard.current()
             self.guard.diagnose("工具", tool.name, "执行", exc)
             s.failures[key] += 1
             if s.failures[key] >= 3:
@@ -108,13 +112,22 @@ class HarnessToolMiddleware(ToolMiddlewareBase):
                     agent, delivery = metadata["delivery"]
                     if agent != role:
                         raise VerificationError("派发角色不一致")
+                    data["completedAgent"] = agent
                     if agent == "QueryAgent":
                         conclusion = summarize(g, delivery, data.get("baseline"))
                         if delivery.get("confirm"):
                             data["status"] = "propose"
                             data["notice"] = (
-                                "已向用户展示换轴确认卡。直接返回 done，等待用户决定。"
+                                "已展示确认卡。禁止重派，直接回复 done，等待用户决定。"
                             )
+                        elif ids and g.calls["task_dispatch"] == 1:
+                            data["notice"] = (
+                                "QueryAgent 已完成，禁止重派。仅当知识问题依赖候选时，"
+                                "将已核验的 versionId 和具体问题一并传给 RAGAgent。"
+                                "仅明确要求选定或写入时可提议操作。否则只回复 done。"
+                            )
+                        else:
+                            data["notice"] = "本轮派发已结束，禁止重派。只回复 done。"
                         self.emit(
                             "ui.propose" if delivery.get("confirm") else "ui.patch",
                             sanitize_tool_output(delivery),
@@ -127,6 +140,10 @@ class HarnessToolMiddleware(ToolMiddlewareBase):
                         )
                         if any(v not in g.passages for v in delivery["refs"]):
                             raise VerificationError("引用内容与本轮摘录不一致")
+                        data["notice"] = (
+                            "RAGAgent 已完成，即使没有依据也禁止重派、查商品或改页面。"
+                            "立即只回复 done。"
+                        )
                         self.emit("evidence.refs", sanitize_tool_output(delivery))
                 elif tool.name == "show_clarification":
                     self.emit("clarify", out.action)
@@ -137,6 +154,7 @@ class HarnessToolMiddleware(ToolMiddlewareBase):
                 data["selection"] = {"versionIds": ids, "refs": []}
             yield chunk(sanitize_tool_output(data))
         except Exception as exc:
+            g.current()
             g.failed.add(role)
             g.diagnose(
                 role,

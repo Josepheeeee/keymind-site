@@ -84,7 +84,14 @@ class Orchestrator:
                 run.stop()
         s.loops.last.clear()
         s.view, s.criteria = r.viewActionRevision, r.criteriaRevision
-        run = Run(r, SequencingTracker(s, s.view, s.criteria, self.catalog.revision))
+        guard = SequencingTracker(
+            s,
+            s.view,
+            s.criteria,
+            self.catalog.revision,
+            active_revision=lambda: self.catalog.revision,
+        )
+        run = Run(r, guard)
         self.runs[runkey] = run
         run.task = asyncio.create_task(self.execute(run))
         return run
@@ -97,6 +104,7 @@ class Orchestrator:
         r = run.request
         run.emit("RUN_STARTED", {})
         try:
+            run.guard.current()
             ctx = self.adapter(
                 self.model,
                 run.guard,

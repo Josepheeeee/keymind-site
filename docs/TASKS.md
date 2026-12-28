@@ -169,6 +169,8 @@
 - [x] 使用 1000 款测试版本跑通手动总览与 D 版双列对比，通过 PRD **V01、V02、V03** 及原 **T01–T05** 回归。
 
 ### Phase 2 · MainAgent + 双子智能体 + 统一 Harness（DeepSeek 冒烟通过，待正式资料与向量验收）
+
+- [x] **V05 / V07 导购引用与派发离线回归**。回查带测量条件的词卡，核对摘要、正文与撤销处理。模拟纯知识命中和空结果，检查单次派发与只读交付。保持页面条件不变，仅切换目录修订，验证工具执行与证据交付取消。见[派发测试](../backend/test_agents.py)、[护栏测试](../backend/test_guards.py)和[引用渲染测试](../frontend/reference.test.mjs)。真实模型派发效果待复测。
 - [x] 接入 AgentScope 2.x 与 AG-UI 流式协议（`POST /api/v1/ag-ui/run` + SSE + 取消接口）。
 - [x] 实现 `MainAgent`、`task_dispatch`（`SubAgent as Tool`，上下文隔离与同轮并发）以及 `QueryAgent`、`RAGAgent`。
 - [x] 实现共享会话级 `HarnessToolMiddleware` + `ToolResilienceMiddleware`（Pre-Call 权限/顺序硬拦截、In-Call 超时熔断取消、Post-Call Schema/`LoopDetector`/L3 注入过滤/服务端 ID 与出处强核验）。

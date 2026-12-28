@@ -2,6 +2,12 @@ from collections import Counter
 
 from backend.domain.catalog import SearchCriteria, difference, rank
 
+CATEGORY_LABELS = {"keyboard": "键盘", "keycap": "键帽", "switch": "轴体"}
+
+
+def category_label(category: str) -> str:
+    return CATEGORY_LABELS.get(category, category)
+
 
 def _search_key(text):
     return "".join(text.casefold().split())
