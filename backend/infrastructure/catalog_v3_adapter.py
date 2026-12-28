@@ -392,10 +392,9 @@ class CatalogV3UseCase(CatalogQueryUseCase):
         plan = QueryPlan(text, category, _constraints(c), [text] if text else [])
         start = (page - 1) * 12
         stop = start + (3 if formal else 12)
-        audio_only = c.hasAudio is True  # TEMP_TEST_ONLY
         if plan.hard_constraints or text:
             # 引擎始终核对全库，只有后续还要过滤或重排时才需取回全池的逐版证据。
-            full_pool = query or excluded or c.preference or c.equalPriorityGroups or audio_only
+            full_pool = query or excluded or c.preference or c.equalPriorityGroups
             response = self._recall(plan, len(self.by_id) if full_pool else stop)
             checked = response.checked
             total = response.hard_matched_total + response.unknown_passed_total
@@ -406,9 +405,7 @@ class CatalogV3UseCase(CatalogQueryUseCase):
             pool = dict.fromkeys(self.by_id)
         candidates = self._text_hits(response, query) if text else pool
         ids = [k for k in candidates if k not in excluded and (not direct or k in direct)]
-        if audio_only:
-            ids = [k for k in ids if self.by_id[k].playable_clips()]
-        if query or excluded or audio_only:
+        if query or excluded:
             total = len(ids)
         self._order(ids, c)
         items = [self.by_id[key].present(c, pool[key], query) for key in ids[start:stop]]

@@ -10,124 +10,6 @@ import urllib.request
 from pathlib import Path
 
 
-# TEMP_TEST_ONLY 上线前随回听抽屉移除本函数和调用。
-def check_voice_review(page, fits, width):
-    """回听只读写本页的模拟记录，绝不清理维护者的本机录音。"""
-    from playwright.sync_api import expect
-
-    path = "/api/v1/dev/voice-traces"
-    traces = [
-        dict(
-            traceId=f"{index:032x}",
-            createdAt=f"2026-12-26T02:0{5-index}:00Z",
-            durationMs=7000 if index == 1 else 1500,
-            provider="cloud",
-            model="qwen-audio-3.1-asr-flash-streaming",
-            status=status,
-            transcript=text,
-            criteriaSummary="≤ 450 元 · 必须无线" if index == 1 else "",
-            hasAudio=index <= 2,
-        )
-        for index, (status, text) in enumerate([
-            ("completed", "预算四百五以内，必须无线，还想要安静一点的键盘。"),
-            ("cancelled", "要数字区"),
-            ("error", ""),
-            ("recording", "五百以内"),
-        ], 1)
-    ]
-
-    def review(route):
-        target = route.request.url.split(path)[1]
-        if route.request.method == "GET":
-            if target.endswith("/audio"):
-                route.fulfill(path="frontend/public/demo-typing.wav", content_type="audio/wav")
-            else:
-                route.fulfill(json={"items": traces})
-            return
-        assert route.request.method == "DELETE"
-        matches = [t for t in traces if not target or target == "/" + t["traceId"]]
-        assert matches
-        if any(t["status"] == "recording" for t in matches):
-            route.fulfill(status=409)
-            return
-        for trace in matches:
-            traces.remove(trace)
-        route.fulfill(json={"deleted": len(matches)})
-
-    page.route("**" + path + "**", review)
-    drawer = page.get_by_role("dialog", name="录音回听", exact=True)
-    rows = drawer.locator(".voice-review-item")
-    modal = page.locator("dialog.modal")
-
-    def open_review():
-        page.get_by_label("本机记录").click()
-        page.get_by_role("button", name="录音回听（测试）").click()
-        expect(drawer).to_contain_text("测试阶段临时工具 · 上线前移除")
-        expect(rows).to_have_count(4)
-
-    open_review()
-    expect(drawer).to_have_css("width", f"{min(width, 460)}px")
-    for index, status in enumerate(["已完成", "已取消", "异常", "录音中"]):
-        expect(rows.nth(index)).to_contain_text(status)
-    first = traces[0]
-    expect(rows.first.locator("time")).to_have_attribute("datetime", first["createdAt"])
-    for detail in ["00:07", "cloud", first["model"], first["transcript"], first["criteriaSummary"]]:
-        expect(rows.first).to_contain_text(detail)
-    expect(rows.nth(2)).to_contain_text("未识别出有效文字")
-    players = drawer.locator("audio[controls]")
-    expect(players).to_have_count(2)
-    expect(players.first).to_have_attribute("src", f"{path}/{first['traceId']}/audio")
-    fits("voice-review")
-    page.keyboard.press("Escape")
-    expect(drawer).to_have_count(0)
-    if width == 1440:
-        open_review()
-        page.mouse.click(4, 4)
-        expect(drawer).to_have_count(0)
-
-    # 同版键音与回听共用互斥播放控制。此处使用模拟媒体事件，不播放声音。
-    product = page.locator('article [data-listen="K01"]')
-    product.click()
-    expect(product).to_have_attribute("data-playing", "true")
-    open_review()
-    players.first.evaluate("audio => audio.play()")
-    expect(product).to_have_attribute("data-playing", "false")
-    players.last.evaluate("audio => audio.play()")
-    assert players.evaluate_all("list => list.map(a => a.paused)") == [True, False]
-
-    remove = rows.first.get_by_role("button", name="删除", exact=True)
-    remove.click()
-    expect(modal.locator("button.danger")).to_have_text("确认删除")
-    page.keyboard.press("Escape")
-    expect(modal).to_have_count(0)
-    expect(rows).to_have_count(4)
-    remove.click()
-    modal.get_by_role("button", name="确认删除").click()
-    expect(rows).to_have_count(3)
-    assert first not in traces
-    expect(rows.first).to_contain_text("要数字区")
-
-    # 冲突时保留所有录音，模拟录制结束后刷新并重新确认。
-    clear = drawer.get_by_role("button", name="一键清空全部录音")
-    clear.click()
-    modal.get_by_role("button", name="确认删除").click()
-    expect(drawer.get_by_role("alert")).to_contain_text("录音正在进行")
-    expect(rows).to_have_count(3)
-    traces[-1]["status"] = "completed"
-    drawer.get_by_role("button", name="刷新列表").click()
-    expect(rows.last).to_contain_text("已完成")
-    expect(drawer.get_by_role("alert")).to_have_count(0)
-    clear.click()
-    expect(modal.locator("button.danger")).to_have_text("确认删除")
-    assert len(traces) == 3
-    modal.get_by_role("button", name="确认删除").click()
-    expect(drawer).to_contain_text("暂无录音")
-    expect(rows).to_have_count(0)
-    assert not traces
-    drawer.get_by_role("button", name="关闭录音回听").click()
-    expect(drawer).to_have_count(0)
-
-
 def check(browser, url, width):
     from playwright.sync_api import expect
 
@@ -151,7 +33,7 @@ def check(browser, url, width):
 
     def fits(scene):
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        for panel in page.locator("dialog[open], .voice-popover, .voice-knowledge-card, .voice-compare-card, .voice-review").all():
+        for panel in page.locator("dialog[open], .voice-popover, .voice-knowledge-card, .voice-compare-card").all():
             assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), scene
         if os.getenv("KEYMIND_UI_SCREENSHOTS"):
             page.wait_for_timeout(220)
@@ -244,7 +126,6 @@ def check(browser, url, width):
     page.get_by_label("本机记录").click()
     expect(page.get_by_text("临时模式")).to_have_count(0)
     expect(page.locator(".temp-banner")).to_have_count(0)
-    expect(page.get_by_text("录音回听（测试）")).to_have_count(0)
     page.get_by_label("长期保留").check()
     age_task(91)
     page.reload()
@@ -454,7 +335,6 @@ def check(browser, url, width):
     hud = page.locator(".voice-popover")
     track = hud.locator(".voice-track")
     timer = track.locator("time")
-    rec = track.locator(".voice-rec")  # TEMP_TEST_ONLY 留存徽章
     final = hud.locator(".voice-final")
     partial = hud.locator(".voice-partial")
     hint = hud.locator(".voice-inline-hint")
@@ -493,14 +373,11 @@ def check(browser, url, width):
 
     page.reload()
     expect(page.locator(".voice-provider")).to_contain_text(features["voiceModel"])
-    # TEMP_TEST_ONLY 对照关闭与开启留存的页面提示、回听入口和 REC 徽章。
     expect(page.locator(".voice-provider")).not_to_contain_text("自动留存")
     connect()
-    expect(rec).to_have_count(0)
     # 只模拟本页录音时钟，保留真实定时器，下一次 reload 恢复。
     page.evaluate("performance.now = () => 0")
     ready()
-    expect(rec).to_have_count(0)
     for seconds, elapsed in [(159, "02:39"), (160, "02:40"), (180, "03:00")]:
         page.evaluate("s => { performance.now = () => s * 1000 }", seconds)
         expect(timer).to_have_text(elapsed)
@@ -520,11 +397,9 @@ def check(browser, url, width):
     expect(page.locator(".voice-provider")).to_contain_text("自动留存")
     expect(cards).to_have_count(12)
     page.evaluate(mock_media)
-    check_voice_review(page, fits, width)
 
     # 连接阶段已经采音，未收到 ready 时不发送 PCM，也不开始计时。
     connect()
-    expect(rec).to_contain_text("自动留存·测试")  # TEMP_TEST_ONLY
     page.evaluate("""() => {
         for (const n of [1,2])
             meter.port.onmessage({data:{level:0.5,pcm:new Int16Array(1600).fill(n)}});
@@ -536,14 +411,8 @@ def check(browser, url, width):
     ready()
     assert page.evaluate("voiceSocket.frames") == [1, 2]
     expect(timer).not_to_have_text("00:00")
-    # TEMP_TEST_ONLY 动态偏好会关闭 REC 脉冲。
-    expect(rec).to_contain_text("REC 留存中")
-    assert rec.evaluate("el => el.getAnimations({subtree:true}).length > 0")
-    page.emulate_media(reduced_motion="reduce")
-    assert rec.evaluate("el => el.getAnimations({subtree:true}).length === 0")
-    page.emulate_media(reduced_motion="no-preference")
     frame("500左右")
-    expect(hint).to_contain_text("请说明明确的预算区间")
+    expect(hint).to_contain_text("请确认预算的确切数值或范围")
     frame("预算无线")
     expect(hint).to_contain_text("预算不限")
     expect(hint).to_contain_text("必须无线")
@@ -766,7 +635,7 @@ def check(browser, url, width):
     connect()
     ready()
     frame("500左右", stable=True)
-    expect(hint).to_contain_text("请说明明确的预算区间")
+    expect(hint).to_contain_text("请确认预算的确切数值或范围")
     frame("450到550", 1, stable=True)
     expect(hint).to_have_count(0)
     expect(marks).to_have_text("450到550")

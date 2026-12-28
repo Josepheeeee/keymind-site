@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { useEffect } from "react";
 import { AppContext, useTask, useView, useVoice } from "./store";
 import { cats, type Category } from "../features/catalog/types";
 import { CatalogGrid } from "../features/catalog/CatalogGrid";
@@ -9,12 +9,6 @@ import { DetailDrawer } from "../features/compare/DetailDrawer";
 import { ConfirmDialog, useDrawerOpen } from "../components/ConfirmDialog";
 import { FeedbackModal } from "../components/FeedbackModal";
 import { ToastBanner } from "../components/ToastBanner";
-// TEMP_TEST_ONLY: 仅在 features.voiceLog 开启时按需加载，避免静态打入生产主包。
-const VoiceReviewEntry = lazy(() =>
-  import("../features/voice-review/VoiceReviewDrawer").then((module) => ({
-    default: module.VoiceReviewEntry,
-  })),
-);
 
 function Header() {
   const { task, update, switchCategory, removeHistory, features } = useTask();
@@ -87,12 +81,6 @@ function Header() {
             >
               删除记录
             </button>
-            {/* TEMP_TEST_ONLY 上线前移除 */}
-            {features.voiceLog && (
-              <Suspense fallback={null}>
-                <VoiceReviewEntry />
-              </Suspense>
-            )}
           </div>
         </details>
         <button
@@ -142,7 +130,7 @@ function AppShell() {
         <p className="voice-provider">
           {features.voiceMode === "cloud" ? "语音将发送至百炼云端" : "本地识别"}{" "}
           · {features.voiceModel}
-          {features.voiceLog && " · 测试期间自动留存录音和转写"}
+          {features.voiceLog && " · 服务端自动留存录音和转写"}
         </p>
       )}
       {(task.picks.length > 0 || task.chosen) && (

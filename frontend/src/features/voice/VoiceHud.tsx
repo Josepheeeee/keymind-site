@@ -60,7 +60,6 @@ function Transcript({
 
 // 只保留近几秒的电平，不收集音频样本。
 function VoiceTrack({ level, phase }: { level: number; phase: VoicePhase }) {
-  const { features } = useTask();
   const latest = useRef(level);
   const [envelope, setEnvelope] = useState<number[]>(() => Array(96).fill(0));
   const [seconds, setSeconds] = useState(0);
@@ -113,12 +112,6 @@ function VoiceTrack({ level, phase }: { level: number; phase: VoicePhase }) {
           );
         })}
       </svg>
-      {/* TEMP_TEST_ONLY 上线前随回听工具移除留存徽章 */}
-      {features.voiceLog && phase !== "finishing" && (
-        <span className="voice-rec">
-          {phase === "connecting" ? "自动留存·测试" : "REC 留存中（测试）"}
-        </span>
-      )}
       <time>{time}</time>
     </div>
   );

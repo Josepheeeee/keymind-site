@@ -84,25 +84,25 @@ test("先滚动再试听，重复指令只定位，不暂停或重播", (t) => {
   assert.deepEqual(calls, ["scroll", "play", "scroll"]);
 });
 
-test("回听与商品试听互斥，已失去控制权的音源不能更新动画", (t) => {
+test("商品音源互斥，已失去控制权的音源不能更新动画", (t) => {
   const paused = [];
   const product = { currentTime: 1.25, pause: () => paused.push("product") };
-  const review = { pause: () => paused.push("review") };
+  const other = { pause: () => paused.push("other") };
   const updates = [];
   const unsubscribe = subscribeAudio(() => updates.push(playbackFor("K01")));
   t.after(() => {
     unsubscribe();
     releaseAudio(product);
-    releaseAudio(review);
+    releaseAudio(other);
   });
   takeAudio(product);
   notifyAudio(product, "K01", true);
-  takeAudio(review);
+  takeAudio(other);
   notifyAudio(product, "K01", true);
   releaseAudio(product);
   assert.equal(playbackFor("K01"), undefined);
   takeAudio(product);
-  assert.deepEqual(paused, ["product", "review"]);
+  assert.deepEqual(paused, ["product", "other"]);
   assert.deepEqual(updates, [
     { versionId: "K01", demo: true, offsetMs: 1250 },
     undefined,

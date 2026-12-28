@@ -46,7 +46,6 @@ class SearchCriteria:
     connectivity: Literal["wired_only", "dual_mode", "tri_mode", "wireless"] | None = None
     hasKnob: bool | None = None
     hasScreen: bool | None = None
-    hasAudio: bool | None = None  # TEMP_TEST_ONLY 仅 V3 键盘浏览使用
 
     def __post_init__(self):
         for n in (self.minFen, self.maxFen, self.requiredQty):

@@ -344,139 +344,17 @@ class Phase3(unittest.TestCase):
             self.metadata(trace.id)["criteriaSummary"], "≤ 450 元 · 必须无线"
         )
 
-    # TEMP_TEST_ONLY: 上线前随回听模块移除以下四项。
-    def test_review_requires_voice_log(self):
+    def test_voice_traces_route_absent(self):
         url = "/api/v1/dev/voice-traces"
-        with TestClient(build()) as client:
-            self.assertEqual(client.get(url).json(), {"items": []})
-        os.environ["KEYMIND_VOICE_LOG"] = "0"
-        with TestClient(build()) as client:
-            self.assertEqual(client.get(url).status_code, 404)
-            self.assertFalse(
-                any(route.path.startswith(url) for route in client.app.routes)
-            )
+        for value in ("0", "1"):
+            with self.subTest(value=value), patch.dict(os.environ, KEYMIND_VOICE_LOG=value):
+                with TestClient(build()) as client:
+                    self.assertEqual(client.get(url).status_code, 404)
+                    self.assertFalse(any(route.path.startswith(url) for route in client.app.routes))
 
-    def test_review_list_range_delete_and_clear(self):
-        url = "/api/v1/dev/voice-traces"
-        first = self.traces.begin("local", "Zipformer")
-        first.close("cancelled")
-        second = self.traces.begin("cloud", QWEN)
-        second.audio(bytes(3200))
-        second.asr(
-            dict(
-                type="final",
-                segmentId=0,
-                revision=1,
-                text="450以内",
-                audioSpan=[0, 100],
-            )
-        )
-        second.close("completed")
+    def test_preview_rejects_invalid_voice_trace_ids(self):
         with TestClient(build()) as client:
-            client.post(
-                "/api/v1/catalog/preview",
-                json=dict(
-                    requestId="test",
-                    voiceTraceId=second.id,
-                    category="keyboard",
-                    transcript="450以内",
-                ),
-            )
-            rows = client.get(url).json()["items"]
-            self.assertEqual([r["traceId"] for r in rows], [second.id, first.id])
-            self.assertEqual(
-                rows[0],
-                dict(
-                    traceId=second.id,
-                    createdAt=self.metadata(second.id)["createdAt"],
-                    durationMs=100,
-                    status="completed",
-                    provider="cloud",
-                    model=QWEN,
-                    transcript="450以内",
-                    criteriaSummary="≤ 450 元",
-                    hasAudio=True,
-                ),
-            )
-            self.assertFalse(rows[1]["hasAudio"])
-            audio = f"{url}/{second.id}/audio"
-            response = client.get(audio, headers={"Range": "bytes=0-3"})
-            self.assertEqual((response.status_code, response.content), (206, b"RIFF"))
-            self.assertEqual(response.headers["Content-Type"], "audio/wav")
-            self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
-            self.assertEqual(
-                client.get(audio).content, (second.path / "audio.wav").read_bytes()
-            )
-            self.assertEqual(client.delete(f"{url}/{second.id}").json(), {"deleted": 1})
-            self.assertNotIn(second.id, self.traces.active)
-            self.assertFalse(second.path.exists())
-            self.assertEqual(client.get(audio).status_code, 404)
-            self.assertEqual(client.delete(f"{url}/{second.id}").status_code, 404)
-            self.traces.active.clear()  # 重启后仍能列出磁盘记录。
-            (remaining,) = client.get(url).json()["items"]
-            self.assertEqual(remaining["traceId"], first.id)
-            self.assertEqual(client.delete(url).json(), {"deleted": 1})
-            self.assertEqual(client.get(url).json()["items"], [])
-            self.assertFalse(self.traces.active or first.path.exists())
-
-    def test_review_rejects_active_recording(self):
-        url = "/api/v1/dev/voice-traces"
-        saved = self.traces.begin("cloud", QWEN)
-        saved.close("completed")
-        with TestClient(build()) as client:
-            ws, auth = self.connect(client)
-            with ws:
-                ws.send_json(auth)
-                token = ws.receive_json()["voiceTraceId"]
-                ws.send_bytes(bytes(3200))
-                self.assertEqual(ws.receive_json()["type"], "partial")
-                recent = client.get(url).json()["items"][0]
-                self.assertEqual(recent["status"], "recording")
-                self.assertEqual(recent["durationMs"], 100)
-                self.assertEqual(recent["transcript"], "静音轴")
-                self.assertFalse(recent["hasAudio"])
-                self.assertEqual(client.get(f"{url}/{token}/audio").status_code, 409)
-                self.assertEqual(client.delete(f"{url}/{token}").status_code, 409)
-                self.assertEqual(client.delete(url).status_code, 409)
-                self.assertTrue(saved.path.exists())
-                ws.send_text("cancel")
-                self.assertEqual(ws.receive()["code"], 1000)
-            self.assertEqual(client.delete(url).json(), {"deleted": 2})
-
-    def test_review_rejects_foreign_origin_and_unsafe_paths(self):
-        url = "/api/v1/dev/voice-traces"
-        trace = self.traces.begin("cloud", QWEN)
-        trace.audio(bytes(3200))
-        trace.close("completed")
-        unknown = self.root / "notes"
-        unknown.mkdir()
-        unsafe = self.root / ("a" * 32)
-        unsafe.mkdir()
-        (unsafe / "meta.json").write_text("{", encoding="utf8")
-        outside = unknown / "outside"
-        outside.write_bytes(bytes(256))
-        (unsafe / "audio.wav").hardlink_to(outside)
-        with TestClient(build()) as client:
-            foreign = {"Origin": "https://elsewhere.invalid"}
-            embedded = {"Sec-Fetch-Site": "cross-site"}
-            for target in [url, f"{url}/{trace.id}/audio"]:
-                self.assertEqual(client.get(target, headers=foreign).status_code, 403)
-                self.assertEqual(client.get(target, headers=embedded).status_code, 403)
-            for target in [url, f"{url}/{trace.id}"]:
-                self.assertEqual(
-                    client.delete(target, headers=foreign).status_code, 403
-                )
-            for token in (
-                "",
-                "x" * 32,
-                "a" * 31,
-                "a" * 33,
-                "..%5Cabc",
-                "%2E%2E%2Fnotes",
-            ):
-                self.assertEqual(client.get(f"{url}/{token}/audio").status_code, 404)
-                self.assertEqual(client.delete(f"{url}/{token}").status_code, 404)
-            for token in ("x" * 32, trace.id + "a", "../notes"):
+            for token in ("x" * 32, "a" * 33, "../notes"):
                 response = client.post(
                     "/api/v1/catalog/preview",
                     json=dict(
@@ -486,15 +364,8 @@ class Phase3(unittest.TestCase):
                     ),
                 )
                 self.assertEqual(response.status_code, 422)
-            self.assertEqual(client.get(f"{url}/{unsafe.name}/audio").status_code, 404)
-            rows = client.get(url, headers={"Origin": "http://testserver"}).json()[
-                "items"
-            ]
-            self.assertEqual([row["traceId"] for row in rows], [trace.id])
-            self.assertEqual(client.delete(url).status_code, 200)
-            self.assertEqual(outside.read_bytes(), bytes(256))
 
-    def test_review_works_under_symlinked_local_dir(self):
+    def test_trace_store_works_under_symlinked_local_dir(self):
         target = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         link = Path(self.enterContext(tempfile.TemporaryDirectory())) / ".local"
         try:
@@ -520,14 +391,11 @@ class Phase3(unittest.TestCase):
             )
         )
         trace.close("completed")
-        self.enterContext(
-            patch("backend.infrastructure.voice_trace.TraceStore", return_value=store)
-        )
-        with TestClient(build()) as client:
-            rows = client.get("/api/v1/dev/voice-traces").json()["items"]
-            self.assertEqual([r["traceId"] for r in rows], [trace.id])
-            self.assertEqual(rows[0]["transcript"], "500以内")
-            self.assertTrue(rows[0]["hasAudio"])
+        meta = json.loads((trace.path / "meta.json").read_text(encoding="utf8"))
+        self.assertEqual(meta["traceId"], trace.id)
+        self.assertEqual(meta["finalTranscript"], "500以内")
+        with wave.open(str(trace.path / "audio.wav")) as wav:
+            self.assertEqual(wav.getnframes(), 1600)
 
     def test_disconnect_disabled_logging(self):
         os.environ["KEYMIND_VOICE_LOG"] = "0"

@@ -6,7 +6,7 @@
 
 ## 1. 在 CI 或开发机制作候选包
 
-1. 在独立发布候选中按[维护手册第 1 节](../docs/上线与维护.md)清理测试录音和 `TEMP_TEST_ONLY`。移除 `voice_review_temp.py`、`api.py` 的注册块、前端回听抽屉及入口、录音徽章、样式和对应测试段。保留正常语音与播放互斥。当前开发源码仍含临时工具，不能原样上线。
+1. 按[维护手册第 1 节](../docs/上线与维护.md#测试录音与上线前清理)核对测试录音不入包，生产关闭留存。确认 `TEMP_TEST_ONLY` 扫描无命中，临时筛选、回听路由和入口、录音徽章均已移除。复测正常语音与播放互斥。
 2. 用 Node 24、pnpm 11 和 Python 3.12 执行维护手册第 2 节门禁，含双宽度 Playwright。正式候选另做受控真模型冒烟、真人验收和 V09 全量核验。**禁止在 2C2G 生产机上跑 Node 构建、Playwright、采集或本地模型训练。**
 3. 以干净 Linux 工作区为例，构建一次，测试与发布复用同一份 `frontend/dist`。禁止注入前端密钥。只打包以下白名单，检查归档清单，排除本机配置、凭据、缓存及样例。跨平台传输保留脚本 LF 换行。
 
@@ -15,7 +15,7 @@ set -euo pipefail
 pnpm --dir frontend install --frozen-lockfile
 pnpm --dir frontend run build
 test -s frontend/dist/index.html
-if grep -rFq TEMP_TEST_ONLY backend/presentation frontend/src; then exit 1; fi
+if grep -rFq TEMP_TEST_ONLY backend frontend/src; then exit 1; fi
 test ! -e backend/presentation/voice_review_temp.py
 test ! -e frontend/src/features/voice-review
 tar --exclude=__pycache__ -czf keymind.tar.gz deploy frontend/dist \

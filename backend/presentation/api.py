@@ -48,7 +48,6 @@ class Meta(Strict):
 
 class Browse(Meta):
     category: Category
-    # TEMP_TEST_ONLY criteria.hasAudio 只筛选已有同版实录，不参与模型提取。
     criteria: SearchCriteria = SearchCriteria()
     page: int = Field(default=1, ge=1)
     query: str = Field(default="", max_length=800)
@@ -307,11 +306,6 @@ def create(
             "http://" + req.headers.get("host", ""),
             "https://" + req.headers.get("host", ""),
         )
-
-    if traces:  # TEMP_TEST_ONLY: 上线前移除回听路由和注册入口。
-        from .voice_review_temp import install_voice_review
-
-        install_voice_review(app, traces, valid_origin)
 
     if media_review_dir is not None:
         from .media_review_local import install_media_review

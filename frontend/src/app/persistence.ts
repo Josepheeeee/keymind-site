@@ -52,7 +52,11 @@ function isValidTask(value: unknown): value is Task {
 export function restore(mode?: CatalogMode) {
   const key = storageKey(mode);
   try {
-    const task: unknown = JSON.parse(localStorage.getItem(key) || "null");
+    // 旧任务的当前条件和历史结果都可能带有已下线的实录筛选。
+    const task: unknown = JSON.parse(
+      localStorage.getItem(key) || "null",
+      (key, value) => (key === "hasAudio" ? undefined : value),
+    );
     if (isValidTask(task) && (task.keep || Date.now() - task.at < MAX_AGE_MS))
       return task;
     localStorage.removeItem(key);

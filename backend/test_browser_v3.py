@@ -340,21 +340,6 @@ def check(browser, url, width):
     for title in ("轴体类型", "外壳材质", "结构", "连接细分", "带旋钮", "带小屏"):
         expect(rail.get_by_label(title, exact=True)).to_have_count(1)
     expect(rail).to_contain_text("真实商品台账 V3")
-    # TEMP_TEST_ONLY 筛选、撤销与重置。
-    only = rail.get_by_role("checkbox", name="仅看有实录")
-    audio_rows = browse(only.check)
-    assert audio_rows["total"] == 153 and all(r["audioClips"] for r in audio_rows["items"])
-    print(width, "hasAudio", audio_rows["total"], flush=True)
-    page.evaluate("scrollTo(0,0)")
-    capture("has_audio")
-    rail.get_by_text("收起 ×").click()
-    capture("audio_grid")
-    assert browse(lambda: page.locator('.catalog-filters [data-field="hasAudio"]').click())["total"] == 1129
-    page.get_by_label("调整条件").click()
-    browse(only.check)
-    browse(lambda: rail.get_by_text("恢复默认", exact=False).click())
-    page.get_by_label("调整条件").click()
-    expect(only).not_to_be_checked()
     with_screen = browse(lambda: rail.get_by_label("带小屏").check())
     # 台账允许缺证据的版本通过，不能假设每个条件都会改变总数。
     assert with_screen["items"][0]["coreSpecs"]["has_screen"]["value"] is True
@@ -364,7 +349,8 @@ def check(browser, url, width):
     uncertain = next(row for row in rainy["items"] if "has_screen" in row["unknownCoreFields"])
     assert uncertain["matchTier"] == "lenient_unknown" and uncertain["unknownWarnings"]
     expect(by_id(uncertain).locator(".v3-warning")).to_have_text(uncertain["unknownWarnings"][0])
-    browse(lambda: rail.get_by_text("恢复默认", exact=False).click())
+    reset = browse(lambda: rail.get_by_text("恢复默认", exact=False).click())
+    assert reset["total"] == 1129
     expect(page.locator(".v3-warning")).to_have_count(0)
     # 本机影棚现已全覆盖，只在这一页响应中撤掉一张图，仍验证缺图时的静态示意。
     def without_photo(route):

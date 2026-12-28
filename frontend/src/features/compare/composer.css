@@ -303,37 +303,6 @@
 .voice-popover[data-phase="connecting"] .voice-track svg {
   opacity: 0.45;
 }
-/* TEMP_TEST_ONLY 上线前随留存徽章移除。 */
-.voice-rec {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 7px;
-  border-radius: 20px;
-  color: var(--km-danger-text);
-  background: var(--km-danger-bg);
-  font-size: 12px;
-}
-.voice-rec::before {
-  content: "";
-  border-radius: 50%;
-  width: 7px;
-  height: 7px;
-  background: var(--km-voice-rec-dot);
-}
-@media (prefers-reduced-motion: no-preference) {
-  [data-phase="listening"] .voice-rec::before {
-    animation: voice-recording 1.6s ease-out infinite;
-  }
-}
-@keyframes voice-recording {
-  from {
-    box-shadow: 0 0 0 0 #bb41366b;
-  }
-  to {
-    box-shadow: 0 0 0 5px #bb413600;
-  }
-}
 .voice-main {
   flex: 1;
   min-height: 56px;

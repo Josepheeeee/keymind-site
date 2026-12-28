@@ -1,11 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveCommand } from "./src/app/commands.ts";
-import {
-  activeFields,
-  describe,
-  clearField,
-} from "./src/features/catalog/formatters.ts";
 import * as playback from "./src/features/compare/playback.ts";
 
 test("中文口语指定当前页序号播放，保留否定与解释边界", () => {
@@ -25,12 +20,6 @@ test("中文口语指定当前页序号播放，保留否定与解释边界", ()
     });
   for (const text of ["别放一下第二个的打字音", "为什么第一个的声音很闷"])
     assert.notEqual(resolveCommand(text, rows, [])?.kind, "play");
-});
-
-test("测试实录筛选仅 true 生效且可撤销", () => {
-  assert.equal(describe("hasAudio", true), "仅看有实录");
-  assert.deepEqual(activeFields({ hasAudio: false }), []);
-  assert.deepEqual(activeFields(clearField("hasAudio")), []);
 });
 
 test("卡片限定作用域，语音自动播放不滚动，整段能撤销单键", () => {

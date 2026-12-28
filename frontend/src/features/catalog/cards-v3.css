@@ -43,7 +43,6 @@ button.v3-cover-play:is(:hover, [aria-pressed="true"]) {
 .v3-cover:has(.v3-cover-play) .v3-art-caption {
   right: 70px;
 }
-.v3-test-tag,
 .v3-review-tag {
   padding: 2px 7px;
   font-size: 11px;

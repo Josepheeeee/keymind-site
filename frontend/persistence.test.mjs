@@ -59,6 +59,34 @@ test("restore 正常恢复合法工作区以及开启 keep 的长期记录", (t)
   assert.equal(recovered.keep, true);
 });
 
+test("恢复旧任务时只丢弃已下线的实录筛选，保留其他条件和记录", (t) => {
+  mockStorage(t);
+  for (const mode of ["legacy", "v3"]) {
+    for (const hasAudio of [true, false, null]) {
+      const task = {
+        ...fresh(),
+        c: { hasKnob: true, quiet: false, maxFen: 50000 },
+        history: [{ text: "hasAudio", result: { criteria: { quiet: false } } }],
+        picks: ["K01"],
+      };
+      persist(
+        {
+          ...task,
+          c: { ...task.c, hasAudio },
+          history: [
+            {
+              text: "hasAudio",
+              result: { criteria: { quiet: false, hasAudio } },
+            },
+          ],
+        },
+        mode,
+      );
+      assert.deepEqual(restore(mode), task);
+    }
+  }
+});
+
 test("V3 与旧目录的手选、购物车和滚动位置独立恢复，清除只影响当前目录", (t) => {
   mockStorage(t);
   const old = { ...fresh(), picks: ["K01"], cart: [{ versionId: "K01" }] };
