@@ -136,10 +136,11 @@ function useWorkspace(features: FeatureFlags) {
   const [catalog, setCatalog] = useReducer(
     merge<{
       list?: Result;
+      browseReady: boolean;
       pair?: Result;
       reload: number;
     }>,
-    { reload: 0 },
+    { reload: 0, browseReady: false },
   );
   const commandNumber = useRef(0);
   const { reload } = catalog;
@@ -419,6 +420,8 @@ function useWorkspace(features: FeatureFlags) {
     };
   }, []);
   useEffect(() => {
+    // 搜索期间仍显示上一页结果，不能据此认为当前目录已经加载完成。
+    setCatalog({ browseReady: false });
     if (view.invalid || voiceActive) return;
     const controller = new AbortController();
     const revision = scheduler.criteriaRevision;
@@ -438,7 +441,7 @@ function useWorkspace(features: FeatureFlags) {
           revision === scheduler.criteriaRevision &&
           !mic.current
         )
-          setCatalog({ list: result });
+          setCatalog({ list: result, browseReady: true });
       })
       .catch(() => {
         if (!controller.signal.aborted) warn("目录暂不可用，请重试。", "retry");

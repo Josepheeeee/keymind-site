@@ -23,6 +23,7 @@ interface StudioOptions {
   offsetMs?: number;
   capture?: boolean;
   onError?: () => void;
+  onFirstRender?: () => void;
   onKeyPress?: (keyId: string) => void;
 }
 
@@ -166,6 +167,7 @@ export function createKeyboardStudio(
     offsetMs = 0,
     capture = false,
     onError,
+    onFirstRender,
     onKeyPress,
   }: StudioOptions = {},
 ) {
@@ -241,6 +243,13 @@ export function createKeyboardStudio(
       if (!onError || capture) throw error;
       dispose();
       onError();
+      return;
+    }
+    // ready 只保证模型已装入，实时画布要等这一帧绘制成功才可覆盖静图。
+    if (onFirstRender) {
+      const notify = onFirstRender;
+      onFirstRender = undefined;
+      notify();
     }
   }
 

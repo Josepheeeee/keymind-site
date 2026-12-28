@@ -166,6 +166,37 @@ def voice_compare(page, url, listing, left, right, capture, drawn):
     expect(page.get_by_role("dialog", name="版本详情")).to_be_visible()
 
 
+def check_idle_preload(browser, url):
+    """独立页面不拦截请求，避免 Playwright route 自动禁用 HTTP 缓存。"""
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
+    page.goto(url)
+    expect(page.locator(".v3-card")).to_have_count(12)
+    expect(page.locator("canvas")).to_have_count(0)
+    page.wait_for_function("""() => performance.getEntriesByType("resource")
+        .filter(r => r.name.includes(".glb?v=")).length >= 15""")
+    assets = page.evaluate("""async () => {
+        const entries = performance.getEntriesByType("resource");
+        const models = entries.filter(r => r.name.includes(".glb?v="));
+        performance.clearResourceTimings();
+        await Promise.all(models.map(async ({name}) => (await fetch(name)).arrayBuffer()));
+        return {
+            modules: entries.filter(r => r.name.includes("/three-")).length,
+            paths: models.map(r => new URL(r.name).pathname),
+            cached: performance.getEntriesByType("resource").filter(r =>
+                r.name.includes(".glb?v=") && !r.transferSize && r.decodedBodySize > 0).length,
+        };
+    }""")
+    assert assets["modules"] and len(assets["paths"]) == len(set(assets["paths"])) == assets["cached"] == 15, assets
+    assert not any("/moa/" in p for p in assets["paths"])
+    expect(page.locator("canvas")).to_have_count(0)
+    assert not errors, errors
+    page.close()
+    print("idle preload: 15/15 GLBs served from cache, no canvas", flush=True)
+
+
 def check(browser, url, width):
     from playwright.sync_api import expect
 
@@ -195,6 +226,21 @@ def check(browser, url, width):
         const gl = WebGL2RenderingContext.prototype, draw = gl.drawElements;
         gl.drawElements = function(...args) {
             this.canvas.draws = (this.canvas.draws || 0) + 1;
+            // 缓存命中时首帧极快。在真正绘制前取样，不用固定等待来猜测加载时长。
+            const canvas = this.canvas;
+            if (canvas.draws === 1 && canvas.closest('.v3-stage')) {
+                const stage = canvas.closest('.v3-stage');
+                canvas.beforeFrame = {
+                    size: [stage.clientWidth, stage.clientHeight],
+                    image: stage.querySelector('img')?.getAttribute('src'),
+                    loading: !!stage.querySelector('.v3-model-loading'),
+                    opacity: getComputedStyle(canvas).opacity,
+                    ready: !!canvas.dataset.ready,
+                };
+                canvas.addEventListener('transitionrun', e => {
+                    if (e.propertyName === 'opacity') canvas.faded = true;
+                });
+            }
             return draw.apply(this,args);
         }
     }""")
@@ -220,6 +266,17 @@ def check(browser, url, width):
             const canvas = document.querySelector(selector);
             return canvas?.dataset.ready && canvas.draws > 30;
         }""", arg=selector)
+
+    def check_fade(item):
+        stage = drawer.locator(".v3-stage")
+        canvas = stage.locator("canvas")
+        expect(canvas).to_have_css("opacity", "1")
+        expect(stage.locator(".v3-model-loading")).to_have_count(0)
+        first = canvas.evaluate("el=>el.beforeFrame")
+        assert first["loading"] and not first["ready"] and first["opacity"] == "0", first
+        assert first["image"] == item["studioRenderUrl"]
+        assert first["size"] == stage.evaluate("el=>[el.clientWidth,el.clientHeight]")
+        assert canvas.evaluate("el=>el.faded || matchMedia('(prefers-reduced-motion: reduce)').matches")
 
     def browse(action):
         with page.expect_response(BROWSE) as response:
@@ -325,6 +382,7 @@ def check(browser, url, width):
 
     by_id(silent).locator(".picture").click()
     drawn(".v3-gallery canvas")
+    check_fade(silent)
     expect(drawer.locator(".v3-camera")).to_contain_text("暂无同版实录")
     page.keyboard.press("KeyA")
     assert page.evaluate("taps.length") == 0
@@ -363,6 +421,7 @@ def check(browser, url, width):
     canvas = drawer.locator(".v3-gallery canvas")
     expect(canvas).to_be_visible()
     drawn(".v3-gallery canvas")
+    check_fade(recorded)
     expect(drawer.locator(".v3-camera")).to_contain_text("实体键盘")
     expect(drawer.locator(".v3-review-tag")).to_have_text("大键音待复核")
     capture("detail_3d")
@@ -409,6 +468,13 @@ def check(browser, url, width):
     expect(drawer).to_contain_text("同配色官图" if recorded["photoLevel"] == "color_match" else "同型号参考图")
     drawer.get_by_text("3D 交互模型", exact=True).click()
     drawn(".v3-gallery canvas")
+    check_fade(recorded)
+    # 模拟图片解码失败，验证静图逐级回退且不重建已绘制的交互画布。
+    image.dispatch_event("error")
+    expect(image).to_have_attribute("src", recorded["realPhotoUrl"])
+    image.dispatch_event("error")
+    expect(drawer.locator(".v3-stage svg.v3-keyboard")).to_be_visible()
+    expect(canvas).to_have_attribute("data-ready", "true")
     expect(drawer.locator(".v3-clip")).to_have_count(len(clips))
     expect(drawer.locator(".v3-review-tag")).to_be_visible()
     assert page.evaluate("buffers.size") == min(3, len(clips))
@@ -523,5 +589,6 @@ if __name__ == "__main__":
     with site() as root, sync_playwright() as api, api.chromium.launch(
         channel="chrome", headless=True, args=["--enable-unsafe-swiftshader"],
     ) as browser:
+        check_idle_preload(browser, root)
         for size in (1440, 390):
             check(browser, root, size)

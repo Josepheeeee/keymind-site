@@ -128,3 +128,39 @@ export function paintLegends(
     ctx.restore();
   }
 }
+
+// 4096px 图集单张约 20–25 MiB。仅保留最近四种键位，淘汰时不清空仍被场景引用的画布。
+const atlasCache = new Map<string, HTMLCanvasElement>();
+const maxAtlases = 4;
+
+export function clearLegendAtlasCache() {
+  atlasCache.clear();
+}
+
+// 只缓存白字像素。旋钮或屏幕可能挤掉同配列的键，配色和键帽材质不影响刻字。
+export function getLegendAtlasCanvas(board: KeyboardBoardSpec) {
+  const { layoutKind, matrixWidth, matrixDepth, keys } = board;
+  const signature = JSON.stringify([
+    layoutKind,
+    matrixWidth,
+    matrixDepth,
+    keys.map(({ id, label, x, y, unitWidth }) => [id, label, x, y, unitWidth]),
+  ]);
+  const cached = atlasCache.get(signature);
+  if (cached) {
+    atlasCache.delete(signature);
+    atlasCache.set(signature, cached);
+    return cached;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 4096;
+  canvas.height = Math.round((canvas.width * matrixDepth) / matrixWidth);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("无法绘制键盘字符图集");
+  paintLegends(ctx, board);
+  if (atlasCache.size >= maxAtlases)
+    atlasCache.delete(atlasCache.keys().next().value!);
+  atlasCache.set(signature, canvas);
+  return canvas;
+}

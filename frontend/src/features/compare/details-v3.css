@@ -76,11 +76,24 @@
   overflow: hidden;
   color: var(--km-text-muted);
 }
+.v3-still,
 .v3-stage img,
 .v3-stage svg {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.v3-still[aria-hidden="true"] {
+  pointer-events: none;
+}
+.v3-model-loading {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  padding: 4px 8px;
+  border-radius: var(--km-radius-md);
+  background: #ffffffeb;
+  pointer-events: none;
 }
 .v3-stage .v3-cover-play {
   bottom: 6px;
@@ -89,6 +102,15 @@
   height: 42px;
 }
 .v3-stage canvas {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+.v3-stage canvas[data-ready="true"] {
+  opacity: 1;
+  pointer-events: auto;
   cursor: grab;
 }
 .v3-stage canvas:active {

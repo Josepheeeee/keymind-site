@@ -128,6 +128,15 @@ server {
 }
 ```
 
+### 3.1 静态资源与媒体加速演进（OSS与CDN规划）
+
+> **当前状态**：第 2 步「响应缓存策略拆分 + Nginx Gzip 压缩」已在本机完成落地并通过回归（[cache_headers.py](../../backend/presentation/cache_headers.py)、[keymind.conf](../../deploy/nginx/keymind.conf)、[test_cache_headers.py](../../backend/test_cache_headers.py)）；第 1 步「OSS + CDN 外置加速」保持文档规划，待后续采购对象存储后再按需接入（见 [TASKS.md](../TASKS.md) 与 [设计文档 13 第 3.4 节](13-真实商品照片3D建模与新版卡片交互设计.md#34-已知性能瓶颈与优化方向3d-模型冷启动加载慢)）。
+
+当前单机部署下，[cache_headers.py](../../backend/presentation/cache_headers.py) 已将响应缓存头从全局 `no-store` 拆分为分级策略（`/assets/*`、V3 内容寻址媒体及带 `?v=` 版本号的 `/models/keyboard3d/*` 返回 `public, max-age=31536000, immutable`；未版本化模型与片段返回 `public, max-age=86400`；动态 `/api/v1/*`、`index.html` 与 `>= 400` 响应仍严格 `no-store`），同时 [keymind.conf](../../deploy/nginx/keymind.conf) 已启用 `gzip_comp_level 5`（覆盖 JS/CSS/JSON/SVG/GLB，且在 `/api/v1/ag-ui/run` 保留 `gzip off`）。未来如遇更高公网并发，仍可平滑升级至 OSS + CDN：
+
+1. **静态大资源外置 OSS + CDN（后续演进，暂未实施）**：将不可变资产——包括带内容哈希的 `frontend/dist/assets/*`、带版本目录的 `models/keyboard3d/*`（GLB/纹理）以及按 SHA-256 命名的 V3 照片、正俯拍静图与同版录音——同步至对象存储（OSS）并接入 CDN 加速；前端与目录接口通过可配置基址输出静态资源 URL，彻底卸下应用机公网出口带宽压力（音频资源需确保 CDN 正确支持 `Range` 请求与 `CORS`/`Timing-Allow-Origin` 配置）。
+2. **拆分响应缓存策略（已本机落地）**：仅对 `/api/v1/*` 动态接口、入口 `index.html` 与错误响应维持 `Cache-Control: no-store`（保证接口实时性与发版即时生效）；对带内容哈希/版本号的静态 JS/CSS、GLB 模型、WebP 图片与音视频切段配置长效强缓存（`Cache-Control: public, max-age=31536000, immutable`）并开启 Gzip 压缩（覆盖 `model/gltf-binary`）。
+
 ---
 
 ## 4. 运行时配置矩阵与密钥边界

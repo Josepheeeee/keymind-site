@@ -1,7 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { AppContext, useTask, useView, useVoice } from "./store";
 import { cats, type Category } from "../features/catalog/types";
 import { CatalogGrid } from "../features/catalog/CatalogGrid";
+import { scheduleKeyboard3DPreload } from "../features/keyboard3d/preload";
 import { CompareDock } from "../features/compare/CompareDock";
 import { ShoppingCart } from "../features/compare/ShoppingCart";
 import { DetailDrawer } from "../features/compare/DetailDrawer";
@@ -122,9 +123,18 @@ function Header() {
 }
 
 function AppShell() {
-  const { task, features, pair, changePicks } = useTask();
+  const { task, features, list, browseReady, pair, changePicks } = useTask();
   const { view } = useView();
   const drawerOpen = useDrawerOpen();
+  const browsing =
+    browseReady &&
+    features.catalogMode === "v3" &&
+    task.category === "keyboard" &&
+    !task.compare &&
+    !drawerOpen;
+  useEffect(() => {
+    if (browsing && list?.items.length) return scheduleKeyboard3DPreload();
+  }, [browsing, list]);
   return (
     <>
       <Header />

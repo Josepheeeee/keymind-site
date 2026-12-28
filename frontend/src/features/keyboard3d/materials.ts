@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Appearance3D, KeyboardBoardSpec, KeySpec } from "./types";
-import { paintLegends } from "./legends";
+import { getLegendAtlasCanvas } from "./legends";
 
 // 图集、共享材质和实例网格均由所属模型释放，不依赖遍历场景推断所有权。
 export function createResources() {
@@ -317,12 +317,10 @@ export function buildMaterials(
   if (case_material === "wood" && wood) woodGrain(frame, wood);
 
   const { matrixWidth, matrixDepth } = board;
-  const atlas = texture(
-    resources,
-    4096,
-    Math.round((4096 * matrixDepth) / matrixWidth),
-    (ctx) => paintLegends(ctx, board),
+  const atlas = resources.track(
+    new THREE.CanvasTexture(getLegendAtlasCanvas(board)),
   );
+  atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = 8;
   const scale = new THREE.Vector2(1 / matrixWidth, -1 / matrixDepth);
   const colors = {

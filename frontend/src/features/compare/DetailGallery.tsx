@@ -7,7 +7,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { Keyboard3DHandle } from "../keyboard3d/Keyboard3DCanvas";
+import type {
+  Keyboard3DCanvasProps,
+  Keyboard3DHandle,
+} from "../keyboard3d/Keyboard3DCanvas";
 import {
   Keyboard3DCanvas,
   KeyboardPlaceholder,
@@ -60,13 +63,33 @@ function usePhysicalKeystrokes(
   }, [enabled]);
 }
 
-export function DetailGallery({
-  item,
-  compact = false,
-}: {
+// 随交互页签一起卸载，切回时即使模型已缓存也先等新画布的首帧。
+function InteractiveCanvas(props: Omit<Keyboard3DCanvasProps, "onReady">) {
+  const [ready3d, setReady3d] = useState(false);
+  return (
+    <>
+      <Suspense fallback={null}>
+        <Keyboard3DCanvas {...props} onReady={() => setReady3d(true)} />
+      </Suspense>
+      {!ready3d && (
+        <small className="v3-model-loading" role="status">
+          正在加载键盘模型…
+        </small>
+      )}
+    </>
+  );
+}
+
+type GalleryProps = {
   item: Item;
   compact?: boolean;
-}) {
+};
+
+export function DetailGallery(props: GalleryProps) {
+  return <VersionGallery key={props.item.versionId} {...props} />;
+}
+
+function VersionGallery({ item, compact = false }: GalleryProps) {
   const scope = compact ? "listen" : "dialog";
   const canvas = useRef<Keyboard3DHandle>(null);
   const gallery = useRef<HTMLDivElement>(null);
@@ -75,7 +98,11 @@ export function DetailGallery({
   const [failedPhoto, setFailedPhoto] = useState(false);
   const [failedStudio, setFailedStudio] = useState(false);
   const studio = !failedStudio && mediaImage(item.studioRenderUrl);
-  const photo = !failedPhoto && mediaImage(item.realPhotoUrl);
+  // 早期版本卡只提供 photo。当前卡的 photo 也可能就是影棚图，失败后不能重复请求。
+  const photo =
+    !failedPhoto &&
+    (mediaImage(item.realPhotoUrl) ||
+      (item.photo !== item.studioRenderUrl && mediaImage(item.photo)));
   const photoLabel =
     item.photoLevel === "color_match" ? "同配色官图" : "同型号参考图";
   const motion = useSyncExternalStore(subscribeAudio, () =>
@@ -88,45 +115,50 @@ export function DetailGallery({
     canvas.current?.pressKey(id);
     playKey(id);
   });
-  const image =
-    view === "photo" ? photo : view === "studio" ? studio : undefined;
+  const image = interactive
+    ? studio || photo
+    : view === "photo"
+      ? photo
+      : studio;
   const choices: [View, string][] = [["interactive", "3D 交互模型"]];
   if (studio) choices.push(["studio", "正俯拍静图"]);
   if (photo) choices.push(["photo", "官方实拍原图"]);
   return (
     <div className="v3-gallery" ref={gallery} data-view={view}>
       <div className="v3-stage">
-        {image ? (
-          <img
-            src={image}
-            alt={
-              item.name + " " + (view === "photo" ? photoLabel : "正俯拍静图")
-            }
-            onError={() => {
-              if (view === "photo") setFailedPhoto(true);
-              else setFailedStudio(true);
-              setView("interactive");
-            }}
-          />
-        ) : failed3d ? (
-          <KeyboardPlaceholder item={item} />
-        ) : (
-          <Suspense fallback={<span role="status">正在加载键盘模型…</span>}>
-            <Keyboard3DCanvas
-              ref={canvas}
-              appearance={item.appearance3d}
-              mode="interactive"
-              active={motion?.scope === scope}
-              onKeyPress={playKey}
-              offsetMs={motion?.offsetMs}
-              label={item.name + " 3D 交互模型"}
+        <div className="v3-still" aria-hidden={enabled}>
+          {image ? (
+            <img
+              key={image}
+              src={image}
+              alt={
+                item.name + " " + (image === studio ? "正俯拍静图" : photoLabel)
+              }
               onError={() => {
-                setFailed3d(true);
-                if (studio) setView("studio");
-                else if (photo) setView("photo");
+                if (image === studio) setFailedStudio(true);
+                else setFailedPhoto(true);
+                setView("interactive");
               }}
             />
-          </Suspense>
+          ) : (
+            <KeyboardPlaceholder item={item} />
+          )}
+        </div>
+        {enabled && (
+          <InteractiveCanvas
+            ref={canvas}
+            appearance={item.appearance3d}
+            mode="interactive"
+            active={motion?.scope === scope}
+            onKeyPress={playKey}
+            offsetMs={motion?.offsetMs}
+            label={item.name + " 3D 交互模型"}
+            onError={() => {
+              setFailed3d(true);
+              if (studio) setView("studio");
+              else if (photo) setView("photo");
+            }}
+          />
         )}
         {interactive && <PlayButton item={item} scope={scope} />}
       </div>

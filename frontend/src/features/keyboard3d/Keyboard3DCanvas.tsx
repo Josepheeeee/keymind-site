@@ -23,6 +23,7 @@ export interface Keyboard3DCanvasProps {
   className?: string;
   label?: string;
   onKeyPress?: (keyId: string) => void;
+  onReady?: () => void;
   onError?: () => void;
 }
 
@@ -35,6 +36,7 @@ export function Keyboard3DCanvas({
   className,
   label = "3D 键盘预览",
   onKeyPress,
+  onReady,
   onError,
 }: Keyboard3DCanvasProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -50,6 +52,7 @@ export function Keyboard3DCanvas({
   );
   const [failed, setFailed] = useState(false);
   const notifyKey = useEffectEvent((keyId: string) => onKeyPress?.(keyId));
+  const notifyReady = useEffectEvent(() => onReady?.());
   const notifyError = useEffectEvent(() => onError?.());
   function fail() {
     setFailed(true);
@@ -71,16 +74,17 @@ export function Keyboard3DCanvas({
             reducedMotion,
             onError: fail,
             onKeyPress: notifyKey,
+            onFirstRender: () => {
+              if (studio.current !== scene || canvas.current !== element)
+                return;
+              element.dataset.ready = "true";
+              notifyReady();
+            },
           });
           studio.current = scene;
-          void scene.ready.then(
-            () => {
-              if (studio.current === scene) element.dataset.ready = "true";
-            },
-            () => {
-              if (studio.current === scene) fail();
-            },
-          );
+          void scene.ready.catch(() => {
+            if (studio.current === scene) fail();
+          });
         }
         studio.current.resize(
           box.width,

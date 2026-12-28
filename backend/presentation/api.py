@@ -10,7 +10,7 @@ from string import ascii_lowercase, digits
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -24,6 +24,7 @@ from backend.infrastructure.semantic_preview import (
 )
 from backend.infrastructure.voice_trace import TRACE_ID
 from backend.infrastructure.warmup import startup_warmup
+from backend.presentation.cache_headers import cache_control_for
 
 TraceId = Annotated[str, Field(pattern=TRACE_ID)]
 logger = logging.getLogger(__name__)
@@ -316,7 +317,6 @@ def create(
 
         install_media_review(app, media_review_dir, valid_origin)
 
-    @app.middleware("http")
     async def check(request: Request, call_next):
         if request.method == "POST":
             # 发布静态站会将未匹配的 POST 变成 405，关闭工作台时统一隐藏入口。
@@ -336,9 +336,20 @@ def create(
             if len(visits) >= 480:
                 return JSONResponse({}, 429)
             visits.append(now)
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "no-store"
+        return await call_next(request)
+
+    @app.middleware("http")
+    async def cache_headers(request: Request, call_next):
+        response = await check(request, call_next)
+        response.headers["Cache-Control"] = cache_control_for(request.url.path, response.status_code, request.url.query)
         return response
+
+    # Starlette 在用户中间件外生成未处理异常的 500 响应，保留其默认正文。
+    @app.exception_handler(500)
+    async def server_error(request, exc):
+        return PlainTextResponse(
+            "Internal Server Error", 500, headers={"Cache-Control": cache_control_for(request.url.path, 500)}
+        )
 
     @app.exception_handler(ValueError)
     async def invalid(request, exc):
