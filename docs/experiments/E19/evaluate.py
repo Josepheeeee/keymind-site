@@ -438,7 +438,7 @@ def main():
     cli.add_argument("--top-k", type=int, default=18, help="动态槽字段上限，默认 18")
     cli.add_argument("--provisional-timeout", type=float, default=2.5, help="试探请求时限（秒）")
     cli.add_argument("--final-timeout", type=float, default=5.0, help="定稿请求时限（秒）")
-    cli.add_argument("--groups", default=",".join(GROUPS))
+    cli.add_argument("--groups", "--group", default="all", help="all 或逗号分隔的实验组名")
     cli.add_argument("--cases")
     cli.add_argument("--out-dir", type=Path)
     args = cli.parse_args()
@@ -449,6 +449,8 @@ def main():
     if not all(0 < t < math.inf for t in (args.provisional_timeout, args.final_timeout)):
         cli.error("--provisional-timeout 和 --final-timeout 必须是有限正数")
     groups = list(dict.fromkeys(g.strip() for g in args.groups.split(",")))
+    if groups == ["all"]:
+        groups = list(GROUPS)
     if set(groups) - set(GROUPS):
         cli.error("未知实验组，可选 " + ",".join(GROUPS))
     cases = load_cases()

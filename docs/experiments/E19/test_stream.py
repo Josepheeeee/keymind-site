@@ -81,6 +81,59 @@ class LiveStreamTests(unittest.IsolatedAsyncioTestCase):
 
         return SkydiveSemanticScheduler(parser, debounce_ms=0, on_result=record)
 
+    async def test_no_same_revision_bounce_from_rules_or_semantic_lines(self):
+        async def chunks():
+            for row in (
+                '{"f":"maxYuan","v":500,"w":"500以内","s":"e"}',
+                '{"f":"wireless","v":"must","w":"必须无线","s":"e"}',
+                '{"f":"maxYuan","v":450,"w":"450","s":"e"}',
+                '{"f":"wireless","v":null,"w":"取消无线","s":"e"}',
+                '{"f":"knob","v":false,"w":"不要旋钮","s":"e"}',
+                '{"f":"knob","v":true,"w":"要个旋钮","s":"e"}',
+            ):
+                yield delta(row + "\n")
+            yield DONE
+
+        scheduler = self.make(chunks(), group="hybrid")
+        await scheduler.submit(frame("500以内必须无线，不对改到450取消无线，要个旋钮又不要旋钮"))
+        result = await scheduler.drain()
+        self.assertIs(result.criteria["knob"], False)
+        for _, _, patch in self.published:
+            self.assertEqual(patch["maxFen"], 45000)
+            self.assertIsNone(patch["wireless"])
+            self.assertIsNot(patch.get("knob"), True)
+
+    async def test_explicit_clear_requires_strictly_later_evidence(self):
+        async def chunks(later):
+            yield delta('{"f":"wireless","v":"wired_only","w":"取消无线","s":"e"}\n')
+            if later:
+                yield delta('{"f":"wireless","v":"wired_only","w":"' + later + '","s":"e"}\n')
+            yield DONE
+
+        for later in ("", "纯有线", "只接线"):
+            scheduler = self.make(chunks(later), group="hybrid")
+            await scheduler.submit(frame("必须无线，取消无线" + ("，改成" + later if later else "")))
+            result = await scheduler.drain()
+            self.assertEqual(result.criteria, {"wireless": "wired_only" if later else None})
+            self.assertEqual(result.highlights[0]["spanText"], later or "取消无线")
+            if not later:
+                self.assertTrue(all(p["wireless"] is None for _, _, p in self.published))
+
+    async def test_semantic_budget_rejection_and_later_explicit_bound(self):
+        async def chunks():
+            yield delta('{"f":"maxYuan","v":370,"w":"370","s":"e"}\n')
+            yield delta('{"a":"请说明明确的预算区间。"}\n')
+            yield delta('{"f":"maxYuan","v":668,"w":"668以内","s":"e"}\n')
+            yield delta('{"a":"请确认预算上限"}\n')
+            yield DONE
+
+        scheduler = self.make(chunks())
+        await scheduler.submit(frame("大概370块，改成668以内"))
+        result = await scheduler.drain()
+        self.assertTrue(all(p.get("maxFen") != 37000 for _, _, p in self.published))
+        self.assertEqual(result.criteria, {"maxFen": 66800})
+        self.assertFalse(result.ambiguities)
+
     async def test_sse_utf8_ndjson_split_early_publish_and_usage(self):
         paused, release = asyncio.Event(), asyncio.Event()
 

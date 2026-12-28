@@ -1,7 +1,8 @@
 import re
 from dataclasses import replace
 
-from backend.infrastructure.semantic_schema import LAYOUT_ALIASES
+from backend.domain.semantic_evidence import approximate, numeric_hint
+from backend.infrastructure.semantic_schema import LAYOUT_ALIASES, SCHEMA_REGISTRY
 
 PREFERENCE = re.compile("(?P<quiet>安静|静音优先)|(?P<price>便宜|省钱|低价)")
 WIRELESS_HINT = "请说明是“预算不限”还是“必须无线”。"
@@ -24,12 +25,12 @@ _SPEC = re.compile(
     r"(?P<reset>取消(?:一下)?(?:预算|最低|最高|下限|上限|配列)|预算不限)"
     r"|(?P<layout>TKL|全尺寸)"
     r"|(?:(最低|最高|下限|上限|预算|不超过|至少|不对|改到|改成|改为)(?:的?(?:改到|改成|改为|为|是))?)?"
-    rf"(?<![\d.\-])({_VALUE})(元|块)?(?:[到至~～-]({_VALUE})[元块]?)?"
-    r"(以内|以下|以上|起|颗|%|％|配列|键|左右)?",
+    rf"(?<![\d.\-])({_VALUE})(元|块)?(?:[到至~～—–-]({_VALUE})[元块]?)?"
+    r"(以内|以下|以上|起|颗|%|％|配列|键|左右|上下|前后)?",
     re.IGNORECASE,
 )
 _OPTION = re.compile(
-    r"(取消(?:一下)?|去掉|不用|不要|必须要?|一定要|要)?(无线|静音轴|(?:独立)?数字区)(不限)?"
+    r"(取消(?:一下)?|去掉|不用|不限|不要|必须要?|一定要|要)?(无线|静音轴|(?:独立)?数字区)(不限)?"
     r"|仅有线|只要有线|纯有线"
 )
 
@@ -100,14 +101,24 @@ def parse_filter_text(text, base, category, locked):
     scan = scan.replace("预算无限", "预算不限").replace("必须无限", "必须无线")
     edits, spans, preferences = {}, {}, {}
     interval = None
+    specs = SCHEMA_REGISTRY.get(category, {})
+    pending = {}
 
     def span(match):
         return positions[start + match.start()], positions[start + match.end() - 1] + 1
 
     def record(field, value, match):
-        if field not in locked:
-            edits[field] = value
-            spans[field] = span(match)
+        if field in locked:
+            return
+        spec = specs.get(field)
+        if spec and spec.kind in ("int", "number"):
+            dimension = spec.dimension or spec.label
+            if value is not None and approximate(part, *match.span()):
+                pending[dimension] = numeric_hint(dimension)
+                return
+            pending.pop(dimension, None)
+        edits[field] = value
+        spans[field] = span(match)
 
     # 每次预览都会重放整轮转写。保留未解答的歧义，允许后续明确的口述消除提示。
     budget_hint = wireless_hint = None
@@ -138,10 +149,8 @@ def parse_filter_text(text, base, category, locked):
                     record("layout", LAYOUT_ALIASES[layout.upper()], m)
                 continue
             num = number(first)
-            if suffix == "左右":
-                budget_hint = "请说明明确的预算区间。"
-            elif suffix == "颗":
-                if category == "switch" and not re.search(
+            if suffix == "颗":
+                if "requiredQty" in specs and not re.search(
                     r"(?:每|一|1)包(?:装|含|有|是|为|：|:)?$", part[: m.start()]
                 ):
                     record("requiredQty", num, m)
@@ -157,7 +166,9 @@ def parse_filter_text(text, base, category, locked):
             elif suffix in ("以上", "起") or prefix in ("最低", "下限", "至少"):
                 budget_hint = None
                 record("minFen", round(num * 100), m)
-            elif prefix or suffix in ("以内", "以下") or unit:
+            elif prefix or suffix or unit or (
+                first[0].isdigit() and approximate(part, *m.span())
+            ):
                 if (
                     edits.get("minFen", base.minFen) is not None
                     and edits.get("maxFen", base.maxFen) is not None
@@ -170,7 +181,7 @@ def parse_filter_text(text, base, category, locked):
                 record("maxFen", round(num * 100), m)
         for m in _OPTION.finditer(part):
             action, name, unlimited = m.groups()
-            clear = unlimited or action in ("取消", "取消一下", "去掉", "不用")
+            clear = unlimited or action in ("取消", "取消一下", "去掉", "不用", "不限")
             value = None if clear else action != "不要"
             if name == "静音轴" and category in ("keyboard", "switch"):
                 record("quiet", value, m)
@@ -201,6 +212,6 @@ def parse_filter_text(text, base, category, locked):
                 first, last = sorted(preferences.values())
                 spans["equalPriorityGroups"] = (first[0], last[1])
     try:
-        return replace(base, **edits), budget_hint, spans
+        return replace(base, **edits), budget_hint or next(iter(pending.values()), None), spans
     except ValueError:
         return base, "请核对预算区间或购买数量。", {}

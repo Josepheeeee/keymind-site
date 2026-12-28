@@ -22,6 +22,7 @@
 
 - [semantic_schema.py](../../backend/infrastructure/semantic_schema.py) 只依赖 Python 标准库，集中声明品类字段、枚举、别名、推断示例和金额映射。类型和枚举固定在提示前缀，BM25 默认最多召回 5 个相关字段的词例。
 - [speech_preview.py](../../backend/infrastructure/speech_preview.py) 负责确定性规则及原文位置。规则匹配、剩余文本判断和并列偏好高亮共用 `PREFERENCE`。
+- 主站与 E19 共用[原词证据判定](../../backend/domain/semantic_evidence.py)。数值按字段类型和原词附近的上下限判断，区间两端共用同一维度的追问。每版转写独立记录显式原词区间，拒绝位于其前的旧值。清除后只接受起点不早于清除词末尾的新显式证据。命中同一词的多项推断从字段声明汇总到 `sharedHints`。
 - [semantic_preview.py](../../backend/infrastructure/semantic_preview.py) 负责按需请求模型、读取流、校验补丁并融合规则。HTTP 客户端只在所属事件循环中复用，切换循环或客户端已关闭时重新建立。
 
 模型用 SSE 发送 NDJSON，每行包含筛选字段 `f/v/w/s`、澄清提示 `a`、术语查询 `q` 或实时指令 `cmd`。金额仅用 `minYuan/maxYuan`，后端校验后按 `round(v * 100)` 转分。每个字段须在当前品类中合法、未锁定且原词能精确定位。取消无线清除限制，不要无线限定有线。每次筛选仍由目录查询执行，整包计价和商品事实由业务层决定。

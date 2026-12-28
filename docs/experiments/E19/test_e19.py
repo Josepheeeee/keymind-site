@@ -94,6 +94,82 @@ class BlockFirst(MockClient):
 
 
 class SchemaAndParserTests(unittest.IsolatedAsyncioTestCase):
+    async def test_approximate_budget_and_later_bounds_in_all_groups(self):
+        for group in GROUPS:
+            parser = SemanticParser(KEYBOARD, group, MockClient(delay_ms=0))
+            for phrase in ("大概370块", "180左右", "差不多120", "159.9上下"):
+                with self.subTest(group=group, phrase=phrase):
+                    text = "必须无线，" + phrase
+                    result = await parser.parse(text)
+                    self.assertEqual(result.criteria, {"wireless": "must"})
+                    self.assertIn("预算", "".join(result.ambiguities))
+                    for edit, bounds in (
+                        ("改成668以内", {"maxFen": 66800}),
+                        ("230到275.5", {"minFen": 23000, "maxFen": 27550}),
+                    ):
+                        result = await parser.parse(text + "，" + edit)
+                        self.assertEqual(result.criteria, {"wireless": "must", **bounds})
+                        self.assertFalse(result.ambiguities)
+
+    async def test_numeric_wire_checks_use_local_clauses_and_schema_types(self):
+        class Estimates(MockClient):
+            def lines(self, request):
+                yield '{"f":"weightMaxG","v":60,"w":"60","s":"e"}'
+                yield '{"f":"dpiMin","v":800,"w":"800DPI","s":"e"}'
+                yield '{"f":"maxYuan","v":500,"w":"500","s":"e"}'
+                yield '{"f":"wireless","v":"must","w":"无线","s":"e"}'
+                if "65" in request.text:
+                    yield '{"f":"weightMaxG","v":65,"w":"65克","s":"e"}'
+                if "1600" in request.text:
+                    yield '{"f":"dpiMin","v":1600,"w":"1600DPI","s":"e"}'
+
+        parser = SemanticParser(SCHEMA_REGISTRY["mouse"], "hybrid", Estimates(delay_ms=0))
+        for phrase in ("大概60克", "60克左右", "差不多60克", "60克上下"):
+            with self.subTest(phrase=phrase):
+                text = "无线，" + phrase + "，约800DPI，500以内"
+                result = await parser.parse(text)
+                self.assertEqual(result.criteria, {"wireless": "must", "maxFen": 50000})
+                self.assertEqual(len(result.ambiguities), 2)
+                text += "，改成不超过65克"
+                result = await parser.parse(text)
+                self.assertEqual(result.criteria["weightMaxG"], 65)
+                self.assertEqual(len(result.ambiguities), 1)
+                self.assertIn("DPI", result.ambiguities[0])
+                result = await parser.parse(text + "，至少1600DPI")
+                self.assertEqual(result.criteria["dpiMin"], 1600)
+                self.assertFalse(result.ambiguities)
+
+    async def test_shared_hints_render_all_declared_inferences(self):
+        prompt = render_schema_prompt(KEYBOARD)
+        self.assertIn("多个字段", prompt)
+        for phrase, expected in (("麻将音", "linear"), ("比较响", "clicky")):
+            self.assertIn(f'"{phrase}":false', prompt)
+            self.assertIn(f'"{phrase}":"{expected}"', prompt)
+            selection = SchemaRetriever(SCHEMA_REGISTRY, force=True).retrieve("keyboard", phrase)
+            payload = json.loads(messages(selection, phrase, {}, ())[1]["content"])
+            self.assertEqual(payload["sharedHints"][phrase], {"quiet": False, "switchType": expected})
+            parser = SemanticParser(KEYBOARD, "hybrid", MockClient(delay_ms=0))
+            result = await parser.parse("喜欢" + phrase)
+            self.assertEqual(result.criteria, {"quiet": False, "switchType": expected})
+            self.assertEqual([m["source"] for m in result.highlights], ["inferred"] * 2)
+
+    async def test_adjacent_numbers_and_new_numeric_schema(self):
+        parser = SemanticParser(SCHEMA_REGISTRY["mouse"], "hybrid", MockClient(delay_ms=0))
+        result = await parser.parse("500以内大概60克至少800DPI")
+        self.assertEqual(result.criteria, {"maxFen": 50000, "dpiMin": 800})
+        self.assertIn("重量", "".join(result.ambiguities))
+        schema = CategorySchema("deskmat", {
+            "thickness": FieldSpec("厚度", "number", units={"毫米": 1}, baseline=True)
+        }, rules=True)
+        for group in GROUPS:
+            parser = SemanticParser(schema, group, MockClient(delay_ms=0))
+            result = await parser.parse("大约2.5毫米")
+            self.assertEqual(result.criteria, {})
+            self.assertIn("厚度", "".join(result.ambiguities))
+            result = await parser.parse("大约2.5毫米，改成最多3毫米")
+            self.assertEqual(result.criteria, {"thickness": 3})
+            self.assertFalse(result.ambiguities)
+
     def test_yuan_to_fen_and_clear(self):
         for amount, expected in ((500, 50000), (499.5, 49950), (0, 0), (None, None)):
             for key in ("min", "max"):
@@ -717,6 +793,14 @@ class LiveAndCliTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(process.returncode, 2)
         self.assertIn("缺少环境变量 E19_TEST_MISSING", process.stderr)
         self.assertNotIn("Traceback", process.stderr)
+
+    def test_offline_group_all_stream(self):
+        with tempfile.TemporaryDirectory() as path:
+            process = self.cli("--group", "all", "--stream", "--cases", "KB-09", "--out-dir", path)
+            self.assertEqual(process.returncode, 0, process.stderr)
+            report = json.loads(Path(path, "report.json").read_text(encoding="utf-8"))
+            self.assertFalse(report["live"])
+            self.assertEqual(tuple(report["groups"]), GROUPS)
 
     def test_offline_subset_and_output(self):
         with tempfile.TemporaryDirectory() as path:

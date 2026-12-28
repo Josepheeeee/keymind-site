@@ -9,7 +9,7 @@
 ```powershell
 $env:PYTHONUTF8='1'
 .venv/Scripts/python -m unittest discover -s docs/experiments/E19 -v
-.venv/Scripts/python -m docs.experiments.E19.evaluate --groups rule,hybrid,pure_llm
+.venv/Scripts/python -m docs.experiments.E19.evaluate --group all --stream
 foreach ($scale in 0,1000,10000) {
     foreach ($mode in '--stream','--no-stream') {
         .venv/Scripts/python -m docs.experiments.E19.evaluate --groups hybrid --schema-scale $scale --top-k 20 $mode
@@ -18,6 +18,8 @@ foreach ($scale in 0,1000,10000) {
 ```
 
 [43 条标注](benchmark.json)覆盖键盘 27 条、轴体 5 条、键帽 4 条、鼠标 7 条。REAL-01 的 41 帧含 6 次定稿，原文保留“975配列”“写金英”等误识和后续修订。首帧为 0，末帧为 28701.238 ms，不含绝对时间、录音或会话标识。用 `--cases REAL-01,KB-19,MS-01` 可只测选定案例。
+
+`--group all` 等价于 `--groups rule,hybrid,pure_llm`。主站与实验共用[原词证据判定](../../../backend/domain/semantic_evidence.py)，单独复制实验时需保留该模块。数值字段按 `kind` 校验，区间两端用相同的 `dimension` 关联追问。多字段推断按原词汇总各自的 `FieldSpec.hints`。
 
 每次在已忽略的 `.local/experiments/E19/runs/<时间戳>/` 生成 `report.md` 和 `report.json`。指定 `--out-dir` 时同名报告会被覆盖。JSON 中 `groups.<组名>.cases[]` 含请求字段及字节数 `requests`、逐次发布快照 `events`、独立召回结果 `schemaProbe`、定位审计 `spanAudit` 和整例耗时 `telemetry`。
 

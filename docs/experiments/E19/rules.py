@@ -4,6 +4,8 @@ import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
+from backend.domain.semantic_evidence import approximate, numeric_hint
+
 from .schema import CategorySchema
 
 
@@ -22,11 +24,11 @@ _BUDGET = re.compile(
     r"(?:(?P<bound>最低|下限|至少|高于|大于|超过|不低于|不少于|最高|上限|至多|"
     r"不超过|低于|小于|少于|不高于|预算(?:区间)?|改到|改为|改成)(?:改到|改为|改成|为|是)?\s*)?"
     rf"(?<![\d.])(?P<first>{_NUMBER})(?!\d)(?:\s*(?P<unit>元|块钱?))?"
-    rf"(?:\s*[到至~～-]\s*(?P<last>{_NUMBER})(?!\d)(?:\s*(?:元|块钱?))?)?"
-    r"(?:\s*(?P<tail>以内|以下|以上|起|左右))?"
+    rf"(?:\s*[到至~～—–-]\s*(?P<last>{_NUMBER})(?!\d)(?:\s*(?:元|块钱?))?)?"
+    r"(?:\s*(?P<tail>以内|以下|以上|起|左右|上下|前后))?"
 )
 _OPERATOR = re.compile(
-    r"(?:(?P<clear>取消|去掉|移除|删除|不限制|不用)|不要|不想要?|不需要|不选|不考虑|排除|不带|没有|别|不)"
+    r"(?:(?P<clear>取消|去掉|移除|删除|不限制|不限|不用)|不要|不想要?|不需要|不选|不考虑|排除|不带|没有|别|不)"
     r"(?:一下)?\s*$"
 )
 _FILLER = re.compile(
@@ -56,21 +58,20 @@ def _words(terms):
     return "|".join(re.escape(word) for word in sorted(terms, key=len, reverse=True))
 
 
-def _budget_hits(text, fields, ambiguities):
+def _budget_hits(text, fields):
     units = tuple(unit.casefold() for spec in fields.values() for unit in spec.units)
     for match in re.finditer(r"取消(?:一下)?预算|预算不限", text):
         for field in ("minFen", "maxFen"):
             yield _Hit(field, None, *match.span())
     for match in _BUDGET.finditer(text):
         bound, first, unit, last, tail = match.groups()
-        if not (bound or unit or last or tail):
+        if not (bound or unit or last or tail) and not (
+            first[0].isdigit() and approximate(text, *match.span())
+        ):
             continue
         # 未纳入快速词表的计量单位也不能误作预算，例如“至少 4000 mAh”。
         suffix = text[match.end() :].lstrip().casefold()
         if not (unit or tail) and (suffix.startswith(units) or re.match(r"[a-z%％]", suffix)):
-            continue
-        if tail == "左右":
-            ambiguities.append("请说明明确的预算区间。")
             continue
         amount = int(_number(first) * 100)
         if last:
@@ -195,11 +196,24 @@ def extract(schema: CategorySchema, text: str, *, simulate=False) -> tuple[dict,
                 residue[hit.start : hit.end] = "\0" * (hit.end - hit.start)
     # 先扣除有单位的规格，避免把“至少 87 颗”再当成金额。
     if "minFen" in schema.fields or "maxFen" in schema.fields:
-        for hit in _budget_hits("".join(residue), schema.fields, ambiguities):
+        for hit in _budget_hits("".join(residue), schema.fields):
             if hit.field in schema.fields:
                 hits.append(hit)
                 residue[hit.start : hit.end] = " " * (hit.end - hit.start)
-    patch, marks = _resolve(schema, text, hits)
+    # 先判断约数，再折叠同字段的多次提及，避免把上一条明确条件覆盖掉。
+    accepted, pending = [], {}
+    for hit in sorted(hits, key=lambda h: h.start):
+        spec = schema.fields[hit.field]
+        if spec.kind in ("int", "number"):
+            dimension = spec.dimension or spec.label
+            if hit.value is not None and approximate(text, hit.start, hit.end):
+                pending[dimension] = numeric_hint(dimension)
+                continue
+            if hit.source == "explicit":
+                pending.pop(dimension, None)
+        accepted.append(hit)
+    ambiguities.extend(pending.values())
+    patch, marks = _resolve(schema, text, accepted)
     rest = "".join(residue)
     for noun in schema.nouns:
         rest = rest.replace(noun, "")

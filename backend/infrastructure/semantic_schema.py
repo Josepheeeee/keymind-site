@@ -12,6 +12,8 @@ class FieldSpec:
     aliases: dict = field(default_factory=dict)
     hints: dict = field(default_factory=dict)
     choices: tuple = ()
+    kind: str = ""
+    dimension: str = ""
 
 
 LAYOUT_ALIASES = {
@@ -28,8 +30,8 @@ COLORS = {c: c + "色" for c in "黑白灰红粉蓝绿紫橙棕金"}
 MONEY_WIRE = {"minFen": "minYuan", "maxFen": "maxYuan"}
 WIRE_TO_INTERNAL = {wire: name for name, wire in MONEY_WIRE.items()}
 _COMMON = {
-    "minFen": FieldSpec("预算下限 元 number 至少 高于 以上"),
-    "maxFen": FieldSpec("预算上限 元 number 不超过 低于 以内"),
+    "minFen": FieldSpec("预算下限 元 number 至少 高于 以上", kind="number", dimension="预算"),
+    "maxFen": FieldSpec("预算上限 元 number 不超过 低于 以内", kind="number", dimension="预算"),
     "colors": FieldSpec(
         "可选色系 字符串数组",
         COLORS,
@@ -88,7 +90,7 @@ _LEGACY_REGISTRY = {
     "switch": {
         **_COMMON,
         "quiet": _QUIET,
-        "requiredQty": FieldSpec("需求颗数 正整数 忽略每包颗数"),
+        "requiredQty": FieldSpec("需求颗数 正整数 忽略每包颗数", kind="int", dimension="需求颗数"),
     },
     "keycap": {**_COMMON, "material": FieldSpec("键帽材质", choices=("PBT", "ABS"))},
 }
@@ -105,6 +107,7 @@ V3_KEYBOARD_FIELDS = {
             "矮轴": "low_profile",
         },
         choices=("linear", "tactile", "clicky", "magnetic", "low_profile"),
+        hints={"麻将音": "linear", "敲起来比较响": "clicky"},
     ),
     "caseMaterial": FieldSpec(
         "外壳材质",

@@ -149,7 +149,7 @@ class SkydiveSemanticScheduler:
         # B 等待复核时保留前段已经确认的推断。最终语义仍对整轮独立重算。
         if fast is None:
             return self._confirmed
-        combined = merge(self._confirmed, fast)
+        combined = merge(self._confirmed, fast, same_revision=False)
         preview = replace(combined, latencyMs=fast.latencyMs, ambiguities=fast.ambiguities)
         return reconcile(
             self.parser.schema, preview, self.baseCriteria, self.lockedFields, fast.criteria

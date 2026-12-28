@@ -11,6 +11,14 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from backend.domain.semantic_evidence import (
+    allows_update,
+    approximate,
+    numeric_hint,
+    resolved_hint,
+    shared_hints,
+)
+
 from .rules import extract
 from .schema import (
     MONEY_FIELDS,
@@ -57,6 +65,7 @@ class SemanticUpdate:
     result: SemanticResult
     field: str | None = None
     done: bool = False
+    estimate: tuple[str, int] | None = None
 
 
 class SemanticError(Exception):
@@ -100,6 +109,8 @@ def messages(selection, text, base, locked):
         "lockedFields": sorted(MONEY_FIELDS.get(k, k) for k in locked),
         "text": text,
     }
+    if shared := shared_hints(text, selection.schema.fields):
+        payload["sharedHints"] = shared
     return [
         {"role": "system", "content": render_schema_prompt(selection.core)},
         {"role": "user", "content": compact(payload)},
@@ -152,15 +163,48 @@ class SemanticRequest:
             self.audit["rejected"] += 1
             self.audit["rejectedFields"] += 1
             return None
+        spec = self.schema.fields[key]
+        end = start + len(word)
+        if (
+            spec.kind in ("int", "number") and value is not None
+            and approximate(self.text, start, end)
+        ):
+            self.audit["rejected"] += 1
+            self.audit["rejectedFields"] += 1
+            dimension = spec.dimension or spec.label
+            return SemanticUpdate(
+                SemanticResult(ambiguities=[numeric_hint(dimension)]), estimate=(dimension, end)
+            )
         self.audit["exact" if self.text.find(word) == start else "repaired"] += 1
         mark = {
             "field": key,
             "spanText": word,
             "start": start,
-            "end": start + len(word),
+            "end": end,
             "source": "explicit" if data["s"] == "e" else "inferred",
         }
         return SemanticUpdate(SemanticResult({key: value}, [mark]), field=key)
+
+    def combine(self, current, update):
+        """先检查原词顺序，再消解同一数值维度的追问（包括迟到的模型追问）。"""
+        result = merge(current, update.result)
+        if result is current or not result.ambiguities:
+            return result
+        explicit = []
+        for mark in result.highlights:
+            spec = self.schema.fields.get(mark["field"])
+            if spec and spec.kind in ("int", "number") and mark["source"] == "explicit":
+                explicit.append((spec.dimension or spec.label, mark["start"]))
+        if update.estimate:
+            dimension, end = update.estimate
+            if any(dim == dimension and start >= end for dim, start in explicit):
+                return current
+            return result
+        result.ambiguities = [
+            question for question in result.ambiguities
+            if not any(resolved_hint(question, dim, self.text, start) for dim, start in explicit)
+        ]
+        return result
 
 
 def read_usage(data, previous):
@@ -379,13 +423,26 @@ def aligned(text, mark):
     )
 
 
-def merge(fast, semantic):
-    """同一快照内语义结果可纠正规则，推断不替换显式约束。"""
+def merge(fast, semantic, *, same_revision=True):
+    """同版内按显式原词顺序合并。不同版的坐标不能比较。"""
     if not fast:
         return semantic
-    explicit = {m["field"] for m in semantic.highlights if m["source"] == "explicit"}
-    protected = {m["field"] for m in fast.highlights if m["source"] == "explicit"}
-    changed = (semantic.criteria.keys() - protected) | explicit
+    changed = set(semantic.criteria)
+    for mark in fast.highlights:
+        key = mark["field"]
+        if key not in changed or mark["source"] != "explicit":
+            continue
+        previous = (mark["start"], mark["end"])
+        cleared = fast.criteria[key] is None
+        if not any(
+            m["field"] == key
+            and m["source"] == "explicit"
+            and (not same_revision or allows_update(previous, cleared, m["start"], m["end"]))
+            for m in semantic.highlights
+        ):
+            changed.remove(key)
+    if not changed and semantic.criteria and not semantic.ambiguities:
+        return fast
     return SemanticResult(
         fast.criteria | {k: semantic.criteria[k] for k in changed},
         [m for m in fast.highlights if m["field"] not in changed]
@@ -519,22 +576,25 @@ class SemanticParser:
         request = SemanticRequest(
             selection.schema, prompt, text, frozenset(locked), final, self.stream, self.audit
         )
-        semantic = SemanticResult()
+        current = fast or SemanticResult()
+        corrected = {}
         async with aclosing(self.client.stream_complete(request)) as updates:
             async for update in updates:
                 if update.done:
-                    semantic.tokens = update.result.tokens
+                    current = replace(current, tokens=update.result.tokens)
                 else:
-                    semantic = merge(semantic, update.result)
+                    merged = request.combine(current, update)
+                    if merged is current:
+                        continue
+                    current = merged
+                    corrected.update(update.result.criteria)
                     if not self.stream:
                         continue
-                snapshot = reconcile(
-                    selection.schema, merge(fast, semantic), base, locked, semantic.criteria
-                )
+                snapshot = reconcile(selection.schema, current, base, locked, corrected)
                 snapshot = replace(snapshot, latencyMs=round(self.now() - started, 3))
                 field_name = update.field
                 if update.done and not self.stream:
-                    field_name = next(iter(semantic.criteria), None)
+                    field_name = next(iter(corrected), None)
                 yield SemanticUpdate(snapshot, field_name, update.done)
                 if update.done:
                     return

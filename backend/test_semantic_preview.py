@@ -248,6 +248,89 @@ class ClientLifecycle(unittest.TestCase):
 
 
 class Streaming(unittest.IsolatedAsyncioTestCase):
+    async def test_approximate_budget_never_limits_any_frame(self):
+        for phrase, number in (
+            ("大概370块", 370), ("180左右", 180), ("差不多120", 120),
+            ("159.9上下", 159.9), ("约 300 元", 300), ("大约400", 400), ("350前后", 350),
+        ):
+            with self.subTest(phrase=phrase):
+                rows = line("maxYuan", number, str(number)) + line("minYuan", number, phrase)
+                text = "必须无线，" + phrase
+                frames = await collect(reply(rows), text)
+                for frame in frames:
+                    self.assertEqual(frame.criteria, SearchCriteria(wireless="must"))
+                self.assertIn("预算", frames[-1].hint)
+                for edit, low, high in (("改成668以内", None, 66800), ("230到275.5", 23000, 27550)):
+                    corrected = await collect(reply(rows), text + "，" + edit)
+                    for frame in corrected:
+                        self.assertEqual(frame.criteria, SearchCriteria(low, high, wireless="must"))
+                        self.assertIsNone(frame.hint)
+
+    async def test_approximate_quantity_and_explicit_budget_are_independent(self):
+        for phrase in ("大概87颗", "87颗左右", "差不多87颗", "87颗上下"):
+            with self.subTest(phrase=phrase):
+                text = "静音轴，500以内，" + phrase
+                rows = line("requiredQty", 87, "87")
+                frames = await collect(reply(rows), text, "switch")
+                for frame in frames:
+                    self.assertEqual(frame.criteria, SearchCriteria(maxFen=50000, quiet=True))
+                self.assertIn("颗数", frames[-1].hint)
+                rows += line("requiredQty", 90, "90颗")
+                done = (await collect(reply(rows), text + "，至少90颗", "switch"))[-1]
+                self.assertEqual(done.criteria, SearchCriteria(maxFen=50000, requiredQty=90, quiet=True))
+                self.assertIsNone(done.hint)
+
+    async def test_explicit_numeric_correction_resolves_only_its_hint(self):
+        rows = line("maxYuan", 180, "180") + line("maxYuan", 668, "668")
+        frames = await collect(reply(rows), "180左右，别超668")
+        self.assertEqual(frames[-1].criteria.maxFen, 66800)
+        self.assertIsNone(frames[-1].hint)
+        done = (await collect(reply(rows), "大约668以内，必须无线"))[-1]
+        self.assertEqual(done.criteria, SearchCriteria(maxFen=66800, wireless="must"))
+        self.assertIsNone(done.hint)
+
+    async def test_adjacent_numbers_and_late_clarification(self):
+        rows = line("requiredQty", 87, "87") + line("maxYuan", 500, "500")
+        frames = await collect(reply(rows), "500以内大概87颗", "switch")
+        for frame in frames:
+            self.assertEqual(frame.criteria, SearchCriteria(maxFen=50000))
+            self.assertIn("颗数", frame.hint)
+        rows = '{"a":"请说明明确的预算区间。"}\n{"a":"请确认配色"}\n'
+        done = (await collect(reply(rows), "大概370块，改成668以内，颜色再说"))[-1]
+        self.assertEqual(done.criteria.maxFen, 66800)
+        self.assertEqual(done.hint, "请确认配色")
+
+    async def test_stream_rejects_older_rule_and_semantic_evidence(self):
+        rows = (
+            line("maxYuan", 500, "500以内") + line("wireless", "must", "必须无线")
+            + line("wireless", "wired_only", "取消无线") + line("maxYuan", 450, "450")
+            + line("wireless", None, "取消无线")
+            + line("colors", ["蓝"], "蓝色") + line("colors", ["红"], "红色")
+        )
+        frames = await collect(reply(rows), "500以内必须无线，不对改到450取消无线，红色改成蓝色")
+        self.assertEqual(frames[-1].criteria.colors, ["蓝色"])
+        for frame in frames:
+            self.assertEqual(frame.criteria.maxFen, 45000)
+            self.assertIsNone(frame.criteria.wireless)
+            self.assertNotIn("红色", frame.criteria.colors)
+
+    async def test_clear_accepts_only_later_explicit_replacement(self):
+        for later in ("纯有线", "只接线"):
+            text = "取消无线，改成" + later
+            rows = line("wireless", "wired_only", "取消无线") + line("wireless", "wired_only", later)
+            frames = await collect(reply(rows), text, base=SearchCriteria(wireless="must"))
+            self.assertEqual(frames[-1].criteria.wireless, "wired_only")
+            self.assertEqual(frames[-1].highlights[-1]["spanText"], later)
+
+    async def test_shared_hint_exposes_both_inferences(self):
+        messages = semantic._messages("keyboard", "喜欢麻将音", SearchCriteria(), (), semantic.DEFAULT_RETRIEVER)
+        payload = json.loads(messages[1]["content"])
+        fields = payload["fields"]
+        self.assertEqual(payload["sharedHints"]["麻将音"], {"quiet": False, "switchType": "linear"})
+        self.assertIs(fields["quiet"]["inferred"]["麻将音"], False)
+        self.assertEqual(fields["switchType"]["inferred"]["麻将音"], "linear")
+        self.assertIn("多个字段", messages[0]["content"])
+
     async def test_question_word_must_be_verbatim_when_provided(self):
         text = "什么是98配列"
         rows = "\n".join(
@@ -860,11 +943,14 @@ class Streaming(unittest.IsolatedAsyncioTestCase):
             upstream = Heartbeats()
             service = model(
                 lambda _, stream=upstream: httpx.Response(200, stream=stream),
-                provisional_timeout=2 if final else 0.06,
-                final_timeout=0.06 if final else 2,
+                provisional_timeout=2 if final else 0.2,
+                final_timeout=0.2 if final else 2,
             )
+            self.addAsyncCleanup(service.aclose)
+            # 在线程池与 TLS 客户端就绪后再计时，仍检验持续心跳不能延长硬截止。
+            await service._get_client()
             with self.assertLogs(semantic.__name__, "WARNING") as logs:
-                async with asyncio.timeout(0.8):
+                async with asyncio.timeout(2.0):
                     done = (
                         await collect(
                             service,
