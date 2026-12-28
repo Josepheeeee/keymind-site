@@ -91,7 +91,42 @@ type VoiceDraft = {
   phase: VoicePhase | null;
   hint: string;
 };
-type AgentRun = { step: string; proposal?: Proposal };
+type PendingProposal = {
+  id: string;
+  value: Proposal;
+  fingerprint: string;
+};
+type AgentRun = { step: string; pending?: PendingProposal };
+
+// 换款基准是请求中首个可见版本。手选页之外，它来自最近的导购结果。
+function visibleVersions(task: Task) {
+  return task.compare
+    ? task.picks
+    : (task.history
+        .findLast((entry) => entry.result)
+        ?.result?.items.map((item) => item.versionId) ?? []);
+}
+
+function proposalFingerprint(
+  value: Proposal,
+  task: Task,
+  { criteriaRevision, viewActionRevision }: ReturnType<Skydive["revisions"]>,
+) {
+  return JSON.stringify({
+    criteriaRevision,
+    viewActionRevision,
+    session: task.sessionId,
+    category: task.category,
+    query: task.query,
+    compare: task.compare,
+    picks: task.picks,
+    source: visibleVersions(task),
+    criteria: task.c,
+    targets: value.items.map(({ versionId }) => versionId),
+    changes: value.criteria,
+    confirm: value.confirm,
+  });
+}
 const idleVoice: VoiceDraft = {
   knowledgeCard: null,
   listenItem: null,
@@ -129,6 +164,7 @@ function useWorkspace(features: FeatureFlags) {
   const [view, display] = useReducer(merge<ViewUI>, idleView);
   const [voice, setVoice] = useReducer(merge<VoiceDraft>, idleVoice);
   const [agent, setAgent] = useReducer(merge<AgentRun>, idleAgent);
+  const activeProposal = useRef<PendingProposal | null>(null);
   const [draftList, previewText] = useReducer(
     (_: Result | undefined, next: Result | undefined) => next,
     undefined,
@@ -185,6 +221,25 @@ function useWorkspace(features: FeatureFlags) {
   const warn = (text: string, kind: ToastKind = "info") =>
     display({ toast: text ? { text, kind } : null });
   const retry = () => setCatalog({ reload: reload + 1 });
+  function invalidateProposal() {
+    if (!activeProposal.current) return;
+    activeProposal.current = null;
+    setAgent({ pending: undefined });
+  }
+  function proposalMatches(pending: PendingProposal, task: Task) {
+    return (
+      pending.fingerprint ===
+      proposalFingerprint(pending.value, task, scheduler.revisions())
+    );
+  }
+  function resolve(accept: boolean) {
+    const pending = activeProposal.current;
+    // 旧按钮不能确认或关闭后来出现的新提议。先同步消费，再触发任何写入。
+    if (!pending || pending.id !== agent.pending?.id) return;
+    const valid = accept && proposalMatches(pending, current.current);
+    invalidateProposal();
+    if (valid) apply(pending.value);
+  }
   function update(patch: Partial<Task>) {
     if (
       patch.page !== undefined ||
@@ -194,6 +249,11 @@ function useWorkspace(features: FeatureFlags) {
     )
       commandNumber.current++;
     const next = { ...current.current, ...patch, at: Date.now() };
+    if (
+      activeProposal.current &&
+      !proposalMatches(activeProposal.current, next)
+    )
+      invalidateProposal();
     current.current = next;
     setTask(next);
     try {
@@ -315,6 +375,8 @@ function useWorkspace(features: FeatureFlags) {
               (action.spanEnd == null && seen);
         if (!repeat || result.hint) patch.hint = result.hint ?? "";
         if (!action || repeat) return setVoice(patch);
+        if (action.kind !== "clarify" && !scheduler.commandCurrent(action))
+          return setVoice(patch);
         executedVoiceActions.current.add(action.actionKey);
         if (action.kind === "clarify")
           return setVoice({ ...patch, hint: action.text });
@@ -535,12 +597,12 @@ function useWorkspace(features: FeatureFlags) {
   ]);
 
   function manual(changes: Criteria) {
+    invalidateProposal();
     // 细分连接方式和旧版语音的无线条件共用同一控件，改选后不能留下冲突条件。
     if (mode === "v3" && "connectivity" in changes && criteria.wireless)
       changes = { ...changes, wireless: null };
     const next = { ...criteria, ...changes };
     scheduler.interrupt();
-    setAgent({ proposal: undefined });
     display({ invalid: !valid(next), toast: null });
     if (!valid(next)) return;
     if (voiceActive) {
@@ -556,6 +618,7 @@ function useWorkspace(features: FeatureFlags) {
     }
   }
   function undo() {
+    invalidateProposal();
     const draft = scheduler.undo();
     if (draft) {
       setVoice({ draft, locked: [...scheduler.locked], pulse: [] });
@@ -573,6 +636,7 @@ function useWorkspace(features: FeatureFlags) {
     setVoice({ compareCard: null, overlayKind: null });
   }
   function endVoice() {
+    invalidateProposal();
     mic.current?.stop();
     mic.current = null;
     resetVoiceActions();
@@ -581,8 +645,8 @@ function useWorkspace(features: FeatureFlags) {
     display({ invalid: false, detail: undefined, toast: null });
   }
   function changePicks(picks: string[], compare = false) {
+    invalidateProposal();
     scheduler.viewChange();
-    setAgent({ proposal: undefined });
     if (!picks.length) setCatalog({ pair: undefined });
     update({ picks, compare });
     display({ side: undefined, detail: undefined });
@@ -697,7 +761,7 @@ function useWorkspace(features: FeatureFlags) {
     const unchanged = () => token === commandNumber.current;
     const snapshot = current.current;
     display({ input: "", toast: null, agent: !!command && visible.inReply });
-    setAgent({ proposal: undefined });
+    invalidateProposal();
     if (!command && !localFilter) {
       defaults();
       return true;
@@ -805,7 +869,7 @@ function useWorkspace(features: FeatureFlags) {
     if (message.length > maxMessageLength)
       return warn(`请将输入缩短到 ${maxMessageLength} 字以内。`);
     cancel();
-    setAgent({ proposal: undefined });
+    invalidateProposal();
     if (!features.agent) {
       display({ agent: false });
       return warn("导购问答未配置。仍可输入预算、对比商品和加入购物车。");
@@ -816,11 +880,7 @@ function useWorkspace(features: FeatureFlags) {
     run.current = { turn, abort };
     setAgent({ step: "正在理解需求…" });
     display({ input: "" });
-    const visibleIds = snapshot.compare
-      ? snapshot.picks
-      : snapshot.history
-          .findLast((entry) => entry.result)
-          ?.result?.items.map((item) => item.versionId) || [];
+    const visibleIds = visibleVersions(snapshot);
     const locked = spoken ? [...scheduler.locked] : [];
     const body = {
       ...meta(),
@@ -854,8 +914,22 @@ function useWorkspace(features: FeatureFlags) {
         )
           apply(value);
         if (name === "ui.propose") {
-          if (isProposal(value)) setAgent({ proposal: value });
-          else if (typeof value.versionId !== "string" || !value.versionId)
+          if (isProposal(value)) {
+            const pending = {
+              id: id(),
+              value,
+              fingerprint: proposalFingerprint(value, snapshot, body),
+            };
+            if (
+              !active() ||
+              !visibleIds.length ||
+              !value.items.length ||
+              !proposalMatches(pending, current.current)
+            )
+              return;
+            activeProposal.current = pending;
+            setAgent({ pending });
+          } else if (typeof value.versionId !== "string" || !value.versionId)
             warn("请点选具体版本确认。");
           else if (
             value.action === "select" &&
@@ -942,7 +1016,7 @@ function useWorkspace(features: FeatureFlags) {
     resetVoiceActions();
     scheduler.begin(task.c, features.semanticPreview);
     display({ agent: false, detail: undefined, toast: null, invalid: false });
-    setAgent({ proposal: undefined });
+    invalidateProposal();
     setVoice({ ...idleVoice, phase: "connecting", draft: task.c });
     const adapter = (mic.current = new SpeechAdapter((phase) => {
       if (mic.current !== adapter) return;
@@ -1061,7 +1135,7 @@ function useWorkspace(features: FeatureFlags) {
     initialScroll.current = next.y;
     setTask(next);
     setCatalog({ list: undefined, pair: undefined });
-    setAgent({ ...idleAgent, proposal: undefined });
+    setAgent(idleAgent);
     display({
       ...idleView,
       cartOpen: false,
@@ -1102,7 +1176,6 @@ function useWorkspace(features: FeatureFlags) {
   }
   function defaults() {
     endVoice();
-    setAgent({ proposal: undefined });
     display({ input: "", agent: false, invalid: false, side: undefined });
     update({ c: {}, page: 1, query: "", compare: false });
     scrollTo(0, 0);
@@ -1143,15 +1216,12 @@ function useWorkspace(features: FeatureFlags) {
       dismissListenCard,
     },
     agentDomain: {
-      agent,
+      agent: { step: agent.step, proposal: agent.pending?.value },
       send,
       cancel,
       review,
       ask: (term: string) => send("解释一下 " + term, false, undefined, term),
-      resolve: (accept: boolean) => {
-        if (accept && agent.proposal) apply(agent.proposal);
-        setAgent({ proposal: undefined });
-      },
+      resolve,
     },
   };
 }

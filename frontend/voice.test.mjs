@@ -532,6 +532,22 @@ test("去掉、不用、不想立即打断并绘制清除帧，办公室别吵�
   }
 });
 
+test("否定试听或对比立即打断，普通描述里的“别”不抢占", () => {
+  for (const prefix of ["别", "请先别再", "不", "暂时不想", "请勿", "停止"]) {
+    for (const command of ["听第二个", "播放第二个", "对比前两个"]) {
+      const { calls, frame } = streamingProbe();
+      frame(command, true);
+      frame(prefix + command);
+      assert.ok(calls[0].signal.aborted, prefix + command);
+    }
+  }
+  const { calls, frame } = streamingProbe();
+  frame("对比前两个", true);
+  frame("对比前两个的区别");
+  frame("对比前两个的区别，特别是价格");
+  assert.equal(calls[0].signal.aborted, false);
+});
+
 test("语义预览按 180 ms 尾沿防抖，五次续说合并为一次，每段最多两次临时请求", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { calls, frame: send } = streamingProbe();

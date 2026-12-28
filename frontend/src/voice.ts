@@ -1,4 +1,4 @@
-import type { Criteria, Result } from "./features/catalog/types";
+import type { Criteria, Result, VoiceAction } from "./features/catalog/types";
 type Frame = {
   segmentId: number;
   revision: number;
@@ -23,8 +23,14 @@ type Hooks = {
   subtitle: (text: string) => void;
   warn: (text: string) => void;
 };
-const correctionCue =
-  /不对|改到|改成|改为|取消|去掉|不用|不想|不要|先等等|不限/g;
+// “别”只在否定操作或独立叫停时打断，避免误伤“办公室别吵”“有什么区别”。
+const negatedAction =
+  /(?:别|不(?:要|用|想|能|必|准|许|需要)?|勿|禁止|停止|暂停|暂缓|取消)(?:再|先|继续|帮我|给我|去|急着|自动)*(?:试听|听|播|放|对比|比较|比一下|比一比|把|将)/u;
+const correctionCue = new RegExp(
+  negatedAction.source +
+    "|不对|改到|改成|改为|取消|去掉|不用|不想|不要|先等等|不限|算了|撤销|(?:^|[，,。！？])(?:请)?(?:先)?别$",
+  "gu",
+);
 function fillerOnly(text: string) {
   const rest = text.replace(
     /[\s，,。；;！？!?、…嗯呃啊哦唔呀吧呢]+|うん|然后(?:是)?|还有就是|就是|那个|帮我看一下/g,
@@ -253,6 +259,50 @@ export class Skydive {
   commandConsumed(spanStart: number) {
     return this.spanConsumed("command", spanStart);
   }
+  commandCurrent({ spanStart, spanEnd }: VoiceAction) {
+    const original = this.inflight?.text;
+    if (!original) return false;
+    const latest = this.transcript();
+    const points = Array.from(original);
+    // 旧响应没有区间时，只信任完全没变的全文。
+    if (spanStart == null && spanEnd == null) {
+      if (latest !== original) return false;
+      spanStart = 0;
+      spanEnd = points.length;
+    }
+    if (
+      spanStart == null ||
+      spanEnd == null ||
+      !Number.isInteger(spanStart) ||
+      !Number.isInteger(spanEnd) ||
+      spanStart < 0 ||
+      spanStart >= spanEnd ||
+      spanEnd > points.length
+    )
+      return false;
+
+    // 服务端按码点标记。原文到动作末尾必须保持不变，允许后面继续说。
+    const prefix = points.slice(0, spanEnd).join("");
+    if (!latest.startsWith(prefix)) return false;
+    // 模型可能只圈出“听第二个”，漏掉同句的“别”或紧随其后的叫停。
+    const boundary = /[，,。；;！？!?]/u;
+    const before =
+      points.slice(0, spanStart).join("").split(boundary).at(-1) ?? "";
+    const context = (
+      before + points.slice(spanStart, spanEnd).join("")
+    ).replace(/\s/g, "");
+    const tail = latest
+      .slice(prefix.length)
+      .replace(/\s/g, "")
+      .replace(/^[，,。；;！？!?]+/u, "")
+      .split(boundary)[0];
+    return (
+      !negatedAction.test(context) &&
+      !negatedAction.test(tail) &&
+      !/(?:算了|取消|撤销|先等等)$/u.test(context) &&
+      !/^(?:算了|先等等|(?:先别|取消|撤销)(?:了|吧|$))/u.test(tail)
+    );
+  }
   consumeKnowledge(spanEnd: number) {
     this.consumeSpan("knowledge", spanEnd);
   }
@@ -289,9 +339,11 @@ export class Skydive {
     if (fillerOnly(frame.text) && fillerOnly(previous)) return;
     const offset = frame.text.startsWith(previous) ? previous.length : 0;
     // “不”续成“不对”也算新改口，继续补充同一句时不重复抢占。
-    const cues = [...frame.text.matchAll(correctionCue)];
+    const compact = frame.text.replace(/\s/g, "");
+    const cueOffset = offset ? previous.replace(/\s/g, "").length : 0;
+    const cues = [...compact.matchAll(correctionCue)];
     const correction = cues.some(
-      (match) => match.index + match[0].length > offset,
+      (match) => match.index + match[0].length > cueOffset,
     );
     if (
       !frame.isFinal &&
@@ -303,7 +355,7 @@ export class Skydive {
 
     if (!this.semanticPreview || frame.isFinal || correction) this.interrupt();
     else this.clearPending();
-    const tail = frame.text.replace(/\s/g, "").replace(/[，,。！!、…]+$/u, "");
+    const tail = compact.replace(/[，,。！!、…]+$/u, "");
     if (
       (!tail && !frame.isFinal) ||
       /(?:先等等|等一下|不对|别|取消(?:一下)?|改到|改成|改为)$/.test(tail)
