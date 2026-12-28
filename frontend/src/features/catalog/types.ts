@@ -134,6 +134,8 @@ export type KnowledgeCardItem = {
 };
 export type KnowledgeCard = {
   query: string;
+  spanStart?: number;
+  spanEnd?: number;
   status: "ok" | "empty";
   simulated?: boolean;
   items: KnowledgeCardItem[];

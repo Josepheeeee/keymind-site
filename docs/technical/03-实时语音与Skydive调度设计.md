@@ -105,3 +105,54 @@ flowchart LR
 - **端云双轨适配**：支持服务端流式 ASR（如百炼 `qwen3-asr-flash-realtime` / `qwen-audio-3.1-asr-flash-streaming` / `fun-asr-realtime` / `paraformer-realtime-v2`）或本机/端侧流式模型（如 Zipformer），通过独立语音网关隔离连接并发与音频缓冲。
 - **核心验收指标**：在准确率和硬条件零违规的前提下，以**“末声/改口说完 → 正确候选首帧绘制”的 P95 时延**与**每成功任务总成本**作为引擎选型依据。
 - **实验择优边界（不留冗余实验模块）**：四款云端模型与本地路径的横向评测仅作离线/真人对比选型，选出最优方案后直接通过环境变量 `KEYMIND_ASR_PROVIDER` 与 `KEYMIND_ASR_MODEL` 固定生产配置；**不在业务代码里额外保留多路并行试验模块或自动对比框架**。
+
+## 6. 已知性能瓶颈与优化方向：语音大模型冷启动慢
+
+> **当前状态**：已定位根因并登记至 [TASKS.md](../TASKS.md)，尚未实施优化。
+
+### 6.1 瓶颈拆解（按语音全链路定位）
+
+语音交互的首轮冷启动慢往往不是单一环节导致，而是 **ASR 建连/模型初始化 + 语义预览 LLM 首包 + 知识向量冷缓存** 三段串行叠加：
+
+1. **云端流式 ASR 首次开麦建连慢**（[dashscope_asr.py](../../backend/infrastructure/dashscope_asr.py)、[speech.py](../../backend/infrastructure/speech.py)）：
+   - 每次开麦 `DashScope.open()` 均新建 `Client` 实例；未配置 `KEYMIND_ASR_VOCABULARY_ID` 时，首次 `CloudStream.start()` 会**同步阻塞**调用 `provider.vocabulary()`（发起 HTTPS REST `tables.list`，缺失时甚至 `tables.create`），完成后再串行建立百炼 WebSocket（TLS + WS 握手 + `session.start()` / `session.update`），全部结束才下发 `ready`；
+   - 浏览器端（[voice.ts](../../frontend/src/voice.ts)）在 `connecting` 阶段仅缓冲最近 20 帧（2 秒），若冷启动建连叠加网络抖动超过 2 秒，首句开头音频可能被淘汰。
+2. **本机 Zipformer（ONNX）首轮推理冷启动**（[zipformer.py](../../backend/infrastructure/zipformer.py)）：
+   - `Zipformer` 单线程（`inter_op = intra_op = 1`）加载 `encoder / decoder / joiner` 三个 int8 ONNX 模型；进程刚启动后的首次 `OnlineDecoder._predict()` 与首个音频编码窗口会触发 ONNX Runtime 图优化、算子缓存填充与内存页冷缺页，导致首轮识别明显慢于后续热轮次。
+3. **语义预览 LLM 与知识向量首请求冷启动**（[semantic_preview.py](../../backend/infrastructure/semantic_preview.py)、[retrieval.py](../../backend/infrastructure/retrieval.py)）：
+   - `SemanticPreviewer._get_client()` 仅在收到第一条语音语义预览请求时才懒创建 `httpx.AsyncClient` 并建立 TLS 连接；
+   - 系统提示词 + 品类 Schema 前缀较长，首轮请求若未命中上游 Prompt Prefix KV Cache 或命中上游冷实例，TTFT（首 Token 时间）显著拉长，甚至逼近临时帧超时上限 `provisional_timeout = 2.5s` 触发降级；
+   - 语音中追问术语触发 `Knowledge.retrieve()` 时，若 `.local/vectors/` 本地缓存尚未预热，首次对 78 条词卡分批编码需约 `3.33s`（见 2026-12-25 实测记录）。
+
+### 6.2 可行优化方案
+
+| 优先级 | 优化方向 | 具体实施思路 | 预期收益 |
+| :--- | :--- | :--- | :--- |
+| **P0（最高优先）** | **热词表 ID 前置固化与服务启动期预热** | ① 生产环境直接配置 `KEYMIND_ASR_VOCABULARY_ID`，并在 FastAPI `lifespan` 启动钩子中完成热词表校验/缓存，彻底消除首次开麦时的同步 REST 请求；② 启动时即初始化 `SemanticPreviewer` 与 `Embeddings` 的 `httpx.AsyncClient`（开启连接复用/keep-alive）并异步预热 `.local/vectors/` 向量索引；③ 本机 Zipformer 在 `Local.__init__` 加载后同步执行一帧静音假推理，把 ORT 首次算子初始化提前到启动期 | 砍掉首次开麦与首轮语义/知识请求的进程内冷初始化与热词 REST 阻塞 |
+| **P0** | **前端开麦并行建连 + 适度扩大缓冲** | ① 用户点击开麦时，将“浏览器申请麦克风权限 + 加载 AudioWorklet（`pcm.js`）”与“请求 `/api/v1/voice/ticket` + 建立 `/api/v1/voice/stream` WebSocket 并启动上游 ASR 会话”改为**并行执行**，用前端采集准备时间遮盖后端 WS 握手时间；② 评估将 `connecting` 阶段环形缓冲从 20 帧（2 秒）适度提升至 40–50 帧（4–5 秒） | 显著缩短从点击开麦到 `ready` 的体感等待，避免冷启动慢时吞掉开头半句 |
+| **P1** | **LLM 长连接保活、Prompt Prefix 缓存与流式切分** | ① 保持语义预览系统提示词与品类枚举前缀严格稳定（把动态变量全部放到 `user` 消息尾部），最大化命中 DeepSeek / 百炼上游 Prompt Prefix Cache；② 服务启动后或低峰保活期可选发送轻量预热请求，维持到模型网关的温连接；③ 结合确定性规则层继续保证“0 ms 首帧即时反馈”，降低用户对 LLM 首包的等待感 | 压低首次语义预览 TTFT，减少首轮触发 2.5s 超时降级的概率 |
+| **P1** | **网络就近部署与模型冷/热启动 P95 复测** | ① 预览/生产主机优先选择与百炼 ASR（北京/杭州）及模型接口同地域或低 RTT 机房，降低 TLS/WS 建连往返时延；② 补充记录“点击开麦 → `ready`”“首句末声 → 首条候选上屏”的冷启动与热启动分离 P50/P95 埋点，按实测数据在 `qwen-audio-3.1-asr-flash-streaming`、`fun-asr-realtime`、`qwen3-asr-flash-realtime` 间择优并按需调整超时阈值 | 用客观冷/热启动数据驱动选型与机房部署，避免盲目调参 |
+
+## 7. 已知体验问题与优化方向：录音过程中实时 RAG（知识卡）跳动
+
+> **当前状态**：已完成本机修复与双视口回归（见 [TASKS.md](../TASKS.md)），落地后端 `knowledgeOffset` / `w` 原文区间定位与术语归一化、前端独立状态机 [knowledgeState.ts](../../frontend/src/features/voice/knowledgeState.ts) 及固定语音条高度（1440 / 390 px 实测词卡位移 `0.00 px`），未推送、未发布。
+
+### 7.1 根因定位（内容/状态层 + 视觉布局层）
+
+1. **流式 `partial` 帧未稳态即触发 RAG，查询词微漂移引发内容乱跳与闪空**（[semantic_preview.py](../../backend/infrastructure/semantic_preview.py)、[api.py](../../backend/presentation/api.py)）：
+   - 录音进行中每次 `partial` 增量都会带整轮转写重算语义预览，半句口语或 ASR 改字会导致模型产出的 `{"q": "..."}` 频繁微变（如 `"98"` → `"98配列"` → `"98配列是什么意思"`，或同音错字修正前后的切换）；
+   - 服务端仅按 `query != last_query` 精确比较，每次字符串微变都重新执行 `Knowledge.retrieve()`，容易先返回 `status: "empty"` 再切回 `status: "ok"`，或召回不同词条来回切换。
+2. **缺少原文位置水位锚定 + DOM 暴力重挂载，导致关了又弹、抢浮层与闪烁**（[store.tsx](../../frontend/src/app/store.tsx)、[VoiceHud.tsx](../../frontend/src/features/voice/VoiceHud.tsx)）：
+   - 与 `play` / `compare` 指令不同，`knowledgeQuery` 尚未记录原文区间（`spanStart / spanEnd`）和消费水位；用户继续口述后续筛选条件时，只要模型把前面问过的术语换个写法再吐一次，[store.tsx](../../frontend/src/app/store.tsx) 就会判定 `knowledgeCard.query !== lastKnowledgeCard.current?.query`，从而重置 `dismissedKnowledgeQuery` 并强制切回 `overlayKind = "knowledge"`（即使刚关闭词卡或正停留在对比/试听卡）；
+   - [VoiceHud.tsx](../../frontend/src/features/voice/VoiceHud.tsx) 中 `VoiceKnowledgeCard` 使用 `<section key={card.query}>`，查询词每次微变都会卸载并重建整块 DOM，造成视觉闪烁与滚动条重置。
+3. **底部 Flex 锚定布局导致知识卡被语音条高度变化顶着上下跳**（[composer.css](../../frontend/src/features/compare/composer.css)）：
+   - `.command-dock` 为 `position: fixed; bottom: ...; flex-direction: column`，`.voice-knowledge-card` 紧贴在 `.voice-popover` 正上方；
+   - 录音期间，下方 `.voice-popover` 的实时转写不断折行、条件标签（`VoiceChips`）动态增减折行、`voice-inline-hint` 与 `· 语义识别中` 频繁显隐，造成底部语音条自身高度持续抖动，进而直接把上方的知识卡整块往上顶、往下掉。
+
+### 7.2 可行优化方案
+
+| 优先级 | 优化方向 | 具体实施思路 | 预期收益 |
+| :--- | :--- | :--- | :--- |
+| **P0（最高优先）** | **RAG 触发稳态化（去抖 + 仅稳定帧/防闪空）** | ① 将实时知识卡触发时机收敛到**句段 `final` 帧**，或在 `partial` 阶段要求归一化后的 `q` 连续稳定（如去抖 300–400 ms / 连续两帧一致）再调 `Knowledge.retrieve()`；② 处于 `partial` 临时帧且当前已有有效词卡时，若新查询命中 `status === "empty"` 则静默忽略，仅在 `final` 稳定后确认无据才展示缺依据提示 | 彻底消除半句口语与 ASR 改字引起的词卡乱跳和闪空 |
+| **P0** | **查询归一化 + 原文区间水位 + 稳定 DOM 渲染** | ① 让模型同步输出追问原话 `w` 并由后端定位 `spanStart / spanEnd`（对齐 `voiceAction` 消费水位机制），前端维护 `knowledgeOffset` 与已关闭区间，历史追问在后续续说中绝不重弹、不抢占当前对比/试听浮层；② 检索前对 `q` 做归一化（去首尾空白与“呢/吗/是什么意思”等虚词），前端按命中的 `passageId` 集合去重——词条未变时只更新文案不切卡；③ 移除 `VoiceKnowledgeCard` 上的 `key={card.query}`，改用原地更新平滑过渡 | 消除词卡反复弹出、抢浮层与 DOM 重建闪烁 |
+| **P0** | **固定语音条高度或解耦知识卡定位（消除上下跳动）** | ① 在 [composer.css](../../frontend/src/features/compare/composer.css) 中给 `.voice-popover` 的字幕区与状态提示行设定固定最小高度与最大行数（如固定 2–3 行并在内部自动滚动至末尾），避免语音条高度随每个字实时抖动；② 桌面端可进一步将 `.voice-knowledge-card` 锚定到固定基线或独立侧边浮层，使知识卡位置完全不受底部语音条高度变化影响 | 录音期间知识卡位置纹丝不动，阅读体验稳定 |

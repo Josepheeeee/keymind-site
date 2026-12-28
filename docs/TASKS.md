@@ -67,6 +67,16 @@
 - [ ] **整包替换预览机并真人实测**：完成上述改造并通过全量后端、Node 及双宽度 Chrome（1440 / 390 px）回归后，将新版代码、`catalog_v3.db` 与转码后的真实录音打包部署为新预览版本替换当前预览机，复测正常检索、空结果、恢复默认、新版卡片详情/对比、真实打字音试听及语音改口。
 - [ ] **确认无误后推送 Git 远端**：预览机实测通过并获用户确认后，再将 `codex/e19-semantic-skydive` 推送至远端分支（数据库与大媒体文件保持 `.gitignore` 不入库）。
 
+#### 五、性能与语音体验优化待办（冷启动与实时 RAG 稳定性）
+
+- [ ] **3D 模型冷启动加载慢优化**（瓶颈分析与方案见[设计文档 13 第 3.4 节](technical/13-真实商品照片3D建模与新版卡片交互设计.md#34-已知性能瓶颈与优化方向3d-模型冷启动加载慢)与[部署设计第 3.1 节](technical/08-部署运维与CICD设计.md#31-静态资源与媒体加速演进oss与cdn规划)）：
+  - **现状瓶颈**：单把键盘首次进入 3D 需加载 Three.js 拆包 + 1 个外壳 GLB + 12–16 个未压缩键帽 GLB（标准键帽约 6–8 MB，MOA 球帽约 8–10 MB），当前由应用机同源直出且 [api.py](../backend/presentation/api.py) 全局设置 `Cache-Control: no-store` 导致无浏览器缓存；主线程运行时执行 `softenLip` 法线计算、4096px 字符图集绘制，且 [scene.ts](../frontend/src/features/keyboard3d/scene.ts) 每次挂载重建 WebGL 上下文与 PMREM 环境贴图。
+  - **优化方向**：① 静态资源（GLB 模型、贴图、带哈希前端包及 SHA-256 命名的 V3 媒体）迁移至 **OSS + CDN 加速**，拆分缓存头（不可变静态资源长效强缓存 + Brotli/Gzip，API 与 HTML 保留 `no-store`）；② GLB 离线烘焙 `softenLip` 并启用 Meshopt/Draco 压缩合并，大幅压低下载体积与请求数；③ 首屏空闲预拉取高频配列资产、复用 WebGL 渲染器与环境贴图、详情首帧先以静图占位再平滑淡入 3D。
+- [ ] **语音大模型冷启动慢优化**（瓶颈分析与方案见[语音调度设计第 6 节](technical/03-实时语音与Skydive调度设计.md#6-已知性能瓶颈与优化方向语音大模型冷启动慢)）：
+  - **现状瓶颈**：百炼云端 ASR（[dashscope_asr.py](../backend/infrastructure/dashscope_asr.py)）每次开麦新建 `Client` 且首次开麦在 `start()` 内同步阻塞查/建热词表再串行握手 WS（超过前端 2 秒连接缓冲可能吞掉首句开头）；本机 Zipformer（[zipformer.py](../backend/infrastructure/zipformer.py)）重启后首次推理存在 ORT 图初始化冷延迟；语义预览 LLM（[semantic_preview.py](../backend/infrastructure/semantic_preview.py)）与向量检索首次请求需冷建 TLS 连接且未命中 Prompt Cache，叠加影响首轮响应。
+  - **优化方向**：① 服务启动阶段（`lifespan`）预解析/通过 `KEYMIND_ASR_VOCABULARY_ID` 固化热词表 ID、预建 `httpx.AsyncClient` 长连接池并预热 LLM Prompt 前缀与 `.local/vectors/` 缓存、本机 Zipformer 启动跑一帧静音预热；② 前端点击开麦时将“麦克风权限 + AudioWorklet 初始化”与“申请票据 + 建连语音 WS”改为并行执行，并适度放宽连接期音频缓冲帧数；③ 应用机与云端模型/ASR 就近同地域部署，结合实测 P95 评估备选低延迟流式 ASR 模型。
+- [x] **录音过程中实时 RAG（知识卡）跳动问题优化**（根因分析与方案见[语音调度设计第 7 节](technical/03-实时语音与Skydive调度设计.md#7-已知体验问题与优化方向录音过程中实时-rag知识卡跳动)）：已落地后端 `knowledgeOffset` / `w` 原文区间水位与术语规范化（[semantic_preview.py](../backend/infrastructure/semantic_preview.py)、[api.py](../backend/presentation/api.py)）、前端独立无 React 依赖状态模块 [knowledgeState.ts](../frontend/src/features/voice/knowledgeState.ts)（防历史重弹、防 `partial` 空卡闪覆、按出处集合去重、关闭后旧区间不复活而新位置可再问）及固定语音条高度（[VoiceHud.tsx](../frontend/src/features/voice/VoiceHud.tsx)、[composer.css](../frontend/src/features/compare/composer.css)）。独立复跑 Prettier、构建、Node 167/167、后端 114/114 及 Chrome 1440/390 px 回归全部通过，实测两视口词卡垂直最大位移均为 `0.00 px`（本机验证，未推送、未发布）。
+
 ### 2026-12-27 预览环境（preview11）真人语音实测新增问题
 
 > 来源：2026-12-27 部署 `preview11-voice-live-actions` 后真人开麦实测暴露的两项体验与状态 Bug，已完成离线与双宽度浏览器回归修复（待重新部署预览机并真人复测）。

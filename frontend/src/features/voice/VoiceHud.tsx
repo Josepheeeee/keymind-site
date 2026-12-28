@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTask, useVoice, useView } from "../../app/store";
 import type { Criteria, Highlight, Item } from "../catalog/types";
 import type { VoicePhase } from "../../voice";
@@ -191,7 +191,6 @@ function VoiceKnowledgeCard() {
   const reviewed = !card.simulated && features.simulatedCatalog === false;
   return (
     <section
-      key={card.query}
       className="voice-overlay-card voice-knowledge-card"
       role="region"
       aria-label="实时术语知识卡"
@@ -403,10 +402,10 @@ export function VoiceHud() {
   const listen = voice.overlayKind === "listen" && voice.listenItem;
   const { view } = useView();
   const transcript = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = transcript.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [voice.final, voice.partial]);
+  }, [voice.final, voice.partial, voice.highlights, voice.hint, voice.draft]);
   useEffect(() => {
     if (
       (!voiceActive && !listen) ||

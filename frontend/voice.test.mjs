@@ -178,6 +178,76 @@ test("在途预览按发出时的分段定位，转写已缩短也能消费，�
   assert.equal(scheduler.commandOffset(), 0);
 });
 
+test("词卡水位按分段码点计数，续筛不回放，后续问题和试听各自消费", () => {
+  const { scheduler } = streamingProbe();
+  const question = "什么是98配列";
+  scheduler.segments.set(0, "🎧帮我看看");
+  scheduler.segments.set(2, question);
+  assert.equal(scheduler.knowledgeOffset(), 0);
+  const end = Array.from(scheduler.transcript()).length;
+  scheduler.consumeKnowledge(end);
+  scheduler.segments.set(3, "我想要少于100块的");
+  assert.equal(scheduler.knowledgeOffset(), end);
+  assert.ok(scheduler.knowledgeConsumed(end - question.length));
+  assert.equal(scheduler.knowledgeConsumed(end), false);
+  assert.equal(scheduler.commandOffset(), 0);
+  scheduler.segments.set(0, "🎧");
+  assert.equal(scheduler.knowledgeOffset(), 2 + question.length);
+  const start = Array.from(scheduler.transcript()).length + 1;
+  scheduler.segments.set(4, "PBT呢，听一下左边");
+  scheduler.consumeCommand(Array.from(scheduler.transcript()).length);
+  assert.equal(scheduler.knowledgeConsumed(start), false);
+  scheduler.consumeKnowledge(start + 4);
+  scheduler.consumeKnowledge(2);
+  assert.equal(scheduler.knowledgeOffset(), start + 4);
+  assert.ok(scheduler.commandOffset() > scheduler.knowledgeOffset());
+  scheduler.begin({}, true);
+  assert.equal(scheduler.knowledgeOffset(), 0);
+  assert.equal(scheduler.knowledgeConsumed(0), false);
+});
+
+test("词卡水位随同段改短，续说不吞新问题，在途帧仍按请求原文去重", async () => {
+  const { scheduler, calls, frame } = streamingProbe();
+  const question = "98配列呢";
+  frame("请先介绍一下" + question, true);
+  scheduler.hooks.paint = ({ knowledgeCard }) =>
+    scheduler.consumeKnowledge(knowledgeCard.spanEnd);
+  frame(question);
+  calls[0].emit({ knowledgeCard: { spanEnd: calls[0].text.length } });
+  assert.equal(scheduler.knowledgeOffset(), question.length);
+  assert.ok(scheduler.knowledgeConsumed(calls[0].text.indexOf(question)));
+  assert.equal(scheduler.commandConsumed(0), false);
+  calls[0].resolve();
+  await flush();
+  frame(question + "PBT呢", true);
+  assert.equal(scheduler.knowledgeOffset(), question.length);
+  assert.equal(scheduler.knowledgeConsumed(question.length), false);
+  const latest = calls.at(-1);
+  latest.emit({ knowledgeCard: { spanEnd: latest.text.length } });
+  assert.equal(scheduler.knowledgeOffset(), question.length + 4);
+  scheduler.segments.set(1, "98");
+  assert.equal(scheduler.knowledgeOffset(), 2);
+  scheduler.rollback();
+  latest.resolve();
+  assert.equal(scheduler.knowledgeOffset(), 0);
+});
+
+test("同帧修订问句尾词并续问时，词卡水位只覆盖前一个问题", () => {
+  const { scheduler, frame } = streamingProbe();
+  const question = "🎧98配列呢";
+  const revised = "🎧98配列";
+  frame(question);
+  scheduler.consumeKnowledge(Array.from(question).length);
+  frame(revised + "，什么是PBT");
+  assert.equal(scheduler.knowledgeOffset(), Array.from(revised).length);
+  assert.ok(scheduler.knowledgeConsumed(1));
+  assert.equal(
+    scheduler.knowledgeConsumed(Array.from(revised + "，").length),
+    false,
+  );
+  scheduler.rollback();
+});
+
 test("实时试听、对比和澄清逐帧绘制，补齐默认值也不修改条件或占用撤销", async () => {
   const { scheduler, calls, seen, frame } = streamingProbe();
   const criteria = { maxFen: 50000 };

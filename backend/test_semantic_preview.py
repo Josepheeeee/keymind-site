@@ -68,6 +68,14 @@ async def collect(service, text, category="keyboard", base=None, **options):
 
 
 class Rules(unittest.TestCase):
+    def test_knowledge_offset_defaults_to_zero_and_respects_transcript_limit(self):
+        request = dict(requestId="one", category="keyboard")
+        self.assertEqual(Preview(**request).knowledgeOffset, 0)
+        self.assertEqual(Preview(**request, knowledgeOffset=2000).knowledgeOffset, 2000)
+        for offset in (-1, 2001):
+            with self.assertRaises(ValueError):
+                Preview(**request, knowledgeOffset=offset)
+
     def test_command_offset_defaults_to_zero_and_respects_transcript_limit(self):
         request = dict(requestId="one", category="keyboard")
         self.assertEqual(Preview(**request).commandOffset, 0)
@@ -240,6 +248,16 @@ class ClientLifecycle(unittest.TestCase):
 
 
 class Streaming(unittest.IsolatedAsyncioTestCase):
+    async def test_question_word_must_be_verbatim_when_provided(self):
+        text = "什么是98配列"
+        rows = "\n".join(
+            json.dumps({"q": "98配列", "w": word})
+            for word in (None, 1, "", " ", "98配列呢")
+        )
+        first, done = await collect(reply(rows), text)
+        self.assertIsNone(first.knowledgeQuery)
+        self.assertEqual(done, replace(first, semanticPending=False))
+
     async def test_one_stream_for_play_compare_and_masked_questions(self):
         pair = ["第1款", "第2款"]
         base = SearchCriteria(layout="75%", wireless="must")
@@ -1301,6 +1319,96 @@ class PreviewAPI(unittest.TestCase):
                 )
                 self.assertEqual(middle, first | {"voiceAction": action})
                 self.assertEqual(done, middle | {"semanticPending": False})
+
+    def test_question_uses_latest_verbatim_span_and_normalized_query_once(self):
+        word = "什么是98配列"
+        prefix = f"🎙{word}，再说一遍，"
+        text = prefix + word
+        rows = "\n".join(
+            json.dumps({"q": query, "w": word})
+            for query in (" 98配列是什么意思啊？ ", "98   配列呢", "98配列吗", word)
+        )
+        knowledge = Knowledge(self.cards)
+        with patch.object(knowledge, "retrieve", wraps=knowledge.retrieve) as retrieve:
+            frames = self.stream_frames(
+                knowledge, text, rows, knowledgeOffset=len(prefix)
+            )
+        retrieve.assert_awaited_once_with("98配列", "键盘", cross_category=True)
+        self.assertEqual(len(frames), 3)
+        self.assertNotIn("knowledgeCard", frames[0])
+        for frame in frames[1:]:
+            self.assertNotIn("knowledgeSpan", frame)
+            card = frame["knowledgeCard"]
+            self.assertEqual(card["status"], "ok")
+            self.assertEqual(card["query"], "98配列")
+            self.assertEqual(card["spanStart"], len(prefix))
+            self.assertEqual(card["spanEnd"], len(text))
+
+    def test_explicit_unknown_question_keeps_span_for_dismissal(self):
+        word = "什么是ZXQ987"
+        card = self.stream_frames(
+            Knowledge(self.cards), word, '{"q":"ZXQ987","w":"什么是ZXQ987"}'
+        )[-1]["knowledgeCard"]
+        self.assertEqual(card["status"], "empty")
+        self.assertEqual(card["spanStart"], 0)
+        self.assertEqual(card["spanEnd"], len(word))
+
+    def test_consumed_question_does_not_repeat_while_filters_change(self):
+        word = "98配列呢"
+        text = word + "，我想要少于100块的"
+        rows = (
+            '{"q":"98","w":"98配列呢"}\n'
+            '{"q":"98 配列是什么"}\n'
+            '{"q":"98配列"}\n'
+            + line("maxYuan", 100, "少于100块")
+        )
+        knowledge = Knowledge(self.cards)
+        with patch.object(knowledge, "retrieve", wraps=knowledge.retrieve) as retrieve:
+            frames = self.stream_frames(
+                knowledge, text, rows, knowledgeOffset=len(word)
+            )
+        retrieve.assert_not_awaited()
+        self.assertTrue(all("knowledgeCard" not in frame for frame in frames))
+        self.assertEqual(frames[-1]["criteria"]["maxFen"], 10000)
+        self.assertEqual(frames[-1]["criteria"]["layout"], "75%")
+
+    def test_legacy_query_anchors_across_spaces_and_allows_later_question(self):
+        prefix = "🎙什么是"
+        term = "p bt"
+        text = prefix + term
+        knowledge = Knowledge(self.cards)
+        rows = '{"q":"PBT什么意思"}\n'
+        legacy = self.stream_frames(knowledge, text, rows)[-1]["knowledgeCard"]
+        self.assertEqual(legacy["query"], "PBT")
+        self.assertEqual(legacy["spanStart"], len(prefix))
+        self.assertEqual(legacy["spanEnd"], len(text))
+        later = "什么是98配列"
+        with patch.object(knowledge, "retrieve", wraps=knowledge.retrieve) as retrieve:
+            _, new, done = self.stream_frames(
+                knowledge,
+                text + later,
+                rows + '{"q":"98配列","w":"什么是98配列"}',
+                knowledgeOffset=legacy["spanEnd"],
+            )
+        retrieve.assert_awaited_once_with("98配列", "键盘", cross_category=True)
+        card = new["knowledgeCard"]
+        self.assertEqual(card["query"], "98配列")
+        self.assertEqual(card["spanStart"], len(text))
+        self.assertEqual(card["spanEnd"], len(text + later))
+        self.assertEqual(done, new | {"semanticPending": False})
+
+    def test_same_term_in_later_question_advances_span_without_retrieval(self):
+        first, second = "PBT呢", "什么是PBT"
+        text = first + "，" + second
+        rows = '{"q":"PBT","w":"PBT呢"}\n{"q":"PBT","w":"什么是PBT"}'
+        knowledge = Knowledge(self.cards)
+        with patch.object(knowledge, "retrieve", wraps=knowledge.retrieve) as retrieve:
+            _, before, after, done = self.stream_frames(knowledge, text, rows)
+        retrieve.assert_awaited_once_with("PBT", "键盘", cross_category=True)
+        self.assertEqual(before["knowledgeCard"]["spanEnd"], len(first))
+        self.assertEqual(after["knowledgeCard"]["spanStart"], text.index(second))
+        self.assertEqual(after["knowledgeCard"]["spanEnd"], len(text))
+        self.assertEqual(done, after | {"semanticPending": False})
 
     def test_live_card_reuses_catalog_and_real_cross_category_retrieval(self):
         knowledge = Knowledge(self.cards)

@@ -16,7 +16,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.application.guard import sanitize_tool_output
 from backend.domain.catalog import Category, SearchCriteria
-from backend.infrastructure.semantic_preview import PreviewSnapshot, VoiceCommand
+from backend.infrastructure.semantic_preview import (
+    PreviewSnapshot,
+    VoiceCommand,
+    knowledge_query_key,
+    locate_knowledge_span,
+)
 from backend.infrastructure.voice_trace import TRACE_ID
 
 TraceId = Annotated[str, Field(pattern=TRACE_ID)]
@@ -50,6 +55,7 @@ class Preview(Browse):
     voiceTraceId: TraceId | None = None
     transcript: str = Field(default="", max_length=2000)
     commandOffset: int = Field(default=0, ge=0, le=2000)
+    knowledgeOffset: int = Field(default=0, ge=0, le=2000)
     confirmedCriteria: SearchCriteria | None = None
     locked: list[str] = Field(default=[], max_length=16)
     compareIds: list[str] = Field(default=[], max_length=2)
@@ -439,7 +445,7 @@ def create(
 
         async def events():
             previous = result = None
-            last_query = last_card = None
+            cards = {}
             actions = {}
             snapshots = (
                 semantic_preview.stream_preview(
@@ -450,6 +456,7 @@ def create(
                     is_final=r.isFinal,
                     confirmed=r.confirmedCriteria,
                     command_offset=r.commandOffset,
+                    knowledge_offset=r.knowledgeOffset,
                 )
                 if semantic_preview is not None
                 else offline()
@@ -478,13 +485,20 @@ def create(
                             )
                         result["voiceAction"] = actions[signature]
                     query = result.pop("knowledgeQuery")
-                    if query and query != last_query and active_knowledge is not None:
-                        last_card = await _knowledge_card(
-                            active_knowledge, query, r.category
-                        )
-                        last_query = query
-                    if last_card is not None:
-                        result["knowledgeCard"] = last_card
+                    span = result.pop("knowledgeSpan")
+                    if query and active_knowledge is not None:
+                        key = knowledge_query_key(query)
+                        if key not in cards:
+                            cards[key] = await _knowledge_card(
+                                active_knowledge, query, r.category
+                            )
+                        card = cards[key]
+                        # 区间属于本次提问，不随检索结果缓存。旧协议空卡保持原有形状。
+                        if span is None and card["status"] == "ok":
+                            span = locate_knowledge_span(r.transcript, query)
+                        if span:
+                            card = card | {"spanStart": span[0], "spanEnd": span[1]}
+                        result["knowledgeCard"] = card
                     data = json.dumps(result, ensure_ascii=False)
                     yield f"event: snapshot\ndata: {data}\n\n"
             if result is not None:

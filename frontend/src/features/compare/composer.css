@@ -275,10 +275,17 @@
 .command-dock .voice-popover {
   background: var(--km-bg-surface);
   color: var(--km-accent-primary);
+  /* 固定上方卡片的基线。字幕和筛选条件在语音条内部分享剩余高度。 */
+  display: flex;
+  flex-direction: column;
+  height: 232px;
   max-height: calc(var(--dock-viewport, 100dvh) - 48px);
   overflow: auto;
   border-radius: 26px;
   padding: 12px 16px 4px 22px;
+}
+.voice-popover > :is(.voice-track, .voice-inline-hint, .voice-actions) {
+  flex-shrink: 0;
 }
 .voice-track {
   gap: 14px;
@@ -328,6 +335,8 @@
   }
 }
 .voice-main {
+  flex: 1;
+  min-height: 56px;
   gap: 6px;
   margin-top: 6px;
   border-top: var(--guide-edge);
@@ -337,7 +346,8 @@
   flex: 1;
   min-width: 0;
   overflow: auto;
-  max-height: 4.8em;
+  max-height: min(4.8em, 100%);
+  scrollbar-width: thin;
   line-height: 1.6;
   text-wrap: pretty;
   overflow-wrap: anywhere;
@@ -403,6 +413,10 @@
 .voice-chips {
   display: flex;
   flex-wrap: wrap;
+  min-height: 32px;
+  max-height: 70px;
+  overflow-y: auto;
+  scrollbar-width: thin;
   gap: 6px;
   margin-top: 9px;
 }
@@ -662,6 +676,7 @@
     border-radius: 18px;
   }
   .command-dock .voice-popover {
+    height: 248px;
     padding: 8px 8px 2px 14px;
     border-radius: 20px;
   }

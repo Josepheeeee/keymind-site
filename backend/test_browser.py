@@ -1173,6 +1173,123 @@ def check(browser, url, width):
         expect(page.locator('[data-playing="true"]')).to_have_count(0)
         assert page.evaluate("playCount") == count
 
+    # 同一轮续说预算。刻意让模型重发旧区间、无区间的同一组词条和半句空结果。
+    connect()
+    ready()
+    question = "98配列呢"
+    passages = [
+        dict(sourceId="layout", passageId="compact-98", title="紧凑配列",
+             category="键盘", summary="保留数字区，缩小分区间距。" * 26),
+        dict(sourceId="keycap", passageId="sizes", title="键帽兼容性",
+             category="键帽", summary="购买前核对键位尺寸。" * 18),
+    ]
+    term98 = dict(query="98配列", status="ok", items=passages, spanStart=0, spanEnd=len(question))
+    sent = live(question, 0, None, card=term98)
+    assert sent["knowledgeOffset"] == 0
+    expect(knowledge).to_contain_text("紧凑配列")
+    node = knowledge.element_handle()
+    node.evaluate("el => el.scrollTop = el.scrollHeight")
+
+    def card_position():
+        return node.evaluate("""el => {
+            const a = el.getBoundingClientRect(), panel = document.querySelector(".voice-popover");
+            const b = panel.getBoundingClientRect();
+            const actions = panel.querySelector(".voice-actions").getBoundingClientRect();
+            const subtitle = panel.querySelector(".voice-subtitle");
+            if (!el.isConnected || a.top < 0 || a.bottom > b.top || b.bottom > innerHeight ||
+                actions.bottom > b.bottom || subtitle.scrollWidth > subtitle.clientWidth ||
+                [el, panel].some(e => e.scrollWidth > e.clientWidth ||
+                    e.getBoundingClientRect().left < 0 || e.getBoundingClientRect().right > innerWidth))
+                throw Error("知识卡重挂载、重叠或越界");
+            return [a.top, a.bottom, el.scrollTop];
+        }""")
+
+    origin = card_position()
+    assert origin[2] > 0, (width, origin)
+    positions = [origin[:2]]
+
+    def steady():
+        expect(knowledge.locator("li").first).to_contain_text("紧凑配列")
+        current = card_position()
+        positions.append(current[:2])
+        assert max(abs(x - y) for x, y in zip(origin, current)) <= 2, (width, origin, current)
+
+    price = "我想要少于100块的"
+    limit = {"maxFen": 10000}
+    drift = dict(query="紧凑98键", status="ok", items=passages[::-1])
+    sent = live(price, 1, None, card=drift, criteria=limit, stable=False)
+    assert sent["knowledgeOffset"] == len(question) and sent["commandOffset"] == 0
+    expect(upper).to_contain_text("100")
+    steady()
+    long_text = price + "，主要在办公室用" * 30 + "，白色、无线、静音、75配列"
+    filters = dict(limit, colors=["白色"], wireless="must", quiet=True, layout="75%")
+    hold_final_frame()
+    live(long_text, 1, dict(kind="clarify", text=clarification, actionKey="clarify:budget"),
+         card=dict(query="九八", status="empty", items=[]), criteria=filters, stable=False)
+    expect(hud).to_contain_text("语义识别中")
+    expect(hint).to_have_text(clarification)
+    expect(chips.locator(".voice-chip")).to_have_count(len(filters))
+    page.wait_for_function("""() => {
+        const el = document.querySelector(".voice-subtitle");
+        return el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop <= 2;
+    }""")
+    steady()
+    page.evaluate("completePreview()")
+    expect(hud).not_to_contain_text("语义识别中")
+    steady()
+    historical = dict(term98, query="九十八键布局", items=passages[1:])
+    sent = live(long_text, 1, None, card=historical, criteria=filters)
+    expect(hud).not_to_contain_text(clarification)
+    steady()
+    fits("voice-knowledge-stable")
+    top, bottom = (max(values) - min(values) for values in zip(*positions))
+    print(f"{width}px 词卡最大位移 top={top:.2f}px bottom={bottom:.2f}px")
+    assert max(top, bottom) <= 2
+
+    # 新问题原位更新。关闭后，无区间的近义重发和带旧区间的改写都不能抢回浮层。
+    later = "什么是PBT"
+    start = len(sent["transcript"]) + 1
+    pbt = dict(query="PBT", status="ok", items=[dict(passages[1], passageId="pbt", title="PBT 键帽")])
+    live(later, 2, None, criteria=filters, card=dict(pbt, spanStart=start, spanEnd=start + len(later)))
+    expect(knowledge).to_contain_text("PBT 键帽")
+    assert node.evaluate("el => el.isConnected")
+    button("关闭知识卡")
+    sent = live("取消筛选", 3, None, card=dict(pbt, query=" PBT 是什么意思呢？", items=passages[1:]))
+    assert sent["knowledgeOffset"] == start + len(later)
+    expect(chips).to_have_count(0)
+    expect(knowledge).to_have_count(0)
+    live(compare_text, 4, compare_first)
+    expect(live_pair).to_be_visible()
+    live("500以内", 5, None, ids=live_ids, criteria={"maxFen": 50000}, card=dict(pbt, query="键帽材质"))
+    expect(upper).to_contain_text("500")
+    expect(live_pair).to_be_visible()
+
+    def listen_first(result, text):
+        clip = "a" * 64 + ".mp3"
+        result["items"][0].update(simulated=False, audioClips=[
+            dict(id=clip, url="/api/v1/media/v3/clips/" + clip),
+        ])
+        return play_first(result, text)
+
+    live(command, 6, listen_first, ids=live_ids, criteria={"maxFen": 50000})
+    listen = page.locator(".voice-listen-card")
+    expect(listen).to_be_visible()
+    sent = live("最高改到450", 7, None, criteria={"maxFen": 45000}, card=historical)
+    expect(upper).to_contain_text("450")
+    expect(listen).to_be_visible()
+    expect(knowledge).to_have_count(0)
+    # 关闭只消费旧原话。在新片段主动重问同一个术语时，允许相同词条再次出现。
+    again = len(sent["transcript"]) + 1
+    live(later, 8, None, criteria={"maxFen": 45000},
+         card=dict(pbt, spanStart=again, spanEnd=again + len(later)))
+    expect(knowledge).to_contain_text("PBT 键帽")
+    expect(listen).to_have_count(0)
+    sent = live("还要白色", 9, None, criteria={"maxFen": 45000, "colors": ["白色"]})
+    assert sent["knowledgeOffset"] == again + len(later)
+    still_recording()
+    button("取消本轮")
+    expect(hud).to_have_count(0)
+
     connect()
     ready()
     before = page.evaluate("playCount")

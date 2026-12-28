@@ -40,6 +40,8 @@ __all__ = [
     "SemanticPreviewer",
     "VoiceCommand",
     "from_wire",
+    "knowledge_query_key",
+    "locate_knowledge_span",
 ]
 
 logger = logging.getLogger(__name__)
@@ -62,6 +64,7 @@ class PreviewSnapshot:
     semanticPending: bool = False
     knowledgeQuery: str | None = None
     voiceCommand: VoiceCommand | None = None
+    knowledgeSpan: tuple[int, int] | None = None
 
 
 def _messages(category, text, base, locked, retriever):
@@ -77,8 +80,8 @@ def _messages(category, text, base, locked, retriever):
         "只提取相对 baseCriteria 的口述变更，跳过 lockedFields 和未提及项。"
         "区分筛选和术语追问，如“98配列呢”“我没看懂这个意思啊”“什么是TKL”。"
         '问句及其回指的术语绝不输出 {"f":...}。有术语追问时，单独输出一行'
-        '{"q":"最新追问的简短术语"}，不回答问题。例如“预算改到450，98配列呢”'
-        '先输出预算上限变更，再输出 {"q":"98配列"}。'
+        '{"q":"简短术语","w":"原文连续子串"}，只取最新追问，w 从 text 逐字复制完整问句，不回答问题。'
+        '例如“预算改到450，98配列呢”先输出预算上限变更，再输出 {"q":"98配列","w":"98配列呢"}。'
         '明确要求试听用 {"cmd":"play","target":"目标","w":"原文连续子串"}，'
         '两款商品对比或问两款区别用 {"cmd":"compare","targets":["目标1","目标2"],"w":"原文连续子串"}。'
         "只为 text 中最新的一条有效试听或对比指令输出一行 cmd，取消或否定的指令不执行。"
@@ -262,6 +265,45 @@ def _with_confirmed(snapshot, confirmed, specs, touched):
     return replace(snapshot, criteria=criteria)
 
 
+_QUESTION_TAIL = re.compile(r"(?:是什么意思|什么意思|是什么|[呢吗啊呀吧，,。.!！?？、…\s])+$")
+
+
+def _normalize_knowledge_query(query: object) -> str | None:
+    """校验模型输出，保留展示术语的大小写与词间空格。"""
+    if not isinstance(query, str) or not 1 <= len(query.strip()) <= 120:
+        return None
+    query = " ".join(query.split()).removeprefix("什么是").lstrip()
+    return _QUESTION_TAIL.sub("", query) or None
+
+
+def knowledge_query_key(query: str | None) -> str:
+    return "".join((query or "").split()).casefold()
+
+
+def locate_knowledge_span(
+    transcript: str, phrase: object, *, verbatim: bool = False
+) -> tuple[int, int] | None:
+    """新协议逐字匹配 w，旧模型只给术语时容许空格与大小写差异。"""
+    if not isinstance(phrase, str) or not phrase.strip():
+        return None
+    if verbatim:
+        start = transcript.rfind(phrase)
+        return (start, start + len(phrase)) if start >= 0 else None
+
+    term = knowledge_query_key(phrase)
+    start = knowledge_query_key(transcript).rfind(term)
+    if start < 0:
+        return None
+    # 去空格和大小写折叠后，仍映射回原文码点坐标。
+    positions = [
+        i
+        for i, ch in enumerate(transcript)
+        if not ch.isspace()
+        for _ in ch.casefold()
+    ]
+    return positions[start], positions[start + len(term) - 1] + 1
+
+
 def _apply(
     data,
     snapshot,
@@ -272,14 +314,15 @@ def _apply(
     touched,
     raw_text=None,
     command_offset: int = 0,
+    knowledge_offset: int = 0,
 ):
     if not isinstance(data, dict):
         return
+    transcript = text if raw_text is None else raw_text
     if (cmd := data.get("cmd")) in ("play", "compare"):
         # “两款有什么区别”会在筛选证据中被遮住。指令只在完整转写中定位。
         if data.keys() != {"cmd", "w", "target" if cmd == "play" else "targets"}:
             return
-        transcript = text if raw_text is None else raw_text
         word = data.get("w")
         if not isinstance(word, str) or not word.strip():
             return
@@ -304,10 +347,28 @@ def _apply(
         else:
             command["targets"] = [t.strip() for t in targets]
         return replace(snapshot, voiceCommand=command)
-    if data.keys() == {"q"}:
-        if isinstance(data["q"], str) and 1 <= len(q := data["q"].strip()) <= 120:
-            return replace(snapshot, knowledgeQuery=q)
-        return
+    if data.keys() in ({"q"}, {"q", "w"}):
+        query = _normalize_knowledge_query(data["q"])
+        if not query:
+            return
+        span = None
+        if "w" in data:
+            span = locate_knowledge_span(transcript, data["w"], verbatim=True)
+            if span is None:
+                return
+        if (
+            span == snapshot.knowledgeSpan
+            and knowledge_query_key(query) == knowledge_query_key(snapshot.knowledgeQuery)
+        ):
+            return
+        located = span or locate_knowledge_span(transcript, query)
+        if located:
+            previous = snapshot.knowledgeSpan or locate_knowledge_span(
+                transcript, snapshot.knowledgeQuery
+            )
+            if located[0] < knowledge_offset or (previous and located[0] < previous[0]):
+                return
+        return replace(snapshot, knowledgeQuery=query, knowledgeSpan=span)
     if data.keys() == {"a"}:
         hint = data["a"]
         if isinstance(hint, str) and hint.strip() and not snapshot.hint:
@@ -482,6 +543,7 @@ class SemanticPreviewer:
         is_final=False,
         confirmed=None,
         command_offset: int = 0,
+        knowledge_offset: int = 0,
     ):
         locked = frozenset(WIRE_TO_INTERNAL.get(k, k) for k in locked)
         snapshot, spans, evidence = _rules(transcript, base, category, locked, self.v3)
@@ -525,6 +587,7 @@ class SemanticPreviewer:
                             touched,
                             raw_text=transcript,
                             command_offset=command_offset,
+                            knowledge_offset=knowledge_offset,
                         )
                     except (ValueError, RecursionError):
                         continue

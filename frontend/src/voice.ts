@@ -19,7 +19,7 @@ type Hooks = {
     emit?: (snapshot: Result) => void,
     confirmed?: Criteria,
   ) => Promise<Result | void>;
-  paint: (result: Result) => void;
+  paint: (result: Result, isFinal: boolean) => void;
   subtitle: (text: string) => void;
   warn: (text: string) => void;
 };
@@ -51,11 +51,13 @@ function changedFields(previous: Criteria, next: Criteria) {
       JSON.stringify(fieldValue(next, key)),
   );
 }
+type SpanKind = "command" | "knowledge";
+type SegmentAnchor = { segmentId: number; offset: number; atEnd: boolean };
 type PreviewRequest = {
   isFinal: boolean;
   text: string;
   segments: Map<number, string>;
-  consumedEnd?: number;
+  consumedEnds: Partial<Record<SpanKind, number>>;
   revision: number;
   controller: AbortController;
   promise?: Promise<Result | undefined>;
@@ -79,11 +81,7 @@ export class Skydive {
   private timer?: ReturnType<typeof setTimeout>;
   private pending?: () => void;
   private inflight?: PreviewRequest;
-  private commandAnchor?: {
-    segmentId: number;
-    offset: number;
-    atEnd: boolean;
-  };
+  private anchors: Partial<Record<SpanKind, SegmentAnchor>> = {};
   private settled?: { text: string; revision: number; result: Result };
   constructor(hooks: Hooks) {
     this.hooks = hooks;
@@ -107,7 +105,7 @@ export class Skydive {
     this.startView = this.viewActionRevision;
     this.locked.clear();
     this.segments.clear();
-    this.commandAnchor = undefined;
+    this.anchors = {};
     this.previous = [];
     this.last = -1;
   }
@@ -162,8 +160,12 @@ export class Skydive {
   transcript() {
     return Array.from(this.segments.values()).join("，");
   }
-  private reviseCommand(segmentId: number, previous: string, text?: string) {
-    const anchor = this.commandAnchor;
+  private reviseAnchor(
+    anchor: SegmentAnchor | undefined,
+    segmentId: number,
+    previous: string,
+    text?: string,
+  ) {
     if (
       !anchor?.atEnd ||
       anchor.segmentId !== segmentId ||
@@ -172,10 +174,27 @@ export class Skydive {
     )
       return;
     // 段末随整句修订移动。开始追加新内容后，边界固定在续说前的位置。
-    if (text.startsWith(previous)) anchor.atEnd = false;
-    else anchor.offset = Array.from(text).length;
+    if (text.startsWith(previous)) {
+      anchor.atEnd = false;
+      return;
+    }
+    if (anchor === this.anchors.knowledge) {
+      // ASR 可能把“98配列呢”一次改成“98配列，什么是PBT”。
+      // 仅问句尾词被修订且已有续说时，把边界留在保留下来的原文末尾。
+      const stem = previous.replace(/[呢吗啊呀吧，,。!?！？…\s]+$/u, "");
+      if (
+        stem &&
+        text.startsWith(stem) &&
+        !fillerOnly(text.slice(stem.length))
+      ) {
+        anchor.offset = Array.from(stem).length;
+        anchor.atEnd = false;
+        return;
+      }
+    }
+    anchor.offset = Array.from(text).length;
   }
-  consumeCommand(spanEnd: number) {
+  private consumeSpan(kind: SpanKind, spanEnd: number) {
     // 在途增量可能已改写字幕，服务端的码点区间只对应发出请求时的分段。
     let offset = spanEnd;
     for (const [segmentId, text] of this.inflight?.segments ?? this.segments) {
@@ -184,22 +203,28 @@ export class Skydive {
         offset -= length + 1;
         continue;
       }
-      const previous = this.commandAnchor;
+      const previous = this.anchors[kind];
       if (
         offset > 0 &&
         (!previous ||
           segmentId > previous.segmentId ||
           (segmentId === previous.segmentId && offset > previous.offset))
       ) {
-        this.commandAnchor = { segmentId, offset, atEnd: offset === length };
-        if (this.inflight) this.inflight.consumedEnd = spanEnd;
-        this.reviseCommand(segmentId, text, this.segments.get(segmentId));
+        const anchor = { segmentId, offset, atEnd: offset === length };
+        this.anchors[kind] = anchor;
+        if (this.inflight) this.inflight.consumedEnds[kind] = spanEnd;
+        this.reviseAnchor(
+          anchor,
+          segmentId,
+          text,
+          this.segments.get(segmentId),
+        );
       }
       return;
     }
   }
-  commandOffset() {
-    const anchor = this.commandAnchor;
+  private spanOffset(kind: SpanKind) {
+    const anchor = this.anchors[kind];
     if (!anchor) return 0;
     let start = 0;
     for (const [segmentId, text] of this.segments) {
@@ -212,12 +237,30 @@ export class Skydive {
     // 空定稿可能撤掉最后一段，此时全文末尾没有分隔符。
     return Math.max(0, start - 1);
   }
-  commandConsumed(spanStart: number) {
+  private spanConsumed(kind: SpanKind, spanStart: number) {
     // 字幕改短后，同一条流的后续帧仍使用原请求坐标。
     return (
-      spanStart < this.commandOffset() ||
-      spanStart < (this.inflight?.consumedEnd ?? 0)
+      spanStart < this.spanOffset(kind) ||
+      spanStart < (this.inflight?.consumedEnds[kind] ?? 0)
     );
+  }
+  consumeCommand(spanEnd: number) {
+    this.consumeSpan("command", spanEnd);
+  }
+  commandOffset() {
+    return this.spanOffset("command");
+  }
+  commandConsumed(spanStart: number) {
+    return this.spanConsumed("command", spanStart);
+  }
+  consumeKnowledge(spanEnd: number) {
+    this.consumeSpan("knowledge", spanEnd);
+  }
+  knowledgeOffset() {
+    return this.spanOffset("knowledge");
+  }
+  knowledgeConsumed(spanStart: number) {
+    return this.spanConsumed("knowledge", spanStart);
   }
   hasCommandTail() {
     const offset = this.commandOffset();
@@ -230,7 +273,8 @@ export class Skydive {
     if (frame.revision <= this.last) return;
     this.last = frame.revision;
     const previous = this.segments.get(frame.segmentId) ?? "";
-    this.reviseCommand(frame.segmentId, previous, frame.text);
+    for (const anchor of Object.values(this.anchors))
+      this.reviseAnchor(anchor, frame.segmentId, previous, frame.text);
     this.isFinal = frame.isFinal;
     if (frame.isFinal && !frame.text.trim())
       this.segments.delete(frame.segmentId);
@@ -322,6 +366,7 @@ export class Skydive {
       isFinal,
       text,
       segments: new Map(this.segments),
+      consumedEnds: {},
       revision: this.criteriaRevision,
       controller: new AbortController(),
     };
@@ -361,7 +406,7 @@ export class Skydive {
         this.active = result.criteria;
         request.revision = ++this.criteriaRevision;
       }
-      this.hooks.paint(result);
+      this.hooks.paint(result, request.isFinal);
     };
     request.promise = (async () => {
       try {
@@ -404,7 +449,7 @@ export class Skydive {
   }
   rollback() {
     this.interrupt();
-    this.commandAnchor = undefined;
+    this.anchors = {};
     this.confirmed = this.base;
     this.settled = undefined;
     this.criteriaRevision++;

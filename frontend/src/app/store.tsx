@@ -35,6 +35,7 @@ import {
 } from "../features/catalog/formatters";
 import { isFilter, resetFilter, resolveCommand } from "./commands";
 import { playKeyboard, playableClips } from "../features/compare/playback";
+import { VoiceKnowledgeTracker } from "../features/voice/knowledgeState";
 import { Skydive, SpeechAdapter, type VoicePhase } from "../voice";
 
 export type ToastKind = "info" | "cart" | "retry";
@@ -148,8 +149,7 @@ function useWorkspace(features: FeatureFlags) {
   const mic = useRef<SpeechAdapter | null>(null),
     clock = useRef<Skydive | null>(null);
   const confirmedHighlights = useRef<Highlight[]>([]);
-  const dismissedKnowledgeQuery = useRef<string | null>(null);
-  const lastKnowledgeCard = useRef<KnowledgeCard | null>(null);
+  const [knowledge] = useState(() => new VoiceKnowledgeTracker());
   const executedVoiceActions = useRef<Set<string>>(new Set());
   const activeCompareIds = useRef<string[]>([]);
   // 流式回调跨越多次渲染，始终按当前可见双列或本帧列表核对版本。
@@ -172,8 +172,7 @@ function useWorkspace(features: FeatureFlags) {
     catalog.pair,
   ]);
   function resetVoiceActions() {
-    dismissedKnowledgeQuery.current = null;
-    lastKnowledgeCard.current = null;
+    knowledge.reset();
     executedVoiceActions.current.clear();
     activeCompareIds.current = [];
   }
@@ -258,13 +257,14 @@ function useWorkspace(features: FeatureFlags) {
             confirmedCriteria: confirmed,
             compareIds: activeCompareIds.current,
             commandOffset: scheduler.commandOffset(),
+            knowledgeOffset: scheduler.knowledgeOffset(),
           },
           { requestId: id(), ...rev },
           signal,
           emit,
         );
       },
-      paint: (result) => {
+      paint: (result, isFinal) => {
         const draft = result.criteria ?? scheduler.active;
         const highlights = result.highlights ?? [];
         let marks = highlights;
@@ -297,16 +297,10 @@ function useWorkspace(features: FeatureFlags) {
           semanticPending: result.semanticPending ?? false,
         };
         // 快照会重带已到达的词卡和动作，只有新内容能切换浮层或触发播放。
-        const { knowledgeCard, voiceAction: action } = result;
-        if (
-          knowledgeCard &&
-          knowledgeCard.query !== dismissedKnowledgeQuery.current
-        ) {
-          if (knowledgeCard.query !== lastKnowledgeCard.current?.query) {
-            patch.overlayKind = "knowledge";
-            dismissedKnowledgeQuery.current = null;
-          }
-          lastKnowledgeCard.current = knowledgeCard;
+        const action = result.voiceAction;
+        const knowledgeCard = knowledge.accept(result, isFinal, scheduler);
+        if (knowledgeCard) {
+          patch.overlayKind = "knowledge";
           patch.knowledgeCard = knowledgeCard;
         }
         // 换候选会改变旧指令的键，改短转写又可能让新指令复用旧键。
@@ -337,6 +331,8 @@ function useWorkspace(features: FeatureFlags) {
             patch.overlayKind = "listen";
           }
         }
+        if (patch.overlayKind === "compare" || patch.overlayKind === "listen")
+          knowledge.cover(scheduler);
         // 在下一帧前注册本帧播放器，并同步当前卡的左右编号。
         flushSync(() => setVoice(patch));
         if (action.kind === "play") {
@@ -564,7 +560,7 @@ function useWorkspace(features: FeatureFlags) {
     }
   }
   function dismissKnowledgeCard() {
-    dismissedKnowledgeQuery.current = voice.knowledgeCard?.query ?? null;
+    knowledge.dismiss(scheduler);
     setVoice({ knowledgeCard: null, overlayKind: null });
   }
   function dismissListenCard() {
@@ -989,10 +985,7 @@ function useWorkspace(features: FeatureFlags) {
               return warn("预览未完成，请核对文字后重试。");
             }
             if (handled) {
-              const card = lastKnowledgeCard.current;
-              const unanswered =
-                card?.status === "empty" &&
-                card.query !== dismissedKnowledgeQuery.current;
+              const card = knowledge.unansweredEmpty();
               const keep = listening.current;
               endVoice();
               // 正常定稿只结束录音，保持同一张实录卡和已注册的播放器。
@@ -1000,7 +993,7 @@ function useWorkspace(features: FeatureFlags) {
               display({ input: "" });
               if (result && (changed || result.hint))
                 confirmFilter(text, result);
-              if (unanswered && !result?.hint)
+              if (card && !result?.hint)
                 send(
                   "解释一下 " + card.query,
                   true,
