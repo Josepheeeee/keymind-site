@@ -932,6 +932,7 @@ function useWorkspace(features: FeatureFlags) {
     }
   }
   async function start() {
+    if (mic.current) return;
     visibleAtStart.current = selection();
     commandNumber.current++;
     confirmedHighlights.current = [];
@@ -951,10 +952,8 @@ function useWorkspace(features: FeatureFlags) {
       warn("语音暂不可用，请改用文字。");
     };
     try {
-      const auth = await post("voice/ticket", {});
-      if (mic.current !== adapter) return;
       await adapter.open(
-        auth,
+        (signal) => post("voice/ticket", {}, signal),
         scheduler,
         async () => {
           if (mic.current !== adapter) return;

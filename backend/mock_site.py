@@ -15,6 +15,7 @@ if __name__ == "__main__":
         server.fake = False
         threading.Thread(target=server.serve_forever, daemon=True).start()
         os.environ.update(
+            KEYMIND_STARTUP_WARMUP="0",
             KEYMIND_EMBEDDING_MODEL="",
             KEYMIND_ASR_PROVIDER="local",
             KEYMIND_VOICE_LOG="0",

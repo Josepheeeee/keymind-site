@@ -108,7 +108,7 @@ flowchart LR
 
 ## 6. 已知性能瓶颈与优化方向：语音大模型冷启动慢
 
-> **当前状态**：已定位根因并登记至 [TASKS.md](../TASKS.md)，尚未实施优化。
+> **当前状态**：已完成本机 P0/P1 冷启动优化与离线回归（见 [TASKS.md](../TASKS.md)），落地独立启动预热调度模块 [warmup.py](../../backend/infrastructure/warmup.py)（并发预热 Zipformer 静音尾帧、百炼热词表 ID、Qdrant 向量索引与连接池、语义预览连接池与 1-token 前缀）、前端 [SpeechAdapter](../../frontend/src/voice.ts) 麦克风采音与票据/WS 并行建连（40 帧 / 4 秒缓冲，后端队列 64 帧）及可复现离线基准 [bench_voice_coldstart.py](../../backend/bench_voice_coldstart.py)（5 轮中位数：模拟开麦就绪 `-62.5%`、模拟 LLM 首包 `-81.5%`、本机 Qdrant `-90.0%`、本机 Zipformer 首窗 `-38.7%`）；真实云端 P95 与机房就近部署待线上复测，未推送、未发布。
 
 ### 6.1 瓶颈拆解（按语音全链路定位）
 

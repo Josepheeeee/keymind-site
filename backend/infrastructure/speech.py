@@ -18,6 +18,7 @@ class SpeechAdapter(Protocol):
     mode: Literal["local", "cloud"]
     model: str
 
+    async def warmup(self) -> None: ...
     def open(self) -> Stream: ...
 
 
@@ -27,6 +28,9 @@ class Local:
 
     def __init__(self, path):
         self.engine = Zipformer(path)
+
+    async def warmup(self):
+        await self.engine.warmup()
 
     def open(self):
         return LocalStream(self.engine)
@@ -64,6 +68,9 @@ class SpeechGateway:
         self.tickets = {}
         self.slots = asyncio.Semaphore(3)
 
+    async def warmup(self):
+        await self.provider.warmup()
+
     def ticket(self):
         now = time.monotonic()
         self.tickets = {k: v for k, v in self.tickets.items() if v > now}
@@ -99,7 +106,8 @@ class SpeechGateway:
                     await ws.close()
 
     async def duplex(self, ws, request_id, engine, trace):
-        frames = asyncio.Queue(maxsize=32)
+        # ready 后浏览器可能一次补发 40 帧，再留出实时帧和 finish 的位置。
+        frames = asyncio.Queue(maxsize=64)
         started = asyncio.Event()
         finishing = False
         size = 0

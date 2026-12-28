@@ -28,6 +28,17 @@ class _ClientPool:
         self.timeout = timeout
         self._client = None
         self._key = None
+        self._lock = asyncio.Lock()
+
+    def _create(self, transport):
+        return httpx.AsyncClient(transport=transport, timeout=self.timeout)
+
+    async def prepare(self, transport):
+        # 初次加载系统证书不占用事件循环。并发编码只创建一个池。
+        async with self._lock:
+            if self._client is None:
+                self._client = await asyncio.to_thread(self._create, transport)
+                self._key = (asyncio.get_running_loop(), transport)
 
     def get(self, transport):
         loop = asyncio.get_running_loop()
@@ -40,7 +51,7 @@ class _ClientPool:
                 and self._key[0] is loop
             ):
                 loop.create_task(self._client.aclose())
-            self._client = httpx.AsyncClient(transport=transport, timeout=self.timeout)
+            self._client = self._create(transport)
             self._key = key
         return self._client
 
@@ -92,7 +103,11 @@ class Embeddings:
             vectors[i] = row["embedding"]
         return validate_vectors(vectors, len(texts))
 
+    async def prepare(self):
+        await self._pool.prepare(self.transport)
+
     async def encode(self, texts):
+        await self.prepare()
         if self.model.startswith("text-embedding-v") and len(texts) > 10:
             sem = asyncio.Semaphore(4)
 
@@ -100,10 +115,14 @@ class Embeddings:
                 async with sem:
                     return await self._encode_batch(chunk)
 
-            batches = await asyncio.gather(
-                *(run_batch(texts[i : i + 10]) for i in range(0, len(texts), 10))
-            )
-            return validate_vectors(sum(batches, []), len(texts))
+            # 任何一批失败或预热被取消，都先收回其余请求，再允许关闭连接池。
+            async with asyncio.TaskGroup() as group:
+                batches = [
+                    group.create_task(run_batch(texts[i : i + 10]))
+                    for i in range(0, len(texts), 10)
+                ]
+            vectors = [vector for batch in batches for vector in batch.result()]
+            return validate_vectors(vectors, len(texts))
         return await self._encode_batch(texts)
 
     async def aclose(self):

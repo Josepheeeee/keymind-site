@@ -69,6 +69,7 @@ class Phase3(unittest.TestCase):
         self.enterContext(
             patch.dict(
                 os.environ,
+                KEYMIND_STARTUP_WARMUP="0",  # 假密钥只用于校验配置，禁止后台向量请求。
                 KEYMIND_ASR_PROVIDER="dashscope",
                 KEYMIND_ASR_MODEL=QWEN,
                 DASHSCOPE_API_KEY=self.secret,

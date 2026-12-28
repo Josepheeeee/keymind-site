@@ -1,3 +1,4 @@
+import asyncio
 import math
 import struct
 from pathlib import Path
@@ -58,6 +59,10 @@ class Zipformer:
         self.bank = np.maximum(
             0.0, np.minimum(freq - bins[:-2], bins[2:] - freq) / (bins[1] - bins[0])
         ).astype(np.float32)
+
+    async def warmup(self):
+        # 单帧不足一个编码窗口，按尾帧补静音，连同 encoder 和 joiner 一并执行。
+        await asyncio.to_thread(Utterance(self).accept, bytes(BLOCK), True)
 
     def features(self, samples):
         np = self.np

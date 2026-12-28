@@ -181,7 +181,7 @@ class Voice(unittest.TestCase):
 
     def test_socket(self):
         with (
-            patch.dict("os.environ", KEYMIND_VOICE_LOG="0"),
+            patch.dict("os.environ", KEYMIND_VOICE_LOG="0", KEYMIND_STARTUP_WARMUP="0"),
             TestClient(build()) as client,
         ):
             if client.get("/api/v1/features").json()["voiceMode"] != "local":

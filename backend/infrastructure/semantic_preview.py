@@ -31,6 +31,7 @@ from backend.infrastructure.speech_preview import (
     filter_text,
     parse_filter_text,
 )
+from backend.infrastructure.warmup import quiet_warmup_logs
 
 __all__ = [
     "SCHEMA_REGISTRY",
@@ -473,6 +474,7 @@ class SemanticPreviewer:
         self.transport = transport
         self._client = None
         self._client_loop = None
+        self._client_lock = asyncio.Lock()
         self.provisional_timeout = provisional_timeout
         self.final_timeout = final_timeout
 
@@ -493,40 +495,68 @@ class SemanticPreviewer:
 
     async def _get_client(self):
         loop = asyncio.get_running_loop()
-        if (
-            self._client is not None
-            and not self._client.is_closed
-            and self._client_loop is loop
-        ):
+        async with self._client_lock:
+            if (
+                self._client is None
+                or self._client.is_closed
+                or self._client_loop is not loop
+            ):
+                await self.aclose()
+                # 初始化 TLS 信任库可能读磁盘，避免阻塞启动后的第一批请求。
+                self._client = await asyncio.to_thread(
+                    httpx.AsyncClient,
+                    headers={"Authorization": "Bearer " + self.key},
+                    limits=httpx.Limits(
+                        max_connections=100, max_keepalive_connections=20,
+                        keepalive_expiry=60,
+                    ),
+                    transport=self.transport,
+                )
+                self._client_loop = loop
             return self._client
-        await self.aclose()
-        self._client = httpx.AsyncClient(
-            headers={"Authorization": "Bearer " + self.key},
-            transport=self.transport,
-        )
-        self._client_loop = loop
-        return self._client
+
+    async def warmup(self):
+        if not self.enabled:
+            return
+        try:
+            client = await self._get_client()
+            if os.getenv("KEYMIND_LLM_WARMUP", "1") == "0":
+                return
+            with quiet_warmup_logs():
+                # 复用首屏键盘的完整系统前缀，用户消息只含空条件和空转写。
+                messages = _messages("keyboard", "", SearchCriteria(), (), self.retriever)
+                async with asyncio.timeout(4):
+                    response = await client.post(
+                        self.url + "/chat/completions",
+                        json={**self._body(messages), "max_tokens": 1},
+                        timeout=4.0,
+                    )
+                    response.raise_for_status()
+        except Exception as exc:
+            logger.warning("语义预览预热失败 %s", type(exc).__name__)
 
     def preview_sync(self, transcript, base, category, locked=()):
         return _rules(transcript, base, category, locked, self.v3)[0]
 
-    async def _request(self, messages, limit, deadline):
+    def _body(self, messages):
         body = {
             "model": self.model,
             "messages": messages,
             "temperature": 0,
-            "stream": True,
         }
         host = urlsplit(self.url).hostname or ""
         if host == "api.deepseek.com":
             body["thinking"] = {"type": "disabled"}
         elif "dashscope" in host:
             body["enable_thinking"] = False
+        return body
+
+    async def _request(self, messages, limit, deadline):
         client = await self._get_client()
         async with client.stream(
             "POST",
             self.url + "/chat/completions",
-            json=body,
+            json={**self._body(messages), "stream": True},
             timeout=httpx.Timeout(limit, connect=3.0),
         ) as response:
             response.raise_for_status()

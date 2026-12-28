@@ -12,6 +12,7 @@ from rank_bm25 import BM25Okapi
 
 from .retrieval import Embeddings as Embeddings, rrf_fuse, tokens, validate_vectors
 from .store import release_root, revoked_sources
+from .warmup import quiet_warmup_logs
 
 
 def cached_vectors(path, count):
@@ -91,23 +92,50 @@ class Knowledge:
                 pass
         return vectors
 
-    async def _similarity(self, question, eligible):
+    async def warmup(self):
+        if not self.embeddings:
+            return
+        # 语音词卡和 RAGAgent 都先跨品类召回。只编码有效词卡，不构造访客问题。
+        eligible = await asyncio.to_thread(self._eligible, None)
+        if eligible:
+            with quiet_warmup_logs():
+                await self._ensure_index(eligible)
+                # 缓存命中时不会调用 encode，也提前准备好首问所需的连接池。
+                if prepare := getattr(self.embeddings, "prepare", None):
+                    await prepare()
+
+    async def aclose(self):
+        for service in (self.embeddings, self.reranker):
+            if close := getattr(service, "aclose", None):
+                await close()
+        if self.index:
+            self.index[1].close()
+            self.index = None
+
+    @staticmethod
+    def _build_index(eligible, vectors):
+        db = QdrantClient(":memory:")
+        dim = len(vectors[0])
+        db.create_collection(
+            "cards", vectors_config=models.VectorParams(
+                size=dim, distance=models.Distance.COSINE
+            ),
+        )
+        db.upsert("cards", [
+            models.PointStruct(id=i, vector=v)
+            for i, v in zip(eligible, vectors, strict=True)
+        ])
+        return eligible, db, dim
+
+    async def _ensure_index(self, eligible):
         async with self.lock:
             if not self.index or self.index[0] != eligible:
                 vectors = await self._vectors(eligible)
-                db = QdrantClient(":memory:")
-                dim = len(vectors[0])
-                db.create_collection(
-                    "cards", vectors_config=models.VectorParams(
-                        size=dim, distance=models.Distance.COSINE
-                    ),
-                )
-                db.upsert("cards", [
-                    models.PointStruct(id=i, vector=v)
-                    for i, v in zip(eligible, vectors, strict=True)
-                ])
-                self.index = (eligible, db, dim)
-            _, db, dim = self.index
+                self.index = await asyncio.to_thread(self._build_index, eligible, vectors)
+            return self.index
+
+    async def _similarity(self, question, eligible):
+        _, db, dim = await self._ensure_index(eligible)
         (vector,) = await self.embeddings.encode([question])
         if len(vector) != dim:
             raise ValueError("查询向量维度不一致")

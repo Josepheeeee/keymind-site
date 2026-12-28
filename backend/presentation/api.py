@@ -23,6 +23,7 @@ from backend.infrastructure.semantic_preview import (
     locate_knowledge_span,
 )
 from backend.infrastructure.voice_trace import TRACE_ID
+from backend.infrastructure.warmup import startup_warmup
 
 TraceId = Annotated[str, Field(pattern=TRACE_ID)]
 logger = logging.getLogger(__name__)
@@ -267,16 +268,22 @@ def create(
     semantic_preview=None,
     knowledge=None,
 ):
+    active_knowledge = knowledge or (orch.knowledge if orch else None)
+
     @asynccontextmanager
     async def lifespan(app):
         try:
-            yield
+            async with startup_warmup(
+                asr=speech, knowledge=active_knowledge, semantic=semantic_preview
+            ):
+                yield
         finally:
             if semantic_preview is not None:
                 await semantic_preview.aclose()
+            if active_knowledge is not None:
+                await active_knowledge.aclose()
 
     app = FastAPI(lifespan=lifespan)
-    active_knowledge = knowledge or (orch.knowledge if orch else None)
     catalog_mode = getattr(catalog, "catalog_mode", "legacy")
     v3_root = Path(media_v3_dir).absolute() if media_v3_dir is not None else None
     visits = deque()

@@ -494,13 +494,17 @@ export function finishCommand(text: string) {
 export type VoicePhase = "connecting" | "listening" | "finishing";
 
 const WS_OPEN = 1;
+const CONNECTING_FRAMES = 40; // pcm.js 每帧 100 ms，保留最近四秒。
+type VoiceAuth = object | ((signal: AbortSignal) => Promise<object>);
 
 export class SpeechAdapter {
   traceId?: string;
   phase: VoicePhase = "connecting";
   finishTimeoutMs = 8000;
   private onPhase?: (phase: VoicePhase) => void;
-  private onAbort?: () => void;
+  private fail?: () => void;
+  private readonly connection = new AbortController();
+  private ready = false;
   private buffer: ArrayBuffer[] = [];
   private worklet?: AudioWorkletNode;
   private timeout?: ReturnType<typeof setTimeout>;
@@ -551,8 +555,12 @@ export class SpeechAdapter {
   closed = false;
   release() {
     clearTimeout(this.timeout);
+    this.connection.abort();
     this.buffer.length = 0;
-    if (this.worklet) this.worklet.port.onmessage = null;
+    if (this.worklet) {
+      this.worklet.port.onmessage = null;
+      this.worklet.onprocessorerror = null;
+    }
     this.worklet = undefined;
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = undefined;
@@ -561,99 +569,139 @@ export class SpeechAdapter {
   }
   stop(finish = false) {
     if (this.closed || (finish && this.finishing)) return;
+    if (this.fail && this.phase === "connecting") finish = false;
     if (finish) {
       this.phase = "finishing";
       this.onPhase?.(this.phase);
     } else this.closed = true;
     this.release();
     if (this.socket?.readyState === WS_OPEN) {
-      this.socket.send(finish ? "finish" : "cancel");
-      if (finish && this.onAbort) {
-        this.timeout = setTimeout(() => this.onAbort?.(), this.finishTimeoutMs);
+      this.send(this.socket, finish ? "finish" : "cancel");
+      if (finish && !this.closed && this.fail) {
+        this.timeout = setTimeout(this.abort, this.finishTimeoutMs);
       }
     }
     if (!finish) this.socket?.close();
   }
+  private abort = () => {
+    if (this.closed) return;
+    this.closed = true;
+    this.release();
+    this.socket?.close();
+    this.fail?.();
+  };
+  private send(socket: WebSocket, data: string | ArrayBuffer) {
+    try {
+      socket.send(data);
+    } catch {
+      this.abort();
+    }
+  }
+  // ready 和采音图接通的顺序不固定，最后就绪的一方负责补发和启动计时。
+  private listenIfReady() {
+    if (!this.ready || !this.worklet || this.phase !== "connecting") return;
+    if (this.socket?.readyState !== WS_OPEN) return this.abort();
+    clearTimeout(this.timeout);
+    this.phase = "listening";
+    for (const pcm of this.buffer) this.socket.send(pcm);
+    this.buffer.length = 0;
+    this.onPhase?.(this.phase);
+  }
+  private async capture(scheduler: Skydive) {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+    // 权限弹窗无法通过 AbortSignal 取消，迟到的音轨也必须立即释放。
+    if (this.connection.signal.aborted) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    this.stream = stream;
+    const ctx = (this.ctx = new AudioContext({ sampleRate: 16000 }));
+    if (ctx.state === "suspended") await ctx.resume();
+    if (this.connection.signal.aborted) return;
+    await ctx.audioWorklet.addModule("/pcm.js");
+    if (this.connection.signal.aborted) return;
+    const worklet = new AudioWorkletNode(ctx, "pcm");
+    worklet.onprocessorerror = this.abort;
+    worklet.port.onmessage = ({ data }) => {
+      if (this.closed || this.finishing) return;
+      if (this.phase === "connecting") {
+        if (this.buffer.length === CONNECTING_FRAMES) this.buffer.shift();
+        this.buffer.push(data.pcm.buffer);
+        return;
+      }
+      const socket = this.socket;
+      if (socket?.readyState !== WS_OPEN || socket.bufferedAmount > 128000)
+        return this.abort();
+      scheduler.hooks.level?.(data.level, data.onset);
+      this.send(socket, data.pcm.buffer);
+    };
+    ctx.createMediaStreamSource(stream).connect(worklet);
+    worklet.connect(ctx.destination);
+    this.worklet = worklet;
+    this.listenIfReady();
+  }
+  private async connect(auth: VoiceAuth, scheduler: Skydive, done: () => void) {
+    const { signal } = this.connection;
+    const ticket = typeof auth === "function" ? await auth(signal) : auth;
+    if (signal.aborted) return;
+    const frame = JSON.stringify(ticket);
+    const socket = (this.socket = new WebSocket(
+      (location.protocol === "https:" ? "wss://" : "ws://") +
+        location.host +
+        "/api/v1/voice/stream",
+    ));
+    socket.onopen = () => {
+      if (!signal.aborted) this.send(socket, frame);
+    };
+    socket.onclose = socket.onerror = this.abort;
+    socket.onmessage = (event) => {
+      if (this.closed) return;
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg.type === "ready") {
+          if (this.ready || this.phase !== "connecting") return;
+          this.ready = true;
+          this.traceId = msg.voiceTraceId ?? undefined;
+          this.listenIfReady();
+        } else if (msg.type === "error") this.abort();
+        else if (this.phase !== "connecting") {
+          this.accept(msg, scheduler, done);
+        }
+      } catch {
+        this.abort();
+      }
+    };
+  }
   async open(
-    auth: object,
+    auth: VoiceAuth,
     scheduler: Skydive,
     done: () => void,
     fail: () => void,
   ) {
-    const abort = () => {
-      if (this.closed) return;
-      this.closed = true;
-      this.release();
-      this.socket?.close();
-      fail();
-    };
-    this.onAbort = abort;
+    if (this.closed || this.fail) return;
+    this.fail = fail;
+    this.timeout = setTimeout(this.abort, 25000);
+    const canceled = new Promise<void>((resolve) =>
+      this.connection.signal.addEventListener("abort", () => resolve(), {
+        once: true,
+      }),
+    );
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
-      if (this.closed) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      this.stream = stream;
-      this.timeout = setTimeout(abort, 25000);
-      const ctx = (this.ctx = new AudioContext({ sampleRate: 16000 }));
-      if (ctx.state === "suspended") await ctx.resume();
-      if (this.closed) return;
-      await ctx.audioWorklet.addModule("/pcm.js");
-      if (this.closed) return;
-      const worklet = (this.worklet = new AudioWorkletNode(ctx, "pcm"));
-      worklet.port.onmessage = ({ data }) => {
-        if (this.closed || this.finishing) return;
-        // pcm.js 每帧 100 ms。只保留最近两秒，握手前绝不向服务端发送。
-        if (this.phase === "connecting") {
-          if (this.buffer.length === 20) this.buffer.shift();
-          this.buffer.push(data.pcm.buffer);
-          return;
-        }
-        if (socket.readyState !== WS_OPEN || socket.bufferedAmount > 128000)
-          return abort();
-        scheduler.hooks.level?.(data.level, data.onset);
-        socket.send(data.pcm.buffer);
-      };
-      ctx.createMediaStreamSource(stream).connect(worklet);
-      worklet.connect(ctx.destination);
-      const socket = (this.socket = new WebSocket(
-        (location.protocol === "https:" ? "wss://" : "ws://") +
-          location.host +
-          "/api/v1/voice/stream",
-      ));
-      socket.onopen = () => {
-        if (!this.closed) socket.send(JSON.stringify(auth));
-      };
-      socket.onclose = socket.onerror = abort;
-      socket.onmessage = (event) => {
-        if (this.closed) return;
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === "ready") {
-            if (this.phase !== "connecting") return;
-            clearTimeout(this.timeout);
-            this.traceId = msg.voiceTraceId ?? undefined;
-            this.phase = "listening";
-            for (const pcm of this.buffer) socket.send(pcm);
-            this.buffer.length = 0;
-            this.onPhase?.(this.phase);
-          } else if (msg.type === "error") abort();
-          else if (this.phase !== "connecting") {
-            this.accept(msg, scheduler, done);
-          }
-        } catch {
-          abort();
-        }
-      };
+      await Promise.race([
+        Promise.all([
+          this.capture(scheduler),
+          this.connect(auth, scheduler, done),
+        ]),
+        canceled,
+      ]);
     } catch {
-      abort();
+      this.abort();
     }
   }
 }

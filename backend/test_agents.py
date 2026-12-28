@@ -215,6 +215,7 @@ class Integration(unittest.IsolatedAsyncioTestCase):
         with (
             patch.dict(
                 "os.environ",
+                KEYMIND_STARTUP_WARMUP="0",
                 KEYMIND_MODEL="mock",
                 KEYMIND_API_KEY=secrets.token_urlsafe(),
                 KEYMIND_MODEL_URL=f"http://127.0.0.1:{self.server.server_port}/v1",
@@ -249,6 +250,7 @@ class Integration(unittest.IsolatedAsyncioTestCase):
                 ),
                 patch.dict(
                     "os.environ",
+                    KEYMIND_STARTUP_WARMUP="0",
                     KEYMIND_MODEL="mock",
                     KEYMIND_API_KEY=secrets.token_urlsafe(),
                     KEYMIND_MODEL_URL=f"http://127.0.0.1:{self.server.server_port}/v1",

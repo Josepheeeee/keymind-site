@@ -1,6 +1,10 @@
+import asyncio
 import threading
+from contextlib import closing
 
 from dashscope import Client
+
+from .warmup import quiet_warmup_logs
 
 QWEN = "qwen3-asr-flash-realtime"
 QWEN_STREAMING = "qwen-audio-3.1-asr-flash-streaming"
@@ -47,11 +51,22 @@ class DashScope:
                     raise RuntimeError("热词表不可用")
             return self._vocabulary
 
+    def _client(self, timeout):
+        return Client(api_key=self._key, region="cn-beijing", timeout=timeout, max_retries=0)
+
+    async def warmup(self):
+        if self._vocabulary or self.model not in PREFIXES:
+            return
+
+        def resolve():
+            # 持有客户端的线程负责关闭，即使等待它的协程已被取消。
+            with quiet_warmup_logs(), closing(self._client(timeout=4)) as client:
+                self.vocabulary(client)
+
+        await asyncio.to_thread(resolve)
+
     def open(self):
-        return CloudStream(
-            self,
-            Client(api_key=self._key, region="cn-beijing", timeout=10, max_retries=0),
-        )
+        return CloudStream(self, self._client(timeout=10))
 
 
 class CloudStream:

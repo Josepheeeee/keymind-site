@@ -1194,7 +1194,16 @@ test("云端临时转写的前导零不能清空候选，真实零预算定稿�
   scheduler.interrupt();
 });
 
-async function capture(t, scheduler = new Skydive({ cancel() {} })) {
+function startCapture(
+  t,
+  {
+    scheduler = new Skydive({ cancel() {} }),
+    auth = {},
+    permission = async () => {},
+    addModule = async () => {},
+    onSocket,
+  } = {},
+) {
   const sent = [],
     phases = [];
   let port,
@@ -1212,15 +1221,23 @@ async function capture(t, scheduler = new Skydive({ cancel() {} })) {
     },
   };
   const globals = {
-    navigator: { mediaDevices: { getUserMedia: async () => stream } },
+    navigator: {
+      mediaDevices: {
+        getUserMedia: async () => {
+          await permission();
+          return stream;
+        },
+      },
+    },
     location: { host: "localhost", protocol: "http:" },
     WebSocket: class {
       constructor() {
+        onSocket?.();
         return socket;
       }
     },
     AudioContext: class {
-      audioWorklet = { addModule: async () => {} };
+      audioWorklet = { addModule };
       createMediaStreamSource() {
         return { connect() {} };
       }
@@ -1244,15 +1261,16 @@ async function capture(t, scheduler = new Skydive({ cancel() {} })) {
   }
   const adapter = new SpeechAdapter((phase) => phases.push(phase));
   t.after(() => adapter.stop());
-  await adapter.open(
-    {},
+  const opening = adapter.open(
+    auth,
     scheduler,
     () => {},
     () => failed++,
   );
-  assert.ok(port?.onmessage, "ready 之前已开始采音");
   return {
     adapter,
+    opening,
+    capturing: () => !!port?.onmessage,
     sent,
     phases,
     socket,
@@ -1264,10 +1282,146 @@ async function capture(t, scheduler = new Skydive({ cancel() {} })) {
       socket.readyState = 1;
       socket.onopen();
     },
-    emit: (type) => socket.onmessage({ data: JSON.stringify({ type }) }),
+    emit: (type, fields) =>
+      socket.onmessage({ data: JSON.stringify({ type, ...fields }) }),
     released: () => [stopped, closed, failed],
   };
 }
+
+async function capture(t, scheduler) {
+  const c = startCapture(t, { scheduler });
+  await c.opening;
+  assert.ok(c.capturing(), "ready 之前已开始采音");
+  return c;
+}
+
+for (const [micMs, wsMs] of [
+  [80, 30],
+  [30, 80],
+]) {
+  test(`并行开麦用时为两路较慢者（采音 ${micMs} ms，票据与握手 ${wsMs} ms）`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+    const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const start = Date.now();
+    const c = startCapture(t, {
+      permission: () => delay(micMs - 10),
+      addModule: () => delay(10),
+      auth: async () => {
+        await delay(wsMs - 10);
+        return { ticket: "test" };
+      },
+      onSocket: () =>
+        setTimeout(() => {
+          c.connect();
+          c.emit("ready", { voiceTraceId: "trace" });
+        }, 10),
+    });
+    const auth = JSON.stringify({ ticket: "test" });
+    // 每次推进后清空 Promise 队列，避免依赖机器性能。
+    for (let ms = 10; ms <= Math.max(micMs, wsMs); ms += 10) {
+      t.mock.timers.tick(10);
+      await flush();
+      if (ms === Math.min(micMs, wsMs)) {
+        if (micMs < wsMs) {
+          assert.equal(c.capturing(), true);
+          c.frame(1);
+          c.frame(2);
+          assert.deepEqual(c.sent, []);
+        } else {
+          assert.deepEqual(c.sent, [auth]);
+          assert.equal(c.capturing(), false);
+        }
+      }
+      if (c.phases.length) break;
+      assert.equal(c.adapter.phase, "connecting");
+    }
+    assert.equal(Date.now() - start, Math.max(micMs, wsMs));
+    assert.deepEqual(c.phases, ["listening"]);
+    assert.equal(c.adapter.traceId, "trace");
+    c.frame(3);
+    assert.deepEqual(c.sent, micMs < wsMs ? [auth, 1, 2, 3] : [auth, 3]);
+    await c.opening;
+  });
+}
+
+for (const reason of ["拒绝权限", "取消", "超时", "断连"]) {
+  test(`网络先就绪，等待麦克风时${reason}会关闭连接并清理迟到的音轨`, async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const permission = Promise.withResolvers();
+    const c = startCapture(t, { permission: () => permission.promise });
+    await flush();
+    assert.equal(c.adapter.socket, c.socket);
+    c.connect();
+    c.emit("ready");
+    if (reason === "拒绝权限") permission.reject(new Error("denied"));
+    if (reason === "取消") c.adapter.stop();
+    if (reason === "超时") t.mock.timers.tick(30000);
+    if (reason === "断连") c.socket.onclose();
+    await flush();
+    assert.equal(c.socket.readyState, 3);
+    assert.deepEqual(c.released(), [0, 0, reason === "取消" ? 0 : 1]);
+    await c.opening;
+    permission.resolve();
+    await flush();
+    assert.deepEqual(c.released(), [
+      reason === "拒绝权限" ? 0 : 1,
+      0,
+      reason === "取消" ? 0 : 1,
+    ]);
+    assert.deepEqual(c.phases, []);
+    assert.equal(c.capturing(), false);
+  });
+}
+
+test("麦克风初始化失败会中止票据请求，迟到的票据不能建连", async (t) => {
+  const ticket = Promise.withResolvers();
+  let signal;
+  const c = startCapture(t, {
+    auth: (s) => {
+      signal = s;
+      return ticket.promise;
+    },
+    addModule: async () => {
+      throw new Error("worklet");
+    },
+  });
+  await c.opening;
+  assert.ok(signal.aborted);
+  assert.deepEqual(c.released(), [1, 1, 1]);
+  ticket.resolve({ ticket: "late" });
+  await flush();
+  assert.equal(c.adapter.socket, undefined);
+});
+
+test("权限已允许但 Worklet 未就绪时取消，迟到的初始化不会恢复采音", async (t) => {
+  const module = Promise.withResolvers();
+  const c = startCapture(t, { addModule: () => module.promise });
+  await flush();
+  c.connect();
+  c.emit("ready");
+  assert.equal(c.adapter.phase, "connecting");
+  c.adapter.stop();
+  assert.deepEqual(c.released(), [1, 1, 0]);
+  assert.equal(c.socket.readyState, 3);
+  module.resolve();
+  await c.opening;
+  await flush();
+  assert.equal(c.capturing(), false);
+  assert.deepEqual(c.phases, []);
+  assert.deepEqual(c.sent, ["{}", "cancel"]);
+});
+
+test("申请票据失败会立即清空连接缓冲并停止采音", async (t) => {
+  const ticket = Promise.withResolvers();
+  const c = startCapture(t, { auth: () => ticket.promise });
+  await flush();
+  c.frame(1);
+  ticket.reject(new Error("offline"));
+  await c.opening;
+  assert.deepEqual(c.released(), [1, 1, 1]);
+  assert.equal(c.capturing(), false);
+  assert.deepEqual(c.sent, []);
+});
 
 test("PCM 起音仍更新电平并传输音频，不打断语义流", async (t) => {
   const { scheduler, calls } = streamingProbe();
@@ -1305,14 +1459,15 @@ test("ready 前不发 PCM，按序补发后切到实时帧，停录结束采音"
   assert.deepEqual(c.released(), [1, 1, 0]);
 });
 
-test("建连缓冲只保留最近 20 帧 PCM", async (t) => {
+test("建连缓冲只保留最近 40 帧 PCM", async (t) => {
   const c = await capture(t);
   c.connect();
-  for (let i = 0; i < 25; i++) c.frame(i);
+  for (let i = 0; i < 45; i++) c.frame(i);
+  assert.deepEqual(c.sent, ["{}"]);
   c.emit("ready");
   assert.deepEqual(
     c.sent.slice(1),
-    Array.from({ length: 20 }, (_, i) => i + 5),
+    Array.from({ length: 40 }, (_, i) => i + 5),
   );
 });
 

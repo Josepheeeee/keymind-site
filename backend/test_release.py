@@ -106,6 +106,7 @@ class Release(unittest.TestCase):
         self.enterContext(
             patch.dict(
                 os.environ,
+                KEYMIND_STARTUP_WARMUP="0",
                 KEYMIND_SNAPSHOT_DIR=str(self.root),
                 KEYMIND_MODEL="",
                 KEYMIND_VOICE="0",
