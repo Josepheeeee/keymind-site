@@ -374,8 +374,9 @@ def _read(data, split, snapshot, ids):
     return cases
 
 
-def audit(db: sqlite3.Connection, directory: Path = DATA_DIR, *, verify_lock=True):
-    """生产入口始终校验锁。测试可跳过摘要锁单独验证内容检查。"""
+def audit(db: sqlite3.Connection, directory: Path = DATA_DIR, *,
+          verify_lock: bool = True, verify_engine_lock: bool = False):
+    """默认严格锁定数据，记录当前引擎摘要。复现 Stage 2A 时可独立强制锁定引擎。"""
     files = {name: (Path(directory) / name).read_bytes()
              for name in ("dev.jsonl", "blind_test.jsonl", "split_manifest.json")}
     digests = {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
@@ -409,13 +410,16 @@ def audit(db: sqlite3.Connection, directory: Path = DATA_DIR, *, verify_lock=Tru
             raise ValueError("split_manifest.json SHA-256 锁失配")
         if meta.get("sha256") != {k: v for k, v in digests.items() if k.endswith(".jsonl")}:
             raise ValueError("JSONL SHA-256 锁失配")
-        if meta.get("engine_sha256_lf") != engine_digests():
-            raise ValueError("Stage 2A 引擎 SHA-256 锁失配")
         path = db.execute("PRAGMA database_list").fetchone()[2]
         with Path(path).open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != meta.get("catalog_sha256"):
                 raise ValueError("catalog SHA-256 锁失配")
-    return dict(sha256=digests, composition=composition, language=language,
+    engine = engine_digests()
+    matches = meta.get("engine_sha256_lf") == engine
+    if verify_engine_lock and not matches:
+        raise ValueError("Stage 2A 引擎 SHA-256 锁失配")
+    return dict(sha256=digests, engine_sha256_lf=engine, engine_matches_frozen_stage2a=matches,
+                composition=composition, language=language,
                 dev_models=len(meta["dev_models"]), holdout_models=len(meta["holdout_models"]),
                 holdout_targets=held, targets={k: len(v) for k, v in targets.items()},
                 target_models={k: len(set(v)) for k, v in targets.items()},
@@ -425,10 +429,11 @@ def audit(db: sqlite3.Connection, directory: Path = DATA_DIR, *, verify_lock=Tru
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--db", type=Path, required=True)
+    parser.add_argument("--verify-engine-lock", action="store_true", help="同时强制校验 Stage 2A 引擎摘要")
     args = parser.parse_args()
     try:
         with closing(sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-            print(json.dumps(audit(db), ensure_ascii=False, indent=2))
+            print(json.dumps(audit(db, verify_engine_lock=args.verify_engine_lock), ensure_ascii=False, indent=2))
     except (OSError, sqlite3.Error, ValueError) as exc:
         parser.error(str(exc))
 

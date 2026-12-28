@@ -7,6 +7,7 @@ import sqlite3
 import tempfile
 import unittest
 from dataclasses import asdict
+from itertools import combinations
 from pathlib import Path
 from unittest.mock import patch
 
@@ -40,6 +41,17 @@ class CatalogCase(unittest.IsolatedAsyncioTestCase):
         create_schema(self.db)
         register_schema(self.db, "keyboard", KEYBOARD_SCHEMA)
         register_schema(self.db, "mouse", MOUSE)
+
+    def add_versions(self, category, variants):
+        normalizer = Normalizer(self.db, category)
+        model = dict(model_id=category, category=category, brand="示例", model_name="样机", aliases=[],
+                     data_tier="experimental_v3", source_video_count=1, updated_at="2026")
+        save_model(self.db, model)
+        for i, variant in enumerate(variants):
+            rows = [dict(normalizer.attribute(k, v), source_bvid="BV1", source_quote=v,
+                         source_ts="0-1", inherited_from_model=0) for k, v in variant.items()]
+            save_version(self.db, model, normalizer.fields, version_id=f"{category}{i}", label=str(i),
+                         attributes=rows, narratives=[], clips=[], raw_keys=[])
 
 
 class ParserTests(CatalogCase):
@@ -149,6 +161,52 @@ class ParserTests(CatalogCase):
             self.assertEqual((await parser.parse("抓握", "mouse")).parser_mode, "offline")
             self.assertEqual(len(seen), 2)
 
+    async def test_live_text_candidates_resolution_and_exclusions(self):
+        register_schema(self.db, "mouse", {"sensor_model": Field("传感器型号", "text", aliases=("传感器",))})
+        self.add_versions("mouse", [dict(sensor_model=v) for v in
+                                   ("星河传感器V2", "Nova Max", "Nova Mini", "晶体Pro", "晶体 PRO")])
+        self.add_versions("keyboard", [dict(switch_name=v) for v in
+                                       ("暮色轴轻雾版", "清泉轴Pro", "清泉轴", "北辰轴V3")])
+        index = AttributeSchemaRetriever(self.db)
+        self.assertIn("sensor_model", index.retrieve("mouse", "星河二代", top_k=1))
+        requests = []
+
+        def handle(request):
+            messages = json.loads(request.content)["messages"]
+            requests.append(json.loads(messages[1]["content"])["fields"])
+            content = dict(hard_constraints={key: reply}, soft_query_facets=[])
+            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(content)}}]})
+
+        with patch.dict(os.environ, dict(KEYMIND_MODEL="mock", KEYMIND_API_KEY="fake"), clear=True):
+            parser = QueryParser(self.db, live=True, transport=httpx.MockTransport(handle))
+            self.addAsyncCleanup(parser.aclose)
+            for category, key, query, reply, expected in [
+                ("keyboard", "switch_name", "想要暮色轻雾版", "暮色轻雾版", "暮色轴轻雾版"),
+                ("keyboard", "switch_name", "清泉 pro", "清泉 PRO", "清泉轴Pro"),
+                ("keyboard", "switch_name", "要北辰三代，不要清泉 Pro", "清泉轴Pro", "北辰轴V3"),
+                ("mouse", "sensor_model", "要星河二代，别用Nova Max", "Nova Max", "星河传感器V2"),
+                ("mouse", "sensor_model", "只要 nova MINI", "nova mini", "Nova Mini"),
+                ("mouse", "sensor_model", "不留星河二代", "星河二代", None),
+                ("mouse", "sensor_model", "星河二代算了，改用 Nova Mini", "星河二代", "Nova Mini"),
+                ("mouse", "sensor_model", "要星河二代，不要未知款", "未知款", "星河传感器V2"),
+                ("mouse", "sensor_model", "晶体 PRO", "晶体 PRO", "晶体 PRO"),
+            ]:
+                with self.subTest(query=query):
+                    plan = await parser.parse(query, category)
+                    self.assertEqual(plan.parser_mode, "live")
+                    self.assertEqual(plan.hard_constraints, {key: expected} if expected else {})
+                    candidates = requests[-1][key]["candidate_values"]
+                    self.assertLessEqual(len(candidates), 10)
+                    if expected:
+                        self.assertIn(expected, candidates)
+                    self.assertNotIn("sensor_model" if category == "keyboard" else "switch_name", requests[-1])
+            reply = "晶体 pro"
+            ambiguous = await parser.parse(reply, "mouse")
+            self.assertNotIn(ambiguous.hard_constraints.get(key), ["晶体Pro", "晶体 PRO"])
+            key, reply = "color_family", "靛青"
+            self.assertEqual((await parser.parse(reply, "keyboard")).hard_constraints, {key: reply})
+            self.assertEqual((await parser.parse("不要靛青", "keyboard")).hard_constraints, {})
+
     async def test_live_amount_protocol(self):
         def handle(request):
             content = dict(hard_constraints=hard, soft_query_facets=[])
@@ -211,6 +269,40 @@ def assert_wireless_order(test, result):
         test.assertGreaterEqual(missing, previous_missing)
         test.assertLessEqual(card["scores"]["final"], previous_score)
         previous_missing, previous_score = missing, card["scores"]["final"]
+
+
+class JointFeasibilityTests(CatalogCase):
+    async def test_pairwise_possible_but_triple_impossible(self):
+        for category, yes, no, wanted in [
+            ("keyboard", ("是", "是", "250元"), ("否", "否", "450元"),
+             dict(has_knob=True, quiet_flag=True, price_fen={"max": 30000})),
+            ("mouse", ("26000", "55g", "抓握"), ("8000", "70g", "趴握"),
+             dict(dpi_max={"min": 16000}, weight_g={"max": 60}, grip_style="抓握")),
+        ]:
+            with self.subTest(category=category):
+                self.add_versions(category, [
+                    {k: (no if i == j else yes)[i] for i, k in enumerate(wanted)}
+                    for j in range(3)
+                ] + [{}])
+                engine = ProductRecallEngine(self.db, joint_feasibility=True)
+                self.addAsyncCleanup(engine.aclose)
+                for pair in combinations(wanted.items(), 2):
+                    result = await engine.recall(QueryPlan("", category, dict(pair)), mode="rule")
+                    self.assertEqual(result.hard_matched_total, 1)
+                plan = QueryPlan("", category, wanted)
+                legacy = await engine.recall(plan, mode="rule", joint_feasibility=False)
+                self.assertEqual(ids(legacy), [category + "3"])
+                result = await engine.recall(plan, mode="rule")
+                self.assertEqual((result.checked, result.rejected_total, ids(result)), (4, 4, []))
+
+    async def test_unmeasured_triple_is_not_a_contradiction(self):
+        self.add_versions("mouse", [dict(weight_g="55g", grip_style="抓握"),
+                                    dict(dpi_max="26000", grip_style="抓握"),
+                                    dict(weight_g="55g", dpi_max="26000")])
+        engine = ProductRecallEngine(self.db, joint_feasibility=True)
+        self.addAsyncCleanup(engine.aclose)
+        result = await engine.recall("至少16000dpi，净重不超60g，抓握", "mouse", mode="rule")
+        self.assertEqual((result.checked, result.unknown_passed_total), (3, 3))
 
 
 class RecallTests(CatalogCase):
@@ -574,6 +666,30 @@ class RecallTests(CatalogCase):
                                 for doc in self.ranker.calls[-1][1]))
             self.assertTrue(all(c["match_tier"] == "confirmed" for c in result.results[:20]))
             self.assertFalse(result.degraded)
+
+    async def test_partial_warmup_survives_second_chunk_failure(self):
+        class Interrupted(Vectors):
+            async def encode(self, texts):
+                vectors = await super().encode(texts)
+                if len(self.batches) == 2:
+                    raise httpx.ReadTimeout("mock")
+                return vectors
+
+        for i in range(15):
+            self.ingest(f"EX{i}", "399", "无线")
+        encoder = Interrupted()
+        plan = QueryPlan("仅查询", "keyboard")
+        result = await self.engine(encoder=encoder).recall(plan, mode="vector")
+        self.assertEqual(result.degrade_reason, "vector_ReadTimeout -> bm25")
+        with sqlite3.connect(self.cache) as db:
+            self.addCleanup(db.close)
+            self.assertEqual(db.execute("SELECT count(*) FROM embeddings").fetchone()[0], 20)
+        retried = await self.engine(encoder=encoder).recall(plan, mode="vector")
+        self.assertFalse(retried.degraded)
+        self.assertEqual([len(b) for b in encoder.batches], [20, 5, 5, 1])
+        self.assertEqual(encoder.batches[1], encoder.batches[2])
+        self.assertTrue(set(encoder.batches[0]).isdisjoint(encoder.batches[2]))
+        self.assertNotIn(plan.raw_query.encode(), self.cache.read_bytes())
 
     async def test_persistent_cache_by_model_and_hash_queries_never_persist(self):
         plan = QueryPlan("仅查询用词", "keyboard")

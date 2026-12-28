@@ -33,26 +33,31 @@ class _ClientPool:
     def _create(self, transport):
         return httpx.AsyncClient(transport=transport, timeout=self.timeout)
 
+    def _ready(self, loop, transport):
+        return self._client is not None and not self._client.is_closed and self._key == (loop, transport)
+
+    def _install(self, client, loop, transport):
+        if self._client and not self._client.is_closed and self._key and self._key[0] is loop:
+            loop.create_task(self._client.aclose())
+        self._client, self._key = client, (loop, transport)
+
     async def prepare(self, transport):
         # 初次加载系统证书不占用事件循环。并发编码只创建一个池。
         async with self._lock:
-            if self._client is None:
-                self._client = await asyncio.to_thread(self._create, transport)
-                self._key = (asyncio.get_running_loop(), transport)
+            loop = asyncio.get_running_loop()
+            if not self._ready(loop, transport):
+                client = await asyncio.to_thread(self._create, transport)
+                self._install(client, loop, transport)
 
-    def get(self, transport):
-        loop = asyncio.get_running_loop()
-        key = (loop, transport)
-        if self._client is None or self._client.is_closed or self._key != key:
-            if (
-                self._client is not None
-                and not self._client.is_closed
-                and self._key is not None
-                and self._key[0] is loop
-            ):
-                loop.create_task(self._client.aclose())
-            self._client = self._create(transport)
-            self._key = key
+    def get(self, transport, *, loop=None):
+        # 工作线程只取已准备好的客户端，创建和替换均由所属循环协调。
+        if loop is not None:
+            if not self._ready(loop, transport):
+                raise RuntimeError("客户端已失效")
+        else:
+            loop = asyncio.get_running_loop()
+            if not self._ready(loop, transport):
+                self._install(self._create(transport), loop, transport)
         return self._client
 
     async def aclose(self):
@@ -85,15 +90,24 @@ class Embeddings:
         self.model = model
         self.key = key
         self.transport = transport
-        self._pool = _ClientPool(timeout=2.0)
+        self._pool = _ClientPool(timeout=8.0)
 
     async def _encode_batch(self, texts):
         headers = {"Authorization": "Bearer " + self.key} if self.key else {}
         client = self._pool.get(self.transport)
-        response = await client.post(
-            self.url, json={"model": self.model, "input": texts}, headers=headers
-        )
-        response.raise_for_status()
+        for delay in (0, .25, .5):
+            if delay:
+                await asyncio.sleep(delay)
+            response = await client.post(
+                self.url, json={"model": self.model, "input": texts}, headers=headers
+            )
+            if response.status_code != 429:
+                break
+        if not response.is_success:
+            # HTTPStatusError 默认携带原始请求和响应，仅保留状态码与操作名。
+            request = httpx.Request("POST", "/embeddings")
+            raise httpx.HTTPStatusError(f"向量请求失败 HTTP {response.status_code}", request=request,
+                                        response=httpx.Response(response.status_code, request=request))
         data = response.json()["data"]
         vectors = [None] * len(texts)
         for row in data:
@@ -163,12 +177,17 @@ class Reranker:
             key = key or os.getenv("DASHSCOPE_API_KEY")
         return cls(url or cls.DASH, model, key) if model and (url or key) else None
 
-    def __init__(self, url, model, key=None, transport=None):
+    def __init__(self, url, model, key=None, transport=None, *, timeout=1.5):
         url = url.rstrip("/")
         self.dash = url.endswith("/text-rerank")
         self.url = url if self.dash or url.endswith("/rerank") else url + "/rerank"
         self.model, self.key, self.transport = model, key, transport
+        self.timeout = timeout
         self._pool = _ClientPool(timeout=1)
+
+    async def client(self):
+        await self._pool.prepare(self.transport)
+        return await asyncio.to_thread(self._pool.get, self.transport, loop=asyncio.get_running_loop())
 
     async def rank(self, query, documents, top_n):
         limit = min(top_n, len(documents))
@@ -180,8 +199,8 @@ class Reranker:
                    if self.dash else dict(model=self.model, **inputs, top_n=limit))
         headers = {"Authorization": "Bearer " + self.key} if self.key else {}
         try:
-            client = self._pool.get(self.transport)
-            async with asyncio.timeout(1.5):
+            async with asyncio.timeout(self.timeout):
+                client = await self.client()
                 response = await client.post(self.url, json=payload, headers=headers)
                 response.raise_for_status()
                 data = response.json()

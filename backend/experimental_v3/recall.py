@@ -225,10 +225,12 @@ def _filter(db, plan, lenient, joint_feasibility=False):
     if not pool or known.keys() - feasible.keys():
         return checked, {}
     if joint_feasibility and len(constraints) >= 2 and all(item.missing for item in pool.values()):
-        # 在全品类上比较同版证据。没有共同测量的字段对不能证明组合无解。
-        for left, right in combinations(known, 2):
-            if not known[left].isdisjoint(known[right]) and feasible[left].isdisjoint(feasible[right]):
-                return checked, {}
+        # 只有同版测过整个子集才可据此拒答。限制阶数，避免宽表的全幂集枚举。
+        for size in range(2, min(len(known), 6) + 1):
+            for subset in combinations(known, size):
+                if (set.intersection(*(known[k] for k in subset))
+                        and not set.intersection(*(feasible[k] for k in subset))):
+                    return checked, {}
     return checked, pool
 
 
@@ -264,7 +266,10 @@ def _lexical(pool, text):
 class _VectorIndex:
     """模型名与正文摘要构成复合主键。SQLite 事务原子提交，缓存中没有查询和文档正文。"""
 
-    def __init__(self, encoder, model_name, cache_path):
+    def __init__(self, encoder, model_name, cache_path, *, batch_size=20):
+        if type(batch_size) is not int or batch_size < 1:
+            raise ValueError("向量批大小必须为正整数")
+        self.batch_size = batch_size
         self.encoder = encoder
         self.model = model_name or getattr(encoder, "model", None) or getattr(encoder, "model_name", None)
         self.path = Path(cache_path) if cache_path and self.model else None
@@ -294,9 +299,11 @@ class _VectorIndex:
         async with self.lock:
             cached = await asyncio.to_thread(self._cache, docs)
             missing = [key for key in docs if key not in cached]
-            if missing:
-                vectors = await self.encoder.encode([docs[key] for key in missing])
-                updates = dict(zip(missing, validate_vectors(vectors, len(missing)), strict=True))
+            # 每块独立提交。超时或限流只丢失当前块，下次按摘要续传。
+            for start in range(0, len(missing), self.batch_size):
+                chunk = missing[start:start + self.batch_size]
+                vectors = await self.encoder.encode([docs[key] for key in chunk])
+                updates = dict(zip(chunk, validate_vectors(vectors, len(chunk)), strict=True))
                 await asyncio.to_thread(self._cache, docs, updates)
                 cached.update(updates)
         query, = validate_vectors(await self.encoder.encode([text]), 1)
@@ -324,7 +331,7 @@ async def _rerank(ranker, query, documents):
             if asyncio.current_task() is task:
                 response = received
 
-        hooks = ranker._pool.get(ranker.transport).event_hooks["response"]
+        hooks = (await ranker.client()).event_hooks["response"]
         hooks.append(observe)
         try:
             order = await ranker.rank(query, documents, size)

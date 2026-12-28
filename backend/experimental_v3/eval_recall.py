@@ -215,7 +215,8 @@ def _connect(path):
 
 
 async def _batch(path, cases, end_to_end, encoder):
-    engine = ProductRecallEngine(path, encoder=encoder, reranker=OfflineReranker(), cache_path=None)
+    engine = ProductRecallEngine(path, encoder=encoder, reranker=OfflineReranker(),
+                                 cache_path=None, joint_feasibility=True)
     try:
         snapshot = ood.Snapshot(engine.db)
         return [await _case(engine, snapshot, case, end_to_end) for case in cases]
@@ -236,13 +237,14 @@ async def _live(path, cases, end_to_end, metadata):
         stack.push_async_callback(client.aclose)
         ranker = Reranker.configured()
         if not ranker and os.getenv("DASHSCOPE_API_KEY"):
-            ranker = Reranker(Reranker.DASH, "text-rerank", os.environ["DASHSCOPE_API_KEY"])
+            model = os.getenv("KEYMIND_RERANK_MODEL", "gte-rerank-v2").strip() or "gte-rerank-v2"
+            ranker = Reranker(Reranker.DASH, model, os.environ["DASHSCOPE_API_KEY"])
         if not ranker:
             raise ValueError("缺少真实重排配置，未进行真实评测")
         stack.push_async_callback(ranker.aclose)
         encoder = _MeasuredEncoder(client)
         engine = ProductRecallEngine(path, live=True, encoder=encoder, reranker=ranker,
-                                     cache_path=LOCAL / "embeddings_cache.sqlite3")
+                                     cache_path=LOCAL / "embeddings_cache.sqlite3", joint_feasibility=True)
         stack.push_async_callback(engine.aclose)
         preview = engine.parser.preview
         metadata.update(encoder=client.model, reranker=ranker.model,
@@ -264,6 +266,8 @@ def evaluate(path, split="all", *, live=False, end_to_end=False, workers=3):
                 raise ValueError(f"预检后文件被修改 {filename}")
             cases.extend(json.loads(line) for line in data.splitlines())
         metadata = dict(mode="live" if live else "offline", sha256=audit["sha256"],
+                        engine_sha256_lf=audit["engine_sha256_lf"],
+                        engine_matches_frozen_stage2a=audit["engine_matches_frozen_stage2a"],
                         plan="end_to_end_parse" if end_to_end else "use_expected_plan",
                         workers=1 if live else workers)
         if not live:

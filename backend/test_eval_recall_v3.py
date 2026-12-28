@@ -51,9 +51,37 @@ class LeakageTests(unittest.TestCase):
         self.assertEqual(audit["language"]["jargon_overlap"], [])
         self.assertEqual(audit["composition"]["switch_disambiguation"], 8)
 
+    def test_data_lock_is_independent_of_engine_provenance(self):
+        drift = {"query.py": "changed"}
+        with patch.object(ood, "engine_digests", return_value=drift):
+            audit = ood.audit(self.db, self.path)
+            self.assertEqual(audit["engine_sha256_lf"], drift)
+            self.assertIs(audit["engine_matches_frozen_stage2a"], False)
+            with self.assertRaisesRegex(ValueError, "Stage 2A 引擎 SHA-256 锁失配"):
+                ood.audit(self.db, self.path, verify_engine_lock=True)
+        manifest = self.path / "split_manifest.json"
+        frozen = json.loads(manifest.read_bytes())["engine_sha256_lf"]
+        with patch.object(ood, "engine_digests", return_value=frozen):
+            self.assertTrue(ood.audit(self.db, self.path, verify_engine_lock=True)["engine_matches_frozen_stage2a"])
+        with patch.object(ood.hashlib, "file_digest") as digest:
+            digest.return_value.hexdigest.return_value = "changed"
+            with self.assertRaisesRegex(ValueError, "catalog SHA-256"):
+                ood.audit(self.db, self.path)
+        manifest.write_bytes(manifest.read_bytes() + b" ")
+        with self.assertRaisesRegex(ValueError, "split_manifest.json SHA-256"):
+            ood.audit(self.db, self.path)
+
     def test_duplicate_query_despite_punctuation(self):
         self.blind[0]["query"] = "。" + self.dev[0]["query"] + "！"
         self.fails("duplicate query")
+
+    def test_eval_metadata_records_current_engine(self):
+        with (patch.object(bench, "OfflineEncoder"), patch.object(bench, "_batch", return_value=[]),
+              patch.object(bench, "summarize", return_value={})):
+            metadata = bench.evaluate(CATALOG, "dev", workers=1)["metadata"]
+        frozen = json.loads((self.path / "split_manifest.json").read_bytes())["engine_sha256_lf"]
+        self.assertEqual(metadata["engine_sha256_lf"], ood.engine_digests())
+        self.assertEqual(metadata["engine_matches_frozen_stage2a"], frozen == ood.engine_digests())
 
     def test_high_bigram_overlap(self):
         self.blind[-1]["query"] = self.dev[0]["query"] + "呢"
@@ -218,6 +246,20 @@ class CardTests(unittest.IsolatedAsyncioTestCase):
         for track in ("B2", "B3", "B3+R"):
             self.assertEqual(bench.summarize([dict(row, expect_reject=False)], track)["degraded"], 1)
             self.assertEqual(row["tracks"][track]["top10"], row["tracks"]["B1"]["top10"])
+
+    async def test_evaluation_joint_gate_and_default_rerank_model_without_network(self):
+        config = dict(KEYMIND_EMBEDDING_MODEL="text-embedding-v4", DASHSCOPE_API_KEY="fake",
+                      KEYMIND_RERANK_MODEL="  ")
+        with (patch.object(bench, "load_config"), patch.dict("os.environ", config, clear=True),
+              patch.object(bench, "ProductRecallEngine", return_value=self.engine) as factory,
+              patch("httpx.AsyncClient.send", side_effect=AssertionError("离线越界")) as send):
+            metadata = {}
+            await bench._live(CATALOG, [], False, metadata)
+            self.assertEqual(metadata["reranker"], "gte-rerank-v2")
+            self.assertIs(factory.call_args.kwargs["joint_feasibility"], True)
+            await bench._batch(CATALOG, [], False, self.engine.index.encoder)
+            self.assertIs(factory.call_args.kwargs["joint_feasibility"], True)
+            send.assert_not_called()
 
     async def test_live_without_configuration_stops(self):
         with patch.object(bench, "load_config"), patch.dict("os.environ", {}, clear=True):

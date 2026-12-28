@@ -1,7 +1,9 @@
+import asyncio
 import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -91,6 +93,82 @@ class RetrievalTests(unittest.IsolatedAsyncioTestCase):
                         lambda req: httpx.Response(200, json={"results": [{"index": -1}]})]:
             client.transport = httpx.MockTransport(handler)
             self.assertEqual(await client.rank("问", ["甲", "乙"], 2), [0, 1])
+
+    async def test_rerank_deadline_includes_prepare_and_blocking_get(self):
+        async def stalled_prepare(transport):
+            await asyncio.sleep(5)
+
+        def stalled_get(*args, **kwargs):
+            time.sleep(.3)
+            raise TimeoutError
+
+        for method, stall in [("prepare", stalled_prepare), ("get", stalled_get)]:
+            with self.subTest(method=method):
+                ranker = Reranker("https://example.invalid", "mock", timeout=.05,
+                                  transport=httpx.MockTransport(lambda r: httpx.Response(500)))
+                self.addAsyncCleanup(ranker.aclose)
+                with patch.object(ranker._pool, method, side_effect=stall) as blocked:
+                    start = time.monotonic()
+                    self.assertEqual(await ranker.rank("问", ["甲", "乙"], 2), [0, 1])
+                    self.assertLess(time.monotonic() - start, .25)
+                    blocked.assert_called_once()
+
+    async def test_rerank_reuses_preinstalled_hook(self):
+        ranker = Reranker("https://example.invalid", "mock", transport=httpx.MockTransport(
+            lambda r: httpx.Response(200, json={"results": [{"index": 1}]})))
+        self.addAsyncCleanup(ranker.aclose)
+        self.assertEqual(ranker.timeout, 1.5)
+        seen = []
+
+        async def observe(response):
+            seen.append(response.status_code)
+
+        client = ranker._pool.get(ranker.transport)
+        client.event_hooks["response"].append(observe)
+        self.assertEqual(await ranker.rank("问", ["甲", "乙"], 1), [1])
+        self.assertIs(client, ranker._pool.get(ranker.transport))
+        self.assertEqual(seen, [200])
+
+    async def test_embedding_rate_limit_retry_and_safe_failure(self):
+        for status, success, attempts in [(429, True, 2), (429, False, 3), (403, False, 1)]:
+            with self.subTest(status=status, success=success):
+                seen = []
+
+                def handle(request):
+                    seen.append(request.extensions["timeout"]["read"])
+                    if success and len(seen) > 1:
+                        return httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.]}]})
+                    return httpx.Response(status, text="private-body")
+
+                client = Embeddings("https://example.invalid", "mock", "private-key", httpx.MockTransport(handle))
+                self.addAsyncCleanup(client.aclose)
+                with patch("backend.infrastructure.retrieval.asyncio.sleep") as sleep:
+                    if success:
+                        self.assertEqual(await client.encode(["private-input"]), [[1.]])
+                    else:
+                        with self.assertRaises(httpx.HTTPStatusError) as caught:
+                            await client.encode(["private-input"])
+                        self.assertNotIn("private", repr(caught.exception))
+                        self.assertNotIn("authorization", caught.exception.request.headers)
+                        self.assertEqual(caught.exception.request.content, b"")
+                        self.assertEqual(caught.exception.response.content, b"")
+                    self.assertEqual(sleep.await_count, attempts - 1)
+                    self.assertEqual(seen, [8.] * attempts)
+
+    async def test_embedding_backoff_obeys_outer_timeout(self):
+        seen = []
+
+        def handle(request):
+            seen.append(request)
+            return httpx.Response(429)
+
+        client = Embeddings("https://example.invalid", "mock", "fake", httpx.MockTransport(handle))
+        self.addAsyncCleanup(client.aclose)
+        await client.prepare()
+        with self.assertRaises(TimeoutError):
+            async with asyncio.timeout(.05):
+                await client.encode(["query"])
+        self.assertEqual(len(seen), 1)
 
     async def test_standard_http(self):
         requests = []

@@ -66,6 +66,7 @@
 
 #### 三、主站后端接入改造与召回联合拒答门禁（T2）
 
+- [x] **E20 召回修复（离线）**：重排冷启动计入时限，向量分块续建并限制 429 重试，按品类解析文本属性，主站与评测启用 2–6 项联合校验。数据锁与引擎摘要分开核验，复测见[维护手册](上线与维护.md)。真实五路评测仍单独跟踪。
 - [x] **T2 · 主站后端接入新台账、召回引擎与知识速查（[composition.py](../backend/composition.py)、[catalog_v3_adapter.py](../backend/infrastructure/catalog_v3_adapter.py)、[api.py](../backend/presentation/api.py)）**：支持通过 `KEYMIND_CATALOG_V3` 只读加载 `catalog_v3.db`、在 `/api/v1/catalog/browse` 与 `/api/v1/catalog/preview/stream` 接入 `ProductRecallEngine`、新增 `/api/v1/knowledge/lookup` 标签科普速查接口、对齐 24 核心字段 Schema（含 6 项新增筛选项与 `keycap/switch` 的 `coming_soon` 状态），并安全托管 `/api/v1/media/v3/`（支持同版录音 `Range` 试听）。
 - [x] **补齐「组合无解」联合拒答门禁**：在 [recall.py](../backend/experimental_v3/recall.py) 增加 opt-in `joint_feasibility=True` 跨字段成对联合可行性校验并补单测回归（200 项后端单测全通过）。
 - [ ] **在预览服务器执行 E20 真实 `--live` 五路评测**：使用预览机已配置的真实向量/重排与大模型接口运行 `python -m backend.experimental_v3.eval_recall --live`（含 `--end-to-end-parse`），并将结果回填至 [E20 报告](experiments/E20/REPORT.md)。
