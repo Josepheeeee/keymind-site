@@ -69,6 +69,8 @@
 
 #### 五、性能与语音体验优化待办（冷启动与实时 RAG 稳定性）
 
+> 完整实验口径、数据表与三路 3D 视觉对照图见 [E21 实验报告](experiments/E21/REPORT.md)。
+
 - [x] **3D 模型冷启动加载慢优化**（瓶颈分析、三路实测数据与方案见[设计文档 13 第 3.4 节](technical/13-真实商品照片3D建模与新版卡片交互设计.md#34-已知性能瓶颈与优化方向3d-模型冷启动加载慢)与[部署设计第 3.1 节](technical/08-部署运维与CICD设计.md#31-静态资源与媒体加速演进oss与cdn规划)）：已完成本机代码层全套解耦优化并保留 OSS + CDN 远期规划（暂未引入 OSS 代码）：
   - **缓存分级与传输压缩**：抽离无框架依赖纯函数 [cache_headers.py](../backend/presentation/cache_headers.py) 接入 [api.py](../backend/presentation/api.py)（`/assets/*`、V3 内容寻址媒体与版本化 `/models/keyboard3d/*?v=2` 返回 `public, max-age=31536000, immutable`；未版本化模型与片段返回 `max-age=86400`；动态 `/api/v1/*`、HTML 与错误响应严格保持 `no-store`），[keymind.conf](../deploy/nginx/keymind.conf) 启用 `gzip_comp_level 5`（保留 SSE `gzip off`）；
   - **三路压缩对照实验与 Meshopt 落地**：离线脚本 [optimize_keyboard_glb.mjs](../tools/optimize_keyboard_glb.mjs) 与 Chrome 基准 [bench_3d_coldstart.py](../backend/bench_3d_coldstart.py) 完成 54 次真实 Headless Chrome 冷启动对照（Original vs Meshopt vs Draco，1920×1200）；最终选定 **Meshopt + 16 位高精度量化 + 离线 `softenLip` 法线烘焙**（运行时与离线共用 [geometry.ts](../frontend/src/features/keyboard3d/geometry.ts)，独立 [modelLoader.ts](../frontend/src/features/keyboard3d/modelLoader.ts)，无需独立 WASM 文件）：38 个 GLB 总大小 `19.48 -> 4.14 MiB`（**-78.74%**），Gzip-5 `9.58 -> 2.69 MiB`（**-71.92%**）；10 Mbps / 30 ms 限速冷启动首帧中位数 Standard `4,016 -> 2,975 ms`（**-25.91%**）、MOA `4,424 -> 2,152 ms`（**-51.36%**）；双样板画质 PSNR 均 > 57 dB（肉眼零可见退化）；
