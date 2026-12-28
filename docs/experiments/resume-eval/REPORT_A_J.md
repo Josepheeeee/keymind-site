@@ -1,376 +1,365 @@
-# KeyMind 公开版本与发布验证审计
+# KeyMind A / J 复核：E19 公开版本、回归与发布边界
 
-**实验 A 与 J　·　2026-12-28　·　Windows 隔离副本　·　未发布**
+**结论：可展示指定提交的应用能力，不具备正式发布条件。** 核对对象为 [语义分支 E19](https://github.com/Josepheeeee/keymind-site/tree/8e18ea01caf3f7639a8044f12d678f6c74833f09)，不是公开默认分支，也不是主工作区当前的归档分支。按最新版账本标题所指的实现或证据，E19 包含 **25/44**，同口径 main 包含 **15/44**。这是逐条版本判定，不是测试通过率，更不是可以照抄进简历的条数。
 
-| 决策 | 本轮证据 |
-|---|---|
-| 投递时给出版本 | 44 条主张中，18 条在主线有完整实现或所述历史报告。其余 26 条包含个人陈述、跨分支功能、待证指标或不采用项。语义、V3 和采集功能须附各自分支。 |
-| 主线回归 | Node 36/36、后端发现 51/51。指定组合 11 项通过，另有 1 个模块导入错误。同提交 GitHub CI 成功。本机常规 Chrome 两轮均在手机试听处失败，单独加观测后通过。 |
-| 价格与回退 | 模拟目录与造例的 39,720 项断言通过。指定故障 4/4 阻断。回退并回读 10/10，按清单向上整秩 P50 为 547.91 ms，P95 为 1272.80 ms。 |
-| 音频可信范围 | 153/1,129 个版本有 WAV 绑定，覆盖 13.55%。436 段文件均通过完整性检查，全部记录的 `version_verified=false`。原片错绑率未测。 |
-| 发布决定 | 主线缺部署套件，带套件的语义和部署分支仍有临时回听入口，按清单停止打包。未推送、未发布、未改变现有服务。 |
+- **回归**：补建样例和隔离补依赖后，定向 32/32、Node 185/185；后端最终 366 通过、18 跳过，无失败或错误。样例 Chrome 两个视口均通过。首跑缺库、缺包、超时断言和扩展实验时限失败均保留在下文。
+- **交付**：公共计价断言 39,720/39,720；门禁阻断 4/4，回退并读验 10/10，中位 973.197 ms。临时标记仍有 12 文件、14 行，**停止候选打包**。未部署、未发布、未重启服务。
+- **媒体**：只读库中 153/1,129 版有录音（13.55%），436 段 WAV 完整；没有一段被标为版本已终验。完整性不表示绑定正确，也不证明正式价格。
 
-[逐项证据](claim_map.json) · [本机套件](suites.json) · [CI 作业](ci_jobs.json) · [价格](price_audit.json) · [发布](release_audit.json) · [部署](deploy_audit.json) · [V3](v3_audit.json) · [文件校验单](SHA256SUMS.txt)
+## 运行范围与指纹
 
-## 运行范围与版本指纹
+首条命令 `git rev-parse HEAD` 输出 `8e18ea01caf3f7639a8044f12d678f6c74833f09`，与要求逐字匹配；随后确认根目录和干净的 detached HEAD。首份审计快照 2026-12-28T17:53:15+08:00，末次状态快照 2026-12-28T18:15:26+08:00，均为本机带时区时间；SSH 和 GitHub 记录另按 UTC 标注。检出根目录为 `C:\Users\33969\AppData\Local\Temp\keymind-e19-swarm\wt-e19-aj`。公开 main 是 S 的祖先（`git merge-base --is-ancestor` 退出 0）；`git rev-list --count af094ec..HEAD` 为 38，`git diff --shortstat af094ec HEAD`：238 files changed, 37606 insertions(+), 1649 deletions(-)。
 
-- 首次远端快照为 2026-12-28T15:13:45.639111+08:00，仓库复核为 2026-12-28T15:32:48.671004+08:00。本机用东八区，Actions 和服务器保留 UTC。计时取框架输出或单调时钟。
-- 隔离目录为 `C:\Users\33969\AppData\Local\Temp\keymind-swarm\wt-aj`，Python 为 `C:\Users\33969\AppData\Local\Temp\keymind-swarm\wt-aj\.venv\Scripts\python.exe`。主工作区 `C:\Users\33969\Documents\internship\keymindsite` 的跟踪文件只做 Git 只读检查。所有产物位于 `C:\Users\33969\Documents\internship\keymindsite\.local\resume-eval\20261228-swarm\lane1_AJ`。按唯一写入目录的硬约束，`price_audit.py` 也放在这里，从隔离克隆执行。
-- 两处均为 `main`，HEAD 与公开 `af094ec6fa1cac1f74405e6f5eb79cb70a776055` 一致。隔离库前后干净。主工作区保留 11 份未提交文档，状态和差异统计在复核前后相同，未用未提交内容证明公开功能。主工作区的远端跟踪引用在首次与后续读取间有所增加。本次 Git 抓取仅写交付目录中的独立裸库，未对主工作区执行 fetch，引用变化来源未核定。
-- `Windows-11-10.0.26300-SP0`，PowerShell 5.1.26100.10248，Python 3.12.10，Node v22.24.0，Chrome 159.0.8154.113，git version 2.55.0.windows.3，gh version 2.101.0。虚拟环境使用 AgentScope 2.0.13、FastAPI 0.168.4、httpx 0.29.0。其余包版本、分支、工作树和差异见 [run_metadata.json](run_metadata.json)。
-- 测试设置 `PYTHONUTF8=1`、`NO_PROXY=127.0.0.1,localhost` 并禁止生成字节码。临时目录定向到交付目录。主套件使用本地识别配置，禁用云模型和语音留存。测试内的模型、识别 SDK 和临时回环服务按夹具运行。本次未调用付费模型。
+主工作区只读检查：`codex/resume-eval-archive`，HEAD `58bf677d96a253b114939571204b63bd66abc283`，原有 11 份文档修改。通过 `git --no-optional-locks` 读取 HEAD、分支、短状态和差异统计；前后四项均相同，未把这些文档作为 S 的证据。主工作区仅在指定的忽略目录写入工件。检出末态仍干净，两处既有依赖联接保留，测试用 `.local` 临时联接已移除。[起始状态与分支清单](context.json) · [末态](final_status.json) · [联接核对](suites_cleanup.json)
 
-| 输入文件或数据 | SHA-256，按实际文件字节 |
+运行平台：Windows-11-10.0.26300-SP0；Python 3.12.10、Node v22.24.0、git version 2.55.0.windows.3、gh version 2.101.0 (2026-09-15)。使用检出的 `.venv` 和既有 `frontend/node_modules`，不覆盖共享依赖。以 `docs/TASKS.md` 的 Phase 4、`docs/PRD.md` 的 V02/V09 与技术设计中的发布边界为准，本次只审计，不修改产品或学习进度。
+
+| 输入（SHA-256 按本机文件字节） | 摘要 |
 | --- | --- |
-| 02_KeyMind主张证据账本.md | `d3ac83e6d08e10f6247407381880fa56940dc4ee3f37e0fc3eaf7c6afe25a540` |
+| 02_KeyMind主张证据账本.md | `567817e52639a8b5bf071d1577c90a9d21a264ade2acbb3c070eaa3b9dbe854d` |
 | 03_待补指标实验清单.md | `3006d7abb359d5054a38b6e9941910d3b810b63d78242ff89301c6dbbd2f5f60` |
+| 上轮 REPORT_A_J.md | `be266511e3522d06ad2de9d9f0dbbf6623e8f3ad324f421f4951d902dd860e15` |
 | ci.yml | `75f5219ca605e67fd732d0e9594e6cd2b3b274d3998971b7e7ed6af8bc3fb765` |
-| README.md | `d4ee46e8f3e437e6fc68989bdb04b2488e5c713e9839524ec3930c4394549dc3` |
-| public/catalog.js | `8e83d013d77a2de28f7e8165a11c4dc436c5946180702820eec88a5d3c3a70f7` |
-| .local/sample.db | `a8dd60388115ca36d9273c5eede1aff1531f41b780a72eeedcbde4b8c3542b04` |
-| backend/release.py | `f22eea8b3f22cae51cfa1ce6ae17b24015772b316664a710d65b64842a5c36a2` |
-| aliyun / catalog_v3.db | `35dd6b9ae228ac086bb0de9d803862fa0697da50723242779de43fb0c778a774` |
-| aliyun / media/manifest.json | `19623c8e637b778a9fccacf473d89af30f349c7f7deb02b8fa6c4deda71e89b0` |
+| release.py | `f22eea8b3f22cae51cfa1ce6ae17b24015772b316664a710d65b64842a5c36a2` |
+| catalog.py | `15f600349f3a3b4dfeb321de71e6ce6cbd4cd10c955b08441801ec68c4170248` |
+| catalog.js | `8e83d013d77a2de28f7e8165a11c4dc436c5946180702820eec88a5d3c3a70f7` |
+| README.md | `93c9f36ded19e2046f3d07187581f4b85fbc62ca06131b252306917fdc69006b` |
 
-本地文件摘要保留 Windows 换行。Git blob 对应的内容摘要和文件存在性见 [evidence_index.json](evidence_index.json)。服务器库与清单在远端计算摘要，未复制数据文件。
+Git blob 的原始字节摘要与行号索引见 [git_evidence.json](git_evidence.json)；Windows 工作树可能使用 CRLF。账本引用的专题报告只核对存在性和 SHA-256，见 [ledger_reports.json](ledger_reports.json)，没有复跑其他实验的付费模型或真人测量。
 
-## 实验 A　公开版本与简历主张
+## 与上一轮 20261228-swarm 的关键差异
 
-### 分支和账本偏差
+上轮列重新读取旧目录的 JSON、脱敏日志与报告并计算摘要；它是历史观测，不是本次又运行了 main。两轮的输入账本不是同一文本，先比口径，再比结果。[两轮原始对照及指纹](comparison.json) · [上轮套件日志复核](suites_baseline.json) · [价格与回退对照](price_release_comparison.json)
 
-两次 `ls-remote` 输出一致，并与独立裸库的全部分支顶端一致。[原始输出](ls-remote.log) 的 `HEAD` 指向 `main`，另有拉取请求引用，不计入分支。以下代号用于缩短链接。
-
-| 代号 | 公开分支或历史提交 | 完整 SHA |
-| --- | --- | --- |
-| S | codex/e19-semantic-skydive | [8e18ea01caf3f7639a8044f12d678f6c74833f09](https://github.com/Josepheeeee/keymind-site/tree/8e18ea01caf3f7639a8044f12d678f6c74833f09) |
-| D | codex/ecs-deploy-kit | [2122194f280e0d02a9bd8086911f0aa6e7ac5931](https://github.com/Josepheeeee/keymind-site/tree/2122194f280e0d02a9bd8086911f0aa6e7ac5931) |
-| — | codex/keymind-context-guide | `c9ecb541407dd4e2792f05a2d976719ac240cd9f` |
-| — | codex/keymind-voice-design | `7ecd9e3a9861ddc40b07666df066ed0bab17ec5b` |
-| — | codex/voice-hud-recording | `d23a1e7c865364bea57bb930a7fb955d134930b3` |
-| M | main | [af094ec6fa1cac1f74405e6f5eb79cb70a776055](https://github.com/Josepheeeee/keymind-site/tree/af094ec6fa1cac1f74405e6f5eb79cb70a776055) |
-| P | optimize_data_pipeline | [79f585e7a2feac4ec3a583890f0d04d794d9cba1](https://github.com/Josepheeeee/keymind-site/tree/79f585e7a2feac4ec3a583890f0d04d794d9cba1) |
-| H | 账本中的旧语义顶端 | [ccec7ed72c683009ecf6fc2209246a68388427ca](https://github.com/Josepheeeee/keymind-site/tree/ccec7ed72c683009ecf6fc2209246a68388427ca) |
-| L | 账本中的主站实现版本 | [646f9ef5fcb18d4350821cce1577c70ea5e3d835](https://github.com/Josepheeeee/keymind-site/tree/646f9ef5fcb18d4350821cce1577c70ea5e3d835) |
-
-- `ccec7ed` 与 `646f9ef` 均可从公开语义分支 S 追溯。E19、E20 各自的报告 blob 在 H、L、S 三个提交相同。S 还含 E21。M 不含 E19、E20、V3 专项目录或部署包。
-- 账本的本地采集提交 `4605772` 在抓取对象中无法解析，`gh api` 返回 HTTP 422，提示未找到提交。只以 P 中已核实的文件为采集证据，不能断言两版相同。三个历史短 SHA 的匿名 REST 请求均遇 403，随后用 CLI 复核。[提交 API 结果](commit_api.json) 与下文匿名网页核验分开统计。
-- 主线、语义、采集历史中按 Git 作者名去重分别有 2、3、3 个字符串。别名和自动化身份都可能产生差异，无法据此计算开发人数。学历、实习窗口和独立开发归属仍以本人材料为准。
-
-### 匿名链接与 README
-
-匿名 GET 共 110 个去重地址，110 个返回 HTTP 200。含 6 个提交树、84 个文件页、14 个仓内图片地址、6 个共用外部徽章。文件和目录页另查仓库标题及 HTML 中的完整 SHA，图片另查类型。`Invoke-WebRequest -UseBasicParsing` 复核其中 41 个，包括两版 README 的全部图片和关键链接，均为 HTTP 200。另一个网页读取工具曾未能打开主线树，以上依据本机真实 GET。
-
-M、S 各有 7 张仓内图，按提交下载 raw 内容并比对 Git 文件的 SHA-256，14/14 一致。两版之间只有 `voice-duplex-flow.svg` 内容不同。外部徽章只核访问与类型。HTTP 不传送行锚点，行号另按对应提交文件长度检查。
-
-[主检查](http_checks.json) · [补充页](http_more.json) · [PowerShell 复核](iwr.json) · [计数](coverage.json)
-
-| README 仓内图片 | M 原图 | S 原图 | 跨版比较 |
-| --- | --- | --- | --- |
-| docs/assets/interaction-comparison.svg | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/assets/interaction-comparison.svg) | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/assets/interaction-comparison.svg) | 相同 |
-| docs/assets/pine-agent.png | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/assets/pine-agent.png) | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/assets/pine-agent.png) | 相同 |
-| docs/assets/pine-compare.png | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/assets/pine-compare.png) | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/assets/pine-compare.png) | 相同 |
-| docs/assets/pine-search.gif | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/assets/pine-search.gif) | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/assets/pine-search.gif) | 相同 |
-| docs/assets/pine-typing.gif | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/assets/pine-typing.gif) | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/assets/pine-typing.gif) | 相同 |
-| docs/assets/voice-duplex-flow.svg | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/assets/voice-duplex-flow.svg) | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/assets/voice-duplex-flow.svg) | 不同，均与本版匹配 |
-| docs/technical/01-系统总体架构图.svg | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/technical/01-%E7%B3%BB%E7%BB%9F%E6%80%BB%E4%BD%93%E6%9E%B6%E6%9E%84%E5%9B%BE.svg) | [200](https://raw.githubusercontent.com/Josepheeeee/keymind-site/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/technical/01-%E7%B3%BB%E7%BB%9F%E6%80%BB%E4%BD%93%E6%9E%B6%E6%9E%84%E5%9B%BE.svg) | 相同 |
-
-### 全量主张对照
-
-账本解析到 44 个唯一 ID，已确认 35、待确认 6、不采用 3。未调整原状态。主线有证据的 18 条中，KM-04e、KM-04f 被账本限定用于面试与作品说明。扣除这两条后，有 16 条同时满足“已确认、非面试限定、主线有证据”，仍须保留各自的复现条件。
-
-“是”指 M 含核心实现，或主张明确引用的历史报告。报告存在仅证明可查。混合主张有关键部分缺失、仅有反例或尚缺目标测量时写“否”。风险行按能否支持对外正向主张判断。个人材料不虚构 GitHub 链接。
-
-43 条有公开的全部、部分或反向证据，115 处引用覆盖 60 个不同文件页。每条的 SHA、URL、同路径同 blob 的其他分支和同路径不同版本的分支见 [claim_map.json](claim_map.json)。下表“后端”“Node”“网页”对应 J 的本机测试。CI 只证明作业状态。
-
-#### 个人范围、接口与多 Agent
-
-| ID 与原状态 | 主张和核验边界 | M 完整包含 | 位置与固定提交链接 | 资料、密钥与复核方式 |
+| 类别 | 对象 | 上轮 · main@af094ec | 本轮 · E19@8e18ea0 | 解释 |
 | --- | --- | --- | --- | --- |
-| KM-00a<br>已确认 | 学历与实习窗口。学籍和实习安排不属仓库证据，无公开链接 | 否 | 个人材料<br>无仓库证据 | 本人材料，无需密钥<br>未核身份 |
-| KM-00b<br>已确认 | 个人交付范围。主线可演示筛选、语音和对比，Git 无法独证个人独立完成 | 否 | 本人陈述＋M<br>[M·README](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/README.md) | 样例库，真服务需密钥<br>后端、网页 |
-| KM-01a<br>已确认 | 正式轮次去重与断流续读。按会话、模式和轮次复用任务，正文冲突拒绝，SSE 按事件数续读 | 是 | M<br>[M·orchestrator.py L62](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/orchestrator.py#L62-L89)、[M·api.py L221](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/presentation/api.py#L221-L255)、[M·agui.ts L12](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/services/agui.ts#L12-L38) | 样例和替身即可，真导购需密钥<br>后端，未专项断网 |
-| KM-01b<br>已确认 | 全双工语音网关。首帧核销票据，ready 后上传 PCM 并接收转写 | 是 | M<br>[M·speech.py L64](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/speech.py#L64-L139)、[M·test_phase3.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_phase3.py) | 替身免费，真识别需本地模型或云密钥<br>后端 socket、Phase3 |
-| KM-01c<br>已确认 | 长连接反向代理。Nginx 的 Host、SSE 关闭缓冲与 WS 升级在部署分支 | 否 | D、S，M 有心跳<br>[D·keymind.conf L35](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/nginx/keymind.conf#L35-L57)、[M·api.py L244](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/presentation/api.py#L244-L255)、[S·test_deploy.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/test_deploy.py) | 模板离线，验收需反代主机<br>S 部署，未测线上 |
-| KM-02a<br>已确认 | 隔离派发与并行查询。查询和知识专家按任务新建，工具只读，混合派发有回环用例 | 是 | M<br>[M·agents.py L182](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/agents.py#L182-L239)、[M·agentscope_adapter.py L66](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/agentscope_adapter.py#L66-L89)、[M·test_agents.py L186](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_agents.py#L186-L202) | 样例和替身，真模型需密钥<br>后端 mixed |
-| KM-02b<br>已确认 | 只读页面上下文。页面快照只传品类、条件、锁定、手选、可见编号和关注项 | 是 | M<br>[M·store.tsx L617](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx#L617-L631)、[M·api.py L50](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/presentation/api.py#L50-L70)、[M·agents.py L228](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/agents.py#L228-L241) | 本地模拟库，真调用需密钥<br>后端、网页 |
-| KM-03a<br>已确认 | 调用前校验。工具调用前校验角色、参数、修订、顺序与已核验编号 | 是 | M<br>[M·guard.py L133](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/guard.py#L133-L164)、[M·test_guards.py L35](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_guards.py#L35-L60) | 离线夹具，无密钥<br>后端 privileges |
-| KM-03b<br>已确认 | 调用中预算、熔断与取消传播。工具预算、超时、会话熔断和取消传播，不能证明供应商停止计费 | 是 | M<br>[M·harness.py L24](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/harness.py#L24-L53)、[M·orchestrator.py L103](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/orchestrator.py#L103-L130)、[M·store.tsx L146](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx#L146-L156) | 离线夹具，无密钥<br>后端 timeout_cancel |
-| KM-03c<br>已确认 | 调用后校验与防循环。输出结构、无进展重复、可疑摘录和事实引用校验 | 是 | M<br>[M·guard.py L30](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/guard.py#L30-L87)、[M·harness.py L61](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/harness.py#L61-L112)、[M·test_agents.py L203](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_agents.py#L203-L208) | 离线夹具，无密钥<br>后端 forgery、schema_loop_l3 |
+| 相同 | 远端和 Actions | main、S、P、D 等远端记录；最近 10 次 7 成功、3 取消 | ls-remote 各行、最近 10 次结构化记录均一致 | 换检出，不是远端分支移动 |
+| 变化 | 账本与判定 | 44 条：35 已确认、6 待确认、3 不采用；旧 main 是 18 条 | 44 条：38 已确认、2 待确认、4 不采用；现 main 是 15 条，S 是 25 条 | 04f、06b、06c 改为复合验证或外部实验，不是 main 删除了实现 |
+| 变化 | 匿名验证范围 | 110/110；仓内图 14/14 同摘要 | 136/136；仓内图 14/14 同摘要 | URL 集合改变；不把多次请求当新增链接 |
+| 变化 | 去重与音频限制 | 会话＋模式＋轮次；音频上限对应 90 秒 | 会话＋轮次；上限对应 180 秒 | 代码边界改变；不证明真人长录稳定 |
+| 新增能力 | 语义、消费水位、V3、3D 和部署 | main 无完整专项，部分已在独立 S 补测 | 本轮 S 为主检出，可直接测试语义流、V3 审计和部署模块 | 新增相对于 main，不等于本日首次公开 |
+| 新增能力 | 定向组合 | 11/12；缺 test_deploy | 未 seed 31/32；seed 后 32/32，其中部署 20 项 | 本轮部署模块已存在；初错为样例缺失 |
+| 变化 | Node / 后端发现 | 36/36；51/51 | Node 最终 185/185；后端 366 过、18 跳过，共 384 | 范围扩大，不能用总数差估算质量提升 |
+| 变化 | Chrome 样例 | 两次整跑均仅 1440 通过；390 单独诊断通过 | 同一进程 1440 和 390 均通过 | 脚本和构建有变化，不能认定旧故障已修复 |
+| 相同 | 计价与门禁 | 39,720 项通过；4/4 阻断 | 公共项相同；另加 8 项；4/4 阻断 | 样例库及 release.py 摘要相同 |
+| 变化 | 旧版读验 | 10/10，中位 552.357 ms | 10/10，中位 973.197 ms | 独立实测，未控制主机负载 |
+| 变化 | 临时标记 | 35 文件扫描，零命中；无部署套件 | 66 文件扫描，12 文件 14 行命中 | 本轮不允许打包 |
+| 相同 | V3 同库 | 184 型号、1,129 版本；153 版 / 436 段；547 媒体条目 | 原有各计数、库与清单指纹一致 | 本轮增加键盘分类计数和帧长度核验；非新增素材 |
 
-#### 语义、交互与检索
+## A · 公开仓库与简历版本
 
-| ID 与原状态 | 主张和核验边界 | M 完整包含 | 位置与固定提交链接 | 资料、密钥与复核方式 |
-| --- | --- | --- | --- | --- |
-| KM-04a<br>已确认 | Skydive 风格实时调度。主线新帧直接中断，语义流忙时只留最新续说与改口抢占在 S | 否 | S，M 有基础防抖<br>[S·voice.ts L298](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/voice.ts#L298-L354)、[S·voice.test.mjs L586](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/voice.test.mjs#L586-L642)、[M·voice.ts L104](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/voice.ts#L104-L140) | 前端回放无密钥，真语义需密钥<br>M 语音回归，S 仅查源码及 CI |
-| KM-04b<br>已确认 | 逐字段解析与证据定位。逐行 NDJSON、元转分、原词定位和码点高亮 | 否 | S<br>[S·semantic_preview.py L378](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/semantic_preview.py#L378-L427)、[S·semantic_schema.py L212](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/semantic_schema.py#L212-L228)、[S·voice.test.mjs L737](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/voice.test.mjs#L737-L753) | 离线协议夹具，真模型需密钥<br>S 协议用例，未重跑 |
-| KM-04c<br>确认，限面试作品 | 万字段动态召回。E19 动态字段召回含合成干扰，仅指字段检索 | 否 | S、H<br>[S·schema_retriever.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/schema_retriever.py)、[S·E19 L103](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md#L103-L106) | 公开基准可离线，复现云组需密钥<br>历史报告，未重测 |
-| KM-04d<br>已确认 | E19 v2 语义预览结果。E19 流式混合组须分开看请求成功、整例和条件匹配 | 否 | S、H<br>[S·E19 L80](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md#L80-L111)、[H·E19 L80](https://github.com/Josepheeeee/keymind-site/blob/ccec7ed72c683009ecf6fc2209246a68388427ca/docs/experiments/E19/REPORT.md#L80-L111) | 公开题集，真模型与相应环境需密钥<br>历史报告，未重测 |
-| KM-04e<br>确认，限面试作品 | E18 语音识别选型。E18 同批录音的识别选型报告，不能推出多人泛化 | 是 | M<br>[M·E18 L25](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/experiments/E18/README.md#L25-L47) | 原 WAV、热词配置和云密钥<br>E18 离线，未回放 |
-| KM-04f<br>确认，限面试作品 | E18 单段回放上屏。E18 单段改口回放有候选延迟记录，不能推出真人分位数 | 是 | M<br>[M·E18 L7](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/experiments/E18/README.md#L7-L18)、[M·voice.test.mjs L205](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/voice.test.mjs#L205-L226) | 本地 B02、Chrome 和云密钥<br>历史报告，Node 仅测事件 |
-| KM-05a<br>已确认 | 双修订号与乱序处理。条件与位置分别推进修订，额外核对请求身份和转写序号 | 是 | M<br>[M·voice.ts L41](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/voice.ts#L41-L109)、[M·agui.ts L50](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/services/agui.ts#L50-L58)、[M·voice.test.mjs L118](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/voice.test.mjs#L118-L186) | 离线回放，无密钥<br>Node V04 |
-| KM-05b<br>已确认 | 消费水位防重放。按分段记录已消费指令的末端，重算 commandOffset，旧区间不重放 | 否 | S<br>[S·voice.ts L197](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/voice.ts#L197-L266)、[S·store.tsx L333](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/app/store.tsx#L333-L347)、[S·api.py L468](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/presentation/api.py#L468-L480) | 离线回放，无密钥<br>S 前后端源码与 CI |
-| KM-05c<br>已确认 | 分域状态、分字段保存与手动锁。分域 Reducer、按字段合并后保存任务，手改与撤销时锁字段 | 是 | M<br>[M·store.tsx L73](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx#L73-L86)、[M·store.tsx L120](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx#L120-L145)、[M·voice.ts L84](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/voice.ts#L84-L100) | 浏览器本地存储，无密钥<br>Node、网页 |
-| KM-05d<br>已确认 | 二次确认与预算变化失效。换轴先提议再确认，手改预算中断请求并清提议 | 是 | M<br>[M·store.tsx L351](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx#L351-L368)、[M·store.tsx L644](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx#L644-L658)、[M·test_agents.py L288](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_agents.py#L288-L306) | 样例和替身，无密钥<br>后端、价格提案 |
-| KM-06a<br>已确认 | 混合知识检索与完整型号门控。来源台账、词卡、完整型号门控与 BM25、别名、向量加权融合 | 是 | M<br>[M·knowledge.py L120](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/knowledge.py#L120-L161)、[M·knowledge](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/knowledge/README.md)、[M·test_retrieval.py L23](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_retrieval.py#L23-L55) | 词法及桩离线，真向量需密钥<br>后端检索、内存构建 |
-| KM-06b<br>已确认 | 94 题真实向量检索回归。固定调优题集的真向量历史记录，不外推生成准确率 | 是 | M<br>[M·CHANGELOG.md L9](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/CHANGELOG.md#L9)、[M·knowledge L24](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/knowledge/README.md#L24)、[M·knowledge_eval.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/knowledge_eval.py) | 公开题集，真向量需云密钥<br>核题量及出处，未重测 |
-| KM-06c<br>已确认 | 异步连接池与批量编码。异步客户端复用与并发分批编码，历史时延不能分解归因 | 是 | M<br>[M·retrieval.py L25](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/retrieval.py#L25-L48)、[M·retrieval.py L94](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/retrieval.py#L94-L107)、[M·test_retrieval.py L234](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_retrieval.py#L234-L264)、[M·CHANGELOG.md L9](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/CHANGELOG.md#L9) | 离线单测，真向量耗时需密钥与缓存条件<br>后端批次测试，未重测耗时 |
-| KM-06d<br>已确认 | 录音中实时知识卡稳定性。录音中知识卡消重、关闭重问和位置稳定性见状态模块及 E21 | 否 | S<br>[S·knowledgeState.ts L18](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/voice/knowledgeState.ts#L18-L47)、[S·E21 L11](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E21/REPORT.md#L11)、[S·test_browser.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/test_browser.py) | 模拟卡和 Chrome，云检索另需密钥<br>S 历史报告及源码 |
-| KM-06e<br>确认，限面试作品 | E20 分离检验硬过滤与排序。E20 标注硬条件和端到端分开评测，离线泛化未通过 | 否 | S、H＋本地库<br>[S·E20 L5](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L5-L29)、[S·E20 L168](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L168-L179)、[H·E20 L5](https://github.com/Josepheeeee/keymind-site/blob/ccec7ed72c683009ecf6fc2209246a68388427ca/docs/experiments/E20/REPORT.md#L5-L7) | 冻结 V3 库，离线替身无密钥，真服务需密钥<br>核对报告和库摘要 |
+### 远端事实与代码差异
 
-#### 价格、采集、媒体与交付
-
-| ID 与原状态 | 主张和核验边界 | M 完整包含 | 位置与固定提交链接 | 资料、密钥与复核方式 |
-| --- | --- | --- | --- | --- |
-| KM-07a<br>已确认 | 整数分计价与整包取整。整数分、官网优先、整包向上取整、预算端点与价差 | 是 | M<br>[M·catalog.py L86](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/domain/catalog.py#L86-L115)、[M·test_catalog.py L97](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_catalog.py#L97-L152)、[M·catalog.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/catalog.py) | 样例库、内存报价，无密钥<br>价格独验、后端 |
-| KM-07b<br>已确认 | 不可变快照与原子回退。维护锁内原子切换指针，摘要和只读快照校验后恢复 | 是 | M<br>[M·release.py L305](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/release.py#L305-L341)、[M·store.py L45](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/store.py#L45-L105)、[M·test_release.py L176](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_release.py#L176-L264) | 临时夹具无密钥，正式需冻结证据<br>回退实测、后端 |
-| KM-07c<br>已确认 | 读写目录与进程权限隔离。主线有只读目录与反馈分库，systemd 写路径限制另在部署分支 | 否 | M 存储＋D、S 权限<br>[M·store.py L99](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/store.py#L99-L128)、[D·keymind.service L27](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/systemd/keymind.service#L27-L35)、[S·test_deploy.py L114](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/test_deploy.py#L114-L147) | 离线模板无密钥，生效需主机<br>S 部署，未测真实权限 |
-| KM-08a<br>已确认 | 离线视频处理管线。FFmpeg、VAD、可选 FunASR 与按需 OCR 的实现可查 | 否 | P，M 为旧管线<br>[P·asr.py L139](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/asr.py#L139-L195)、[P·asr.py L258](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/asr.py#L258-L316)、[P·ocr.py L165](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/ocr.py#L165-L180) | 本地媒体、模型与工具，无强制云密钥<br>P 源码，M 旧版另测 |
-| KM-08b<br>已确认 | V3 实验台账与录音覆盖。V3 型号、版本和 WAV 绑定可复算，版本归属未终验 | 否 | S 入口＋服务器<br>[S·E20 L11](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L11-L29)、[S·audio_keystroke_audit.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/experimental_v3/audio_keystroke_audit.py) | 授权库、WAV，错绑需原片，无模型密钥<br>服务器只读、S 合成夹具 |
-| KM-08c<br>已确认 | 浏览器 3D 影棚与按需加载。Three.js 灯光、色调映射和按需加载，媒体清单不可证明首帧性能 | 否 | S<br>[S·scene.ts L76](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/keyboard3d/scene.ts#L76-L106)、[S·scene.ts L180](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/keyboard3d/scene.ts#L180-L185)、[S·ProductArt.tsx L22](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/catalog/ProductArt.tsx#L22-L26) | 本地图、模型和 WebGL，无强制密钥<br>S 源码，未测帧时 |
-| KM-08d<br>已确认 | 全站互斥试听。主线有播放器互斥，V3 实录选择与单键、整段互停在 S | 否 | M 基础互斥＋S<br>[M·playback.ts L24](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/features/compare/playback.ts#L24-L31)、[S·playback.ts L3](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/compare/playback.ts#L3-L20)、[S·keystrokeAudio.ts L123](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/compare/keystrokeAudio.ts#L123-L146) | 真实库、音频和浏览器，无模型密钥<br>M 手机有失败，S 未实播 |
-| KM-09a<br>已确认 | 无模型密钥回归与手动云端冒烟。离线工作流按分支触发，真服务为手动可选作业 | 是 | M<br>[M·ci.yml L3](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/.github/workflows/ci.yml#L3-L21)、[M·ci.yml L175](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/.github/workflows/ci.yml#L175-L201) | 一般回归无需云密钥，手动冒烟需配置<br>Actions 作业逐项核实 |
-| KM-09b<br>已确认 | 双视口浏览器回归。主线有双视口 Chrome，另一个 V3 脚本只在 S 等分支 | 否 | M 常规＋S 专项<br>[M·test_browser.py L481](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_browser.py#L481-L506)、[M·ci.yml L123](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/.github/workflows/ci.yml#L123-L174)、[S·test_browser_v3.py L573](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/test_browser_v3.py#L573-L594) | 常规需样例和构建，专项需 V3 库及素材<br>M CI 与本机分列，S 未跑专项 |
-| KM-09c<br>已确认 | Ubuntu 部署包与单进程约束。Ubuntu 部署清单、反代与单 worker 服务模板 | 否 | D、S<br>[D·deploy L3](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/README.md#L3-L18)、[D·keymind.service L15](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/systemd/keymind.service#L15-L21)、[D·verify_release.py](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/scripts/verify_release.py) | 模板无密钥，部署需主机与私有配置<br>S 部署，未打包 |
-
-#### 风险和禁止外推项
-
-| ID 与原状态 | 主张和核验边界 | M 完整包含 | 位置与固定提交链接 | 资料、密钥与复核方式 |
-| --- | --- | --- | --- | --- |
-| KM-R01<br>待确认 | 并发收益与护栏拦截率。并发和越权测试不能给出加速比或统一拦截率 | 否 | M 有机制，缺收益证据<br>[M·test_agents.py L186](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_agents.py#L186-L208)、[M·test_guards.py L35](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_guards.py#L35-L93) | 需同题基线、资源观测，真模型需密钥<br>后端，未压测 |
-| KM-R02<br>待确认 | 真人语音长时稳定性。真人长时改口与端到端分位数缺测 | 否 | M、S 为有限证据<br>[M·E18 L7](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/experiments/E18/README.md#L7-L18)、[S·E19 L31](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md#L31-L35) | 需真人录音、设备与识别服务<br>历史回放及小样本，未补测 |
-| KM-R03<br>待确认 | 独立泛化与生成正确性。独立泛化、消融及生成逐句核验仍不足 | 否 | M、S 为调优集<br>[M·knowledge L24](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/knowledge/README.md#L24)、[S·E19 L31](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md#L31-L35) | 需新题、标注与真服务密钥<br>核对题集说明 |
-| KM-R04<br>待确认 | 真实向量与重排的商品泛化收益。无法从 E20 离线结果推出真向量及重排收益 | 否 | S 为离线替身<br>[S·E20 L5](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L5-L7)、[S·eval_recall.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/experimental_v3/eval_recall.py) | 需冻结库、真向量与重排密钥<br>历史报告，未跑 live |
-| KM-R05<br>待确认 | 公开主分支可复核性。公开版本已逐项定位，主线仍不能复现全部主张 | 否 | M、S、P、D＋私有材料<br>[M·README](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/README.md)、[S·E19](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md)、[S·E20](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md)、[P·asr.py](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/asr.py) | 公开读取无需登录，非公开项另需资料<br>本次 A 核验 |
-| KM-R06<br>不采用 | 公开运营与正式核价。没有取得官网终验和公开运营凭证，不能宣称正式上线 | 否 | M 门禁＋服务器实验库<br>[M·TASKS.md](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/TASKS.md)、[M·release.py L70](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/release.py#L70-L94)、[S·E20 L11](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L11) | 需冻结清单、逐版官方证据与发布记录<br>仅夹具及价格元数据 |
-| KM-R07<br>不采用 | 多实例与生产容量。进程内会话、事件与票据不能证明多实例续读或高可用 | 否 | M 进程内＋D 反证<br>[M·orchestrator.py L54](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/orchestrator.py#L54-L80)、[M·speech.py L64](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/speech.py#L64-L80)、[D·keymind.service L18](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/systemd/keymind.service#L18) | 需多实例环境与容量测试<br>查源码及单进程模板 |
-| KM-R08<br>不采用 | 完全消除幻觉或语义误判。护栏不保证零误判，语义和端到端商品解析有反例 | 否 | M 校验＋S 反例<br>[M·guard.py L133](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/guard.py#L133-L164)、[S·E19 L156](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md#L156)、[S·E20 L7](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L7) | 历史反例公开，复现实验需库或密钥<br>后端、历史报告 |
-| KM-R09<br>待确认 | 采集组件实际覆盖范围。代码可选择多种识别后端，实际逐条使用占比未证实 | 否 | P 入口＋缺失的原料记录<br>[P·asr.py L258](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/asr.py#L258-L316)、[P·ocr.py L165](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/ocr.py#L165-L180) | 需原片、任务日志与逐段后端记录<br>仅源码及元数据 |
-
-### 历史证据能支持什么
-
-- 本次实际读取 M 的来源台账，52 条中 51 条标为已验证、1 条受阻。内存构建得到 78 张词卡。`eval.tsv` 有 94 行题目，其中 81 条有目标段落，13 条应拒答。[变更记录](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/CHANGELOG.md#L9) 的命中和编码耗时属于历史测试，本次未调用真向量、重排或生成模型。
-- [E18 回放](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/experiments/E18/README.md#L7-L18) 可查同段回放，[E19 语义组](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md#L80-L111) 可查整例 40/43 与条件匹配 41/43。都是原报告记录。语义预览耗时未覆盖整站商品上屏。两者均未在本轮重跑真服务。
-- [E20 原报告](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L5-L29) 明示泛化验收未通过。给定标注条件的 6,750 张返回卡与端到端 B3 的 220/940 张违规卡属于不同实验组。该报告的冻结库 SHA-256 与本次服务器实测值一致。未复算商品排序或确认逐版素材归属。
-- 核对依据见 [索引](evidence_index.json) 的 `report_facts`、`knowledge_eval` 与 `scope`。旧文档的“未推送”反映撰写时点，公开状态以本次实取为准。
-
-### GitHub Actions
-
-[工作流定义](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/.github/workflows/ci.yml) 在 M、S、P、D 上的 Git blob 相同。`push` 匹配 `main` 和 `codex/**`，`pull_request` 目标为 `main`，也允许 `workflow_dispatch`。前端使用 Node 24、pnpm 11，运行格式、类型、构建和 Node 测试。后端以 Python 3.12 和 seed 样例运行 backend、归档实验与 E18 发现套件。浏览器作业依赖前两项，运行 `backend.test_browser`，未显式调用 `backend.test_browser_v3`。云端冒烟需手动且模式非 `none`。
-
-执行 `gh run list --repo Josepheeeee/keymind-site --limit 10` 并读取 JSON 与逐次 jobs。下表时间为 UTC，工作流均为 **KeyMind CI**，触发均为 **push**，状态均为 `completed`。前端含构建和 Node，后端含 Python 及实验。最近窗口 7 次成功，3 次取消。取消均发生于桌面与手机浏览器步骤，未计作断言失败或成功。
-
-| 运行时间与链接 | 分支 | 提交 | 总结果 | 前端 | 后端 | Chrome | 云冒烟 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [2026-12-28 03:12:29](https://github.com/Josepheeeee/keymind-site/actions/runs/52215099768) | codex/e19-semantic-skydive | `8e18ea01caf3f7639a8044f12d678f6c74833f09` | success | success | success | success | skipped |
-| [2026-12-27 04:19:37](https://github.com/Josepheeeee/keymind-site/actions/runs/52055923176) | codex/e19-semantic-skydive | `ccec7ed72c683009ecf6fc2209246a68388427ca` | cancelled | success | success | cancelled | skipped |
-| [2026-12-26 16:46:16](https://github.com/Josepheeeee/keymind-site/actions/runs/51977548499) | codex/e19-semantic-skydive | `8fe1eb9afe6d27bbbe9993051641dd3dd1ea904d` | cancelled | success | success | cancelled | skipped |
-| [2026-12-26 16:16:49](https://github.com/Josepheeeee/keymind-site/actions/runs/51973986694) | codex/e19-semantic-skydive | `f8c854e849d1fdce278170882a021c22ca6061f5` | cancelled | success | success | cancelled | skipped |
-| [2026-12-26 14:50:39](https://github.com/Josepheeeee/keymind-site/actions/runs/51963782956) | codex/e19-semantic-skydive | `83e210b8b21ee5b392b11ba151aa0b82b185202f` | success | success | success | success | skipped |
-| [2026-12-26 12:19:58](https://github.com/Josepheeeee/keymind-site/actions/runs/51946790694) | codex/e19-semantic-skydive | `b2ac5d60351c8e7716beb69972a49904c251df46` | success | success | success | success | skipped |
-| [2026-12-26 11:18:45](https://github.com/Josepheeeee/keymind-site/actions/runs/51940149096) | codex/e19-semantic-skydive | `11aef4af5e834285ca5035e5db1fddfc3cb846e2` | success | success | success | success | skipped |
-| [2026-12-26 06:10:58](https://github.com/Josepheeeee/keymind-site/actions/runs/51907434300) | codex/voice-hud-recording | `d23a1e7c865364bea57bb930a7fb955d134930b3` | success | success | success | success | skipped |
-| [2026-12-26 06:10:53](https://github.com/Josepheeeee/keymind-site/actions/runs/51907425964) | codex/ecs-deploy-kit | `2122194f280e0d02a9bd8086911f0aa6e7ac5931` | success | success | success | success | skipped |
-| [2026-12-26 03:54:08](https://github.com/Josepheeeee/keymind-site/actions/runs/51893163859) | codex/voice-hud-recording | `38b539e8921acc753e912159d41af423e38bff02` | success | success | success | success | skipped |
-
-**另查主线**　最近窗口未含 M。按分支另查顶端提交，以下运行同为 KeyMind CI 的 push，不并入上表。
-
-| 运行时间与链接 | 分支 | 提交 | 总结果 | 前端 | 后端 | Chrome | 云冒烟 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [2026-12-25 17:03:13](https://github.com/Josepheeeee/keymind-site/actions/runs/51818843041) | main | `af094ec6fa1cac1f74405e6f5eb79cb70a776055` | success | success | success | success | skipped |
-
-P 的分支查询未返回运行记录，分支名也不在 push 触发范围内。不能排除其他分支、历史 PR 或手工验证。未下载含环境信息的完整作业日志，未把作业成功换算为云端用例数。详见 [CLI 筛选字段](gh_run_list.log)、[最近运行](runs.json)、[补查](ci_other_branches.json) 和 [逐步结果](ci_jobs.json)。
-
-### A 可替换的简历表述
-
-> 独立开发 KeyMind，在[主线 af094ec 的导购回归](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_agents.py)和[发布测试](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_release.py)中提供混合查询、工具校验与快照回退的复现入口。另在[实验分支 8e18ea0](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md)保留流式语义预览评测，在[采集分支 79f585e](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/asr.py)实现离线转写管线。
-
-“独立开发”沿用本人陈述。以上分支用于展示作品，未作上线声明。
-
-## 实验 J　测试、价格、发布和媒体
-
-### 主线与补充回归
-
-下表按每次命令独立计数。失败列含测试加载错误，跳过列来自框架。时长分别列测试框架报告和外部墙钟，后者含解释器启动、导入与退出。专项、发现、复测存在重合，不求和。日志保留测试名、状态、异常类型和汇总，过滤环境与请求详情。
-
-#### M 主线，直接从 wt-aj 执行
-
-| 套件与日志 | 尝试 | 通过 | 失败或错误 | 跳过 | 框架秒 | 墙钟秒 | 退出码 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [指定 catalog + release + deploy](targeted.log) | 12 | 11 | 1 | 0 | 29.64 | 37.394 | 1 |
-| [tests 与 frontend Node](node.log) | 36 | 36 | 0 | 0 | 2.1415002 | 2.5773 | 0 |
-| [backend 全量 discover](backend.log) | 51 | 51 | 0 | 0 | 69.719 | 108.7675 | 0 |
-| [复核已存在的 catalog + release](targeted_present.log) | 11 | 11 | 0 | 0 | 26.941 | 34.3367 | 0 |
-| [CI 归档实验 demo/experiments](demo_experiments.log) | 2 | 2 | 0 | 0 | 0.18 | 0.8495 | 0 |
-| [CI E18 离线](e18.log) | 6 | 6 | 0 | 0 | 0.256 | 2.8257 | 0 |
-
-原样执行的三条核心命令如下，环境隔离和附加命令见 [suites.py](suites.py) 及 [suites.json](suites.json)。
+实跑命令如下。匿名 Git 禁用凭据助手；GitHub CLI 仅用于只读查询 Actions，没有触发工作流或留存认证信息。
 
 ```powershell
-& .venv\Scripts\python.exe -m unittest backend.test_catalog backend.test_release backend.test_deploy -v
-node --test tests/*.test.js frontend/*.test.mjs
-& .venv\Scripts\python.exe -m unittest discover -s backend -p "test_*.py" -v
+git -c credential.helper= -c http.sslBackend=openssl -c http.version=HTTP/1.1 ls-remote https://github.com/Josepheeeee/keymind-site.git
+gh run list --repo Josepheeeee/keymind-site --limit 10
 ```
 
-原组合的 `_FailedTest.test_deploy` 是缺少 `backend.test_deploy` 的导入错误，断言失败为 0。去掉缺失模块另跑只说明其余套件可通过。发现命令不会尝试不存在的文件，也不会触发 `test_browser.py` 中 `__main__` 入口。51 项没有包含真实 Chrome 运行。
-
-#### 同一提交的扩展离线套件
-
-| 套件与日志 | 尝试 | 通过 | 失败或错误 | 跳过 | 框架秒 | 墙钟秒 | 退出码 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| [采集 V2 初跑](intake_v2.log) | 95 | 92 | 1 | 2 | 21.749 | 25.3179 | 1 |
-| [demo/evaluation](demo_eval.log) | 4 | 4 | 0 | 0 | 0.056 | 2.199 | 0 |
-| [demo/tests Python](demo_python.log) | 40 | 39 | 0 | 1 | 3.499 | 6.8249 | 0 |
-| [demo/tests Node](demo_node.log) | 76 | 76 | 0 | 0 | 2.0102643 | 2.4817 | 0 |
-| [归档示例，首次不完整副本](legacy_examples.log) | 21 | 19 | 2 | 0 | 0.9631241 | 1.2169 | 1 |
-| [归档示例，完整主线复测](legacy_complete.log) | 35 | 35 | 0 | 0 | 0.7064005 | 1.4445 | 0 |
-| [采集 V2 补依赖复测](intake_v2_retry.log) | 95 | 93 | 0 | 2 | 20.365 | 23.2868 | 0 |
-
-- 采集测试会创建 `.local/intake`，因此与 demo 一起使用交付目录内的 M 临时归档。采集首次缺 `imageio_ffmpeg`，临时目录安装其声明依赖的 0.8.2 版后重测通过可执行部分。两项仍缺本机原料。未改虚拟环境。demo 的 Zipformer 合成样本未指定，跳过一项。
-- 首次归档示例只提取 examples，缺少相对引用的 drafts 和设计文档，两个文件加载失败。在完整主线重跑全部通过。首次框架将失败文件各计一项，故两次发现的测试总数不同。[扩展结果](supplemental.json) · [复测](rechecks.json)
-
-#### S 语义分支的单独复测
-
-用独立临时归档执行以下模块，未并入 M。部署覆盖模板、Bash 语法和干跑、回环替身。音频覆盖合成数据及工作簿。
-
-| 套件与日志 | 尝试 | 通过 | 失败或错误 | 跳过 | 框架秒 | 墙钟秒 | 退出码 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| backend.test_deploy，venv | 20 | 20 | 0 | 0 | 12.79 | 13.8258727 | 0 |
-| backend.test_audio_audit_v3，venv | 1 | 0 | 1 | 0 | 0.0 | 1.5883699 | 1 |
-| backend.test_audio_audit_v3，系统包前置 | 7 | 7 | 0 | 0 | 1.893 | 14.1128864 | 0 |
-
-音频首次缺 `PIL`，只记录一次加载错误。补入 `C:\Users\33969\AppData\Local\Programs\Python\Python312\Lib\site-packages` 后才执行实际用例。见 [branch_tests.json](branch_tests.json) 和 [日志](branch_tests.log)。
-
-### M 桌面和手机 Chrome
-
-单独执行 `backend.test_browser`，按视口计数。使用提交归档和同摘要样例库，构建输出及浏览器临时文件置于交付目录。隔离库的 `frontend/node_modules` 指向主工作区的忽略依赖目录，临时副本仅借用已安装依赖。没有安装到主仓或改主仓跟踪文件。
-
-| 运行方式 | 尝试视口 | 通过 | 失败 | 跳过 | 墙钟秒 | Chrome 测试退出码 | 通过的宽度 |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| chrome_prepend | 2 | 1 | 1 | 0 | 129.3961 | 1 | 1440 |
-| chrome_append | 2 | 1 | 1 | 0 | 123.5979 | 1 | 1440 |
-| chrome_390_diagnostic | 1 | 1 | 0 | 0 | 72.1957 | 0 | 390 |
-
-- 纯 venv 无 Playwright。前置系统包路径后可导入 Playwright 1.65.2。第二轮改为向解释器搜索路径末尾追加，venv 保持优先。两轮都跑未改动的原始用例，1440×860 通过，390×860 均在 [第 431 行](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_browser.py#L425-L438) 失败。
-- 复现路径为模拟输入筛选与改口，打开 K01 / K07 导购双列并加购，再要求试听左边。动画元素计数检查完成后，导购内 K01 按钮未在断言窗口内呈现 `data-playing=true`。两轮手机此后的步骤均中断。未把 CI 通过替代本机结果。[两轮结果](browser_audit.json) · [日志](browser_audit.log)
-- 附加诊断只跑 390，保留原断言和超时，增加 DOM 与音频事件监听。页面有两个 K01 按钮，导购内只有一个，点击命中导购按钮。相对计时 246.1 ms 播放态变为真，246.2 ms 进入 waiting，246.8 ms 变为假，495.3 ms 再变为真。断言前后都为真，整轮通过。观测会改变时序，不能据此判定前两轮根因，亦不能推出真实 WAV 播放结论。[事件明细](browser_diagnostic.json)
-- 诊断外层清理首次因目录前缀保护返回 1，核准路径后已回收临时副本，保留原始事件。上表列出浏览器子测试自身结果。构建准备中有两次路径保护中止，随后 Vite 三次失败，后两次明确缺少 Rollup 的传递依赖。补全临时依赖引用后 `tsc --noEmit` 和 `vite build` 分别以 8.2765 s、21.6237 s 通过。[首次准备](browser_setup_initial.json) · [路径检查](browser_setup_path_check.json) · [首次构建](browser_first_build.json) · [第二次](browser_second_build.log) · [第三次](browser_third_build.log)
-
-### 整数分独立核验
-
-[price_audit.py](price_audit.py) 从 `public/catalog.js` 读取样例，以编号和只读 SQLite `sample-e23c5581e966` 对齐。价格按十进制元乘 100，逐项确认可整除到分并严格比较数据类型。整包数用 `divmod` 的商加余数非零指示值独立计算。再与真实 `quote`、`recommend`、`browse`、`compare_versions`、提议汇总和前端格式化函数核对。
-
-共 39,720 项程序断言，通过 39,720，失败 0，用时 2.6054 s。断言存在重复遍历，不能当作商品或用户数量。样例库内 1,006 条均为模拟记录，含键盘 1,000、键帽 3、轴体 3。静态 JS 仅与键盘逐一对号。库中 `website` 只是样例来源标签。
-
-| 核验对象 | 尝试 | 通过 | 失败 |
+| 代号 | ls-remote 广告的分支 | 完整提交 SHA | 本轮用途 |
 | --- | --- | --- | --- |
-| 编号集合、版本、库前后摘要 | 6 | 6 | 0 |
-| JS 键盘与 DB 元转分、静音属性 | 1000 | 1000 | 0 |
-| DB 来源与单价 | 1006 | 1006 | 0 |
-| 静态整元预算集合 | 358 | 358 | 0 |
-| 整包数量与小计 | 30000 | 30000 | 0 |
-| 单品预算上下界 | 5105 | 5105 | 0 |
-| 整库枚举及分页 | 5 | 5 | 0 |
-| 前端标记集合与格式 | 2 | 2 | 0 |
-| 未知值硬条件排除 | 206 | 206 | 0 |
-| 同品类双向价差 | 2018 | 2018 | 0 |
-| 换轴提议及确认 | 2 | 2 | 0 |
-| 内存构造报价 | 12 | 12 | 0 |
+| S | codex/e19-semantic-skydive | [8e18ea01caf3f7639a8044f12d678f6c74833f09](https://github.com/Josepheeeee/keymind-site/tree/8e18ea01caf3f7639a8044f12d678f6c74833f09) | 指定主检出，语义流、V3、3D、部署包 |
+| M | main | [af094ec6fa1cac1f74405e6f5eb79cb70a776055](https://github.com/Josepheeeee/keymind-site/tree/af094ec6fa1cac1f74405e6f5eb79cb70a776055) | HEAD 指向的公开默认分支，对照 |
+| P | optimize_data_pipeline | [79f585e7a2feac4ec3a583890f0d04d794d9cba1](https://github.com/Josepheeeee/keymind-site/tree/79f585e7a2feac4ec3a583890f0d04d794d9cba1) | 含可选 FunASR 的独立采集分支 |
+| D | codex/ecs-deploy-kit | [2122194f280e0d02a9bd8086911f0aa6e7ac5931](https://github.com/Josepheeeee/keymind-site/tree/2122194f280e0d02a9bd8086911f0aa6e7ac5931) | 独立部署模板；S 的 Nginx 文件另有变化 |
+| — | codex/keymind-context-guide | `c9ecb541407dd4e2792f05a2d976719ac240cd9f` | 记录远端分支，不作本轮执行基线 |
+| — | codex/keymind-voice-design | `7ecd9e3a9861ddc40b07666df066ed0bab17ec5b` | 记录远端分支，不作本轮执行基线 |
+| — | codex/voice-hud-recording | `d23a1e7c865364bea57bb930a7fb955d134930b3` | 记录远端分支，不作本轮执行基线 |
 
-**可复算示例**　轴体按每款 1 至 10,000 颗遍历。买 87 颗、上限 23,000 分时的实际输出如下。
+另有 `refs/pull/1/head`，不是分支。固定实验提交 **F** = [418eb589365a54a79b7e4a079e7e42bae4bf8996](https://github.com/Josepheeeee/keymind-site/tree/418eb589365a54a79b7e4a079e7e42bae4bf8996)，是 S 的祖先而非单独的远端分支头。公开 SHA 以 [ls-remote 原始结果](ls-remote.log) 和 [退出记录](ls_remote_attempt1.json) 为准，不用本地 origin 的缓存分支替代。P 的直接分支运行列表为空，不能视为已通过 CI。
 
-| 版本 | 颗 / 包 | 整包数 | 每包分 | 小计分 | 入选 |
-| --- | --- | --- | --- | --- | --- |
-| S01 | 10 | 9 | 3000 | 27000 | 否 |
-| S02 | 35 | 3 | 7000 | 21000 | 是 |
-| S03 | 45 | 2 | 9000 | 18000 | 是 |
+**版本迁移时需要改写的说法：**
 
-- K04 在 `maxFen=49999` 时排除，`maxFen=50000` 时纳入。全库命中数从 619 变为 620。单品另核相等上下界、低一分和高一分。
-- 按目录顺序同品类相邻循环配对并反转，另加指定配对。API 返回绝对值，提议另核节省方向。K01 换 K546 少 22,000 分，静音改为普通轴。换 K04 多 10,100 分，静音未核实。两例均保留确认，不代表成交节省。
-- 103 个静音未知的键盘均经实际 TypeScript 函数显示“未知”，要求静音或非静音都会排除未知。另用内存造例检查官网优先、无官网报价确认后旗舰店回退、失效与缺价标“待核价”。[原始输出](price_audit.json) 区分真实代码、模拟数据与造例。没有检查实时官网或购买资格。
+- KM-01a：[M 的 runkey](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/orchestrator.py#L62-L75) 包含 `mode`；[S 的 runkey](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/application/orchestrator.py#L62-L75) 改为 `(sessionId, turnId)`。两者仍排除传输 ID 和游标再核正文，S 仍从 [cursor](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/presentation/api.py#L581) 续读。不能把 M 的三元键写成 S 的实现。
+- KM-R02：[M 上限](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/zipformer.py#L5-L7) 与 [S 上限](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/zipformer.py#L6-L8) 分别对应 90 秒和 180 秒 PCM；[S 的网关校验](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/speech.py#L134) 读取同一常量。账本中的旧冲突不可直接搬用，这也不是连续录音体验实测。
+- KM-06c / R04：[M 的并发编码](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/retrieval.py#L98-L110) 使用 gather，[S 的批处理](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/retrieval.py#L105-L129) 先准备连接池再用 TaskGroup；S 与 F 的 `recall.py` 内容也不同。旧压测、故障归因和收益不能移植。S/M 的视频管线未互相变更，不能替代 P 的 FunASR 路径。[对象逐路径对照](versions_diff.json) · [范围 diff](trees_diff.json) · [关键行及两轮记录](comparison.json)
 
-### 发布门禁与回退演练
+### 匿名访问与 README 图片
 
-交付目录的临时夹具含三个品类的合成记录、知识片段和占位媒体。调用 M 的 `backend.release.main` 进行异常注入，要求异常符合预期、旧指针逐字节不变、回读与基线相同、锁已释放，且失败构建无目标目录。各阶段独立判定。
+[匿名 GET](http_checks.json) 以去重 URL 为分母，共 136 个，最终 **136/136 返回 200**：111 个 blob、5 个 tree、14 个仓内图 URL、6 个共享徽章。116 个 GitHub 页面均检查仓库标题及完整 SHA 出现在 HTML 中；两版 README 各 7 个仓内图片，下载体的 SHA-256 与各自 Git blob **14/14 一致**。徽章仅验类型和 HTTP，不作稳定摘要承诺。M 的 `backend/test_release.py` 首次读取不完整、第二次直连超时，第三次成功，合计 138 次请求，未丢弃失败。
 
-| 异常 | 阶段 | 异常类型和观测原因 | 阻断且旧版可读 | 操作 ms |
-| --- | --- | --- | --- | --- |
-| 移除 K 官方报价 | build | ValueError · K 官方价缺失或未确认官网无价 | 是 | 35.1269 |
-| 将 K 录音的版本改为 C | build | ValueError · K recording 缺失、错版或未核验 | 是 | 33.1675 |
-| 改写新快照报告的数据库摘要 | switch | ValueError · 快照校验失败 | 是 | 19.4835 |
-| 在 new.json 替换 current.json 时注入故障 | switch | OSError · injected pointer replace failure | 是 | 54.6676 |
-| 附加 V09，混入模拟样本 | build | ValueError · K 虚构样本或未确认真实性 | 是 | 33.5337 |
+另用 [Invoke-WebRequest 脚本](check_links.ps1) 匿名 GET 交叉检查，**42/42 为 200**（5 个树、17 个关键文件、14 个仓内图和 6 个徽章），与上面的 URL 重叠，不相加。[IWR 原始结果](iwr.json) · [链接生成与校验](link_audit.py) · [重试](link_retry.py) · [附加取证](evidence.py)。HTTP 可读性不代表边界条件已复现。
 
-指定异常 4/4 阻断。另加模拟样本 1/1 阻断，未混入原分母。原子切换故障是对 `Path.replace` 的定点注入，不代表断电或真实磁盘故障。
+### 逐项主张映射（以 E19 为主）
 
-**回退并验证**　每轮先切到 new，确认 previous 指向 old。开始计时后启动独立 Python CLI 执行 rollback，父进程再用 `store.snapshot()` 只读加载，核对指针、修订号、商品编号、名称、报价、知识片段编号及数据库 SHA-256，全部核完才停表。10/10 次通过。包含进程创建和读校验，不含预切换、服务重启、HTTP、Nginx 或 DNS 恢复。
+**读表规则**：“是”表示该提交含标题所指的核心实现，或可查的历史选型依据。仅有测试驱动而缺少标题要求的独立测量、只有部分功能、口径冲突或需外部原件的，按“否”并列出已具备部分。实现类的“是”不背书账本附带的速度、准确率或个人归属。状态沿用账本，★ 表示仅面试与作品说明；“不采用”项的链接为限制或反例。S/M/P/D/F 对应上表固定提交；“本地”包括专题报告和未公开的逐题数据，分支字母与同名实验按上下文区分。
 
-| 轮次 | CLI ms | 回读与核验 ms | 总计 ms | 回读通过 |
-| --- | --- | --- | --- | --- |
-| 1 | 1248.3595 | 24.4376 | 1272.7971 | 是 |
-| 2 | 531.6483 | 16.2569 | 547.9052 | 是 |
-| 3 | 550.5070 | 12.7059 | 563.2129 | 是 |
-| 4 | 507.0997 | 12.1695 | 519.2692 | 是 |
-| 5 | 603.6188 | 11.7002 | 615.3190 | 是 |
-| 6 | 495.5186 | 13.6104 | 509.1290 | 是 |
-| 7 | 454.4587 | 12.0792 | 466.5379 | 是 |
-| 8 | 630.7388 | 11.6543 | 642.3931 | 是 |
-| 9 | 543.7947 | 13.0134 | 556.8081 | 是 |
-| 10 | 519.3856 | 12.1450 | 531.5306 | 是 |
+本次从 Markdown 标题提取 44 个唯一 ID，逐项与旧映射核对。43 项有可定位的公开实现、历史记录或反例；KM-00a 没有对应公开源码，未编造链接。其中 KM-R01、R03、R05 从待确认转为已确认（仅面试），R04 从待确认转为不采用。这是输入账本的变化，不是本轮重新裁定其他实验。新口径 S 独有 11 项，M 独有的是 KM-01a 的**原三元键表述**。完整 JSON 保留原账本的 111 处固定提交引用（含重复）、原行号、专题文件和旧状态：[claim_map.json](claim_map.json) · [coverage.json](coverage.json) · [审计规则](claim_audit.py)。
 
-总时长范围 466.54–1272.80 ms。按实验清单对有效样本排序并向上取整秩，P50 为 547.91 ms，P95 为 1272.80 ms。Python 默认偶数样本中位数取中间两项均值，故 JSON 的 `median_ms` 为 552.36 ms。P95 在本轮等于最大值，首轮也最慢。仅代表本机夹具的耗时，不用作生产恢复承诺。临时目录已清理。[脚本](release_audit.py) · [完整前后状态](release_audit.json)
+#### 个人边界、接口与编排
 
-### 部署卫生与停止条件
+| ID 与主张摘要 | E19@8e18ea0 是否包含 | main@af094ec 是否包含 | 账本 | 公开固定提交证据 | 判定及外部证据 | 复现条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| KM-00a 学历与实习窗口 | 否 | 否 | 已确认 | — | 本人陈述，不属项目仓库；没有对应 GitHub 链接 | 仅本人证明；无密钥 |
+| KM-00b 个人交付范围 | 否 | 否 | 已确认 | [S·README.md](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/README.md) | S/M 有应用入口；个人独立交付归属不能由提交或测试证明 | 应用样例离线；归属另核 |
+| KM-01a 正式轮次去重与断流续读 | 否 | 是 | 已确认 | [S·orchestrator.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/application/orchestrator.py) · [M·orchestrator.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/orchestrator.py) · [S·api.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/presentation/api.py) | M 的三元键含 mode；S 改为会话＋轮次，仍比对正文、保留游标，原口径不移植 | 样例、模型替身；混跑需 H 日志 |
+| KM-01b 全双工语音网关 | 是 | 是 | 已确认 | [S·speech.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/speech.py) · [M·speech.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/speech.py) | 票据、ready、增量与结束；不代表真人质量或生产吞吐 | 替身离线；真 ASR 需模型＋音频或云密钥 |
+| KM-01c 长连接反向代理 | 是 | 否 | 已确认 | [S·keymind.conf](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/deploy/nginx/keymind.conf) · [D·keymind.conf](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/nginx/keymind.conf) · [M·api.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/presentation/api.py) | S/D 有反代，M 仅有 SSE 心跳等应用端支持；未经公网验证 | 模板离线；实测需授权代理 |
+| KM-02a 隔离派发与并行查询 | 是 | 是 | 已确认 | [S·agents.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/application/agents.py) · [M·agents.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/agents.py) | 独立专家、只读工具与并行派发；基准耗时留在 C | 样例替身；真模型需密钥和题集 |
+| KM-02b 只读页面上下文 | 是 | 是 | 已确认 | [S·store.tsx](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/app/store.tsx) · [M·store.tsx](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx) | 按字段提交页面快照，并非整份待确认方案 | 样例、替身；无密钥 |
+| KM-03a 调用前校验 | 是 | 是 | 已确认 | [S·guard.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/application/guard.py) · [M·guard.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/guard.py) | 角色、参数、修订与顺序校验；不能排除外部修订盲区 | 替身；C 注入集另备 |
+| KM-03b 调用中预算、熔断与取消传播 | 是 | 是 | 已确认 | [S·harness.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/harness.py) · [M·harness.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/harness.py) | 期限、调用额度、熔断与应用侧取消；不承诺供应商终止计费 | 异步替身；时延需 C/H 轨迹 |
+| KM-03c 调用后校验与防循环 | 是 | 是 | 已确认 | [S·guard.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/application/guard.py) · [M·guard.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/guard.py) | 核对结果与实查 ID、无进展循环、摘录清洗；不是零幻觉 | 样例、替身；压测集另备 |
 
-按字节、区分大小写递归扫描 `backend/presentation`、`frontend/src`。M 工作树与 Git 树经换行归一化后 35/35 个文件摘要一致。行数按命中行计算，目录、文件与行号见 [deploy_audit.json](deploy_audit.json)。
+#### 语义、语音与页面状态
 
-| 分支 | 扫描文件 | 含 TEMP_TEST_ONLY 文件 | 命中行 | 有部署清单 | 有部署测试 |
-| --- | --- | --- | --- | --- | --- |
-| main | 35 | 0 | 0 | 缺 | 缺 |
-| codex/ecs-deploy-kit | 40 | 8 | 9 | 有 | 有 |
-| codex/e19-semantic-skydive | 66 | 12 | 14 | 有 | 有 |
-| optimize_data_pipeline | 35 | 0 | 0 | 缺 | 缺 |
+| ID 与主张摘要 | E19@8e18ea0 是否包含 | main@af094ec 是否包含 | 账本 | 公开固定提交证据 | 判定及外部证据 | 复现条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| KM-04a Skydive 风格实时调度 | 是 | 否 | 已确认 | [S·voice.ts](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/voice.ts) · [M·voice.ts](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/voice.ts) | S 有单槽合并、改口抢占；M 仅有基础防抖和中断 | 转写回放离线；真流需密钥 |
+| KM-04b 逐字段解析与证据定位 | 是 | 否 | 已确认 | [S·semantic_preview.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/semantic_preview.py) · [S·semantic_schema.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/semantic_schema.py) | S 有逐行字段、元转分、原词定位；约数意图须另测 | 模拟分块离线；真模型需密钥 |
+| KM-04c 万字段合成池与动态 Schema 召回 | 是 | 否 | 已确认 | [S·schema_retriever.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/schema_retriever.py) · [S·E19](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md) | S 有原生与合成干扰池、BM25 召回；不是万种真实商品参数 | E19 基准与离线测试；无密钥 |
+| KM-04d E19 v2 语义预览结果 | 否 | 否 | 已确认 | [S·E19](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md) | S 有杭州历史表和回放驱动，不含账本合并的本机 F 复测全量原件 | 基准、F 日志、云密钥；非真人 |
+| KM-04e E18 语音识别选型 | 是 | 是 | 已确认 | [S·README.md](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E18/README.md) · [M·README.md](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/docs/experiments/E18/README.md) | 两树有 E18 术语选型历史和本地切换；不主张稳定优胜 | 读历史免密；复跑需同录音、模型和云密钥 |
+| KM-04f E18 离线回归与网关预检 | 否 | 否 | 已确认★ | [S·README.md](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E18/README.md) · [M·speech.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/speech.py) | 离线回归存在；本机预检和外部握手不是仓库产物 | 离线免密；握手需环境授权与云密钥 |
+| KM-05a 双修订号与乱序处理 | 是 | 是 | 已确认 | [S·voice.ts](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/voice.ts) · [M·voice.ts](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/voice.ts) | 条件与视图双修订、请求身份和转写校验；D 主线回放不改挂 S | Node、Chrome、样例；D 轨迹另备 |
+| KM-05b 消费水位防重放 | 是 | 否 | 已确认 | [S·voice.ts](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/voice.ts) · [S·api.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/presentation/api.py) · [M·voice.ts](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/voice.ts) | S 计算并提交 commandOffset，跳过已消费的语音命令 | 模拟转写离线；无密钥 |
+| KM-05c 分域状态、分字段保存与手动锁 | 是 | 是 | 已确认 | [S·store.tsx](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/app/store.tsx) · [M·store.tsx](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx) | 分域更新、持久化与手动锁；不等于草稿永久保存 | 前端状态与浏览器；无密钥 |
+| KM-05d 换轴二次确认与同任务竞态 | 是 | 是 | 已确认 | [S·store.tsx](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/app/store.tsx) · [M·store.tsx](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/app/store.tsx) | 两树有提案确认和预算变化清理；同任务连续派发反例属 D，未在 S 复现 | 模拟提案离线；D 注入脚本另备 |
 
-M 和 P 没有部署手册，不能据主线零命中判定发布通过。D 与 S 的手册摘要一致。[打包前门禁](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/deploy/README.md#L9-L18) 要求移除临时模块、后端注册和前端入口。两分支均仍保留，S 另有临时音频筛选标记。**停止打包**。单测里的模板校验并未验证候选包已清理。
+#### 知识检索、计价与发布
 
-按[上线清单](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/README.md#L179-L182)逐行核对如下。
+| ID 与主张摘要 | E19@8e18ea0 是否包含 | main@af094ec 是否包含 | 账本 | 公开固定提交证据 | 判定及外部证据 | 复现条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| KM-06a 混合知识检索与完整型号门控 | 是 | 是 | 已确认 | [S·knowledge.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/knowledge.py) · [M·knowledge.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/knowledge.py) | 词法、别名与向量融合，完整型号门控与出处回查；不证明重排成功 | 词卡离线；真向量需密钥 |
+| KM-06b 60 题独立留出与配对消融 | 否 | 否 | 已确认 | [S·knowledge_eval.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/knowledge_eval.py) · [M·README.md](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/knowledge/README.md) | S/M 有检索与评测器，不等于独立留出题、标签和 B 消融原件 | 独立题集、词卡、云密钥 |
+| KM-06c 向量启动与稳态检索的 2×2 归因 | 否 | 否 | 已确认 | [S·retrieval.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/retrieval.py) · [M·retrieval.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/retrieval.py) | S/M 均有池与分批实现，S 已改 TaskGroup；I 的因子矩阵和测量不在两树 | 冷盘、仪器脚本、词卡、向量密钥 |
+| KM-06d 词卡状态与挂载期布局稳定性 | 是 | 否 | 已确认 | [S·knowledgeState.ts](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/voice/knowledgeState.ts) · [S·E21](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E21/REPORT.md) | S 有独立词卡去重、关闭和挂载稳定性检查；M 模拟出处节点不等价 | 样例、Chrome；模拟免密 |
+| KM-06e E20 冻结复测与分项判定 | 否 | 否 | 已确认★ | [F·recall.py](https://github.com/Josepheeeee/keymind-site/blob/418eb589365a54a79b7e4a079e7e42bae4bf8996/backend/experimental_v3/recall.py) · [S·recall.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/experimental_v3/recall.py) · [S·E20](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md) | S 有 E20 文档和入口；冻结 F 与 S 的召回实现不同，G 复测不能换 SHA | 冻结 F、V3 库、盲测集、模型密钥 |
+| KM-07a 整数分计价与整包取整 | 是 | 是 | 已确认 | [S·catalog.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/domain/catalog.py) · [M·catalog.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/domain/catalog.py) | 整数分、整包、预算、换款差价；仅样例计价 | JS ＋ seed 样例库；无密钥 |
+| KM-07b 不可变快照与原子回退 | 是 | 是 | 已确认 | [S·release.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/release.py) · [M·release.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/release.py) | 冻结校验、只读快照和指针回退；未切线上环境 | 临时夹具免密；正式需冻结证据 |
+| KM-07c 读写目录与进程权限隔离 | 是 | 否 | 已确认 | [S·keymind.service](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/deploy/systemd/keymind.service) · [M·store.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/store.py) · [D·keymind.service](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/systemd/keymind.service) | S/D 有 systemd 限写；M 只有应用读写分离，不能证明主机权限 | 模板免密；生效需授权主机 |
 
-| 手册行 | 检查内容 | 状态与缺口 |
-| --- | --- | --- |
-| 179 | 清回听入口、关日志、直连和反代拒绝访问 | D、S 有标记，阻断。M 的进程内 TestClient 关闭语音及日志后，回听路由返回 404。未验证生产配置或代理。 |
-| 180 | 回环与 HTTPS 执行 verify_release，核特性与正式修订 | 未在服务上执行。M 进程内 features 为 200、no-store、voiceLog=false、simulatedCatalog=true。原隔离目录无 dist，根路径返回 404。后续 Chrome 另在已构建的临时副本运行。 |
-| 181 | 外部 TLS、跳转、同源、SSE、WS、媒体分段 | 未进行外部网络验收。仅核模板、离线替身和本地测试。 |
-| 182 | V01–V10、正式目录、回退与授权 | 部分本机场景及夹具通过。冻结清单缺失、手机试听有失败、原片未核。未进行 Ubuntu 候选包部署或生产验收。 |
+#### 采集、媒体、测试与部署
 
-### V3 服务器只读核验（KM-08b）
+| ID 与主张摘要 | E19@8e18ea0 是否包含 | main@af094ec 是否包含 | 账本 | 公开固定提交证据 | 判定及外部证据 | 复现条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| KM-08a 离线视频处理管线 | 否 | 否 | 已确认 | [P·asr.py](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/asr.py) · [P·ocr.py](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/ocr.py) · [S·audio.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/pipelines/video_intake/audio.py) | 完整 FunASR 选项见 P；S/M 旧管线有 FFmpeg、VAD、SenseVoice、OCR，非 P | 素材、工具、本地模型；云转写另需密钥 |
+| KM-08b V3 实验台账与录音覆盖 | 否 | 否 | 已确认 | [S·catalog_v3_adapter.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/catalog_v3_adapter.py) · [S·audio_keystroke_audit.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/experimental_v3/audio_keystroke_audit.py) | S 有适配与审计工具，真实库和 WAV 在服务器；不随源码发布 | 只读 SSH 授权、库和媒体；无需模型密钥 |
+| KM-08c 浏览器 3D 影棚与按需加载 | 是 | 否 | 已确认 | [S·scene.ts](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/keyboard3d/scene.ts) · [S·ProductArt.tsx](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/catalog/ProductArt.tsx) | S 有模型、灯光、封面和按需场景；未计真实首个交互帧 | Three.js、浏览器、模型；真封面需媒体 |
+| KM-08d 全站互斥试听 | 是 | 否 | 已确认 | [S·keystrokeAudio.ts](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/frontend/src/features/compare/keystrokeAudio.ts) · [M·playback.ts](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/frontend/src/features/compare/playback.ts) | M 有基础互斥；S 新增 V3 按版本选段及单键互停 | 离线播放器测试；真播需 V3 媒体 |
+| KM-09a 无模型密钥回归与手动云端冒烟 | 是 | 是 | 已确认 | [S·ci.yml](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/.github/workflows/ci.yml) · [M·ci.yml](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/.github/workflows/ci.yml) | 常规离线门禁、手动真模型冒烟；本轮查到的是 push，不是冒烟 | 公开记录可查；live/cloud 需相应密钥 |
+| KM-09b 双视口浏览器回归 | 是 | 否 | 已确认 | [S·test_browser.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/test_browser.py) · [S·test_browser_v3.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/test_browser_v3.py) · [M·test_browser.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_browser.py) | S 有样例双视口和 V3 专项入口；M 仅有样例双视口 | 构建、Chrome、样例；V3 另需库和媒体 |
+| KM-09c Ubuntu 部署包与单进程约束 | 是 | 否 | 已确认 | [S·README.md](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/deploy/README.md) · [D·verify_release.py](https://github.com/Josepheeeee/keymind-site/blob/2122194f280e0d02a9bd8086911f0aa6e7ac5931/deploy/scripts/verify_release.py) | S/D 有归档脚本、单进程模板与验收工具，未部署；M 缺部署包 | 模板离线；实机需 Ubuntu 与授权 |
 
-2026-12-28 07:15:31–07:15:36 UTC，通过 SSH 在 `aliyun:/opt/keymind/v3data` 运行标准输入传送的 Python 代码。首次用 shell 枚举目录退出 2，标准错误未保留，原因未确认。改用 `ssh -o BatchMode=yes … aliyun "python3 -I -B -"` 成功，退出 0。SQLite 使用 `mode=ro&immutable=1`、`query_only=ON` 与内存临时表。未发现 WAL、SHM 或回滚日志。查询前后数据库与媒体清单的字节数、修改时间和 SHA-256 相同。未调用服务接口，未改配置或重启服务。仅传回聚合数据，未复制媒体、库或来源文本。
+#### 风险主张及禁止外推项
 
-| 观察项 | 实测结果 |
+| ID 与主张摘要 | E19@8e18ea0 是否包含 | main@af094ec 是否包含 | 账本 | 公开固定提交证据 | 判定及外部证据 | 复现条件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| KM-R01 多 Agent 编排开销与护栏实测 | 否 | 否 | 已确认★ | [S·test_agents.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/test_agents.py) · [M·test_agents.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/test_agents.py) | 两树有编排/护栏测试，无 C 的完整对照原件；不可跨基线引用收益 | 题集、日志、模型密钥 |
+| KM-R02 真人语音长时稳定性 | 否 | 否 | 待确认 | [S·zipformer.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/zipformer.py) · [M·zipformer.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/infrastructure/zipformer.py) | 真人长时未测；M 与 S 的字节上限不同，不能拿预检代替真人分位数 | 真人、设备、同意、识别服务 |
+| KM-R03 独立检索、语义与整答分层审计 | 否 | 否 | 已确认★ | [M·README.md](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/knowledge/README.md) · [S·E19](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md) | M/S 有知识入口，S 有语义实验；独立留出及整答审计在 B/F | 留出集、标注、轨迹、模型密钥 |
+| KM-R04 真实向量与重排的商品泛化收益 | 否 | 否 | 不采用 | [S·E20](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md) · [S·eval_recall.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/experimental_v3/eval_recall.py) | S 有 E20 评测；真实向量/重排增益未成立，回退不算成功 | 冻结库、G 日志、服务密钥 |
+| KM-R05 公开版本与分支可复核范围 | 否 | 否 | 已确认★ | [S·tree](https://github.com/Josepheeeee/keymind-site/tree/8e18ea01caf3f7639a8044f12d678f6c74833f09) · [M·tree](https://github.com/Josepheeeee/keymind-site/tree/af094ec6fa1cac1f74405e6f5eb79cb70a776055) · [P·tree](https://github.com/Josepheeeee/keymind-site/tree/79f585e7a2feac4ec3a583890f0d04d794d9cba1) · [D·tree](https://github.com/Josepheeeee/keymind-site/tree/2122194f280e0d02a9bd8086911f0aa6e7ac5931) | 多分支映射是外部 A 审计；不能由任一仓库树单独覆盖 | Git、匿名 HTTP、CI 读取权限 |
+| KM-R06 公开运营与正式核价 | 否 | 否 | 不采用 | [S·TASKS.md](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/TASKS.md) · [M·release.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/release.py) | 任务和门禁不是正式核价、上线或运营证据；实库仍有未知价 | 正式同版核价、授权及运营证据 |
+| KM-R07 多实例与生产容量 | 否 | 否 | 不采用 | [S·keymind.service](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/deploy/systemd/keymind.service) · [M·orchestrator.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/orchestrator.py) | 进程内状态和单 worker 模板是限制，非生产多实例容量证明 | 独立压测环境与多实例观测 |
+| KM-R08 完全消除幻觉或语义误判 | 否 | 否 | 不采用 | [S·E19](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E19/REPORT.md) · [M·guard.py](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/backend/application/guard.py) | 护栏和报告是约束或反例，不支持完全消除误判 | 反例集、语义轨迹；真模型需密钥 |
+| KM-R09 采集组件实际覆盖范围 | 否 | 否 | 待确认 | [P·asr.py](https://github.com/Josepheeeee/keymind-site/blob/79f585e7a2feac4ec3a583890f0d04d794d9cba1/pipelines/video_intake/asr.py) · [S·audio_keystroke_audit.py](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/experimental_v3/audio_keystroke_audit.py) | P 证明组件可用；没有逐素材执行链或原片终验，S 的绑定不补这一缺口 | 原片、时间线、日志、模型及人工 |
+
+**同提交测试索引**：01–03、06 的接口、护栏、专家与检索参见 [后端确认跑](suites_backend_confirmation.log)；04–05 另见 [E19 回放](extra_recheck_e19.log)、[前端及状态](node_complete.log) 和 [双视口](browser_chrome_prepend.log)；07–09 参见 [定向套件](suites_targeted_seeded.log)、[合成音频](suites_audio_repaired.log)、本报告 J 及以下 CI 表。R 类只核对边界；P/D/F 引用仅作版本取证，未把 S 的测试转记给它们。
+
+### GitHub Actions · 最近 10 次与目标 SHA
+
+按 `gh run list` 返回顺序列出，时间为 UTC。[S 的 ci.yml](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/.github/workflows/ci.yml) 与 [M 的配置](https://github.com/Josepheeeee/keymind-site/blob/af094ec6fa1cac1f74405e6f5eb79cb70a776055/.github/workflows/ci.yml) 对应同一 blob。push 匹配 `main` 和 `codex/**`，PR 面向 main，另有手动触发。同一 workflow/ref 可取消进行中的运行；不能由配置反推某次取消的原因。常规任务检查格式并构建，执行 Node、后端、归档实验及 E18；Chrome 依赖前后端成功，调用 `backend.test_browser`，不直接跑 V3 实库入口或 E19 实验目录。云端冒烟只在手动选择非 none 模式并配置相应密钥时执行。CI 声明 Node 24、pnpm 11、Python 3.12，本地 Node 与之不同。
+
+最近 10 次全部由 push 触发，7 次成功、3 次取消。节点写的是 job 结论，不是单条测试数。最后一行是按分支另查的 main 头，不计入前 10。
+
+| 序 | 工作流 / 记录 | 创建时间 | 分支 | 提交 | 触发 | 结论 | 前端 / Node | Python | Chrome | 手动冒烟 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/52215099768) | 2026-12-28T03:12:29Z | codex/e19-semantic-skydive | `8e18ea01caf3f7639a8044f12d678f6c74833f09` | push | success | success | success | success | skipped |
+| 2 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/52055923176) | 2026-12-27T04:19:37Z | codex/e19-semantic-skydive | `ccec7ed72c683009ecf6fc2209246a68388427ca` | push | cancelled | success | success | cancelled | skipped |
+| 3 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51977548499) | 2026-12-26T16:46:16Z | codex/e19-semantic-skydive | `8fe1eb9afe6d27bbbe9993051641dd3dd1ea904d` | push | cancelled | success | success | cancelled | skipped |
+| 4 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51973986694) | 2026-12-26T16:16:49Z | codex/e19-semantic-skydive | `f8c854e849d1fdce278170882a021c22ca6061f5` | push | cancelled | success | success | cancelled | skipped |
+| 5 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51963782956) | 2026-12-26T14:50:39Z | codex/e19-semantic-skydive | `83e210b8b21ee5b392b11ba151aa0b82b185202f` | push | success | success | success | success | skipped |
+| 6 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51946790694) | 2026-12-26T12:19:58Z | codex/e19-semantic-skydive | `b2ac5d60351c8e7716beb69972a49904c251df46` | push | success | success | success | success | skipped |
+| 7 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51940149096) | 2026-12-26T11:18:45Z | codex/e19-semantic-skydive | `11aef4af5e834285ca5035e5db1fddfc3cb846e2` | push | success | success | success | success | skipped |
+| 8 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51907434300) | 2026-12-26T06:10:58Z | codex/voice-hud-recording | `d23a1e7c865364bea57bb930a7fb955d134930b3` | push | success | success | success | success | skipped |
+| 9 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51907425964) | 2026-12-26T06:10:53Z | codex/ecs-deploy-kit | `2122194f280e0d02a9bd8086911f0aa6e7ac5931` | push | success | success | success | success | skipped |
+| 10 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51893163859) | 2026-12-26T03:54:08Z | codex/voice-hud-recording | `38b539e8921acc753e912159d41af423e38bff02` | push | success | success | success | success | skipped |
+| 另查 | [KeyMind CI](https://github.com/Josepheeeee/keymind-site/actions/runs/51818843041) | 2026-12-25T17:03:13Z | main | `af094ec6fa1cac1f74405e6f5eb79cb70a776055` | push | success | success | success | success | skipped |
+
+S 头 [运行 52215099768](https://github.com/Josepheeeee/keymind-site/actions/runs/52215099768) 的 Node 离线、后端发现、归档实验、E18 及双视口步骤均为 success；手动冒烟 skipped。取消的运行中前后端成功、浏览器取消；未把它们算为全量通过。P 的 push 不匹配现有过滤器，分支查询无运行记录。未启动新 workflow。[原命令输出，省略标题](gh_run_list.log) · [前 10 次](runs.json) · [附加分支查询](ci_branches.json) · [逐 job / step](ci_jobs.json) · [命令与退出码](ci_commands.json)
+
+### A · 简历替换模板（按本人交付声明）
+
+> 独立开发 KeyMind 应用层，在公开提交 [main@af094ec](https://github.com/Josepheeeee/keymind-site/tree/af094ec6fa1cac1f74405e6f5eb79cb70a776055) 提供导购编排、工具护栏、整数分计价和快照回归入口；在未合入 main 的公开语义分支 [8e18ea0](https://github.com/Josepheeeee/keymind-site/tree/8e18ea01caf3f7639a8044f12d678f6c74833f09) 本机验证流式条件解析、语音命令防重放和双视口交互。V3 真实台账不随代码公开，项目未正式上线。
+
+个人独立开发归属依据本人陈述；若只展示仓库可核事实，可将首句改成“实现 KeyMind 应用层”。
+
+## J · 回归、价格、回退、部署与 V3
+
+### J · 原样回归与依赖复测
+
+以下均在 `wt-e19-aj` 的原始 E19 代码上运行。首轮保持借用的依赖、不预生成数据库。设置 `PYTHONUTF8=1`、`NO_PROXY=127.0.0.1,localhost`，关闭云端模型、写入留存及外部向量调用；临时文件与样例库通过本轮新建的隔离目录存放于 `suites_scratch`。测试使用模拟服务和本机回环，未改借用的依赖。各行有重叠，**不能相加**。时长为测试框架报告值，墙钟包含解释器启动、导入、退出等；时间受共享主机负载影响，不用于性能比较。
+
+| 套件 / 条件 | 尝试 | 通过 | 失败 | 错误 | 跳过 | 框架秒 | 墙钟秒 | 退出 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| [定向 · 未 seed](suites_targeted.log) | 32 | 31 | 0 | 1 | 0 | 54.1670 | 68.4996 | 1 |
+| [定向 · seed 后](suites_targeted_seeded.log) | 32 | 32 | 0 | 0 | 0 | 135.5690 | 163.4963 | 0 |
+| [Node · 既有联接](suites_node.log) | 138 | 136 | 2 | 0 | 0 | 4.3993 | 4.7922 | 1 |
+| [后端发现 · 未 seed](suites_backend_initial.log) | 210 | 177 | 2 | 13 + 2 类级 | 18 | 253.3420 | 279.5203 | 1 |
+| [后端发现 · 仅 seed](suites_backend.log) | 267 | 241 | 2 | 6 | 18 | 202.1150 | 278.0634 | 1 |
+| [后端发现 · seed + Pillow](suites_backend_repaired.log) | 384 | 365 | 1 | 0 | 18 | 198.9020 | 246.6637 | 1 |
+| [仅重跑超时用例 · 同进程重复](suites_timeout_retry.log) | 10 | 10 | 0 | 0 | 0 | 1.3770 | 9.6802 | 0 |
+| [后端发现 · 同依赖确认跑](suites_backend_confirmation.log) | 384 | 366 | 0 | 0 | 18 | 112.4130 | 127.0734 | 0 |
+| [音频附测 · 原依赖](suites_audio.log) | 1 | 0 | 0 | 1 | 0 | 0.0010 | 4.0366 | 1 |
+| [音频附测 · 补 Pillow](suites_audio_repaired.log) | 7 | 7 | 0 | 0 | 0 | 1.4260 | 10.2144 | 0 |
+| [归档 demo/experiments](suites_demo_experiments.log) | 2 | 2 | 0 | 0 | 0 | 0.0960 | 0.7409 | 0 |
+| [归档 docs/experiments/E18](suites_e18.log) | 6 | 6 | 0 | 0 | 0 | 0.3300 | 2.1728 | 0 |
+
+**复现与诊断。** `$Py` 指隔离检出的 `.venv\Scripts\python.exe`。原命令如下，补测的完整参数、起始时间和退出码见 [汇总](suites_summary.json)。
+
+```powershell
+& $Py -m unittest backend.test_catalog backend.test_release backend.test_deploy -v
+node --test tests/*.test.js frontend/*.test.mjs
+& $Py -m unittest discover -s backend -p "test_*.py" -v
+```
+
+- **样例库。** 首次定向失败点是 `backend/test_release.py:259` 的样例读取，并非部署模块缺失。首次发现有 9 次 SQLite 打开失败、6 次 PIL 导入失败。`Integration` 和 `PreviewAPI` 在 `setUpClass` 报错，不占 `Ran` 测试数；原始运行器的 `pass_estimate` 未排除类级错误，表与汇总以逐行 `ok` 复核结果为准。导入失败在 unittest 中只计一个失败测试位，不代表其内部用例已执行。按 CI 先执行 `& $Py -m backend.seed`（退出 0，墙钟 2.3897 秒），样例 SHA-256 为 `a8dd60388115ca36d9273c5eede1aff1531f41b780a72eeedcbde4b8c3542b04`，再重跑原命令。
+- **Pillow。** 原虚拟环境未安装 PIL。按 `backend/requirements.txt` 只向产物目录 `suites_scratch/pinned` 安装 `pillow==13.0.0`，将该目录设为复测进程的 `PYTHONPATH`，不改原环境。两条媒体缓存用例独立复现时分别返回 500 而非 200、404；引入 Pillow 后均通过。音频附测只覆盖合成信号和测试工作簿，不是原视频抽听。[依赖记录](suites_dependencies.json) · [缓存对照](suites_cache_probe.json)
+- **跳过。** 后端发现每轮因无本地冻结台账 `.local/experimental_v3/catalog_v3.db` 跳过 `LeakageTests` 15 项和 `RealCatalogTests` 3 项。远端聚合计数不能代替冻结数据回归。
+- **Node。** 原联接缺少 `three`，`keyboard3d.test.mjs` 与 `keyboard3d_perf.test.mjs` 均在导入阶段报 `ERR_MODULE_NOT_FOUND`，这两个失败位是文件而非内部断言；独立诊断尝试 2、通过 0、失败 2、跳过 0，墙钟 1.64 秒，退出 1。隔离副本复测与此首跑分开记录。[诊断](suites_node_diagnostic.json)
+- **浏览器入口。** 专门以 unittest 加载 `backend.test_browser`、`backend.test_browser_v3` 得到 `Ran 0`、退出 5（墙钟 4.6587 秒），两者均由 `__main__` 启动。默认虚拟环境导入 Playwright 失败；在 `PYTHONPATH` 前置指定系统 Python312 的 `Lib\site-packages` 后，`playwright.sync_api` 导入成功，版本 1.65.2。discover 不包含浏览器 E2E，也不能证明真机 3D 首帧或真人时延。[入口探针](suites_browser_probe.json)
+
+- **语义超时波动。** 补齐 Pillow 后第一次完整发现仅 `test_hard_timeout_keeps_validated_lines_and_closes_stream` 失败，定位 `backend/test_semantic_preview.py:877` 的超时后筛选条件断言；该测试在模拟心跳流中设置 60 ms 超时。原代码、同依赖下单项连跑 10 次均通过。随后仅再做一次全套确认，已执行项均通过，仍保留首次失败和全部跳过。本次不能确定失败根因，不能据此宣称超时逻辑绝对稳定。[单项复测](suites_timeout_retry.json) · [确认跑](suites_confirmation.json)
+
+### J · Node 依赖恢复与浏览器实跑
+
+为避免改动既有联接，从同一 SHA 导出跟踪文件到本目录的临时副本。借用已有依赖；仅将缺失的 `three@0.188.0`、对应类型及依赖解入副本，8 个包均按 `pnpm-lock.yaml` 的 SHA-512 校验。没有改动原依赖或源码。Node 各轮使用相同入口；测试文件导入失败时只占一个失败位，因此发现总数不同。
+
+| 运行 / 脱敏日志 | 尝试 | 通过 | 失败 | 跳过 | 框架秒 | 墙钟秒 | 退出 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| [补 Three，首个导出副本](browser_node_retest.log) | 183 | 181 | 2 | 0 | 6.2905 | 7.4775 | 1 |
+| [补测试相对文件，依赖不完整](node_missing_transitive.log) | 173 | 172 | 1 | 0 | 4.3161 | 4.7172 | 1 |
+| [完整测试输入及依赖复测](node_complete.log) | 185 | 185 | 0 | 0 | 5.5401 | 5.887 | 0 |
+| [Chrome · 视口为单位](browser_chrome_prepend.log) | 2 | 2 | 0 | 0 | — | 290.289 | 0 |
+
+- 第一个导出副本缺 `learn/progress.js` 和 `docs/archive/键音播放器.js`，进度文件及目录页面测试失败。第二个副本补齐相对引用，但 `frontend/services.test.mjs` 仍以文件级错误退出；补接间接依赖后 `node --test tests/*.test.js frontend/*.test.mjs` 全部 185 项通过。未把中间失败归因于产品逻辑。[中间轮](node_missing_transitive.json) · [最终轮](node_complete.json) · [复测驱动](node_recheck.py)
+- 构建实际执行 `node node_modules/typescript/bin/tsc --noEmit`（32.9125 秒）、Vite CLI `build`（22.9101 秒），均退出 0。首次准备副本按字节核对 `backend/test_browser.py` 时遇到 CRLF/LF 差异；确认归一后相同才继续。Playwright 在原 venv 导入失败，前置 `C:\Users\33969\AppData\Local\Programs\Python\Python312\Lib\site-packages` 后为 1.65.2。单独运行 `& $Py -m backend.test_browser`，回环 mock_site 与独立 headless Chrome 按 1440、390 顺序通过，两宽度的词卡上下位移日志均为 0.00 px。只启动并清理了本次测试自己的进程，未操作常驻服务。
+- 样例库与价格测量同摘要。保存 38 个测试截图，[桌面目录](browser_work/.local/ui/1440-catalog.png) · [手机对比](browser_work/.local/ui/390-compare.png)。此处为脚本断言结果，不是 V3 原始媒体实机或真人语音结果。[构建、探针及 Chrome 原始记录](browser_results.json) · [驱动](browser_runner.py) · [构建日志](browser_vite.log)
+
+### J · 扩展回归与 E19 实验目录
+
+这些是指定套件之外的补测，不合并分母。用 `git archive` 从指定 HEAD 导出相关已跟踪文件至本报告目录下的独立临时子目录，排除本机配置；测试进程使用环境变量白名单，Python 和 Node 对外连接设拦截，保留本机回环。E19 命令覆盖 `test_e19.py` 和 `test_stream.py`，含离线回放与模拟 HTTP 流，不是在线模型指标。
+
+|命令或运行阶段|执行|通过|失败 / 错误|跳过|墙钟秒|退出|
+|---|---:|---:|---:|---:|---:|---:|
+|[E19 初轮](extra_e19.log) · `python -m unittest discover -s docs/experiments/E19 -v`|40|39|1|0|24.183|1|
+|[归档示例 · 预加载失败](extra_legacy_examples.log) · `node --test docs/archive/technical-legacy/examples/*.test.js`|—|—|—|—|0.270|1|
+|[Demo 评测](extra_demo_eval.log) · `python -m unittest discover -s demo/evaluation -v`|4|4|0|0|0.645|0|
+|[Demo Python](extra_demo_python.log) · `python -m unittest discover -s demo/tests -v`|40|39|0|1|4.060|0|
+|[Demo Node · 预加载失败](extra_demo_node.log) · `node --test demo/tests/*.test.js`|—|—|—|—|0.300|1|
+|[采集 · 初轮](extra_intake_v2.log) · `python -m unittest discover -s pipelines/video_intake -v`|95|88|5|2|27.273|1|
+|[采集 · 仅补依赖](extra_intake_v2_retry.log) · `python -m unittest discover -s pipelines/video_intake -v`|95|89|4|2|23.972|1|
+|[E19 复测](extra_recheck_e19.log) · `python -m unittest discover -s docs/experiments/E19 -v`|40|40|0|0|20.823|0|
+|[归档示例 · 修正路径](extra_recheck_legacy_examples.log) · `node --test docs/archive/technical-legacy/examples/*.test.js`|35|35|0|0|1.021|0|
+|[Demo Node · 修正路径](extra_recheck_demo_node.log) · `node --test demo/tests/*.test.js`|76|76|0|0|2.508|0|
+|[采集 · 修正路径，未补依赖](extra_recheck_intake_v2.log) · `python -m unittest discover -s pipelines/video_intake -v`|95|90|3|2|17.164|1|
+|[采集 · 路径与依赖同时补齐](intake_direct_v2.log) · 同一 discover 命令|95|93|0|2|17.093|0|
+
+- **E19：初跑未全过，原样复跑通过。** 共 `test_e19` 32 项、`test_stream` 8 项。初轮仅 `test_single_category_scale_and_synthetic_recall` 在 `docs/experiments/E19/test_e19.py:495` 的 `sample.retrievalMs < 50` 断言失败；初轮脱敏日志未保存具体毫秒数，不倒推，不据复跑宣称时限稳定。两个测试文件在 main@af094ec 不存在。
+- **Node：修复驱动路径，不修改项目。** 开始时 Windows 反斜杠被 `NODE_OPTIONS` 转义，导致离线预加载模块找不到，两个 Node 进程未产出用例计数。用 `node -e "void 0"` 重现，预加载路径改用正斜杠后退出由 1 变 0。旧轮不完整归档曾引发 2 项失败，本轮直接包括 `drafts/voice-preview.js` 和 API 设计文档；对照旧轮完整复测同为 35/35。Demo evaluation、Demo Python 和 Demo Node 通过与跳过数均同上一轮；Python 跳过的是未提供合成语音样本目录。
+- **采集管线：保留环境失败。** 首轮 4 项涉及 Node 子进程，另 1 项缺 `imageio_ffmpeg`；首次仅补临时依赖仍有 4 项报错。修正预加载路径后原环境出现 2 项 `source.py:297` 保存时 `Path.replace` 异常（日志未留具体异常码，根因未定），另有 1 项依赖仍缺。修正路径后临时装包遇到一次 `ReadTimeoutError`（pip 退出 2），延长下载超时后重试；首次安装仅写独立临时目录、未修改共享 venv。限时重试仍超时（pip 再次退出 2），未启动新的测试进程。**该阶段末次实跑为 90 通过、3 错误、2 因缺本机视频原料跳过；上轮补依赖为 93 通过、2 跳过。** 该阶段尚未在同一轮同时满足路径和依赖条件，不能判定为代码回归。
+- 命令中 `python` 指本轮检出的 `.venv\Scripts\python.exe`；表列秒数为子进程墙钟，框架计时与实际命令、退出码、旧轮 JSON 指纹、归档与套件日志路径见 [首轮](extra_results.json)、[路径修正复测](extra_rechecks.json)、[采集管线 pip 限时重试](extra_intake_final.json)。以上重试均不覆盖初轮记录。
+
+**采集最终复核**：针对上述 pip 读取超时，通过 PyPI 的版本元数据下载 `imageio-ffmpeg 0.8.2` Windows wheel，按发布摘要校验 SHA-256，仅解入隔离临时目录；同时使用已修正的离线预加载路径。最终 **95 项、93 通过、0 失败或错误、2 跳过**，框架 15.636 秒，墙钟 17.093 秒，退出 0，与上轮补齐环境后的通过及跳过数相同。先前 Path.replace 异常未复现，根因未定。[驱动](intake_direct.py) · [摘要和命令](intake_direct.json) · [最终日志](intake_direct_v2.log)
+
+### J · 独立价格复算（PRD V02）
+
+**公共口径 39,720/39,720 项断言通过，E19 补充检查 8/8 通过。** 这是样例核算的断言数，不是 SKU 数、成交笔数或自动化套件用例数。重用并审阅上轮驱动，保留公共断言不变。因纯检出起始没有样例库，运行 `backend.seed.seed()` 时仅将 `seed.LOCAL` 重定向到本目录的 `price_scratch/.local/`，新建 `sample.db`；既未修改检出，也未取主工作区数据库。以只读 SQLite 和 Node 读取原始数据，独立计算后与实际 `Version.quote`、`CatalogQueryUseCase`、换款摘要及前端格式化函数比较。
+
+样例修订 `sample-e23c5581e966`：键盘 1,000、键帽 3、轴体 3；1,006 条均为模拟记录，`website` 是样例标记，**不等于核实过品牌官网**。库 SHA-256：`a8dd60388115ca36d9273c5eede1aff1531f41b780a72eeedcbde4b8c3542b04`，审计前后及与上一轮一致。
+
+|检查|通过 / 检查|核对依据与实测|
+|---|---:|---|
+|编号、修订及库完整性|6 / 6|键盘 ID 与 JS 对齐，报价和后端读库 ID 无遗漏，复核修订与库摘要。|
+|元转分、单价及来源|1,000 / 1,000；1,006 / 1,006|对 JS 价格用十进制乘 100 校验无零头，严格比较分值类型；核对报价来源、小计和核验日期。|
+|静态预算、服务端边界、整库查询|358 / 358；5,105 / 5,105；5 / 5|静态按元检查完整结果集；按分核对上限低 1 分、相等、高 1 分及闭区间、下限。键盘上限 49,999 分返回 619 款，不含 K04；50,000 分返回 620 款，含 K04。|
+|整包向上取整|30,000 / 30,000|逐款枚举 1–10,000 颗，用 `divmod` 的商加非零余数标记。87 颗时 S01 为 9×3,000=27,000 分、S02 为 3×7,000=21,000 分、S03 为 2×9,000=18,000 分；上限 23,000 分时只入选 S02、S03。|
+|对比与换款|2,018 / 2,018；2 / 2|同类循环配对及指定案例双向核对 ID、小计和绝对差。K01→K546 新减旧 −22,000 分，K01→K04 为 +10,100 分，只有降价时摘要说“可省”；不能据此宣称真实节省。|
+|未知与缺价|2 / 2 组；206 / 206|前端静音缺失标“未知”、价格缺失标“待核价”；103 条静音未知的键盘，硬要求为真或为假均不放行。|
+|可控报价反例及正例|12 / 12|官网 49,901 分优先于旗舰店 47,903 分，仅确认官网无报价才切换；缺价、过期、未核验、重复官网价、布尔值、非整数分及非正数等不进入正式推荐。|
+
+新增检查单列：在 E19 样例查询层实跑 `price_desc`，按三类完整序列对账，并检查同价稳定、缺价靠后、正式推荐和预算排除缺价，共 6 项；另对照手列的键帽价格与轴体包规和价格 2 项。这里不外推到真实 V3 目录的价格准确性。驱动注释编码修正后再次运行，脚本语法树相同，分组结果和数据库散列一致；未重复累计断言。
+
+### J · 隔离发布门禁与回退（PRD V09）
+
+**规定异常应拦 4，实拦 4；另测混入虚构商品，1/1 被拦。** 使用 `backend.test_release.Release` 构造键盘、键帽、轴体各一个和占位媒体，调用实际 `backend.release`；不连接线上服务。先成功构建并切至 old，逐项注入故障。判定拦截须同时满足预期报错、指针字节未变、旧库可读且与初值一致、维护锁释放；构建失败还要求目标目录不存在。
+
+|注入|阶段|观察|
+|---|---|---|
+|清空 K 报价|build|K 官方价缺失或未确认官网无价；拒绝建库。|
+|K 录音绑定改成 C|build|K recording 缺失、错版或未核验；拒绝建库。|
+|改写 new 报告中的数据库摘要|switch|快照校验失败；未切换。|
+|仅在 `new.json → current.json` 原子替换时抛出 OSError|switch|确认命中已写好的 new 指针，未覆盖 old；是模拟 I/O 故障，不是断电实验。|
+|附加：将 K 标为虚构|build|K 虚构样本或未确认真实性；拒绝建库。|
+
+每轮先成功切到 new 并读回新名称，再从启动 `python -m backend.release rollback` 前计到父进程 `store.snapshot()` 读回 old 且完成核对：当前/前任指针、修订、商品 ID、名称、报价、知识片段 ID 和数据库 SHA-256。**10/10 次通过，中位 973.197 ms，范围 499.330–1,383.735 ms**。CLI 子进程段中位 960.615 ms，读验段中位 13.752 ms（独立中位数不可相加）。不含前置切换、服务重启或 HTTP 恢复，不是生产 RTO。测试临时目录已清理，未更改真实发布指针。上轮中位 552.357 ms，两个版本的 `backend/release.py` 摘要一致，两次主机负载未控制，不能归因于代码性能变化。
+
+复现：在本次检出根目录、`$out` 设为本报告目录时执行 `& .venv\Scripts\python.exe -B "$out\price_audit.py"` 和 `& .venv\Scripts\python.exe -B "$out\release_audit.py"`，本轮均退出 0。原始结果见 [价格](price_audit.json)、[回退逐次记录](release_audit.json)、[命令与退出码](price_release_runs.json)、[两轮对照](price_release_comparison.json)、[原驱动及上轮结果指纹](price_release_sources.json)。未使用外部报价、真实录音或正式首发清单。
+
+### J · 部署清单：停止候选打包
+
+按 `deploy/README.md` 第 1 节逐字面、区分大小写递归扫描 `backend/presentation` 与 `frontend/src`，并用 Git 对象独立复核。E19 工作目录与提交命中一致：扫描 66 个文件，**12 个文件、14 行**包含 `TEMP_TEST_ONLY`（后端 2 文件 / 3 行，前端 10 文件 / 11 行）；main 对照为 35 文件、零命中，但该版也没有 `deploy/README.md`、`test_deploy.py`，不能据此推断可发布。除回听路由、徽章和抽屉外，`hasAudio` 临时筛选也有标记。逐文件行号与摘要见 [部署扫描](deploy_scan.json)。
+
+| 手册第 6 节清单 | 本轮记录 |
 |---|---|
-| 型号与版本 | 184 个独立型号、1,129 个独立版本，孤立版本 0 个。按 `audio_clips_json` 非空数组计，93 个型号下 153 个版本绑定音频，153/1,129 = 13.55%，976 个版本无绑定。 |
-| 音频完整性 | 436 条绑定对应 436 个唯一相对路径和 436 个唯一 SHA-256。逐条读取 WAV，436/436 文件存在、摘要相符、头可读、声道和采样率一致、帧数为正、声明时长误差不超过 1 ms。目录内无未引用 WAV，未见跨版本共用路径或摘要。 |
-| 归属限制 | 377 条标记为 `single_switch`，59 条为 `anchored`。436/436 的 `needs_attribution=false`，同时 436/436 的 `version_verified=false`。元数据仅证明版本绑定与文件完整性，无法据此认定轴体或版本归属正确。 |
-| 价格依据 | `video_estimate` 541 个版本，其中 541 个有下界、491 个有上界。其余 588 个版本均为 `unknown`，无上下界。此库无官网核价类别，不能据此证明正式上架或任何线上成交。 |
-| 媒体清单 | `media/manifest.json` 的 `entries` 有 547 条，覆盖 184 个型号，含 184 条默认项。状态 `missing` 356 条、`needs_review` 191 条。547 条均有 `appearance_3d`，不可作为实拍或可交互验收数。 |
-| 图像文件 | 191 次选中照片引用指向 188 个不同文件，547 次影棚渲染引用指向 319 个不同文件。共 507 个 WebP，文件内容摘要与文件名全部匹配，未见选中照片或影棚引用缺文件。 |
+| 移除临时回听、关留存、直连和反代均 404 | **不通过**。`api.py:310` 仍按 traces 注册，`voice_review_temp.py` 和前端 `voice-review` 均在。模板 `KEYMIND_VOICE_LOG=0` 与 Nginx 拒绝 dev 路由不能代替源码清理及双端实测。 |
+| 回环 + HTTPS 核验版本、缓存、正式目录及首页 | **只测离线实现**。定向复测含 20 项部署用例，覆盖 Bash 语法与 dry-run、单 worker、模板和假回环的 `verify_release.py`，未在真实服务执行放行核验。 |
+| 外部验收机 TLS、POST、SSE、WS、媒体 206 | **未验收**。本地模拟与静态配置不能证明外网路径。 |
+| V01–V10 人工复核、记录回退目标并获发布授权 | **未完成**。未在隔离 Ubuntu 主机安装，未打候选包、上传、切换线上指针或重启。 |
 
-本机未发现 `E:\keymind_intake_v3\derived`。隔离库也缺少 `backend/experimental_v3/audio_keystroke_audit.py`、`backend/test_audio_audit_v3.py`、`backend/test_browser_v3.py` 及本地 V3 数据库。逐段声学审计依赖派生 WAV 及匹配的工具版本。判断解说、VAD 边界、画面 OCR、FFmpeg 切点和同款不同轴错绑，还需对应视频原段、时间线和人工复核。未做原片抽验，错绑率无分母。未测 3D 实际首帧、加载失败回退和多处试听互斥。
+[上轮日志复核](suites_baseline.json) · [运行脚本](suites_run.py) · [原始套件记录](suites_results.json) · [定向复测](suites_retry.json) · [隔离依赖复测](suites_repaired.json) · [部署复核脚本](deploy_scan.py)
 
-- `catalog_v3.db` SHA-256 为 `35dd6b9ae228ac086bb0de9d803862fa0697da50723242779de43fb0c778a774`。
-- `media/manifest.json` SHA-256 为 `19623c8e637b778a9fccacf473d89af30f349c7f7deb02b8fa6c4deda71e89b0`。
-- 复核脚本为 [v3_audit.py](v3_audit.py)，SQL、原始计数、环境和指纹见 [v3_audit.json](v3_audit.json)。在隔离库下用 `.venv\Scripts\python.exe -B` 运行该脚本会刷新同目录 JSON。
+标记位置如下；只记录指定两个目录，不把测试脚本自身的注释并入。
 
-**额外核对**　服务器 `catalog_v3.db` 与 [E20 记录的冻结库](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/docs/experiments/E20/REPORT.md#L25-L29) 摘要逐字符一致。只能证明数据库字节相同，不能证明当前服务加载了此库，也不能证明媒体清单与原视频相符。`version_verified` 与 `needs_attribution` 是两个不同字段，不能互相替代。
+| 相对路径 | 命中行号 |
+| --- | --- |
+| `backend/presentation/api.py` | 50、310 |
+| `backend/presentation/voice_review_temp.py` | 1 |
+| `frontend/src/app/AppShell.tsx` | 12、90 |
+| `frontend/src/features/catalog/ActiveFilterChips.tsx` | 6 |
+| `frontend/src/features/catalog/FilterRail.tsx` | 58 |
+| `frontend/src/features/catalog/formatters.ts` | 54 |
+| `frontend/src/features/catalog/types.ts` | 20 |
+| `frontend/src/features/compare/composer.css` | 306 |
+| `frontend/src/features/voice/VoiceHud.tsx` | 116 |
+| `frontend/src/features/voice-review/voice-review.css` | 1 |
+| `frontend/src/features/voice-review/voiceReviewApi.ts` | 1 |
+| `frontend/src/features/voice-review/VoiceReviewDrawer.tsx` | 1 |
 
-### J 可替换的简历表述
+### J · V3 实验台账与音频覆盖（KM-08b）
 
-> 在本机隔离环境验证整数分、整包计价和预算边界。对缺价、错版录音、摘要不符和原子切换失败 4 类故障全部阻断。10 次回退均读回并核对旧版，含 CLI 启动的 P50 为 547.91 ms。另只读核验视频参考价实验库，1,129 个版本中 153 个绑定 436 段 WAV，版本覆盖 13.55%。
+**按版本计，153 / 1,129 = 13.55% 有音频绑定。** 这是预览数据覆盖率，不是原片归属正确率，也不是线上使用量。2026-12-28 09:53:37–09:53:41 UTC 只读检查了 `aliyun:/opt/keymind/v3data`。
 
-原模板中的“同版实录抽验”本轮未进行，实际原片抽验样本为 0，错绑率无有效分母。上面只写元数据完整性。不要替换成“同版实录已验证”“错绑为零”“生产秒级恢复”或“真实核价后上线”。
+| 口径 | 本轮实测 |
+|---|---|
+| 目录和覆盖 | 184 个独立键盘型号，1,129 个独立版本，孤立版本 0。以 `audio_clips_json` 非空数组计，覆盖 93 型号下的 153 个版本，另 976 个版本无绑定。 |
+| 音频完整性 | 436 条绑定、436 个唯一路径、436 个独立摘要、磁盘中 436 个 WAV。未引用、缺失、跨版共用路径或摘要均为 0。436/436 文件存在、SHA-256 匹配、WAV 头可读、声道和采样率匹配、帧数为正、帧数据字节数完整、时长与声明相差不超过 1 ms。 |
+| 版本归属 | 377 条 `single_switch`、59 条 `anchored`。436 条均有归属轴名，均无单独的片段版号，依赖台账行绑定。独立复算 E19 的归属冲突和轴名归一规则，436/436 内部一致，覆盖 153 版。**全部 `needs_attribution=false`，但也全部 `version_verified=false`**。内部一致不代表人工复核通过。 |
+| 价格 | 541 版 `video_estimate`（541 个下界、491 个上界）；588 版 `unknown`，上下界均无值。未见官网核价类别，不构成正式发布证据。 |
+| 媒体 | `media/manifest.json` 下 547 个条目覆盖 184 型号，默认项 184 个，状态 `missing` 356 个、`needs_review` 191 个。547 个条目均有 `appearance_3d`；这不等于 547 个已验收实拍。191 次选中照片引用指向 188 个文件，547 次影棚引用指向 319 个文件，无引用缺失；共 507 个 WebP，内容摘要均与文件名匹配。 |
 
-## 交付范围、复核与回退
+**与上一轮的差异。** 重新读取 `20261228-swarm/lane1_AJ/v3_audit.json` 并逐项比较，原有目录计数、价格、媒体统计、数据库和清单指纹、WAV 路径与摘要索引均相同。相对 main，E19 新增 [V3 适配器](https://github.com/Josepheeeee/keymind-site/blob/8e18ea01caf3f7639a8044f12d678f6c74833f09/backend/infrastructure/catalog_v3_adapter.py#L51-L90)、`audio_keystroke_audit.py`、`test_audio_audit_v3.py` 和 `test_browser_v3.py`。本轮加验了完整帧数据长度与版本行归属规则，未运行线上适配器。
 
-- **复现顺序**　在记录的隔离根目录，使用 `.venv\Scripts\python.exe -B` 和交付目录下的脚本。`suites.py` 跑核心和 CI 离线套件，`price_audit.py` 与 `release_audit.py` 分别复核价格与快照，`branch_tests.py` 仅验证 S，`browser_audit.py` 和 `browser_diagnostic.py` 区分原回归与诊断。`v3_audit.py` 依赖只读 SSH。脚本会刷新同名结果，保留本次数据时应先另存副本。
-- **公开证据**　远端命令为 `git -c credential.helper= -c http.sslBackend=openssl -c http.version=HTTP/1.1 ls-remote https://github.com/Josepheeeee/keymind-site.git`。独立抓取采用相同 HTTPS 参数，目标为交付目录的 `evidence.git`。`http_audit.py`、`check_links.ps1`、`extra_evidence.py` 和 `claim_audit.py` 生成访问证据、内容索引和映射。日志以允许字段保存，未导出凭据、环境值或原始媒体。`SHA256SUMS.txt` 覆盖所有顶层交付文件，排除校验单本身与可重新抓取的裸库。
-- **仍未验证**　历史云模型效果的独立复现、逐版官网价、真实录音和错绑、真实 3D 帧时、正式 V09 全量门禁、生产权限、外部容量和服务恢复。未将真模型、浏览器或生产验收缺口计成通过。
-- **回退范围**　此次只生成审计产物。隔离仓库和主工作区无需代码回退，远端无提交、推送或合并，网站未发布。要撤销本次交付只需移除本次生成的 `lane1_AJ` 产物，保留上级目录及主工作区其他文件。演练旧版只存在于已清理的临时夹具中，无服务器回退操作。
+**缺项。** 本机未发现 `E:\keymind_intake_v3\derived` 或隔离检出的 `.local/experimental_v3/catalog_v3.db`。逐段键音声学分析需要派生 WAV 和配套库；判断解说混入、ASR/VAD/OCR、FFmpeg 切点和同款异轴错绑还需原视频片段、时间线与人工复核，不能仅凭派生切片定论。原片抽验未做，错绑率不可计算。真实媒体的 3D 首帧、失败回退、多处试听互斥不在本次文件核验内。
+
+**复核。** 在隔离检出根目录执行 `& .venv\Scripts\python.exe -B "$out\v3_audit.py"`（`$out` 指本报告目录），退出 0。脚本复用并扩展上轮审计逻辑，经 `ssh -o BatchMode=yes -o ConnectTimeout=15 -o UpdateHostKeys=no -o StrictHostKeyChecking=yes aliyun "python3 -I -B -"` 传入只读程序，远端退出 0。SQLite 设为 `mode=ro&immutable=1`、`query_only=ON`、内存临时表；前后无 WAL/SHM/回滚日志，库与清单的大小、修改时间和摘要未变。不写远程文件、不访问服务、不复制原片或数据库。SQL 和原始聚合见 [v3_audit.py](v3_audit.py)、[v3_audit.json](v3_audit.json)。
+
+- `catalog_v3.db` SHA-256：`35dd6b9ae228ac086bb0de9d803862fa0697da50723242779de43fb0c778a774`
+- `media/manifest.json` SHA-256：`19623c8e637b778a9fccacf473d89af30f349c7f7deb02b8fa6c4deda71e89b0`
+
+[两轮对照](comparison.json) 中 `counts` 全对象比较为 false，仅因为新增 `keyboard_models` 和 `keyboard_versions` 两个统计键；逐个核对上轮已有计数均相等（`prior_count_fields=true`）。数据库和清单校验的是同一份服务器数据；本轮未读取主工作区业务数据库。
+
+### J · 简历替换模板（保留未测项）
+
+> 在本机样例库独立复核整数分计价、整包取整及预算边界；隔离演练缺价、错版、摘要不符、原子替换失败，4/4 均被阻断，10 次回退并读验旧版均成功，中位耗时 973.197 ms。只读核对 V3 实验库，1,129 个版本中 153 个绑定 436 段 WAV，文件完整性校验全部通过；价格仅为视频参考价或未知，未正式上线。
+
+原模板的“抽验同版实录、错绑数”不能用文件校验代填。此次没有原片人工抽检分母，**错绑数和错绑率均未知**。不使用预览目录数量作为正式核价 SKU 或运营指标。
+
+## 复核入口、仍未验证与回退
+
+- 分支与链接证据：[环境与 Git 采集](audit_base.py)、[远端与 CLI 审计](ci_audit.py)、[对照计算](comparison.py)；独立实验：[价格脚本](price_audit.py)、[门禁脚本](release_audit.py)、[V3 只读脚本](v3_audit.py)。[报告生成器](build_report.py) 只从已保存的结果汇编，不能代替执行测试。
+- 未取得本地冻结 V3 库、原视频及派生目录、正式 `.local/intake/frozen.json`；不运行依赖这些输入的真库浏览器、声学工作簿、逐段原片审核、真实 3D 首帧计时与回退验收。未做真人长录、生产压测、真模型冒烟、Ubuntu 实机安装或公网验收。
+- 证据仅限列出的版本和观测时点。服务器只读，未改指针；未 commit、merge、push 或触发发布，主工作区原有文档不需要还原。**撤销本轮产物只需移除或归档本报告所在的 lane1_AJ 目录**，勿删除共享的 `.venv`、`frontend/node_modules` 或上轮证据。保留的 `browser_work` 是独立构建副本，不是部署包。
+- 复查时先固定相同 SHA 和依赖，`$out` 指向本报告目录，`$Py` 指向隔离 Python。测试重做宜另建输出目录，避免覆盖原始记录；命令和环境差异在各节的 JSON 中。可先核对 [校验结果](validation.json) 和 [SHA-256 清单](SHA256SUMS.txt)。

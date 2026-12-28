@@ -1,189 +1,202 @@
-﻿# KeyMind 实验 D / E　语音竞态、词卡稳定性与真人测试准备
+﻿# KeyMind E19 定向重跑｜语音竞态、实时词卡与真人测试准备
 
-**审计日期 2026-12-28 · 隔离版本 `main@af094ec` · 仅本机验证**
+**2026-12-28 · Lane 4 · 仅本机审计，未改产品、未发布**
 
-## 结论
+## 结论与优先级
 
-- **确认逻辑存在可复现的重复提交和过期接受。** 常规回放 84 组均满足断言。另加 12 组压力回放，10 组暴露问题。真实 Chrome 页面在同一个 JavaScript 任务内连续调用确认两次，两个视口都写入了重复结果。先移除原款再立即确认，两端也都接受了过期方案。普通双击及等待页面更新后再确认没有复现。建议先修复确认，再扩大试用。
-- **筛选与播放在本批回放中符合预期。** 按具备触发条件的序列计，旧结果误写 0/38，跨轮锁泄漏 0/20，有效动作漏执行 0/72。没有把缺失的 `commandOffset` 机制列为通过。
-- **词卡只在挂载期间保持稳定。** 手改和文字预览时两端顶底最大漂移均为 0.00 px。启动语音会卸载出处节点，手动重开后桌面下移 23 px、手机下移 19 px。
-- **E18 离线 6/6 通过。** 功能接口 HTTP 200、百炼 WebSocket 握手 HTTP 101。指定冷启动模块缺失，另测的替身建连只能用于排查。当前网关的连续音频上限为 90 s。真人改口延迟、长录音达标率和外部用户完成率均无本次实测值。
+1. **应先修复否定改口后的误播。** 临时转写已经从“听一下第二个键盘的声音”变成“别听一下第二个键盘的声音”，肯定响应却在否定定稿前触发 K02。Node 和桌面、手机 Chrome 都复现；全部否定排列中误播 **3/10**，集中于同一种时序。不能把字幕替换成功等同于旧动作失效。
+2. **换轴确认仍有重复写入与过期接受窗口。** 常规调度未观察到重复写入或过期接受；保留旧回调、同一 JavaScript 任务内连续操作时，重复 **4/4**、过期接受 **6/8**。这是程序化压力路径，不是普通用户双击的发生率。
+3. **筛选与位置的晚到结果均未覆盖新状态，0/30。** 两种尺寸的实时词卡顶底最大漂移均为 **0.00 px**，关闭后的旧问题共 **0/4** 次误重弹。结论仅限指定轨迹，不表示所有屏幕或全站无抖动。
+4. **E18 离线 6/6；本机功能接口 HTTP 200，百炼只读握手 HTTP 101。** 识别任务未启动，连接成功不代表模型可用；没有真人末声到首帧 P50/P95、真人长录音成功率或外部选定率。
 
-## 版本和基线
+[按序列计分](matrix_totals.json) · [浏览器最短复现](browser_repro_steps.json) · [Node 最短复现](node_matrix_minimal.json) · [DOM 实测](dom_metrics.json) · [冷启动原表](e_coldstart.log) · [复现脚本包](replay_scripts.zip)
 
-| 项目 | 本次实测或核查 |
+## 本轮与 20261228-swarm 的关键差异
+
+上轮数据取自本次只读核对的 [main 报告](../../20261228-swarm/lane4_DE/REPORT_D_E.md)，并非本轮重新执行 main。两轮脚本、抽样和测量对象有差异，不能用比例差推断版本回归或性能收益。
+
+| 分类 | 核对点 | 上轮 main @ af094ec | 本轮 E19 @ 8e18ea0 |
+|---|---|---|---|
+| 相同 | 手改、换位、跨轮 | 旧筛选或位置 0/38，跨轮锁 0/20 | 对应 0/30 和 0/16；未见错误 |
+| 相同 | 确认压力 | 重复 4/4，过期 6/8 | 同为 4/4、6/8；Chrome 移除原款后同任务确认仍生效，改预算后未生效 |
+| 相同 | 准备性 | E18 6/6、功能 200、认证升级 101；无真人指标 | 同样通过；本次另有未带认证的 401 对照，不能当成鉴权失败 |
+| 变化 | 回放与误播 | 96 组，否定误播 0/20；无此 E19 预览动作路径的等价对照 | 80 组，否定误播 3/10；“别”改写后、定稿前的旧肯定动作可生效。不能据此断定引入问题的提交 |
+| 变化 | 网关输入上限 | 等量 90 s 结束，再加一帧拒绝 | 等量 180 s 结束，再加一帧拒绝；新增 02:40 提醒用例，均非真人墙钟验收 |
+| 新增能力 | 规定测试入口 | Node 仅现有两文件 13/13；语义预览模块缺失，目录单跑 5/5 | 五个 Node 文件 84/84；语义预览和目录最终合跑 77/77，保留下文两次时序失败 |
+| 新增能力 | 同流消费与语义预览 | 不存在 `commandOffset`，未能证明按区间去重 | `semanticPreview=true`；同流码点消费错误 0/8，独立 SSE 游标错误 0/8 |
+| 新增能力 | 录音中词卡 | 测的是导购回复内出处；开麦卸载，重开后桌面下移 23 px、手机 19 px | 测的是真实语音浮层词卡，桌面 323/323、手机 124/124 帧为同一节点。非同一组件，不作前后对比 |
+| 新增能力 | 冷启动 | 原模块缺失，只有替身排查 | 原版 `bench_voice_coldstart` 可运行，完整五项中位数见 E；开麦并行与首次缓冲由代码和浏览器替身核对 |
+
+## 版本、环境与既有回归
+
+- 开工首条 `git rev-parse HEAD` 为 `8e18ea01caf3f7639a8044f12d678f6c74833f09`，与指定 `origin/codex/e19-semantic-skydive` SHA 一致，detached HEAD。`git rev-parse --show-toplevel` 为 `C:\Users\33969\AppData\Local\Temp\keymind-e19-swarm\wt-e19-de`。相对 `af094ec6fa1cac1f74405e6f5eb79cb70a776055` 实测 38 个提交、238 个差异文件。开工及复核 `git status --short` 均空。
+- Windows 11 AMD64，Node v22.24.0、npm 10.9.9、TypeScript 5.9.3、Vite 7.3.8、React 19.3.1；虚拟环境 Python 3.12.10，系统 site-packages 的 Playwright 1.65.2，Chrome 159.0.8154.113 无头运行。`.venv` 和 `frontend/node_modules` 沿用联接，未向联接安装依赖。样例目录 `sample-e23c5581e966`，非真实发布库。依据实验清单 D/E/K、PRD V04/V06、任务清单与技术设计中的语音调度、前端状态、验收口径。
+- [元数据、摘要与端口](run_metadata.json) · [命令退出码，按实际完成顺序](baseline_exit.txt)。数值以本轮日志或文件核对为准；PowerShell 捕获原生 stderr 产生的 `RemoteException` 空行不参与用例计数。
+
+| 原命令（仓库根目录，`$Py` 为隔离树 Python） | 实测结果、失败与恢复 |
 |---|---|
-| 工作目录 | `C:\Users\33969\AppData\Local\Temp\keymind-swarm\wt-de`，`main`，`af094ec6fa1cac1f74405e6f5eb79cb70a776055` |
-| 运行环境 | Windows 11 AMD64，Node v22.24.0，Python 3.12.10，Playwright 1.65.2，Chrome 159.0.8154.113，Vite 7.3.8，React 19.3.1 |
-| 样本和构建 | 只读 `.local/sample.db`，`sample-e23c5581e966`。`index-Cq_e3bjw.js` SHA-256 为 `0f530bd015f82825b1f09eaeef0b98f1d9850c889e49bca8cd034cac30e8625b` |
-| 顺序与种子 | Node 手动时钟用 LCG32，种子 `20261228`。Chrome 在各视口独立建页，Python `random.Random(2026122804)` 打乱变体顺序。冷启动替身分块顺序种子 `20261228`。运行时请求 ID、页面初始修订与墙钟时间保留实值。 |
-| 依据 | `03_待补指标实验清单.md` D、E、K，`docs/PRD.md` V04、V06 和第 6 节指标口径，`docs/TASKS.md` 真人多轮待办，`docs/技术设计与架构.md` 当前实现。详见 [环境、文件树和源码核查](run_metadata.json)。 |
+| `npm.cmd --prefix frontend run build` | [首次](build.log) 退出 2，联接缺 `three` 及类型。按锁文件仅向隔离树根级安装 `three` 与 `@types/three` 各 0.188.0，未改依赖清单；[补依赖](deps.log) 退出 0。[重建](build_retry.log) 退出 0，393 模块，Vite 13.73 s。 |
+| `node --test frontend/voice.test.mjs frontend/commands.test.mjs frontend/persistence.test.mjs frontend/knowledge_state.test.mjs frontend/playback.test.mjs` | [84/84](baseline_node.log)，失败 0，跳过 0，退出 0。 |
+| `& $Py -m unittest backend.test_semantic_preview backend.test_catalog -v` | [首次](baseline_python.log) 已跑 49 项，另有 PreviewAPI 类初始化失败：缺 `.local/sample.db`。`backend.seed` 直接建库遇 SQLite 打开失败；改向报告目录生成后复制为隔离树测试依赖。完整重跑先后有 [一次报错](baseline_python_retry.log)、[一次失败](baseline_python_final.log)，未改断言、超时或业务源码；[最终合跑](baseline_python_recheck.log) **77/77**（语义 71、目录 6），16.313 s，退出 0。 |
+| `& $Py -m backend.test_browser` | [固定视口回归](baseline_browser.log) **2/2**，退出 0；原脚本为 1440×860 和 390×860，覆盖输入、空结果、默认恢复、对比、改口、试听、回听和倒计时。日志有一次 Windows 10054 连接重置回调异常，两宽度断言均完成。下述扩展矩阵另用指定高度。 |
 
-### 实验 D 既有命令
+**时序失败必须保留。** `test_live_command_clarifies_unknown_ambiguous_or_invalid_references` 在“左边”与 K01/ZXQ987 子例见 TimeoutError 降级，预期三帧只得两帧。`test_hard_timeout_keeps_validated_lines_and_closes_stream` 的 60 ms 限时用例另一次丢失 quiet 条件。两项一起独立再跑三次均为 2/2（[一](baseline_timing_1.log)、[二](baseline_timing_2.log)、[三](baseline_timing_3.log)）。完整套件最后通过不抹除先前失败；存在时序敏感性，未证实唯一根因。
 
-| 命令 | 结果与边界 |
-|---|---|
-| `npm.cmd --prefix frontend run build` | 通过。TypeScript 检查与 Vite 构建完成，350 个模块，Vite 报告 5.11 s。[构建日志](build.log) |
-| `node --test frontend/voice.test.mjs frontend/commands.test.mjs frontend/persistence.test.mjs frontend/knowledge_state.test.mjs frontend/playback.test.mjs` | 退出码 0，13/13 通过。只有前两个文件存在，后三个不在该提交。单独重跑现有文件也是 13/13，不能写成五套测试均通过。[原命令](baseline_node.log) · [现有文件复跑](baseline_node_present.log) |
-| `python -m unittest backend.test_semantic_preview backend.test_catalog -v` | 退出码 1。目录测试通过 5 项，另有 1 个模块导入错误。`backend.test_semantic_preview` 缺失。单跑目录 5/5，另跑现有 `backend.test_guards.Voice.test_streaming_preview` 和 `test_preview` 为 2/2。[原命令](baseline_python.log) · [目录](baseline_catalog.log) · [规则预览](baseline_actual_preview.log) |
-| `python -m backend.test_browser` | 首次因系统临时目录不可用，Playwright 未能启动。将子进程临时目录指向本报告目录后原命令通过 2/2。原脚本固定为 1440×860、390×860，覆盖正常输入、空结果、恢复默认、对比换位、语音改口、试听和购物车等。下文扩展测试才使用 1440×900、390×844。[首跑](baseline_browser.log) · [重试](baseline_browser_retry.log) · [命令及退出码](baseline_status.json) |
+## 实验 D｜四类乱序回放
 
-## 实验 D　四类回放
+**80 组、1,002 个事件或检查点。** Node 40 组 560 点，Chrome 桌面和手机各 20 组 221 点。每个序列对每项指标最多记一次，分母仅计有该触发条件的序列；各列有交集，不能相加。重复执行整批只验证可复现性，不扩大样本。
 
-**分母只计有机会触发该错误的序列。** 每组每项至多记一次，可能同时涉及多项。破折号表示无此机会。Node 54 组与浏览器 42 组合计 96 组，共 1,652 个事件或检查点。它们包括相同场景的跨视口复测、白盒测试与程序化压力注入，不能推算线上概率。另做的浏览器试跑和偏移量探针不计入。汇总由 [逐条计分表](matrix_totals.json) 从 JSONL 重算。
-
-| 类别 | 序列数 | 旧结果误写 | 重复副作用 | 有效动作漏执行 | 过期确认生效 | 跨轮锁泄漏 | 其他核对 |
+| 类别 | 序列 | 旧筛选/位置覆盖 | 合法动作重复副作用 | 有效动作漏执行 | 过期确认生效 | 跨轮锁泄漏 | 专项核对 |
 |---|---:|---:|---:|---:|---:|---:|---|
-| D1 预算手改与晚到响应 | 20 | 0/20 | — | 0/20 | — | 0/20 | 同轮锁错误 0/20，修订错误 0/20 |
-| D2 试听与换位 | 20 | 0/18 | — | 0/20 | — | — | 筛选丢失 0/20，另有 2 组序号负对照 |
-| D3 否定改写、重复帧与续读 | 20 | — | 0/20 | 0/20 | — | — | 全文替换错误、误播放、游标错误各 0/20 |
-| D4 换轴提议与确认，含压力 | 36 | — | **4/12** | 0/12 | **6/24** | — | 提议校验错误 0/36。失败只在压力组出现 |
-| **合计** | **96** | **0/38** | **4/32** | **0/72** | **6/24** | **0/20** | 计数含下表所有层次 |
+| D1 口述 → 手改 → 晚到 | 16 | 0/16 | — | 0/16 | — | 0/16 | 当轮锁失效 0/16 |
+| D2 第二款 → 换位 → 旧位置 | 14 | 0/14 | 0/8 | 0/12 | — | — | 视图与筛选修订隔离，换位未清空预算 |
+| D3 否定改写、同流消费、SSE | 26 | — | 0/20 | 0/20 | — | — | 全文替换错误 0/10，**误播 3/10**，区间与游标各错 0/8 |
+| D4 换轴与确认（含压力） | 24 | — | **4/8** | 0/8 | **6/16** | — | 初始过期修订提议误展示 0/12；提议未提前写表 |
+| **合计** | **80** | **0/30** | **4/36** | **0/56** | **6/16** | **0/16** | 另看全部类型旧事件生效 **3/58**，均为否定误播 |
 
-| 执行层 | 序列 | 旧结果误写 | 重复副作用 | 有效动作漏执行 | 过期确认生效 | 跨轮锁泄漏 |
+| 调度层次 | 组数 | 旧筛选/位置覆盖 | 合法动作重复 | 漏执行 | 过期接受 | 否定误播 |
 |---|---:|---:|---:|---:|---:|---:|
-| Node 常规，按当前渲染状态调度 | 48 | 0/24 | 0/16 | 0/40 | 0/8 | 0/12 |
-| Chrome 常规，两宽度合计 | 36 | 0/14 | 0/12 | 0/28 | 0/8 | 0/8 |
-| **常规小计** | **84** | **0/38** | **0/28** | **0/68** | **0/16** | **0/20** |
-| Node 压力，保留旧回调 | 6 | — | 2/2 | 0/2 | 4/4 | — |
-| Chrome 压力，同一任务连续派发 | 6 | — | 2/2 | 0/2 | 2/4 | — |
+| 当前回调或跨任务操作 | 68 | 0/30 | 0/32 | 0/52 | 0/8 | 3/10 |
+| Node 保留旧回调 | 6 | — | 2/2 | 0/2 | 4/4 | — |
+| Chrome 同任务操作，两宽合计 | 6 | — | 2/2 | 0/2 | 2/4 | — |
 | **压力小计** | **12** | — | **4/4** | **0/4** | **6/8** | — |
 
-### 轨迹与判断依据
+**分母复核。** 旧覆盖只计 D1、D2；广义旧事件另含 D3 的旧肯定动作和旧 SSE 事件，以及 D4 的错误修订提议，区别于用户确认时方案已过期。重复主列要求存在合法动作且有重复机会；若按驱动原始 `duplicate` 计入 Chrome 仅重复否定帧、没有合法播放的 6 组，则为 **4/42**，该 6 组的误播计入 D3。Node 否定组另有新流合法播放。D2 仅已先成功试听的 8 组参与重复分母；浏览器两组从未放行合法动作的旧请求只检验隔离。未将无匹配、无有效动作当成执行成功。每个 Chrome 视口的结果均为旧覆盖 0/7、合法重复 1/8、漏执行 0/12、过期接受 1/4、跨轮 0/4、否定误播 1/3。详见 [逐条分子与分母](matrix_totals.json) 的 `overwrite / obsolete / duplicateValid / duplicateInjected`。
 
-**执行环境。** Node 在内存编译本版 `store.tsx`、`voice.ts`、命令、播放与 SSE 消费代码，使用手动时钟、轻量 hooks 宿主、样本商品和传输替身，未执行 React 的 `useEffect`。浏览器加载隔离构建和真实 React，访问回环 FastAPI 与只读目录。模型使用 `backend.test_agents.ModelStub`，通过脚本模拟麦克风、票据、ASR 消息和媒体播放，计数以播放调用、目标按钮和持久化结果为准。真实语音未采集。浏览器在提交时读取时钟引用、DOM 有序 ID 和本机任务，逐帧关联 `requestId`、`cRev`、`vRev`、`segmentId`、流标签、原文范围、锁、方案和价差。`cRev`、`vRev` 分别对应筛选与视图修订。
+### 如何回放、读数与复核
 
-1. **D1**　拦住真实 500 元预览的返回值，故意忽略传输层取消，让已中止的成功结果仍能交给应用。浏览器分别在手改、继续补无线、提交本轮、下一轮提交后放行。实测 800 元有 792 款，加无线后 447 款。新一轮改为 450 并取消无线后 513 款，锁已清空。按总数及有序 ID 对照同快照查询。`voice.ts:147–175` 同时检查 generation 和筛选修订，本实验验证组合保护。
-2. **D2**　先在总览试听第二个 K02，进入 K01 / K02 对比，在旧流中改变到达次序并换位为 K02 / K01。换位单独推进视图修订，旧指向未新增播放，新一轮“试听右边”播放 K01。原始浏览器计分中 16 组检查了旧结果，含两组用“第二个”指向对比页的负对照。该页 `store.tsx:444–457` 的 `rows` 为空，序号本就不可执行，两组均提示澄清。故主表按 14 组浏览器可触发样本计，D2 合并后分母为 18。
-3. **D3**　同段临时肯定句被否定全文覆盖，补送旧修订、重复定稿和 `finished`。20 组否定均未误播，后续两个新流各播放 K02 一次。另在真实后端 SSE 的事件边界截断交给客户端的首段，客户端按同一轮次重连，检查后缀与原事件、结果记录及顺序。浏览器续读游标实测为 `1、1、5、5、6、8、9、9`，Node 则覆盖按事件计数的游标及旧修订事件。这里测的是受控截流，未模拟物理断网。
-4. **D4**　Node 夹具为 K01 → K546，39,900 → 17,900 分，差额 22,000 分，候选 K546 / K864。真实服务配合模型替身的方案为 K01 → K03，39,900 → 32,900 分，差额 7,000 分，候选 K03 / K08，条件为 450 元以内、无线、65% 配列。确认前对照商品、轴类型、价格、候选顺序、目录及页面修订，原手选和结果历史保持不变。常规路径覆盖手改预算、移除 K01、有效确认、双击和对已卸载按钮再次派发事件。写入指应用新条件并新增导购结果，未替换用户手选。
+- 两套驱动种子均为 `2026122819`。Node 用 LCG32 调整虚拟时延，在内存加载当前 `Skydive`、`SpeechAdapter`、`useWorkspace`、播放注册表和 AG-UI，使用轻量 hooks 宿主，不执行 React 被动 effect。Chrome 用 Python Random 固定排列与放行前 rAF 间隔，加载未经修改的 `frontend/dist`，通过 React 提交钩子只读时钟、DOM 和独立上下文存储；以事件顺序而非墙钟毫秒定义排列。
+- Chrome 的页面和目录由独占回环服务提供，查询调用本版 `CatalogQueryUseCase`。语义快照经真实 FastAPI `/catalog/preview/stream` 处理和 `MockTransport` 语义输出生成；`ReadableStream` 控制拆帧、重复和晚到。D1 先交付标为 pending 的 500 元快照再扣住完成帧。AG-UI 事件按脚本给定，另有真实后端游标核验。麦克风、票据、WS 输入、播放设备均为替身；统计媒体调用、目标 ID 和持久化结果，不代表听到的声音。流号是脚本连接标签或实际 turnId，不声称存在独立的生产 streamId 字段。
+- 逐帧记录 `requestId`、请求与页面 `criteriaRevision/viewActionRevision`、流、段、ASR 修订、原文码点区间、锁、可见有序版本、播放、提议差价和结果；不适用的字段留空或沿同一序列关联。Chrome 两次运行的 40/40 组在事件、锁、位置、播放、游标、判分等归一字段一致，主跑另有 180 项辅助检查无失败。Node 两次 JSONL 摘要相同，见 [重跑日志](node_replay_check.log)。时间、随机 UUID 和页面修订的绝对初值不要求跨运行相同。
+- [Node 分析与分层表](node_section.md) · [Node 逐帧](node_matrix.jsonl) · [浏览器逐帧](browser_matrix.jsonl) · [浏览器汇总](browser_matrix.json) · [浏览器复跑](browser_recheck.jsonl) · [浏览器复跑汇总](browser_recheck.json)。试跑不计分：首次读时钟探针漏过未初始化 Hook；二次试跑未先暂停 K02，已播放时 `playKeyboard` 不重启（`playback.ts:129–141`），故旧探针将保持播放误认作漏执行。正式组先暂停并验证重复快照不重启，再验证新流重新播放。
 
-**`commandOffset` 单独核查。** `frontend/src` 和 `backend` 没有 `commandOffset` 或 `streamId` 消费实现。前端以单次 `SpeechAdapter`、修订号、分段全文、`commanded` 和 `closed` 控制提交。`commands.ts` 的 `offset` 用于目录分页。另做 [8 组偏移量探针](node_matrix_offset.json)，将字段分别省略、置零、指向后一指令或全文末尾。两种复合原文均保持整段澄清，8/8 新流能单独播放 K01。日志中的流号及 UTF-16 半开区间是测试标记。该版本无法证明“按同流消费区间防重”，SSE 游标也不能替代它。
+### 轨迹、最短复现与处理建议
 
-### 最短复现与修复建议
+**D1｜手改。** 浏览器在临时帧或定稿发起 500 元请求，首次显示 620 款，手改 800 元。同一旧帧分别在锁定响应之前或之后到达；逐项校验晚到前后的页面版本、草稿、锁、有序 ID 及总数均未变化。新响应前仍可看到原 620 款，不是旧结果重新写回。新响应后及继续说“还是500以内”均为 792 款；取消后重开，锁为空，500 元重新得到 620 款。Node 另测定稿提交、无线追加及下一轮 450 元。`voice.ts:97–152,357–428` 同时使用取消、在途对象和筛选修订校验，本试验不把效果归给单一条件。
 
-| 注入方式 | 可复现的最短步骤 | 观察与证据 |
-|---|---|---|
-| 浏览器重复确认 | 在 K01 / K02 对比页触发换轴提议。取“同意换款”按钮，在同一次脚本任务中执行 `button.click()` 两次。 | 两端均出现两条 K03 / K08，筛选修订增加 2。普通 Playwright 双击未复现。[两端逐步记录](browser_matrix_minimal.json) |
-| 浏览器过期方案 | 提议出现后，同一任务内依次点击“取消对比 K01”和原确认按钮。 | 先只剩 K02，视图修订已增加，按钮仍连接。接着预算被改成 450，历史新增 K03 / K08。两端均复现。相同时序改预算到 800 时旧按钮已断开，两端均未接受。[失效瞬间和结果](browser_same_task_minimal.json) |
-| Node 旧回调 | 从有提议的渲染保存 `resolve`，改预算或移除原款后调用它，或连续调用已保存的有效确认。 | 旧回调过期接受 4/4，重复写入 2/2。该方式绕过当前 UI 的可达性限制。[最短轨迹](node_matrix_minimal.json) |
+**D2｜换位。** K01 / K02 换为 K02 / K01。Node 区分总览“第二个”和对比“右边”；Chrome 先播 K02 再暂停，或先扣住该位置动作。换位只推进视图修订，旧响应没有再播或改表；本轮新右侧请求不再携带旧双列 ID。Node 新一轮右侧可指向 K01。参见 `store.tsx:365–381,583–589`、`voice.ts:135–138`。
 
-`frontend/src/app/store.tsx:351–367,383–388` 在手改和换位时请求清空提议，`874–877` 的确认函数只读取闭包中的提议，`416–434` 随即推进修订并写历史。压力轨迹说明，在界面完成更新前存在再次应用旧提议的窗口。建议按提议 ID 保存当前有效方案和创建时的修订、目标 ID、价差，在实际提交前同步复核并标记已消费，失效时立即清空有效引用。**此次仅审计，未修复产品，尚无修复后对照数据。**
+**D3｜否定误播，优先复测。** 最短路径为 `N3-A02`、`B1440-3-neg-别-before`、`B390-3-neg-别-before`。Node 虚拟 0 ms 输入肯定句，180 ms 已发预览，196 ms 同段全文前加“别”，208 ms 放行旧肯定动作，K02 播放一次。Chrome 两端在 ASR 修订 2 的调度器全文已是否定句时旧请求仍未取消，消费位置从 0 跳至 12 并触发 K02；修订 3 才定稿。把前缀换成“不要”或仅在否定定稿后送达旧动作时没有复现。`voice.ts:26–27,272–303,371–411` 的抢占词含“不要”但无前置“别”，普通临时续说只清等待项，旧动作未按最新全文再次核对；`store.tsx:301–346` 随后消费并播放。建议对已改写的指令区间在执行前重验原文与否定方向，保留对纯追加的处理，不只扩大正则。
 
-**原始证据**　[Node 汇总](node_matrix.json) · [Node 逐帧](node_matrix.jsonl) · [浏览器汇总](browser_matrix.json) · [浏览器逐帧](browser_matrix.jsonl) · [同任务失效补测](browser_same_task.json) · [补测逐帧](browser_same_task.jsonl) · [按序列重算](matrix_totals.json)。回放脚本在隔离库 `.local/resume-eval/race_matrix.mjs` 和 `.local/resume-eval/browser_race_audit.py`。Node 常规与压力 JSONL 重跑摘要一致，SHA-256 为 `eb3cb5e45d5022e7ea1ce61c1fc530be6e6e68b2b7f69a1394acd42f75297524`。
+**D3｜区间与续读分测。** Chrome 普通指令消耗到码点 11，加“🎙，”前缀后为 13；相同快照、同修订重复定稿及重复 finished 不重播，新流从 0 重置并可再播 K02。Node 另测同段缩短、跨段同句。SSE 按事件计数：Node 在 1、2、3、4 处中断，Chrome 在 2、4 处中断，保留同轮同请求，包含不可呈现的过期事件。**补充服务端核验，不并入 80 组**：用本地模型替身和真实 `/api/v1/ag-ui/run`，V05 与 V06 各取得 10 个事件，各从 cursor 0 至 10 重读，后缀内容和 ID 完全一致 **22/22**，重读增加模型调用 0。V06 提议 K01 换 K03、差 7,000 分、候选 K03/K08。见 [后端逐游标结果](backend_cursor.json)。未模拟公网物理掉线或服务端违约重发。
 
-### 双视口词卡与性能
+**D4｜二次确认。** 矩阵主夹具经 `summarize` 和样例目录生成：K01 静音 39,900 分 → K546 普通轴 17,900 分，差 22,000 分，方案 K546/K864。核对提议来源、原手选、方案顺序、显示差价、筛选和视图修订、确认前未写入、确认后导购历史与手选隔离。此处的写入是更改条件并新增导购结果，不是下单。
 
-**可测对象有边界。** 该提交没有独立知识卡状态测试或独立悬浮词卡。实测导购回复内的模拟词卡来源 `sample-playback`，节点为 `MessageBubble.tsx:58` 的 `details.guide-reference`，滚动容器为 `.float-messages`。在模拟目录和本机模型替身上，真实浏览器经导购 SSE 和出处接口取得内容。只替换媒体设备、语音票据、语音能力显示和 WebSocket 转写，筛选和预览走本机 API。
+| 注入 | 最短路径及观察 |
+|---|---|
+| Chrome 重复 | 提议出现 → 同一脚本任务内 `btn.click(); btn.click()`。第一次后按钮仍连接；两宽均写入两条 K546/K864。等待更新后再派发到旧按钮则只写一次。 |
+| Chrome 过期 | 提议出现 → 同一任务内取消对比 K01 → 点击旧确认。中间态只剩 K02、视图修订已变而按钮仍连接，两端各写入一条过期结果。改预算到 450 的同任务对照中按钮已断开，均未写入。 |
+| Node 压力 | 保留提议渲染时的 `resolve`，改预算或移除原款后调用，4/4 接受；有效方案连续调用旧回调 2/2 重复。使用最新回调未复现。 |
 
-原构建中，展开出处并将正文滚到可见位置，依次将上限改到 800、500，文字预览“500以内，必须无线”后清空，再启动语音并注入同段临时帧“500以内，必须无线”和定稿“不对，最高改到450，取消一下无线的要求”。两端这一段的匹配数依次为 513 → 792 → 620 → 310 → 620 → 310 → 513。取消本轮后手动重开导购与出处，再收拢出处，改上限为 600，预览 450，再次启动语音预览并取消。两次运行逐步比对了有序商品 ID 和计数。
+[浏览器最短步骤与中间态](browser_repro_steps.json) · [浏览器异常全轨迹](browser_matrix_minimal.json) · [Node 失败前缀](node_matrix_minimal.json)。`store.tsx:537–554,583–589` 请求清卡，但 `:1151–1153` 使用闭包中提议，`:616–634` 直接应用。建议在提交点同步校验方案标识、原款、目标、价差和双修订，并在首次应用前标记已消费；预算或手选变化同步失效。**本轮仅审计，没有修复后的对照数据。**
 
-| 视口 | 手改与文字预览期间同一节点及容器 / 采样帧 | 初始顶 / 底（CSS px） | 期间最大绝对漂移，顶 / 底 | 消息滚动，初始 → 手动重开 | 重开后顶 / 底变化 | 主动关闭后重弹次数 / 观察帧 |
+
+### D · 录音中实时词卡：双视口 DOM 与性能
+
+被测对象是 E19 的 `VoiceHud.tsx` 中 `.voice-knowledge-card`。Chrome 无头运行，DPR 1；环回 FastAPI 服务读取 `sample-e23c5581e966` 模拟目录，实际查询 `catalog/browse`。仅用合成的录音设备、语音能力与票据、ASR 转写及拆成 pending / final 的语义快照，不验证真实模型或随声音触发的准确率。每个视口用全新页面分别跑原构建、内存 profiling 构建、原构建截图；三次的转写、知识水位、锁和各次候选有序 ID 均已核对相同。
+
+固定轨迹：开麦问「98配列呢」→ 长卡滚到底 → 口述 500 以内并重发倒序相同出处 → 手改上限 800 并重发旧区间 → 长句白色/静音/无线部分帧发空卡、定稿重发旧区间 → 关闭 → 取消无线、取消静音时分别重发旧问题近义词及原区间 → 新原文位置主动重问 → 取消本轮。每次提交核对可见商品 ID。语音首问后知识水位由 0 变为 5；手改起请求锁含 `maxFen`。每个视口测 8 次预览请求。
+
+| 视口 | 原节点仍在且未越界 / 观察帧 | 初始顶 / 底 px | 最大顶 / 底漂移 px | 卡 scrollTop 初值 / 变化 / 页面滚动变化 px | 误重弹 / 关闭后更新 | 新位置合法重问 |
 |---|---:|---:|---:|---:|---:|---:|
-| 1440×900 | 105/105 | 730.66 / 791.16 | 0.00 / 0.00 | 55 → 32 | +23 / +23 | 0 次，132 帧 |
-| 390×844 | 83/83 | 698.36 / 758.86 | 0.00 / 0.00 | 186 → 167 | +19 / +19 | 0 次，131 帧 |
+| 1440×900 | 323/323 | 338 / 638 | 0.00 / 0.00 | 83 / 0 / 0 | 0/2（50 帧） | 1/1 |
+| 390×844 | 124/124 | 280 / 580 | 0.00 / 0.00 | 365 / 0 / 0 | 0/2（47 帧） | 1/1 |
 
-**语音过程中没有可测矩形。** 开启语音使原节点被移除，取消不会自动恢复。手动重开后出处默认收拢，重新展开时浏览器已创建新节点。两端的页面纵向滚动均保持在 0。原节点在语音预览开始前已卸载，故不可宣称跨语音全程零漂移。最短观察路径为展开出处 → 启动语音 → 取消本轮 → 手动重开。代码 `frontend/src/app/store.tsx:730` 明确设置 `agent: false`，`frontend/src/features/agent/AgentDrawer.tsx:133` 在监听时不渲染回复。这是现有界面行为，未擅自判作违背 PRD。观测用 WeakMap 比较对象身份，每帧读取滚动和边框矩形，MutationObserver 另记卸载和展开事件。重开后的坐标差来自不同挂载周期，包含滚动变化。
+原构建在卡内滚到底后至触发关闭前，每个 rAF 比较节点引用、连通状态、矩形和滚动量；漂移为极差。关闭操作可能为点击按钮自动滚动，不计入稳态。MutationObserver 仅见首次挂载、主动关闭、新位置重问挂载、取消卸载。新位置重问不是误重弹。**只对上述轨迹与这两种尺寸成立。** 上轮 main 仅能测导购回复内的 `details.guide-reference`，开麦它就卸载，不能把两个不同组件当成同对象的前后对照。
 
-| 视口 | 计时窗 ms | React 提交次数、P50 / P95 / 最大 ms | Chromium 主线程 Commit 次数、P50 / P95 ms | 长动画帧 >50 ms、最大 ms | rAF 间隔 >50 ms / 间隔总数 | 图片解码事件 | JS 已用堆 MiB，展开 / 采样峰值 / 末尾 |
-|---|---:|---|---|---|---:|---|---|
-| 1440×900 | 8021.9 | 61，0.8 / 11.3 / 49.2 | 334，0.163 / 0.477 | 38，143.2 | 33/333 | 0，无可计时样本 | 16.70 / 30.55 / 24.14 |
-| 390×844 | 7926.6 | 57，0.9 / 16.2 / 53.3 | 367，0.161 / 0.422 | 25，327.6 | 16/366 | 0，无可计时样本 | 12.41 / 24.69 / 24.69 |
+| 视口 | 原构建窗口 ms | Chromium Commit 次数，P50 / P95 ms | >50 ms 长动画帧数，最长 ms | rAF 间隔 >50 ms / 全部 | 图片解码 X 事件 | JS 使用堆 MiB 首 → 尾 | 另跑 React 正时长 Commit / 根提交，P50 / P95 / 最大 ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1440×900 | 21399.9 | 560，0.284 / 1.190 | 52，1518.4 | 50/559 | 0 | 8.03 → 14.35 | 85/85，0.6 / 37.0 / 136.0 |
+| 390×844 | 5738.6 | 271，0.173 / 0.359 | 12，271.3 | 6/270 | 0 | 9.12 → 23.19 | 75/77，0.5 / 66.1 / 158.8 |
 
-- 另开全新上下文无截图测性能。页面已加载并完成问答，从点击展开前至最后取消后采样。React 19.3.1 生产包仅在 Playwright 响应内给 `commitRoot` 入口和 `flushLayoutEffects` 结束打点，`onCommitFiberRoot` 的计数分别与 61 和 57 次完全一致。计时包括变更前准备、DOM 更新和布局副作用，排除被动副作用和后续绘制。没有使用开发版 React Profiler 或修改磁盘构建。P50 用中位数，P95 用最近秩。
-- CDP Tracing 以两个 User Timing 标记限窗，主线程 `Commit` 仅取完整 X 事件。长动画帧按 PerformanceObserver 的 `long-animation-frame` 开始时间入窗并筛选时长，rAF 时间差另列。两种视口的采样帧中均无 img 节点，本次商品使用页面内绘制的示意图，不能推断真实照片解码耗时。JS 堆来自 CDP Performance.getMetrics 的阶段采样，含测试监听开销，未强制 GC。单机单次带探针观测，受调度和追踪开销影响，不能推断泄漏、线上性能、全站布局稳定性或优化收益。
-- [展开桌面](dom_1440_open.png) · [手改桌面](dom_1440_manual_500.png) · [语音桌面](dom_1440_voice_500.png) · [结束桌面](dom_1440_after_cancel.png) · [展开手机](dom_390_open.png) · [手改手机](dom_390_manual_500.png) · [语音手机](dom_390_voice_500.png) · [结束手机](dom_390_after_cancel.png)
-- [汇总](dom_summary.json) · [卸载复现](dom_unmount_repro.json) · [桌面 DOM](dom_1440_ui.json) · [手机 DOM](dom_390_ui.json) · [桌面计时](dom_1440_perf.json) · [手机计时](dom_390_perf.json) · [桌面追踪](dom_1440_trace.json) · [手机追踪](dom_390_trace.json)。追踪文件仅保留相关事件及时间、进程、线程等字段。复跑时设置 TEMP、TMP、TMPDIR 为产物目录，依次执行 `& $Py .local/resume-eval/dom_perf.py --both` 和 `& $Py .local/resume-eval/dom_summarize.py`。程序在回环地址随机绑定站点和模型替身，退出时均已关闭。
+- 原构建从麦克风替身 ready 且首屏已渲染后到取消本轮后；CDP 以 NavigationStart 对齐 performance.now()，取 FireAnimationFrame 所在线程入窗的完整 Commit 事件。LoAF 用 PerformanceObserver 以开始时间入窗，rAF 间隔另列。CDP Performance.getMetrics 采首尾堆，未强制 GC；各检查点无 img 元素，Trace 未见图片解码耗时样本，不能记成照片解码耗时为零。
+- React 19.3.1 另用 Vite 内存构建，唯一业务入口替换为 `react-dom/client → react-dom/profiling`，不改源文件及 dist。直接读取 React Scheduler 的 `console.timeStamp("Commit",start,end,...)`，非 DOM 代理或 React render 时长。该版本 `logCommitPhase` 仅在 end > start 才输出常规 Commit；根提交用 DevTools hook 独立计数，不给缺失时长补零。分位数用最近秩。平行工作、追踪和探针会影响单次结果，不能作设备优劣、内存泄漏或优化收益的依据；未做单变量修复前后对照。
+- 截图：[桌面开卡](dom_1440_open.png) · [手机开卡](dom_390_open.png) · [桌面手改](dom_1440_manual_800.png) · [手机手改](dom_390_manual_800.png) · [桌面续说](dom_1440_final_old_span.png) · [手机续说](dom_390_final_old_span.png) · [桌面关闭后](dom_1440_followup.png) · [手机关闭后](dom_390_followup.png) · [桌面重问](dom_1440_reask.png) · [手机重问](dom_390_reask.png)。
+- 证据：[汇总](dom_metrics.json)；`dom_{1440,390}_{production,profile,shots}.json` 含帧、请求、节点变更、时间与指标；`dom_{1440,390}_trace.json` 仅保留相关时间线数值与事件名。复跑（已完成构建和模拟目录，按报告设置 PYTHONPATH、$Py、$out）：`& $Py .local/resume-eval/dom_audit.py $out production`，再运行 `& $Py .local/resume-eval/dom_audit.py $out profile shots` 和 `& $Py .local/resume-eval/dom_metrics.py $out`；同目录需要 `dom_profile.mjs`。自建随机环回端口已于退出时关闭。
 
-## 实验 E　离线回归与真人测试准备
+## 实验 E｜离线回归与真人测试准备
 
-**E18 复测通过，指定冷启动基准缺失，真人端到端尚未验收。** 用隔离仓库的虚拟环境运行 `python -m unittest discover -s docs/experiments/E18 -v`。首次 5/6 通过，`test_storage` 创建系统临时目录失败。仅将子进程的 `TEMP`、`TMP`、`TMPDIR` 指向本报告目录后原命令 6/6 通过，耗时 0.125 s。覆盖参考文本、误识别、模拟流、未定稿、存储、报告。见 [首跑](e_offline.log) 和 [重试](e_offline_retry.log)。
+**E18 离线用例与原版冷启动基准均通过。** 本机样例目录已启用云语音和语义预览；百炼只读 WebSocket 升级验证成功，未启动识别或验证模型调用。没有真人改口时间分布或外部试用数据。
 
-### 冷启动基准与补充排查
+### 离线命令、结果与边界
 
-`python -m backend.bench_voice_coldstart` 实际退出码 1，报 `No module named backend.bench_voice_coldstart`。当前提交文件树与本克隆全部本地历史按该路径查询均无结果。**原基准无可报告的指标**，见 [原始日志](e_coldstart.log) 和 [版本检查](e_preflight.json)。
+在隔离树运行 `& .venv\Scripts\python.exe -m unittest discover -s docs/experiments/E18 -v` 和 `& .venv\Scripts\python.exe -m backend.bench_voice_coldstart`。默认临时目录不可用，前者仅 `test_storage` 出错（其余 5 项通过），后者未开始计时；两个命令均退出 1。仅将测试子进程的 `TEMP`、`TMP`、`TMPDIR` 指向本报告目录后原命令均退出 0。E18 **6/6，0.169 s**：参考文本、误识别、模拟流、未定稿处理、存储和报告。存储用例在临时目录生成再清除测试用字节样本，非真人音频。证据：[离线日志](e_offline.log) · [基准原表](e_coldstart.log) · [命令与退出码](e_status.json) · [默认环境复现：E18](e_offline_default_temp.log) / [基准](e_coldstart_default_temp.log) / [退出码](e_status_default_temp.json)。
 
-为定位等待发生在哪一段，在隔离仓库另跑 `.local/resume-eval/e_gateway_simulation.py`。使用实际 FastAPI 票据和 `SpeechGateway`、进程内 TestClient、替身引擎，仅在 `engine.start()` 注入等待。无音频、无外网、无推理。用种子 `20261228` 分块打乱等待顺序，各档排除首个预热会话后各计 10 次。共 33/33 会话均收到 ready、finished、关闭码 1000，且引擎释放。下表单位 ms，按最近秩取 P50 / P95，每档 P95 即最大观测值。线程调度和同机负载也计入，不能推算生产冷启动或真人延迟。
-
-| 观测阶段 | 注入 0 ms | 注入 300 ms | 注入 900 ms |
+| 阶段（5 轮中位数，ms） | 串行/冷态 | 并行/已预热 | 原脚本节省比例 |
 |---|---:|---:|---:|
-| 发票据请求至取回票据 | 13.32 / 38.88 | 13.67 / 53.18 | 15.78 / 41.91 |
-| 取回票据至进入 WS 会话 | 7.05 / 14.76 | 6.23 / 15.00 | 6.27 / 14.69 |
-| 发送认证至 ready | 11.42 / 69.06 | 317.00 / 331.40 | 913.60 / 954.15 |
-| 其中引擎启动实耗 | 8.65 / 35.60 | 314.11 / 328.20 | 910.61 / 950.01 |
-| 发票据请求至 ready | 33.32 / 117.69 | 334.36 / 378.60 | 953.03 / 989.47 |
-| ready 至立即结束并收到 finished | 3.00 / 20.39 | 2.04 / 15.06 | 2.73 / 4.82 |
-| finished 至 WS 关闭 | 0.91 / 11.76 | 0.67 / 21.14 | 0.77 / 3.54 |
-| 发票据请求至 WS 关闭 | 47.94 / 121.55 | 343.30 / 381.40 | 956.41 / 992.68 |
+| 开麦与 ASR 就绪（模拟） | 355.30 | 121.93 | 65.7% |
+| LLM 首次回复（模拟） | 142.42 | 23.18 | 83.7% |
+| Qdrant，64 × 256（本地合成向量） | 39.88 | 3.48 | 91.3% |
+| Zipformer 首个 100 ms 音频块（本地计算） | 2.24 | 1.96 | 12.5% |
+| Zipformer 首个完整编码窗口（本地计算） | 46.82 | 29.31 | 37.4% |
 
-[逐会话及分组统计](e_gateway_simulation.json) 保留全部样本、均值、极值和分位数。各段分位数不可相加。当前实现先等引擎启动再发 ready，前端随后才连接录音处理器。在 ready 前开口可能丢失开头，需用真人首轮单独验证。
+`backend/bench_voice_coldstart.py:25–112,125–207`：固定模拟等待（ms）为麦克风 120、票据 35、热词表 100、WS 65、TLS+前缀 100、token 20；每轮交替冷暖顺序，预热在计时外，向量检索从同一份合成磁盘缓存开始，Zipformer 用零值 PCM，不含模型构造。模拟 LLM 计时覆盖消费合成预览流，并非线上首 token。此表在同一提交内比较两条执行路径，既非 main 与 E19 同工况差值，也非真实开麦、网络、ASR 或端到端加速比。
 
-### 本机服务与云端握手
+### 只读盘点与连通性
 
-- [预检原始记录](e_preflight.json) 仅汇总扩展名和目录状态。隔离库 `.local/experiments/E18/recordings` 不存在。原工作区 `.local/voice-traces` 有 90 个文件，其中 5 个 WAV。未打开、复制或上传这些文件，无法认定题号、说话人、同源性或可用性。
-- 隔离进程未配置正式快照，按清单启用 DashScope、语音和语义预览环境开关，禁用语音日志。本机 `backend.composition:app` 绑定 `127.0.0.1:18789`，`GET /api/v1/features` 返回 HTTP 200，服务正常退出并确认不再监听。实测返回值见下方。
+- [预检明细](e_preflight.json)：隔离树 `.local/experiments/E18/recordings` 不存在；主区 `.local/voice-traces` 只枚举目录项，90 个文件中 WAV 5 个、JSONL 85 个。未读取内容、复制或上传，不据此认定题号、同源性、授权或可用性。`docs/experiments/E18/evaluate.py:158–163,229` 按题取文件名排序末项；后续须按说话人分批归档并以 WAV 摘要做配对。
+- [初次本机预检](e_preflight_initial.json) 在请求前出现 `OSError`，未取得本机响应。重试在导入 `backend.composition:app` 前独占绑定 `127.0.0.1:18789`，禁用正式快照、V3、向量服务、录音日志、启动预热及 LLM 预热。模型、URL 和两种凭据配置均仅核对是否非空。Uvicorn 的 `GET /api/v1/features` 实测 **HTTP 200**，正常关停并等待线程退出，停止后复连被拒（10061）。接口结果如下（`backend/presentation/api.py:358–373`）：
 
 ~~~json
-{"simulatedCatalog":true,"catalogRevision":"sample-e23c5581e966","agent":true,"voice":true,"voiceMode":"cloud","voiceModel":"qwen-audio-3.1-asr-flash-streaming","voiceLog":false}
+{"catalogMode":"legacy","mediaReview":false,"simulatedCatalog":true,"catalogRevision":"sample-e23c5581e966","agent":true,"voice":true,"voiceMode":"cloud","voiceModel":"qwen-audio-3.1-asr-flash-streaming","voiceLog":false,"semanticPreview":true}
 ~~~
 
-- 用项目指定的百炼推理端点 `wss://dashscope.aliyuncs.com/api-ws/v1/inference` 单独做带认证头、校验证书的握手。TLS 1.3 建连 146.963 ms，从发起连接到 HTTP 101 累计 252.725 ms，成功校验升级响应后发关闭帧。发送 0 个应用帧、0 字节音频。未启动识别任务、创建热词表或调用导购模型。握手成功仅证明当次网络和协议可达，无法据此确认模型权限、额度、定稿或精度。实际适配器在缺少热词表时可能创建资源，见 `backend/infrastructure/dashscope_asr.py:28–48,66–87`。
-- 该版本 `backend/composition.py:93` 注入 `preview_transcript`，`backend/presentation/api.py:169–181` 先解析再查询，未发现读取 `KEYMIND_SEMANTIC_PREVIEW` 的代码。仅设置环境变量不能证明语义模型路径已接通。
-- **长录音验收受实现限制。** [内存边界回放](e_gateway_limit.json) 通过真实 `SpeechGateway.stream` 和替身引擎逐帧提交零值字节，不生成录音，不按墙钟等待。每帧 3,200 字节。900 帧共 2,880,000 字节，按 16 kHz 单声道 PCM16 对应 90 s，收到 finished。第 901 帧触发 `ValueError:录音过长`，未收到 finished，两个引擎均已释放。见 `backend/infrastructure/zipformer.py:5–7` 及 `backend/infrastructure/speech.py:76,123–136`。另有整条连接 100 s 超时，清单的 02:40 提醒与 3 分钟上限当前无法在同一连续流中验证。需先协调时限和提醒行为，不能将内存回放计作真人正常结束。
+- 按实现地址 `wss://dashscope.aliyuncs.com/api-ws/v1/inference` 单独做**不带凭据**的 WebSocket 升级探测。复测 DNS+TCP 52.388 ms，校验证书完成至 TLS 1.3 累计 92.971 ms，收到 **HTTP 401** 累计 163.729 ms。只证明网络与鉴权入口可达，未升级 WS，不能判断密钥有效性、模型权限、额度、识别质量或真实启动时延。这是不带认证的负对照，不能据此推断服务退化。没有发送应用帧或音频，未创建热词表，未启动识别或推理。`backend/infrastructure/dashscope_asr.py:31–67,82–104` 指示默认预热或启动可能创建热词表，因此本轮不走该路径。
+- [同口径只读升级](e_ws_upgrade.json)：另一次只向适配器指定的百炼主机发送带认证的 Upgrade 请求，直接校验服务器证书及升级响应，不跟随重定向。DNS+TCP 62.499 ms，TLS 1.3 累计 112.911 ms，**HTTP 101 累计 200.012 ms**；校验通过立即发关闭控制帧，应用帧 0、音频 0 字节。只证明当次连接和协议升级成功，不证明指定模型有权限、能正常识别或达到任何时延目标。复现命令：`& $Py .local/resume-eval/e_ws_upgrade.py $out`，仅在获准对该端点做同样预检时使用。
+- [网关时长边界回放](e_gateway_limit.json)：真实 `SpeechGateway.stream`，内存客户端、替身引擎、零值 16 kHz 单声道 PCM16，每帧 3,200 字节，不等待真实录音时长。输入 1,800 帧（5,760,000 字节，等量 180 s）后 finish，收到 ready、finished，正常关闭码 1000；第 1,801 帧触发“录音过长”，没有 finished。两次引擎均释放。这仅验证**字节上限**。代码另有 200 s 整轮超时、64 帧接收队列（`backend/infrastructure/speech.py:83,110,134–135`）。`VoiceHud.tsx:70–82,128–130` 从 listening 才开始计时，剩余不超过 20 s 提醒；后端还计入连接期补发帧，提示与实际剩余量可能错位，需实机复核，不能把提醒或拒绝超限记作自动正常停录。
 
-### T0–T4 采集位置与缺口
+复测脚本位于隔离树 `.local/resume-eval/`，以报告目录完整路径为 `$out`，依次运行 `& .venv\Scripts\python.exe .local/resume-eval/e_run.py $out`（附加 `--default-temp` 复核未重定向环境）、`& .venv\Scripts\python.exe .local/resume-eval/e_preflight.py $out`、`& .venv\Scripts\python.exe .local/resume-eval/e_gateway_limit.py $out`。重复执行需另存旧结果，以免覆盖同名证据；预检只连接本机和上述无鉴权 WSS 入口。
 
-下列是当前提交可插入计时的位置，未采得真人时间线。浏览器用 `performance.now()`，建议新增轮次关联标识，再关联`segmentId`、ASR 修订、请求 ID、筛选与视图修订及目录快照。另记 `store.tsx:726–744` 申请票据、`voice.ts:281,293–313` 开麦、WS 连接与 ready，区分冷启动与预热。服务端仅记录自身耗时。
+### 真人 T0–T4：已有事件位置与待补计时
 
-| 阶段 | 源码位置及可复核定义 |
-|---|---|
-| T0 末声 | `frontend/public/pcm.js:2–23` 按 1,600 个样本分块，`frontend/src/voice.ts:288,322–340` 在 ready 后接入处理器、收块及发送。从样本序号映射到浏览器时钟，经同意的短样本需复听，标记本次改口最后一个有效语音样本。当前 onset 仅提示发声起点，WS 发送、点击停止和定稿均不能代替末声。 |
-| T1 转写 | `voice.ts:308–311,342,219–239,104–111` 收到事件即打点，按段替换、修订去重并保留后续改写。回看定位首次正确且后续未推翻的文本，分段定稿另记。 |
-| T2 条件 | `voice.ts:112–140,147–161` 记录防抖、发起预览和返回，`frontend/src/app/store.tsx:173–185` 传入转写、条件与锁。`backend/presentation/api.py:171` 在解析后记录首个可用条件及最终正确条件，并区分规则、模型补充和回退。此版解析、查询合并响应，浏览器无法单独观察解析完成时刻。 |
-| T3 查询 | `frontend/src/services/api.ts:11–27` 记录请求发出、JSON 返回、版本核验。`backend/presentation/api.py:174–181` 区分目录查询开销。核对手标条件、总数和有序版本，`voice.ts:161–175` 标记被丢弃的过期响应。 |
-| T4 首个稳定正确帧 | `voice.ts:175` 调用 paint，`store.tsx:186–199,860–864` 更新预览，尚未证明已绘制。以 `frontend/src/features/catalog/CatalogGrid.tsx:24–30,131–139` 和 `ProductCard.tsx:70` 为准，在动画帧读取总数与有序 `.product-card[data-id]`，保留截图及后续帧排除回跳。仅近似浏览器可见时间。 |
+以下是**打点位置，不是已测时延**。`frontend/src/voice.ts` 尚无完整的 `performance.now()` 时间链。应以浏览器单调时钟记录，串联轮次、utteranceId、segmentId、ASR revision、requestId、criteriaRevision、viewActionRevision、快照序号与目录修订；记录开麦、WS ready、采音图就绪、冷暖状态。不可在两台主机间直接减时间戳。
 
-**E 简历可用状态**　E18 离线回归 6/6 通过，模拟目录下本机功能接口与百炼 WebSocket 握手通过。真人改口正确率、末声至稳定正确候选首帧 P50/P95 和长录音正常结束率待测。
+| 节点 | 本次核对的 E19 代码位置 | 真人测量要求 |
+|---|---|---|
+| T0 末声 | `voice.ts:497,600–647,681–702` 并行采音和建连，连接期最多保留 40 帧；`frontend/public/pcm.js:2–24` 每 1,600 样本回传 PCM、RMS 电平和起音 | 补采样序号、实际采样率与单调时钟对应，记录缓冲丢帧；经同意复听标记改口最后有效样本，不用点击停止、RMS 起音、消息到达或定稿代替。 |
+| T1 转写 | `voice.ts:649–675` 收 WS ready/消息，`:520–549` 去重、结束口令，`:272–283` 按段替换全文并更新字幕 | 在收到帧时记时，回看后续修订认定首次正确且未被推翻的转写；另记段落定稿与模型请求。 |
+| T2 语义 | `voice.ts:357–427` 的 refresh、current、paint 与 confirmed；`frontend/src/app/store.tsx:234–268` 发起预览；`backend/infrastructure/semantic_preview.py:556,579–645` 规则、模型流、降级与终帧 | 分记首个可用条件、最终正确条件与 semanticPending；请求发起和服务器模型调用不要混作同一时刻。 |
+| T3 查询 | `backend/presentation/api.py:459–522` 按变化的条件执行 browse，未变时复用；`frontend/src/services/api.ts:98–138` 发请求、收 SSE 快照并校验；`store.tsx:422–444` 是普通浏览路径 | 语音快照同时携带条件和候选，并非先在浏览器得到语义再独立查一次。要拆分服务端语义与查询须另记服务端自身耗时；浏览器按预标条件和冻结快照核对总数、有序版本 ID。 |
+| T4 首帧 | `voice.ts:409` 仅调用 hooks.paint；`store.tsx:268–317,1126–1130` 更新预览；`CatalogGrid.tsx:169–186` 渲染；`ProductCard.tsx:79,161` 提供 data-id | React 提交后逐个 requestAnimationFrame 读取正确列表、总数及空结果态，留截图与后续帧排除回跳；非 setState 时刻，也非物理出光。 |
 
-**E-live 待办**　先经同意用同源 WAV 校准时间线，按文件摘要和说话人分组保存。`docs/experiments/E18/evaluate.py:158–162` 默认各题取排序最后一个文件。新样本按说话人及改口句式与历史回归隔离，分别在两种宽度下覆盖多人口音、噪声、弱网、冷暖建连、短长句、数字否定、插话、手改、停顿与断流重开。按同轮 T4−T0 计算分位数，分列超时、从未正确、曾错显、漏帧、误停、漏停、重复提交、字符编辑率、关键词命中、否定方向、预算和最终筛选成功率。
+### 仍需人参与的验收
 
-**K 外部试用**　本次没有外部参与者或试用数据。需经同意由独立使用者自行筛选、改口、对比、确认和恢复。每任务一行，恢复沿用任务号，保留未启动者，仅记随机访客号、任务号、启动、匹配、对比、选定、误导与原因，不记身份和原音。启动率按访客去重，对比率分母为已启动任务，选定率限有匹配任务，对比后选定率再限已对比任务。无匹配、主动超预算、严重误导单列，自动回放不计入。
+**E-live**：先以同一段授权录音校准时间链，再以真实麦克风、Chrome 分场次采样。分开首轮/预热、说话人、口音、噪声、网络、长短句、否定与数字，在 1440/390 下核对 V04 连续改口、打断、手改、长停顿、02:40 提醒、3 分钟上限、断流与重开。按每次 T4−T0 统计 P50/P95，不相加各段分位数；另报超时、曾错显、始终未正确、漏帧、误停/漏停、重复提交，以及字符编辑距离/参考总字数、关键词命中、否定方向、预算与最终筛选成功率。**简历 E 可写：完成 E18 离线回归 6/6、冷启动模拟与本机检索/编码基准、网关时长边界验证；真人改口到正确候选首帧 P50/P95、长录音正常结束率待测。**
 
-## 可用于简历的表述
+**K**：未组织外部试用，不填人数或完成率。需经同意的独立参与者自行筛选、改口、对比、确认、恢复；只记匿名 visitorId、taskId、started、matched、compared、selected、misled、reason，不记身份或原音。未启动者也登记，恢复沿用同一任务号；按访客去重统计启动，已启动任务统计对比，有匹配任务统计选定，对比后选定再限看过对比者。无匹配、主动超预算、严重误导单列；受控试用不能作为线上活跃数据。
 
-**D**　在 96 组延迟、重复与换位回放中，旧结果写回 0/38，重复执行 4/32，失效确认误通过 6/24。错误集中于保留旧回调和同任务连续派发的压力测试。1440×900、390×844 下，筛选与文字预览期间词卡出处顶底最大漂移均为 0.00 px，启动语音时卸载，手动重开后分别下移 23、19 px。
 
-**E**　E18 离线回归 6/6 通过，完成模拟目录的功能检查和百炼 WebSocket 握手。真人改口首帧 P50/P95、长录音达标率及外部用户试用数据待采。不要将替身启动耗时或历史录音回放填入真人模板。
+## 可替换的简历表述
 
-## 复现与交付
+**D｜** 在 80 组延迟、重复与换位回放中，旧筛选或位置写回 0/30，合法动作重复执行 4/36，失效确认误通过 6/16；重复和失效接受均来自程序化压力组。另复现否定改口误播 3/10。1440×900、390×844 指定轨迹的实时词卡顶底最大漂移均为 0.00 px。
 
-所有相对产物链接均以本报告所在的 `C:\Users\33969\Documents\internship\keymindsite\.local\resume-eval\20261228-swarm\lane4_DE\` 为根。脚本原件位于隔离库，另存 [复现脚本压缩包](replay_scripts.zip)。源码环境、样本库、依赖和凭据不随包分发。先在本次隔离目录设置下列环境，按基线表构建和测试，再运行扩展脚本。脚本会覆盖同名实验产物，复跑前请保留本轮证据。
+**E｜仅离线状态。** E18 回归 6/6，完成冷启动模拟、本地检索与编码基准、等量 180 s 网关边界和只读连接预检；未采集本轮真人改口数据，不填真人首帧 P50/P95、正常结束率或外部任务完成率。
+
+## 复现与回退
+
+在指定 SHA 的隔离树运行。将 [脚本包](replay_scripts.zip) 解到该树的 `.local/resume-eval/`，不要在主工作区执行。Node 及浏览器驱动写入本轮固定目录；重复运行前请先归档旧证据或在**脚本副本**中改输出路径。以下为本机复现要点；构建后再跑基线表中的测试及各节命令。构建生成的 `frontend/dist`、根级缺失依赖和隔离样例库均不提交。
 
 ~~~powershell
-Set-Location 'C:\Users\33969\AppData\Local\Temp\keymind-swarm\wt-de'
 $Py = '.\.venv\Scripts\python.exe'
-$env:LANE_OUT = 'C:\Users\33969\Documents\internship\keymindsite\.local\resume-eval\20261228-swarm\lane4_DE'
+$out = 'C:\Users\33969\Documents\internship\keymindsite\.local\resume-eval\20261228-e19-swarm\lane4_DE'
 $env:PYTHONPATH = "$PWD;C:\Users\33969\AppData\Local\Programs\Python\Python312\Lib\site-packages"
-$env:PYTHONUTF8 = '1'
-$env:PYTHONDONTWRITEBYTECODE = '1'
-$env:NO_PROXY = '127.0.0.1,localhost'
-$env:KEYMIND_VOICE_LOG = '0'
-$env:KEYMIND_VOICE = '0'
-$env:KEYMIND_ASR_PROVIDER = 'local'
-$env:TMP = $env:TEMP = $env:TMPDIR = $env:LANE_OUT
+$env:PYTHONUTF8 = '1'; $env:PYTHONDONTWRITEBYTECODE = '1'
+$env:NO_PROXY = '127.0.0.1,localhost'; $env:KEYMIND_VOICE_LOG = '0'
+$env:TEMP = $env:TMP = $env:TMPDIR = $out
+$env:KEYMIND_STARTUP_WARMUP = '0'; $env:KEYMIND_EMBEDDING_MODEL = ''
+$env:KEYMIND_SNAPSHOT_DIR = ''; $env:KEYMIND_UI_SCREENSHOTS = ''
+# 仅在本次同样的依赖缺口下，向隔离树根级补依赖，不向 frontend 联接安装
+npm.cmd install --prefix . --no-save --package-lock=false --ignore-scripts --no-fund --no-audit --fetch-retries=1 --fetch-timeout=30000 three@0.188.0 @types/three@0.188.0
 npm.cmd --prefix frontend run build
-node --disable-warning=ExperimentalWarning .local/resume-eval/race_matrix.mjs
+# 仅在隔离副本尚无 sample.db 时执行，避免覆盖已有库
+$env:LANE_OUT = $out
+& $Py -c "from backend import seed; from pathlib import Path; import os; seed.LOCAL=Path(os.environ['LANE_OUT']); seed.seed()"
+Copy-Item "$out/sample.db" '.local/sample.db'
+node .local/resume-eval/race_matrix.mjs
 & $Py .local/resume-eval/browser_race_audit.py
-& $Py .local/resume-eval/browser_race_audit.py --same-task
-& $Py .local/resume-eval/summarize_de.py
-& $Py .local/resume-eval/dom_perf.py --both
-& $Py .local/resume-eval/dom_summarize.py
-& $Py -m unittest discover -s docs/experiments/E18 -v
-& $Py -m backend.bench_voice_coldstart
-& $Py .local/resume-eval/e_gateway_simulation.py
-& $Py .local/resume-eval/e_gateway_limit.py
+& $Py -u -c "import runpy; fn=runpy.run_path('.local/resume-eval/browser_race_audit.py')['run']; fn.__globals__['prefix']='browser_recheck'; raise SystemExit(fn())"
+& $Py .local/resume-eval/backend_cursor.py $out
+& $Py .local/resume-eval/audit_totals.py $out
 ~~~
 
-单独执行 `& $Py .local/resume-eval/e_preflight.py` 会在该子进程启用云端配置、临时监听 18789 并连接百炼进行握手。未配置云端授权时不要将离线结果解释成云端结果。
-
-**交付边界与回退。** 未改动跟踪文件、商品事实、PRD、学习进度或任务勾选。未执行提交、推送或网站发布。本次变更限于隔离副本构建输出、忽略目录下的实验脚本及指定证据目录。无需回退线上或仓库版本，移除本轮脚本与审计产物即可撤销交付，隔离副本的 `frontend/dist` 可由同一提交重新构建。各自建服务均已退出。
+**复核与回退。** [验证记录](validation.json) 核对文件、复算结果、脚本归档和工作区。测试专用回环端口均已关闭，未操作既有服务，未提交、推送或上线，未改主工作区受跟踪文件。没有产品变更需要回滚；保留证据后可弃用此隔离副本，清理时不要跟随 `.venv` 与 `frontend/node_modules` 联接。上轮目录、主区语音文件及线上配置均无恢复操作。
