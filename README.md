@@ -167,7 +167,7 @@ AI 导购不占用固定侧栏挤压商品网格，而是以悬浮工作区叠�
 
 - **纯白正俯拍三层管线与开源 3D 影棚（T1 / T3 / T5 / T6）**：复用 MIT 许可的六配列 Blender GLB 模具与 Three.js AgX 柔光箱棚光，支持从俯拍图逐键取色与顶面刻字；静态封面优先直出白底正俯拍实拍、可选显式离线 AI 转正、质检未过或手动调色自动使用 3D 影棚；配套仅本机开关（`KEYMIND_MEDIA_REVIEW=1`）可见的相册式挑图与配色微调工作台。
 - **扩展筛选与跨字段联合拒答**：V3 模式补齐轴体类型、外壳材质、结构、连接方式细分、旋钮与小屏筛选，接入跨品类双轨近似召回引擎与跨字段成对联合可行性拒答（组合无解时拒绝返回虚假匹配；单字段缺证允许宽松放行并显式展示黄色待核实提醒）；键帽/轴体页签在真库整理完成前展示明确过渡提示，不与模拟库混显。
-- **本机记录、购物车与测试留存**：同一浏览器按目录模式独立恢复任务、对话、手选、[本机购物车](docs/assets/pine-cart.png)和滚动位置（`keymind.v2` / `keymind.v3`），默认保留 90 天，支持长期保留与删除；测试期服务端默认留存语音以便「记录」回听与清理，设置 `KEYMIND_VOICE_LOG=0` 关闭，公开前按[维护手册](docs/上线与维护.md#测试录音与上线前清理)移除工具。
+- **本机记录、购物车与语音留存**：同一浏览器按目录模式独立恢复任务、对话、手选、[本机购物车](docs/assets/pine-cart.png)和滚动位置（`keymind.v2` / `keymind.v3`），默认保留 90 天，支持长期保留与删除；生产环境设置 `KEYMIND_VOICE_LOG=0` 关闭语音留存，临时回听抽屉与 `TEMP_TEST_ONLY` 标记已移除（核验见[维护手册](docs/上线与维护.md#测试录音与上线前清理)）。
 
 ---
 
@@ -268,7 +268,7 @@ node learn/progress.js
 | AG-UI / 语音接口契约与演进路线 | [06 · 接口契约与演进路线](docs/technical/06-接口契约与演进路线.md) |
 | 前端模块化架构、Design Tokens 与 UI 规范 | [07 · 前端架构与 UI 交互设计](docs/technical/07-前端架构与UI交互设计.md) · [09 · 前端视觉与交互设计提案](docs/technical/09-前端视觉与交互设计提案.md) |
 | 生产部署拓扑、反代、CI/CD 与 Ubuntu 部署包 | [08 · 部署运维与 CI/CD 设计](docs/technical/08-部署运维与CICD设计.md) · [上线与维护](docs/上线与维护.md) · [Ubuntu 22.04 部署手册](deploy/README.md) |
-| 通用商品台账、双轨近似召回与 E20 OOD 盲测 | [10 · 商品混合召回规划](docs/technical/10-商品混合召回现状与后续计划.md) · [12 · 通用商品台账与泛化近似召回设计](docs/technical/12-通用商品台账与泛化近似召回设计.md) · [E20 盲测报告](docs/experiments/E20/REPORT.md) |
+| 通用商品台账、双轨近似召回与 E20 OOD 盲测 | [10 · 商品混合召回规划](docs/technical/10-商品混合召回现状与后续计划.md) · [12 · 通用商品台账与泛化近似召回设计](docs/technical/12-通用商品台账与泛化近似召回设计.md) · [E20 盲测报告](docs/experiments/E20/REPORT.md) · [A–K 实验与修复总报告](docs/experiments/resume-eval/README.md) |
 | 真实商品照片、开源 3D 影棚建模与新版卡片交互 | [13 · 照片/3D/新版卡片设计](docs/technical/13-真实商品照片3D建模与新版卡片交互设计.md) · [13b · 图片搜索补源设计](docs/technical/13b-图片搜索补源步骤设计.md) |
 | 键盘与轴体视频采集方案与全品类调研台账 | [11 · 商品视频批量采集方案](docs/technical/11-商品视频批量采集方案.md) · [目录索引与缺口](docs/research/2026-12-24/README.md) · [参数采集规范](docs/商品详细参数采集规范.md) · [全品类清单](docs/键盘全品类品牌型号清单.md) |
 | 旧版文档、视频采集 V1/V2 与 E01–E17 归档 | [历史文档与实验归档](docs/archive/README.md) · [video_intake V2 归档](docs/archive/video_intake_v2/README.md) |
