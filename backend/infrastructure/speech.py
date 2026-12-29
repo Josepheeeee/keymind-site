@@ -1,7 +1,13 @@
 import asyncio
-import secrets
-import time
+from contextlib import suppress
 from typing import Iterator, Literal, Protocol
+
+from backend.domain.ports import (
+    InMemoryTicketStore,
+    NoOpTelemetrySink,
+    TelemetrySink,
+    TicketStore,
+)
 
 from .zipformer import BLOCK, MAX_BYTES, Utterance, Zipformer
 
@@ -62,28 +68,38 @@ class LocalStream:
 
 
 class SpeechGateway:
-    def __init__(self, provider: SpeechAdapter, traces=None):
+    def __init__(
+        self,
+        provider: SpeechAdapter,
+        traces=None,
+        *,
+        ticket_store: TicketStore | None = None,
+        telemetry: TelemetrySink | None = None,
+    ):
         self.provider = provider
         self.traces = traces
-        self.tickets = {}
+        self.ticket_store = (
+            ticket_store if ticket_store is not None else InMemoryTicketStore()
+        )
+        self.telemetry = telemetry if telemetry is not None else NoOpTelemetrySink()
         self.slots = asyncio.Semaphore(3)
 
     async def warmup(self):
         await self.provider.warmup()
 
     def ticket(self):
-        now = time.monotonic()
-        self.tickets = {k: v for k, v in self.tickets.items() if v > now}
-        key = secrets.token_urlsafe()
-        self.tickets[key] = now + 30
-        return {"ticket": key}
+        return {"ticket": self.ticket_store.issue(ttl_s=30, max_size=200)}
 
     async def stream(self, ws):
         await ws.accept()
         async with asyncio.timeout(200):
             auth = await asyncio.wait_for(ws.receive_json(), 5)
-            expiry = self.tickets.pop(auth.get("ticket"), 0)
-            if expiry < time.monotonic() or self.slots.locked():
+            ticket = auth.get("ticket") if isinstance(auth, dict) else None
+            if (
+                not isinstance(ticket, str)
+                or not self.ticket_store.consume(ticket)
+                or self.slots.locked()
+            ):
                 await ws.close(1008)
                 return
             async with self.slots:
@@ -103,7 +119,21 @@ class SpeechGateway:
                     if engine:
                         await asyncio.to_thread(engine.close)
                 if ws.client_state.name == "CONNECTED":
-                    await ws.close()
+                    await ws.close(1011 if status == "error" else 1000)
+
+    async def _enqueue_frame(self, frames: asyncio.Queue, pcm: bytes | None) -> bool:
+        # 单一生产者。水位高时等待引擎消化积压，结束标记也遵守同一上限。
+        if frames.qsize() <= 0.8 * frames.maxsize:
+            frames.put_nowait(pcm)
+            return True
+        with suppress(Exception):
+            self.telemetry.inc_counter("keymind_audio_backpressure_total")
+        try:
+            await asyncio.wait_for(frames.put(pcm), timeout=0.5)
+            return True
+        except TimeoutError:
+            # 不静默丢音后继续识别，避免残缺转写被当作完整指令。
+            return False
 
     async def duplex(self, ws, request_id, engine, trace):
         # ready 后浏览器可能一次补发 40 帧，再留出实时帧和 finish 的位置。
@@ -125,7 +155,7 @@ class SpeechGateway:
                 if not started.is_set() or finishing:
                     raise ValueError("录音状态无效")
                 if msg.get("text") == "finish":
-                    frames.put_nowait(None)
+                    pcm = None
                 else:
                     pcm = msg.get("bytes")
                     if not pcm or len(pcm) % 2 or len(pcm) > BLOCK:
@@ -136,7 +166,8 @@ class SpeechGateway:
                     # 收到即留存，取消或上游故障时不丢尚未发给引擎的队尾。
                     if trace:
                         trace.audio(pcm)
-                    frames.put_nowait(pcm)
+                if not await self._enqueue_frame(frames, pcm):
+                    return "error"
 
         async def send():
             nonlocal size, finishing

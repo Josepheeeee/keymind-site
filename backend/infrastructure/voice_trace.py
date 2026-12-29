@@ -1,7 +1,6 @@
 import json
 import logging
 import os
-import re
 import secrets
 import tempfile
 import threading
@@ -9,30 +8,10 @@ import time
 import wave
 from datetime import datetime, timezone
 
+from .log_redaction import redact, redact_fields
 from .store import LOCAL
 
 TRACE_ID = r"^[0-9a-fA-F]{32}$"
-# POSIX 路径须从词边界开始并包含目录，保留 PBT/ABS、K01/K02 等口述内容。
-_HOST_PATH = re.compile(
-    r"(?:[a-zA-Z]:[\\/]|\\\\)[^\s，。；]+"
-    r"|(?<![\w./%-])/[\w.-]+/[^\s，。；]+"
-)
-
-
-def redact(text):
-    for key, value in os.environ.items():
-        if key.endswith("API_KEY") and value:
-            text = text.replace(value, "[已隐藏]")
-    text = re.sub(r"(?i)sk-[a-z0-9_.-]+", "[已隐藏]", text)
-    return _HOST_PATH.sub("[已隐藏]", text)
-
-
-def _redact_fields(value):
-    if isinstance(value, dict):
-        return {key: _redact_fields(item) for key, item in value.items()}
-    if isinstance(value, (list, tuple)):
-        return [_redact_fields(item) for item in value]
-    return redact(value) if isinstance(value, str) else value
 
 
 def criteria_summary(c):
@@ -155,7 +134,7 @@ class Trace:
                 return
             with path.open("a", encoding="utf8") as file:
                 file.write(
-                    json.dumps(_redact_fields(fields), ensure_ascii=False) + "\n"
+                    json.dumps(redact_fields(fields), ensure_ascii=False) + "\n"
                 )
         except OSError:
             logging.warning("语音事件写入失败")
