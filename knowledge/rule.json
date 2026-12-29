@@ -1838,5 +1838,422 @@
       "km-aftersales",
       "km-review"
     ]
+  },
+  {
+    "sourceId": "km-posture",
+    "source": "docs/商品详细参数采集规范.md#§2",
+    "passageId": "cap-ergo-wrist-height",
+    "category": "键帽",
+    "title": "换高一套键帽后，手腕怎么总往上抬？",
+    "keywords": [
+      "换高键帽",
+      "高键帽腕托",
+      "手腕抬高",
+      "换键帽腕托",
+      "换帽手腕",
+      "键面离桌",
+      "前排键面"
+    ],
+    "summary": "换高键帽后，键盘外壳没变，手指落下的位置却可能高出一截。如果手腕跟着抬起来，先量空格和前排普通键离桌有多高，再试试原来的腕托还合不合适。",
+    "body": "把脚撑放回原来的档位，桌垫也用同一张。从桌面量到没按下的空格中心，再量左下角 Ctrl 键的键面中心，记下空格安装方向和这颗键的位置。用相同方法量旧键帽，就知道拇指和小指各抬高了多少。试打时一次只改一个地方，比如先收脚撑，再试不同厚度的掌托，别只按外壳尺寸挑。",
+    "claimIds": [
+      "cap-ergo-wrist-height"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "km-posture",
+    "source": "docs/商品详细参数采集规范.md#§2",
+    "passageId": "cap-thumb-flip-spacebar",
+    "category": "键帽",
+    "title": "空格反装能让拇指少硌一点吗？",
+    "keywords": [
+      "反装空格",
+      "空格反装",
+      "空格倒装",
+      "空格反过来",
+      "空格键翻转",
+      "拇指硌手",
+      "空格硌手"
+    ],
+    "summary": "把空格键帽在桌面上转半圈，原来靠里的边就朝向拇指。两边高低或圆角不同，反装可能更顺手。先看底下的孔位能否对齐，装不顺就别往下压。",
+    "body": "拇指觉得硌手，先从侧面看，是靠近身体的棱角顶着手，还是整块键面太高。前一种情况才值得试换方向。拔下后把空格转半圈，对照中间的轴和两侧支撑位置，偏心的安装孔转过来可能对不上。若能顺利装好，分别按中间、左端和右端，确认不擦外框、松手能弹回，再决定是否保留。",
+    "claimIds": [
+      "cap-thumb-flip-spacebar"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-profile-typing-error",
+    "category": "键帽",
+    "title": "刚换键帽老敲错邻键，先查哪里？",
+    "keywords": [
+      "换帽打错字",
+      "换键帽打错字",
+      "换键帽误触",
+      "敲错邻键",
+      "老按错键",
+      "换帽误按",
+      "装错排"
+    ],
+    "summary": "换帽后老敲错邻键，先分清是手指落偏，还是按对了却打出别的字。前者先查有没有装错排、某颗边缘特别高，后者先核对键帽上的字和实际输出。",
+    "body": "找一小段熟悉的文字慢慢敲，记下最容易出错的两三处。若总在相邻两排之间碰错，从键盘侧面看看那一排有没有某颗单独翘起，或是明显矮了一截，再按套装图对位置。也可以把出错位置周围几颗换回旧帽，重复同一段文字比较。若只按一个键却反复输入同一个字，就别单凭键面形状判断原因。",
+    "claimIds": [
+      "cap-profile-typing-error"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-profile-chart"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-profile-gaming",
+    "category": "键帽",
+    "title": "玩游戏常滑过 WASD，怎么挑这几颗键帽？",
+    "keywords": [
+      "WASD",
+      "游戏键帽",
+      "游戏增补键",
+      "游戏换帽",
+      "游戏防误触",
+      "横移切键"
+    ],
+    "summary": "玩游戏时如果手指常在 WASD 之间滑动，选键帽要试试指腹会不会撞到边缘。想不看键盘也能摸回原位，可以比较有纹理或带标记的款式。键帽矮也不能说明触发更快。",
+    "body": "按平常的指法在 A、D 之间来回切换，再从 S 往前移到 W，最后回到原位，看看横移和跨排哪个动作容易卡手。若只换这四颗，先核对 W 所在排的倾角，再看其余三颗与身旁按键的高度差。想改变按下多深才输入，还要查轴和键盘支持的触发设置，不能靠换几颗键帽来确定。",
+    "claimIds": [
+      "cap-profile-gaming"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "kc-profile-chart"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-profile-office",
+    "category": "键帽",
+    "title": "办公室整天录入文字和数字，选哪种轮廓顺手？",
+    "keywords": [
+      "办公键帽",
+      "办公室换帽",
+      "办公打字",
+      "长时间录入",
+      "表格录入",
+      "长文输入",
+      "长文打字"
+    ],
+    "summary": "办公选键帽，先看一天里最常重复的动作。长文输入可以留意手指回到字母排时好不好找位置，频繁填表则要试试从字母区移到数字区再移回来是否顺手。",
+    "body": "从现在用得惯的那套出发，找一段平时要录入的内容，选一套各排有起伏的和一套等高的。在同一张桌子上，用两套键帽各敲一遍这段内容。除了看打错几次，也留意够退格、按回车和敲空格时手腕需不需要跟着挪。若还要照顾邻座，找同一套装机条件下的声级记录，不能看键帽做得低就判断放在工位上会更安静。",
+    "claimIds": [
+      "cap-profile-office"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-posture",
+      "keymind-level",
+      "kc-profile-chart"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-profile-mix-warn",
+    "category": "键帽",
+    "title": "想混搭两套键帽，怎么避免一颗高一颗低？",
+    "keywords": [
+      "键帽混搭",
+      "混搭键帽",
+      "键帽混装",
+      "不同高度混搭",
+      "拼色混搭",
+      "点缀键突兀",
+      "单键高低差"
+    ],
+    "summary": "混搭两套键帽时，先试一颗经常会从旁边滑过去的键。即使宽度、接口和标注的排号都一样，装好后两颗相邻的边仍可能一高一低，手指经过时容易碰到。",
+    "body": "把想换的那颗放在原键旁边，从桌面高度看前后两条边，再从上面看最宽的地方离邻键有多远。装上后单独按它，再按住旁边的键试一次，确认没有互相蹭住。若只是想加一抹颜色，可以先换平时单独按的 Esc 键，字母区和常用的快捷键保留原来那套，让经常连着敲的键保持平顺。",
+    "claimIds": [
+      "cap-profile-mix-warn"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-profile-chart"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-pbt-content",
+    "category": "键帽",
+    "title": "商家说高含量 PBT，能看出具体占比吗？",
+    "keywords": [
+      "PBT含量",
+      "高含量PBT",
+      "PBT纯度",
+      "纯PBT",
+      "混料比例",
+      "混合料",
+      "含量百分比"
+    ],
+    "summary": "键帽写着高含量 PBT，要先问这个比例算的是哪一部分。帽身可能和字符、透光部分用料不同，卖家没给出比例和计算范围，就把含量当作未知。",
+    "body": "看规格表时，先找到帽身这一栏。假如标了百分比，确认它指帽身所用混料中的质量占比，还是整颗键帽的用料占比。再问同套的空格和增补键是否也用相同配方。只有两套给出的范围和计算方式相同，数字才好放在一起比。用手掂、摸颗粒粗细或看颜色深浅，都不能替代成分说明。",
+    "claimIds": [
+      "cap-pbt-content"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-review"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-wall-thickness",
+    "category": "键帽",
+    "title": "两套键帽都写一毫米多，卡尺量哪里才好比？",
+    "keywords": [
+      "键帽测厚",
+      "量侧壁",
+      "侧壁测点",
+      "卡尺量帽",
+      "加厚键帽",
+      "壁厚测量",
+      "厚度测点"
+    ],
+    "summary": "对比侧壁厚度，先找同一排、同样宽的两颗键帽，再量同一面离底边一样远的地方。靠近转角或里面有加强筋的位置可能更厚，单个读数代表不了整颗。",
+    "body": "把两颗字母键翻过来，选一段平直、没有凸起的侧壁。用卡尺轻轻夹住内外两面，让尺口贴平，记下测的是前壁还是侧壁、离下沿多远，再换到另一颗的相同位置。前后左右可以分别记录。键顶的厚度要单独看剖面或厂家测量图。看到商家只写一个厚度，先问测点再拿来比较。",
+    "claimIds": [
+      "cap-wall-thickness"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-keycap-walls"
+    ]
+  },
+  {
+    "sourceId": "keymind-budget",
+    "source": "backend/sample_cards.json#budget",
+    "passageId": "cap-budget-pick",
+    "category": "键帽",
+    "title": "换键帽预算有限，先买哪些包才不容易超支？",
+    "keywords": [
+      "键帽预算",
+      "换帽预算",
+      "键帽省钱",
+      "买帽预算",
+      "键帽总价",
+      "入门买帽",
+      "整套花费",
+      "补齐成本"
+    ],
+    "summary": "预算有限，先列出必须替换的键位，把能配齐这些键的几个包合起来算钱。只想换掉磨损的字母区，可以保留原来的长键，把装饰用的个性键留到以后。",
+    "body": "给两套候选各列一张清单，写明基础包缺什么、补齐要另买哪包，再按同版官方标价把必需的包各算一次。若只换字母区，还要比对新旧键帽的接口、排型和侧面高度，确保能和保留的键一起用。缺少增补包报价时，先把这部分标成待核，别按零元算。最后再决定是否添购装饰键和收纳盒。",
+    "claimIds": [
+      "cap-budget-pick"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keymind-coverage",
+      "km-cap",
+      "km-version"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-legend-top-vs-side",
+    "category": "键帽",
+    "title": "习惯低头找字，选正面印字还是侧面印字？",
+    "keywords": [
+      "正面印字",
+      "侧面印字",
+      "正刻和侧刻",
+      "正刻侧刻",
+      "正刻对比侧刻",
+      "侧刻视角",
+      "无刻键帽"
+    ],
+    "summary": "正刻把字放在键帽顶面，低头找字时比较直观。侧刻把字移到侧边，常见的是朝向自己的一面。想让桌面看起来简洁，又要偶尔找键，先从坐姿看一眼侧面的字。",
+    "body": "把键盘放在平时打字的位置，留意自己是从正上方还是斜前方看键。看侧面印字时，前一排按键和搭在键盘上的手指都可能遮住小字。可以请卖家拍一张坐着打字时的视角，特别看数字排和标点，再跟顶面印字的效果比一比。若商品图只拍到空白的键顶，先看侧面再判断是不是整颗无刻。",
+    "claimIds": [
+      "cap-legend-top-vs-side"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-r1-r4-nav-column",
+    "category": "键帽",
+    "title": "右侧导航列的 PgUp、PgDn 应该挑哪个排号？",
+    "keywords": [
+      "导航列",
+      "导航键排号",
+      "右侧导航键",
+      "PgUp键帽",
+      "PgDn键帽",
+      "Page Up",
+      "Page Down",
+      "翻页键",
+      "导航区增补"
+    ],
+    "summary": "有些键盘把翻页键竖着排在最右边，同名键在另一把键盘上可能高一排或低一排。买分排键帽时，先沿着翻页键往左看，对照同一行的字母或数字选排号。",
+    "body": "在新套装的侧视图里找到 R1 到 R4 分别对应哪些位置，再把右侧的删除、向上翻页、向下翻页和行尾键逐个标上去。若向上翻页键对齐字母 Q 这一排，就优先找和 Q 同排号的版本。清单里出现两颗同名键时，先查侧面斜度再选。不同品牌的编号方向可能不同，不能照抄旧套装的数字。",
+    "claimIds": [
+      "cap-r1-r4-nav-column"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "tk-row-sizes",
+      "kb-kit-fit"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-stab-fit-check",
+    "category": "键帽",
+    "title": "长键两头按不下去，卫星轴孔位怎么对？",
+    "keywords": [
+      "大键孔位",
+      "键帽卫星轴孔位",
+      "稳定器孔距",
+      "长键安装孔",
+      "大键两头",
+      "大键卡住",
+      "卫星轴对不齐",
+      "长键孔距"
+    ],
+    "summary": "长键中间能对上轴，不代表两边的孔也能接上卫星轴。换回车、Shift 或空格之前，先拿原键帽作参照，分别看中间的孔到左右两个安装孔有多远。",
+    "body": "让两颗键帽底部朝上并摆成同一方向。以中间的主轴孔为起点，分别量到两边安装孔中心，别把孔的外沿当成测量点。若图纸标的是左右两孔之间的总距离，先统一量法再比较。孔位对不齐时不要硬压。换回原帽也有一头卡住的话，继续检查稳定件有没有脱开，别急着判断是新键帽尺寸不对。",
+    "claimIds": [
+      "cap-stab-fit-check"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dt-bar-dimensions",
+      "kb-kit-fit"
+    ]
+  },
+  {
+    "sourceId": "keymind-coverage",
+    "source": "backend/sample_cards.json#coverage",
+    "passageId": "cap-key-count-trap",
+    "category": "键帽",
+    "title": "键帽比键盘多几十颗，为什么还会缺键？",
+    "keywords": [
+      "键帽总数",
+      "键帽颗数",
+      "多键套装",
+      "多余键帽",
+      "缺键检查",
+      "数量够了",
+      "按键总数",
+      "全配列通用"
+    ],
+    "summary": "套装总数把备用键、不同颜色的替换键和其他布局用的键都算进去了。同一个位置能挑好几颗，另一个位置却可能一颗都不合适，查缺键要逐个位置去对。",
+    "body": "可以在键盘照片上标记每一个已经找到对应键帽的位置，每用掉一颗，就在套装图里划掉一颗。若左右各要一颗同样宽的修饰键，一颗备用帽只能填其中一边。最后专看还没标记的位置，分清是根本缺这个尺寸，还是有同排同宽的键但字样不合心意。前者要找合适的增补，后者可以考虑接受替代图标。",
+    "claimIds": [
+      "cap-key-count-trap"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap",
+      "tk-row-sizes"
+    ]
+  },
+  {
+    "sourceId": "km-version",
+    "source": "docs/商品详细参数采集规范.md#§1 版本如何拆分",
+    "passageId": "cap-clone-vs-gb",
+    "category": "键帽",
+    "title": "复刻套和原团同名，能照原来的清单买增补吗？",
+    "keywords": [
+      "复刻套",
+      "原团版本",
+      "原团增补",
+      "复刻增补",
+      "原版阵列",
+      "同名复刻",
+      "团购批次",
+      "复刻套装"
+    ],
+    "summary": "同一主题的复刻套和原团版本，可能由不同厂家制作，拆包方式和附带的键也可能变。想给旧套补几颗，先找到自己那一批的清单，再和在售版本逐项比。",
+    "body": "先核对设计署名、生产厂家、发售轮次和包名，再拿两份阵列图比缺的那几颗。举例说，旧版单卖的装饰键，新版可能已经并入主套，也可能换了图案。混搭前还要看同排侧视图和同光线下的实物合照，确认字体、颜色和键面能否接得上。只凭“复刻”或“原团”字样，判断不了授权情况和交付内容。",
+    "claimIds": [
+      "cap-clone-vs-gb"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap",
+      "km-review"
+    ]
+  },
+  {
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "passageId": "cap-backlight-off-legibility",
+    "category": "键帽",
+    "title": "白天不开背光，透字键帽还能看清吗？",
+    "keywords": [
+      "关灯看字",
+      "关灯可读性",
+      "关背光",
+      "不开背光",
+      "白天看字",
+      "字底反差",
+      "字符对比度",
+      "熄灯辨认"
+    ],
+    "summary": "不开背光时，能不能看清字主要看字和底色的明暗差别。透字区域在亮灯时很显眼，关掉以后却可能跟周围颜色接近。白天常关灯用，先找自然光下的实拍。",
+    "body": "让卖家在同一位置拍一张亮灯图和一张关灯图，保持室内照明和相机曝光尽量一致。把照片缩到接近日常看键盘的大小，依次找字母、数字行上方的符号和回车附近的标点。再看看斜着看时会不会有反光盖住细小笔画。若你经常靠看键找符号，就按关灯时能认清的程度挑，别只看夜间效果。",
+    "claimIds": [
+      "cap-backlight-off-legibility"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "tk-rgb-caps"
+    ]
   }
 ]

@@ -6220,5 +6220,1601 @@
     "supportingSourceIds": [
       "hhkb-topre-guide"
     ]
+  },
+  {
+    "sourceId": "akko-asa-low",
+    "source": "https://en.akkogear.com/product/prunus-lannesiana-keycap-set-154-key/",
+    "passageId": "cap-profile-asa",
+    "category": "键帽",
+    "title": "Akko 的 ASA 摸起来和普通高低排有何不同？",
+    "keywords": [
+      "ASA",
+      "ASA高度",
+      "ASA轮廓",
+      "Akko ASA",
+      "ASA键帽",
+      "ASA球帽"
+    ],
+    "summary": "ASA 是 Akko 推出的一类中等高度的分排键帽，各排有高有低，键顶比较圆。想保留熟悉的排间起伏，又想试试圆润的键面，可以从这类键帽看起。",
+    "body": "Akko 的指南把 ASA 的侧面曲线比作常见的 OEM，手指碰到的顶面则更圆、更弯。对比时，先看食指放在 F 键上会碰到哪一圈边缘，再从侧面看看伸到数字排时要抬多高。商品名里若还有 Low，表示另外做过降高处理。想补一颗同色按键，要先确认买的是哪个版本。",
+    "claimIds": [
+      "cap-profile-asa"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "akko-profile"
+    ]
+  },
+  {
+    "sourceId": "akko-asa-low",
+    "source": "https://en.akkogear.com/product/prunus-lannesiana-keycap-set-154-key/",
+    "passageId": "cap-profile-asa-low",
+    "category": "键帽",
+    "title": "ASA Low 降低了哪里，买之前还要查什么？",
+    "keywords": [
+      "ASA Low",
+      "ASA-Low",
+      "ASALow",
+      "矮版ASA",
+      "降高版ASA",
+      "ASA矮球帽"
+    ],
+    "summary": "ASA Low 把标准 ASA 的轮廓做低了。名字里有 Low 也别直接当成矮轴专用款，先核对轴心接口和上盖周围有没有会碰到键帽的凸起。",
+    "body": "以 Akko 的一套 ASA-Low 为例，厂商特别提醒，TTC Demon 和 Princess 这两款轴上的聚光部件会与这套键帽相碰。换成别的轴，还要看上盖形状和帽内余量。买前报出轴的完整型号询问能否按到底，拿到后先试不同排的单键，遇到硬顶就停手。",
+    "claimIds": [
+      "cap-profile-asa-low"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "akko-profile",
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kc-profile-chart",
+    "source": "https://www.keychron.com/blogs/news/keycap-profiles",
+    "passageId": "cap-profile-osa",
+    "category": "键帽",
+    "title": "OSA 是多高的球面键帽，不同品牌一样吗？",
+    "keywords": [
+      "OSA",
+      "OSA高度",
+      "OSA键帽",
+      "OSA轮廓",
+      "OSA球帽",
+      "OSA球面",
+      "OSA 球帽"
+    ],
+    "summary": "Keychron 的 OSA 把接近 OEM 的分排高度和圆弧球面结合起来。别家也会用 OSA 这个名字，想换一颗同高的键要按品牌和具体套装找尺寸。",
+    "body": "以 Keychron 图里的 OSA 为例，靠近手指的字母排和远处的数字排有明显高低差，数字排还和上面的功能排共用一种轮廓。Akko 的指南则把自家 OSA 列作偏高、起伏明显的一类。跨品牌补键时，先拿同一键位的侧面图比边缘高低，再看顶面凹进去多少。",
+    "claimIds": [
+      "cap-profile-osa"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "akko-profile"
+    ]
+  },
+  {
+    "sourceId": "kc-profile-chart",
+    "source": "https://www.keychron.com/blogs/news/keycap-profiles",
+    "passageId": "cap-profile-ksa",
+    "category": "键帽",
+    "title": "KSA 为什么一颗键会标两个高度？",
+    "keywords": [
+      "KSA",
+      "KSA高度",
+      "KSA键帽",
+      "KSA轮廓",
+      "KSA球帽",
+      "KSA尺寸图",
+      "KSA 尺寸图",
+      "KSA 高度"
+    ],
+    "summary": "KSA 是 Keychron 从 SA 改来的高款球面键帽。尺寸图里同一颗键旁边的两个数字分别标出前后边缘的高度，读图时把它们连起来，就能看出键顶往哪边倾。",
+    "body": "看厂商示例图，最远一排的同一颗键两边分别标了 16.3 和 13.4 毫米。较大的数只描述那条边，不能拿来当整套的统一高度。想知道换上后手指要抬多高，找出常放手指的那排，对着旧键帽的相同边缘比一比。如果还要配防尘盖，记得查看装好后最高的那条边和盖子之间还有多少空隙。",
+    "claimIds": [
+      "cap-profile-ksa"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-posture"
+    ]
+  },
+  {
+    "sourceId": "kc-profile-chart",
+    "source": "https://www.keychron.com/blogs/news/keycap-profiles",
+    "passageId": "cap-profile-lsa",
+    "category": "键帽",
+    "title": "LSA 有十字口，能用在常规高度的轴上吗？",
+    "keywords": [
+      "LSA",
+      "LSA高度",
+      "LSA球帽",
+      "LSA键帽",
+      "LSA矮球帽",
+      "LSA矮轴",
+      "LSA 矮球帽"
+    ],
+    "summary": "LSA 是 Keychron 为矮轴做的低矮球面键帽，键顶带有倾角。即使底下的十字口能套上常规轴，厂商也不建议这样搭配，买前先查支持的键盘版本。",
+    "body": "看中 LSA 时，把自己键盘的完整名称和代数放到套装的适用清单里查，尤其注意同系列列出的例外。有些版本只列了特定回车形状的键盘。再把空格、退格和左右 Shift 键的宽度及底下的支撑孔逐个对照，留意支撑孔是否在同一直线上。只看到同品牌、同样薄的展示图，还不能确认整套能换。",
+    "claimIds": [
+      "cap-profile-lsa"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "yuzu-kam",
+    "source": "https://yuzukeycaps.com/guides/keycap-profiles/kam",
+    "passageId": "cap-profile-kam",
+    "category": "键帽",
+    "title": "KAM 适合经常改字母位置的人吗？",
+    "keywords": [
+      "KAM",
+      "KAM高度",
+      "KAM键帽",
+      "KAM轮廓",
+      "KAM球帽",
+      "KAM换位",
+      "KAM 键帽"
+    ],
+    "summary": "KAM 是 Keyreative 做的等高球面键帽。各排字母键的高度和倾角都一样，改了键位想让字母跟着搬家时，可以少操心一件事。",
+    "body": "KAM 的造型来自同厂 KAT 的其中一排。假如你把字母 E 改到下一排，同套里两颗一样宽的普通字母键互换，顶面倾角仍能对齐。习惯靠食指下的小凸条找位置的话，记得给新的落指位留出标记。若换的是分体键盘上的拇指键，仍要核实键宽和安装孔相对中心的位置，别只凭顶面看着相似就买。",
+    "claimIds": [
+      "cap-profile-kam"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "sp-cap-families",
+    "source": "https://spkeyboards.com/blogs/product-guides/keycap-family-specs",
+    "passageId": "cap-profile-dcs",
+    "category": "键帽",
+    "title": "DCS 和 DSA 只差一个字母，补键能通用吗？",
+    "keywords": [
+      "DCS",
+      "DCS轮廓",
+      "DCS高度",
+      "DCS键帽",
+      "DCS柱面",
+      "DCS和DSA",
+      "DCS 和 DSA",
+      "DCS 空白键"
+    ],
+    "summary": "Signature Plastics 的 DCS 属于中等高度的分排柱面键帽。和名字很像的 DSA 相比，除了手指碰到的凹面不同，补键时还得选对行。",
+    "body": "拿一颗数字键和一颗字母键作比较。DCS 两颗键从侧面看可能倾向不同，顶面像一小段弧槽。DSA 各排轮廓一致，顶面则像浅碗。订一颗空白键替换不常用的字符时，先报系列、键宽和实际位置。再从套装图找同排的参考键。即使两颗底下都能接同一款轴，也未必能跟旁边的键排齐。",
+    "claimIds": [
+      "cap-profile-dcs"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "sp-cap-terms"
+    ]
+  },
+  {
+    "sourceId": "drop-dcx-dolch",
+    "source": "https://www.corsair.com/us/en/p/gaming-gear-accessories/dh-9911001-na/drop-dcx-dolch-keycap-set-dh-9911001-na",
+    "passageId": "cap-profile-dcx",
+    "category": "键帽",
+    "title": "DCX 的键面是什么形状，能和别套柱面键混用吗？",
+    "keywords": [
+      "DCX",
+      "DCX高度",
+      "DCX键帽",
+      "DCX轮廓",
+      "DCX柱面",
+      "Drop DCX"
+    ],
+    "summary": "DCX 是 Drop 的一种浅柱面键帽，手指碰到的地方像一道缓缓下凹的槽。用别套柱面键补缺时，还要看新旧两颗装上后边缘能否对齐。",
+    "body": "以 Drop 的二色 ABS 键帽 Dolch 为例，字母和符号在不同排都按左边对齐。打算补一颗点缀键，可以先比字符与左边缘的距离，再比同一排两颗键的侧面斜度和顶面弧度。柱面一词说不清这些细节。特别介意接缝或字排不齐，先找同系列对应位置的实装照片，跟原来的键并排比较。",
+    "claimIds": [
+      "cap-profile-dcx"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kc-profile-chart",
+    "source": "https://www.keychron.com/blogs/news/keycap-profiles",
+    "passageId": "cap-profile-xda-vs-moa",
+    "category": "键帽",
+    "title": "XDA 和 MOA 都能跨排换，指尖摸起来哪里不同？",
+    "keywords": [
+      "XDA和MOA",
+      "XDA 和 MOA",
+      "XDA对比MOA",
+      "MOA和XDA",
+      "XDA换MOA",
+      "MOA换XDA"
+    ],
+    "summary": "XDA 和 MOA 的常见款都方便跨排换字母。想选手感，别只看侧面排得齐不齐，还要比较指尖能碰到多宽的顶面，以及边缘从哪里开始变圆。",
+    "body": "从桌面高度平视，可以看出 XDA 一排排的键顶很齐。再从斜上方看，Akko 图里的 MOA 有球面凹陷，边线也明显转圆。把两套的同款字母键放大到相同底宽，看看中间能放手指的地方各有多宽，四个圆角又占了多少。如果常从旁边滑到目标键，最好试试滑过边缘时会不会刮手。",
+    "claimIds": [
+      "cap-profile-xda-vs-moa"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "akko-profile",
+      "ep-profile"
+    ]
+  },
+  {
+    "sourceId": "yuzu-cherry-profile",
+    "source": "https://yuzukeycaps.com/guides/keycap-profiles/cherry",
+    "passageId": "cap-profile-cherry-vs-sa",
+    "category": "键帽",
+    "title": "从 Cherry 换到 SA，手指要适应哪些变化？",
+    "keywords": [
+      "Cherry换SA",
+      "Cherry 和 SA",
+      "Cherry和SA",
+      "SA换Cherry",
+      "Cherry对比SA",
+      "原厂换SA",
+      "Cherry 换 SA",
+      "SA 换 Cherry",
+      "Cherry 对比 SA"
+    ],
+    "summary": "从较低的 Cherry 换到常见的分排 SA，手指起落的位置会抬高，原先像浅槽的键顶也换成了像小碗一样的球面。试打时留意伸手够数字键和往回收手的感觉。",
+    "body": "先把两套的同一个字母放在一起看，再比较远处的数字排。较高的键顶会改变手指从一个键滑到下一个键的路线，四周包住指尖的弧面也可能让你更容易察觉落点偏了。可以在同一把键盘上试着来回敲一串字母和数字。若想继续用原来的腕托，记得再试一下拇指按空格时会不会顶到前沿。",
+    "claimIds": [
+      "cap-profile-cherry-vs-sa"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "sp-cap-families"
+    ]
+  },
+  {
+    "sourceId": "sp-cap-families",
+    "source": "https://spkeyboards.com/blogs/product-guides/keycap-family-specs",
+    "passageId": "cap-spherical-vs-cylindrical",
+    "category": "键帽",
+    "title": "球面和柱面键顶，用手怎么分？",
+    "keywords": [
+      "球面和柱面",
+      "球面与柱面",
+      "球面键帽",
+      "柱面键帽",
+      "球面键顶",
+      "柱面键顶",
+      "球帽和柱帽",
+      "球面还是柱面"
+    ],
+    "summary": "球面键顶像一只浅碗，从四周往中间摸都有下凹的弧度。柱面键顶像一截浅槽，顺着槽摸比较平，横着摸才有明显起伏。选哪种可以看你平时怎么落指。",
+    "body": "拿普通字母键来试，从中间向前后、左右各摸一遍，留意指腹在哪些方向先碰到边缘。喜欢落下时四面都有边界感，可以先试球面。常沿一个方向滑动，可以试试柱面的槽向是否顺手。键顶往里凹的方向和整套键帽的高低是两回事，看到球面也别直接认定这套键从侧面看一定很高。",
+    "claimIds": [
+      "cap-spherical-vs-cylindrical"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "yuzu-cherry-profile"
+    ]
+  },
+  {
+    "sourceId": "sp-cap-families",
+    "source": "https://spkeyboards.com/blogs/product-guides/keycap-family-specs",
+    "passageId": "cap-sculpted-vs-uniform",
+    "category": "键帽",
+    "title": "Sculpted 和 Uniform，哪种适合把字母跨排换位？",
+    "keywords": [
+      "Sculpted",
+      "Uniform",
+      "等高和分排",
+      "分排和等高",
+      "等高还是分排",
+      "跨排换位",
+      "跨排换字母",
+      "雕塑排型"
+    ],
+    "summary": "Sculpted 指侧面有起伏的分排设计，Uniform 指各排轮廓一致。想按自己的习惯把字母从上排换到下排，后者比较容易保持整排的倾角一致。",
+    "body": "假如你在键盘软件里对调了 Q 和 A，再把两颗键帽也对调。分排款即使两颗一样宽，装回去也可能一颗翘起，另一颗陷下去。等高款通常没有这种排间差异。若只打算改按键功能，不需要字母跟着换，原来顺手的分排款也可以继续用。把改好的键位图存一份，忘记时对着图查就行。",
+    "claimIds": [
+      "cap-sculpted-vs-uniform"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-profile-chart"
+    ]
+  },
+  {
+    "sourceId": "kc-profile-chart",
+    "source": "https://www.keychron.com/blogs/news/keycap-profiles",
+    "passageId": "cap-low-profile-compat",
+    "category": "键帽",
+    "title": "换矮键帽，为什么还要管两颗键之间的距离？",
+    "keywords": [
+      "矮键帽间距",
+      "矮键帽互换",
+      "矮键帽挤键",
+      "矮轴键距",
+      "低矮键帽",
+      "矮轴键帽",
+      "矮键帽碰边"
+    ],
+    "summary": "买矮键帽除了看底下是双脚还是十字口，还要看相邻两颗轴心之间隔多远。有些小键盘把键排得很紧，单颗能装上，连着装一排才发现边缘互相挤。",
+    "body": "例如 Keebio 列出的 MBK 矮键帽专供 Choc 一代，适合键距较紧的板子。比较时先从键盘图纸读出左右和前后两个方向的轴心间距，再对照键帽最宽处的尺寸。试装时把相邻几颗一起装好，轮流按下再松手，看看边缘有没有擦碰。换到别的矮轴系列，还得重新核对接口。",
+    "claimIds": [
+      "cap-low-profile-compat"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keebio-choc",
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "sp-cap-terms",
+    "source": "https://spkeyboards.com/blogs/mechanical-keyboards-101/guideskeycap-terms",
+    "passageId": "cap-sculpt-r1-r4",
+    "category": "键帽",
+    "title": "R1 到 R4 到底从哪一排数？",
+    "keywords": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R1到R4",
+      "R1–R4",
+      "R1-R4",
+      "排号反了",
+      "数字排编号"
+    ],
+    "summary": "R1 到 R4 标的是一套键帽里不同排的形状，编号方向要看厂商。有人把数字排标作 R1，也有套装把这一排标作 R4，补键前先找到图上的数字键。",
+    "body": "按 Signature Plastics 的例图，数字排往下到 Q、A、Z 三排，依次是 R1、R2、R3、R4，空格排也用 R4。Keychron 的 OSA 示例正好反过来，从数字排往下依次是 R4、R3、R2、R1。看散卖标签时，先问清对应哪张图，再按旁边那颗字母找同排款。",
+    "claimIds": [
+      "cap-sculpt-r1-r4"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-profile-chart"
+    ]
+  },
+  {
+    "sourceId": "ck-blank-homing",
+    "source": "https://cannonkeys.com/products/nicepbt-blanks",
+    "passageId": "cap-homing-bar-vs-scoop",
+    "category": "键帽",
+    "title": "F 和 J 选凸条款还是深凹款？",
+    "keywords": [
+      "凸条款",
+      "深凹款",
+      "定位凸条",
+      "深凹定位",
+      "凸条和深凹",
+      "横杠定位",
+      "Homing Bar",
+      "Scooped"
+    ],
+    "summary": "凸条款靠指腹摸到一小道突起认位置，深凹款则让指腹落进更深的弧面。手指容易被小凸条硌到，可以试试深凹款，买前看看套装给了哪几种。",
+    "body": "先看套装图里 F 和 J 各有没有备选款。即使买的是无字键帽，也要仔细核对版本。例如 CannonKeys 在一套无字键帽的清单里特意标出，Sleepytime 版比米色版少了深凹定位键。试用时从旁边的键慢慢滑过去，再把手抬起重新落下，分别试试哪个标记更容易摸到。",
+    "claimIds": [
+      "cap-homing-bar-vs-scoop"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap",
+      "sp-cap-families"
+    ]
+  },
+  {
+    "sourceId": "sp-sap-convex",
+    "source": "https://spkeyboards.com/products/sp-sap-convex-single-keycap",
+    "passageId": "cap-convex-spacebar",
+    "category": "键帽",
+    "title": "短空格标了 Convex，和普通字母键有什么区别？",
+    "keywords": [
+      "Convex",
+      "凸面空格",
+      "凸空格",
+      "凸面拇指键",
+      "凸面短空格",
+      "外凸键面",
+      "凸面键帽"
+    ],
+    "summary": "Convex 表示键面向外鼓起。拇指从侧面搭在短空格上时，碰到的是一段圆弧。给分体键盘挑拇指键，可以把凸面款和中间下凹的普通键放在一起试。",
+    "body": "短空格也有专门做成凸面的款式。比如 Signature Plastics 的 SA-P 单颗凸面空格，既有一个字母键那么宽的，也有宽两倍或更长的。下单时先按键盘图纸选宽度，再核对底部连接轴心和两侧支撑件的位置。若在意拇指会不会蹭到前沿，还要看键面前后两边的高低。",
+    "claimIds": [
+      "cap-convex-spacebar"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kl-keycap-wear",
+    "source": "https://kineticlabs.com/blog/gmk-vs-pbt-keycaps",
+    "passageId": "cap-abs-shine-reality",
+    "category": "键帽",
+    "title": "常按的 ABS 字母键擦完还发亮，能洗回去吗？",
+    "keywords": [
+      "ABS发亮",
+      "洗完还亮",
+      "洗不掉的亮斑",
+      "磨亮",
+      "纹理磨平",
+      "油污和磨损",
+      "键面抛光"
+    ],
+    "summary": "常用键上的亮斑可能是油污，也可能是手指把原有的细纹磨平了。清洁能去掉附着的油，已经磨亮的 ABS 键面，反复洗也恢复不了原来的纹理。",
+    "body": "先确认厂家允许的清洁方法，挑一颗常按的字母键，清洁并晾干后，放在不常用的同排键旁边。让光从侧面照过来，如果指腹接触的位置依然反光，摸起来也比周围滑，可能已经有磨损。别为了去掉亮斑继续用力刷。介意外观变化，买前可以找用过一阵子的同款实拍，尤其看常用的 W、A、S、D 这四颗键。",
+    "claimIds": [
+      "cap-abs-shine-reality"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "corsair-keycap-wash"
+    ]
+  },
+  {
+    "sourceId": "gmk-cyl-abs",
+    "source": "https://www.gmk.net/en/products/keycaps-keyboards-accessories/cyl-keycaps",
+    "passageId": "cap-abs-doubleshot-value",
+    "category": "键帽",
+    "title": "喜欢鲜艳的字，二色 ABS 值得选吗？",
+    "keywords": [
+      "二色ABS",
+      "ABS二色",
+      "ABS双色",
+      "双色ABS",
+      "ABS双射",
+      "鲜艳字符",
+      "字符边缘",
+      "二色 ABS",
+      "ABS 二色",
+      "双色 ABS"
+    ],
+    "summary": "喜欢鲜明的颜色和轮廓清楚的字，可以把二色 ABS 放进候选。字和帽身分开成型，常按的地方即使逐渐变亮，字也未必会跟着磨掉。",
+    "body": "看近照时，找一颗带细线、小孔的字母，留意线条粗细是否一致，再看看深底上的浅色字够不够醒目。以 GMK 的 CYL 系列为例，主字符可以用二色成型，特殊彩色图案还可以另外印上去。想为这套字多花钱，先问清最喜欢的那几笔用了哪种做法，再考虑自己是否介意常用键逐渐发亮。",
+    "claimIds": [
+      "cap-abs-doubleshot-value"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-keycap-wear"
+    ]
+  },
+  {
+    "sourceId": "akko-pc-clear",
+    "source": "https://en.akkogear.com/product/akko-pc-transparent-keycap-set-82-key/",
+    "passageId": "cap-pc-clear",
+    "category": "键帽",
+    "title": "透明 PC 键帽，通透感和字迹能兼得吗？",
+    "keywords": [
+      "透明PC",
+      "PC透明帽",
+      "透明聚碳酸酯",
+      "全透明键帽",
+      "透明帽身",
+      "透明键帽丝印"
+    ],
+    "summary": "透明 PC 键帽用聚碳酸酯做出通透的帽身，里面的灯光和轴体也可能透出来。想让字迹醒目，还要看字的颜色能不能和下面露出的背景拉开反差。",
+    "body": "例如 Akko 的一款全透明套装把字丝印在透明帽身上。装在浅色和深色轴体上，字后面的底色就可能不同。选购时找一张从坐姿拍的近照，看看透出的十字轴心会不会和笔画叠在一起。再看看常用灯效下的实拍，留意亮点有没有遮住字。仅凭透明外观，不能确认用料就是聚碳酸酯。",
+    "claimIds": [
+      "cap-pc-clear"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "esc-pom-rainbow",
+    "source": "https://esckeyboard.com/products/pom-jelly-keycaps-rainbow-full-kit",
+    "passageId": "cap-pom-jelly",
+    "category": "键帽",
+    "title": "POM 果冻键帽真的像果冻一样软吗？",
+    "keywords": [
+      "POM果冻",
+      "果冻帽",
+      "果冻键帽",
+      "POMJelly",
+      "聚甲醛键帽",
+      "果冻无刻"
+    ],
+    "summary": "果冻是这类键帽的外观叫法，POM 指聚甲醛塑料。摸起来顺滑的键面，按下去未必软。还要看清套装有没有字，有些侧刻版也只在部分键上标字。",
+    "body": "例如 Escape Keyboard 的彩虹果冻套装提供无刻和侧刻两种选择。侧刻版只给字母数字区加字，习惯低头找快捷键的人，还要确认方向键和功能键是否方便辨认。厂方形容自家这种塑料摸着顺滑，表面却没有做成亮面。想知道手指会不会打滑，可以先借一两颗试敲，别从果冻这个名字推断软硬。",
+    "claimIds": [
+      "cap-pom-jelly"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "esc-pom-feel"
+    ]
+  },
+  {
+    "sourceId": "cerakey-glaze",
+    "source": "https://www.cerakey.com/products/full-set-v2",
+    "passageId": "cap-ceramic-pros-cons",
+    "category": "键帽",
+    "title": "想换陶瓷釉面，摸起来怎么样，收货看哪些地方？",
+    "keywords": [
+      "陶瓷釉面",
+      "釉面键帽",
+      "陶瓷烧制",
+      "开片釉",
+      "釉纹",
+      "瓷帽",
+      "陶瓷手感"
+    ],
+    "summary": "陶瓷键帽的釉面摸起来可能凉而滑，烧制后每颗的纹路和边缘也可能略有差异。想要整排看起来很齐，先看实物近照，再试装相邻的几颗。",
+    "body": "以 Cerakey 的开片款为例，釉面上像细网一样的纹路是外观设计，每颗的线条不必完全相同。收货时侧着光看一圈，把釉纹和边缘崩缺、尖锐毛刺分开检查。发现缺口先留图，暂停安装并联系卖家。没有异常再试敲几颗，感受指腹滑过时的阻力，同时看相邻键按下时会不会擦边。",
+    "claimIds": [
+      "cap-ceramic-pros-cons"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kc-alloy-console",
+    "source": "https://www.keychron.com/products/family-computer-aluminium-alloy-artisan-keycap",
+    "passageId": "cap-metal-cnc",
+    "category": "键帽",
+    "title": "铝合金键帽写 CNC 和阳极氧化，各管什么？",
+    "keywords": [
+      "CNC金属帽",
+      "CNC键帽",
+      "铝合金键帽",
+      "金属雕刻",
+      "阳极氧化键帽",
+      "铝键帽",
+      "数控雕刻"
+    ],
+    "summary": "金属键帽标 CNC 雕刻，讲的是机器按设定的路径把造型刻出来。阳极氧化讲的是金属表面处理。喜欢立体造型，还要看装上后会不会挡住旁边的键。",
+    "body": "例如 Keychron 有一颗游戏机造型的铝合金键帽，把雕刻和着色分开列，宽度是两个普通字母键，适配标准高度的 MX 类轴。给自己的键盘选时，先对照底面图，找准安装孔，再确认正面的凸起会不会硌手、四周有没有留够空间。只写了加工方式，判断不了这颗有多重，也不能认定矮轴能用。",
+    "claimIds": [
+      "cap-metal-cnc"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "mechanicallee-walnut",
+    "source": "https://www.mechanicallee.com/shop/walnut-plateau-keycap",
+    "passageId": "cap-wood-keycaps",
+    "category": "键帽",
+    "title": "看着有木纹，怎么分清实木键帽和木纹装饰？",
+    "keywords": [
+      "实木键帽",
+      "木纹键帽",
+      "胡桃木键帽",
+      "木头键帽",
+      "木纹贴面",
+      "木帽封漆"
+    ],
+    "summary": "喜欢木纹，先问清是整颗用木料雕出来，还是只有顶面做了木纹。实木键帽也可能在外面喷一层漆，指尖碰到的表面和未经处理的木头会有差别。",
+    "body": "比如 Mechanicallee 的一款胡桃木键帽用整块木料雕刻，修整后再喷薄漆封护。买前让卖家说明木料用在哪一部分，最好能看到顶面、侧面和底孔的实拍。打算拼成四颗方向键，可以让卖家把同批的几颗摆在一起，看看纹路和深浅是否合意。日常清理按饰面说明来，别直接套用普通塑料帽的浸泡方法。",
+    "claimIds": [
+      "cap-wood-keycaps"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kc-silicone-paw",
+    "source": "https://www.keychron.com/products/silicone-kitty-paw-aluminium-alloy-artisan-keycap",
+    "passageId": "cap-silicone-soft",
+    "category": "键帽",
+    "title": "硅胶猫爪键帽按着软，轴也会变轻吗？",
+    "keywords": [
+      "硅胶猫爪",
+      "猫爪键帽",
+      "硅胶软帽",
+      "猫爪肉垫",
+      "软胶键帽",
+      "软爪垫"
+    ],
+    "summary": "猫爪键帽的软触感可能只来自顶上的硅胶肉垫，下面还有硬底座。手指碰到软垫时，软垫本身就能稍微变形，不能据此说轴的弹簧变轻了。",
+    "body": "例如 Keychron 的一款猫爪键帽在铝合金底座上做了凸起的硅胶爪垫，宽度和普通字母键一样。选位置时除了量宽度，也看看肉垫比相邻键高多少。可以先装在不常按的角落，试试从旁边滑过会不会碰到，再按边缘看松手能否顺利弹回。如果主要想省力，还得单独试轴的按压阻力。",
+    "claimIds": [
+      "cap-silicone-soft"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "jellykey-terix",
+    "source": "https://www.jellykey.com/artisan-keycaps/the-terix",
+    "passageId": "cap-resin-artisan",
+    "category": "键帽",
+    "title": "树脂浇注的小场景键帽，换个键位还能放得下吗？",
+    "keywords": [
+      "树脂浇注",
+      "树脂浇筑",
+      "滴胶键帽",
+      "手工树脂帽",
+      "树脂造景",
+      "微缩景观键帽",
+      "树脂个性键帽"
+    ],
+    "summary": "树脂造景键帽可以把小零件分层封进透明的帽身里。同一幅图案做成字母键和长键时，宽度、弧面和里面的小景都可能变化，买前要看对应尺寸的实拍。",
+    "body": "Jelly Key 的 Terix 系列用树脂浇注和分层上色做出彩色方块。换到宽键，厂家会根据弧面重新安排方块。选购时先确定装在哪一排，向卖家要这一版的侧面照片，看看最高处和两侧有没有突出。还要核对底部安装孔，按下相邻键时留出手指经过的空间。只看俯拍的效果图很难判断实际起伏。",
+    "claimIds": [
+      "cap-resin-artisan"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "protolabs-mold-texture",
+    "source": "https://www.protolabs.com/resources/design-tips/mold-texture-standards-and-finishes/",
+    "passageId": "cap-surface-texture",
+    "category": "键帽",
+    "title": "键帽晒纹是给表面喷了一层砂吗？",
+    "keywords": [
+      "键帽晒纹",
+      "晒纹",
+      "模具蚀纹",
+      "咬花",
+      "模具纹路",
+      "细晒纹",
+      "粗晒纹"
+    ],
+    "summary": "键帽晒纹通常先在模具内侧做出细小纹路，塑料成型时把纹路带到键面上。看上去有颗粒，不一定额外喷了涂层。想判断纹路粗细，最好摸一颗同款样品。",
+    "body": "做模具时，可以用化学蚀刻在模腔里做浅纹，也能用激光加工复杂的图案。纹路可以只做在局部，所以手指常碰的顶面和侧面摸着未必相同。买前可请卖家在同样的斜光下拍两套字母键，放大比较颗粒大小。照片看不出手指出汗后会不会滑，介意摩擦感就先试几次从一颗键滑到另一颗。",
+    "claimIds": [
+      "cap-surface-texture"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "gmk-cyl-abs",
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "cerakey-glaze",
+    "source": "https://www.cerakey.com/products/full-set-v2",
+    "passageId": "cap-uv-coating",
+    "category": "键帽",
+    "title": "键帽有 UV 保护层，和 UV 印字是一回事吗？",
+    "keywords": [
+      "UV涂层",
+      "UV保护层",
+      "UV涂膜",
+      "表面罩光",
+      "保护涂层",
+      "UV罩光",
+      "UV 保护层",
+      "UV 涂层"
+    ],
+    "summary": "有的键帽在表面加一层 UV 保护涂层，目的是保护下面的饰面。UV 印字说的是把图案印上去。想知道字有没有受到保护，还得看两者的先后顺序。",
+    "body": "例如 Cerakey 在开片款陶瓷键帽的釉面上加了保护层。看另一套写着 UV 的键帽时，可以问卖家，涂层盖住了整个键面，还是只覆盖某一处图案，字符印在涂层上面还是藏在下面。再核对厂商允许用什么擦拭。仅凭有保护层这句话，不能保证长期摩擦后不留划痕，也无法判断能否用溶剂清洁。",
+    "claimIds": [
+      "cap-uv-coating"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "gmk-cyl-abs"
+    ]
+  },
+  {
+    "sourceId": "kl-polycaps-warp",
+    "source": "https://kineticlabs.com/blog/what-are-polycaps-pbt-keycaps",
+    "passageId": "cap-warping-check",
+    "category": "键帽",
+    "title": "收到长键帽，怎么检查有没有翘曲？",
+    "keywords": [
+      "键帽翘曲",
+      "翘曲检查",
+      "长键变形",
+      "长键平整度",
+      "键帽弯曲",
+      "长键翘边"
+    ],
+    "summary": "检查长键是否翘曲，先顺着底边看两端有没有翘起，再装回键盘，分别按中间和左右两侧。桌面上看见缝隙只是线索，实际有没有卡住还要试。",
+    "body": "长键帽出模冷却时可能收缩不均。检查前先看底部有没有突出的安装柱，以免把柱子顶起的缝隙误当成弯曲。找一块平整的板，沿长边拍下两侧的情况，再用原来顺畅的同尺寸键帽在同一位置试按。两颗都卡就一并检查稳定器。新帽有明显异常，先保留对比视频联系卖家，别急着加热掰直。",
+    "claimIds": [
+      "cap-warping-check"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "awekeys-metal-fit",
+    "source": "https://awekeys.com/blogs/news/quick-guide-how-to-adjust-tight-or-loose-metal-keycaps",
+    "passageId": "cap-stem-cross-fit",
+    "category": "键帽",
+    "title": "十字孔套得上，为什么手指一抬键帽就掉？",
+    "keywords": [
+      "十字孔偏松",
+      "十字孔松",
+      "键帽松脱",
+      "键帽老掉",
+      "轴心抓不住",
+      "键帽脱落",
+      "十字槽松动"
+    ],
+    "summary": "键帽底下的十字孔要能抱住轴心。孔和轴心配合偏松时，敲着敲着键帽就可能脱落。先拿同排一颗稳固的键帽互换位置，看看问题会不会跟着走。",
+    "body": "断电后查看松脱那颗的孔边有没有裂纹或缺口。外观完好再做互换，保持安装方向一致，垂直对正后轻压。换到另一颗轴上仍容易掉，优先核查这颗键帽的孔。若几颗帽都只在原位松，再查那颗轴心。厂家给特定金属帽配的调孔工具也有适用范围，没核实前别用钳子夹紧孔壁，也别往孔里点胶。",
+    "claimIds": [
+      "cap-stem-cross-fit"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kc-keycap-clearance",
+    "source": "https://www.keychron.com/blogs/news/oem-vs-cherry-profile",
+    "passageId": "cap-north-interference",
+    "category": "键帽",
+    "title": "北向灯位换原厂高度，按到底怎么会撞壳？",
+    "keywords": [
+      "北向干涉",
+      "北向灯位干涉",
+      "上灯位干涉",
+      "键帽撞壳",
+      "撞轴盖",
+      "内壁碰上盖",
+      "北向撞壳",
+      "原厂高度干涉"
+    ],
+    "summary": "北向灯位的键盘装上部分原厂高度键帽，按下时键帽内壁可能先碰到轴的上盖，手感像提前到底。关键在于两件之间的空隙，关掉灯也不会改变它。",
+    "body": "坐在键盘前，灯珠在轴心远离你的一侧，通常就是北向。先看键帽厂家有没有为轴盖留出空间，再找同款键盘和轴的试装记录。试装时每排挑一颗，和原来的键帽在同一位置轮流慢按，留意是否提前碰硬或回弹受阻。不同排的斜度有差别，一颗正常不能代表整套，北向也并非一定会撞。",
+    "claimIds": [
+      "cap-north-interference"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kl-keycap-walls",
+    "source": "https://kineticlabs.com/blog/pbt-keycaps-buyers-guide",
+    "passageId": "cap-sound-thin-vs-thick",
+    "category": "键帽",
+    "title": "换成厚壁键帽，声音一定比薄壁的低吗？",
+    "keywords": [
+      "厚壁键帽",
+      "薄壁键帽",
+      "厚薄听感",
+      "键帽厚薄",
+      "薄帽声音",
+      "厚帽声音",
+      "厚薄对比"
+    ],
+    "summary": "薄壁换成厚壁，键帽振动时的声音可能会变。厚度变化还会影响它有多重、多难弯，音调未必只往低处走。要听出差别，可以在同一颗轴上轮流换帽。",
+    "body": "先找形状、材料和键宽都接近的两颗字母键，比如两颗同排同宽、用料相同的 ABS 键帽。只换键帽，保留原来的轴、定位板和桌垫。用相近的力气各敲几次，分别听按到底和松手时的声音。若一颗是长空格，另一颗是字母键，连稳定器的声音也会混进来。即使觉得较厚的那颗听着更沉，也要看同条件下的整机声级才能判断哪套更安静。",
+    "claimIds": [
+      "cap-sound-thin-vs-thick"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keymind-level",
+      "keymind-playback"
+    ]
+  },
+  {
+    "sourceId": "esc-pom-rainbow",
+    "source": "https://esckeyboard.com/products/pom-jelly-keycaps-rainbow-full-kit",
+    "passageId": "cap-color-fastness",
+    "category": "键帽",
+    "title": "键帽一直放窗边，怎么判断有没有晒褪色？",
+    "keywords": [
+      "键帽褪色",
+      "褪色对比",
+      "日晒变色",
+      "阳光直射",
+      "晒褪色",
+      "颜色耐久",
+      "耐晒",
+      "褪色发黄"
+    ],
+    "summary": "键帽长时间晒太阳，颜色可能慢慢变淡。想分清是光线不同还是实物变色，可以把常晒到的键和同批避光保存的备用键放在一起，关掉背光再比较。",
+    "body": "例如 Escape Keyboard 的果冻套装提醒用户避免长期阳光直射。桌子靠窗，可以把键盘移出直晒区域，留一颗原本同色的备用键做参照。复查时先按保养说明去掉浮灰，再把两颗并排放在同一片柔和的自然光下看。若只看了两张拍摄时间、光源都不同的照片，很难判断是否褪色，也无法据此估算能用几年。",
+    "claimIds": [
+      "cap-color-fastness"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-review"
+    ]
+  },
+  {
+    "sourceId": "corsair-keycap-wash",
+    "source": "https://help.corsair.com/hc/en-us/articles/360059094911-Tips-on-cleaning-your-keycaps-and-keyboard",
+    "passageId": "cap-cleaning-wash",
+    "category": "键帽",
+    "title": "键帽能用水洗吗，洗完多久可以装回去？",
+    "keywords": [
+      "清洗键帽",
+      "键帽清洗",
+      "水洗键帽",
+      "键帽水洗",
+      "洗键帽",
+      "键帽晾干",
+      "清洁键帽",
+      "键帽保养"
+    ],
+    "summary": "先看厂家是否允许拆下水洗。可以水洗的普通塑料键帽，拆下后用温和的肥皂水清洁，冲净擦干，再等底部孔槽完全干透才装回。键盘本体要远离水盆。",
+    "body": "先拍整张键盘的照片，关机拔线后再按说明拆帽。单独用容器清洗允许浸泡的键帽，用清水冲掉泡沫，毛巾吸去表面水分，放在通风处晾一夜。第二天翻过来看看安装孔和内角，有水珠就继续晾，确认干透后照着照片复原。木质、手绘或带粘接装饰的款式，先询问厂家能否碰水。",
+    "claimIds": [
+      "cap-cleaning-wash"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-wire-puller"
+    ]
+  },
+  {
+    "sourceId": "kl-wire-puller",
+    "source": "https://kineticlabs.com/blog/how-to-use-keycap-puller",
+    "passageId": "cap-puller-wire-vs-ring",
+    "category": "键帽",
+    "title": "钢丝和塑料环拔键器，怎么拆帽不刮花？",
+    "keywords": [
+      "钢丝拔键器",
+      "塑料拔键器",
+      "环形拔键器",
+      "拔帽器",
+      "拆键帽",
+      "拔键帽",
+      "拔帽防刮",
+      "拔帽手法"
+    ],
+    "summary": "钢丝拔键器可以从两侧兜住键帽下沿，塑料环形款靠两边的卡爪扣住。选能顺利伸进键缝的那种，两侧都扣稳后向上轻提，别沿着侧壁硬挤。",
+    "body": "先关机断电，拍照记住键位。从边上一颗普通字母键试起，把钢丝从两边送到键帽底下，确认没有勾住邻键，再垂直上提。用环形款时，卡爪挤不进缝就换工具，别来回刮。遇到明显阻力先停手，检查是否只钩住了一边。长键可能还连着钢丝或卡扣，按对应型号的拆装图处理，别拽着一端往上撬。",
+    "claimIds": [
+      "cap-puller-wire-vs-ring"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "corsair-keycap-wash"
+    ]
+  },
+  {
+    "sourceId": "kbdfans-keycap-tray",
+    "source": "https://kbdfans.com/products/pbtfans-keycap-trays",
+    "passageId": "cap-storage-tray",
+    "category": "键帽",
+    "title": "收纳盘能放下整套键帽，为什么还盖不上盖？",
+    "keywords": [
+      "键帽收纳",
+      "键帽托盘",
+      "收纳盘",
+      "收纳盒层高",
+      "键帽盒",
+      "托盘分层",
+      "备用帽收纳"
+    ],
+    "summary": "选键帽收纳盘，除了数格子，还要看最长的空格放在哪里、最凸出的键有多高。固定格适合按原位置排好，能灵活摆放的那层留给长键和增补键。",
+    "body": "例如 PBTfans 的一款收纳盘有三层，上层按常用键位分格，另外两层可以灵活安排。下单前把空格、异形回车和最高的造型键单独列出来，对照托盘分格图，问清叠放后的可用净高。外壳厚度也占空间，不能直接把盒子外高当成内部余量。试盖时如果碰到键顶，换层或另盒存放，别硬压。",
+    "claimIds": [
+      "cap-storage-tray"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "dygma-cap-process",
+    "source": "https://dygma.com/blogs/product-development/how-keycaps-are-made",
+    "passageId": "cap-doubleshot-craft",
+    "category": "键帽",
+    "title": "二色键帽的 O 里面有道细线，是印坏了吗？",
+    "keywords": [
+      "二色键帽",
+      "二色成型",
+      "闭口字符",
+      "开口字符",
+      "断笔",
+      "字符支撑",
+      "字模",
+      "双色键帽"
+    ],
+    "summary": "二色键帽把字和周围的塑料分两次做出来。像 O 这样中间围着一小块塑料的字，开灯后有时能看见里面的支撑。介意细线或断笔，可以先看同款近照。",
+    "body": "先看关灯时字形有没有开口，再看亮灯后笔画里有没有暗线。前者可能来自字模的设计，后者可能是内部支撑挡住了一部分光。拿 O、D、8 这几颗放大比较，尤其留意同一笔画的粗细和拐角。二色指成型方法，无法保证每个字都闭合，若只有一颗明显缺料，保留近照请卖家对照同批样品。",
+    "claimIds": [
+      "cap-doubleshot-craft"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dt-cap-print"
+    ]
+  },
+  {
+    "sourceId": "dt-cap-print",
+    "source": "https://deskthority.net/wiki/Keycap_printing",
+    "passageId": "cap-tripleshot-craft",
+    "category": "键帽",
+    "title": "一颗键帽上有三种颜色，就叫三色注塑吗？",
+    "keywords": [
+      "三色注塑",
+      "三色成型",
+      "三色键帽",
+      "三次注塑",
+      "三射",
+      "triple-shot",
+      "tripleshot"
+    ],
+    "summary": "三色注塑指同一颗键帽分三次注塑成型，可以把底色、主字和小字分别做出来。看到三种颜色，也可能是二色成型后又印了一层，买前要问清小字怎么做。",
+    "body": "假设一颗蓝键上有白色字母和红色符号，可以问卖家，红色部分是模具成型，还是最后印到表面。若是补印，日常摩擦碰到的墨层跟字母用的塑料不同，耐磨情况要分开看。还要确认工艺说明覆盖哪些键，有时彩色图标只在少数几颗上出现。把不同颜色的键帽混成一套，也不能算三色注塑。",
+    "claimIds": [
+      "cap-tripleshot-craft"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dygma-cap-process"
+    ]
+  },
+  {
+    "sourceId": "dygma-cap-process",
+    "source": "https://dygma.com/blogs/product-development/how-keycaps-are-made",
+    "passageId": "cap-dyesub-single",
+    "category": "键帽",
+    "title": "单面热升华能做彩色图案吗？",
+    "keywords": [
+      "单面热升华",
+      "正面热升华",
+      "顶面热升华",
+      "单面热转印",
+      "热升华浅底",
+      "普通热升华"
+    ],
+    "summary": "单面热升华通常只在键帽顶部转印，图案可以有多种颜色。常见做法是在浅色底上做较深的字，想让花纹延伸到侧面，得另看同一套键帽的侧面实拍。",
+    "body": "厂家先把图案印到转印纸上，再加热让染料进入键帽表层。这里的“单面”限定的是图案落在哪一面，和颜色数量无关。喜欢带插画的套装，可以找一颗靠近画面边缘的键看斜拍图，确认图案在顶面哪儿收尾。再放大标点和细线，检查是否清楚，尤其留意大小写和数字容易看混的地方。",
+    "claimIds": [
+      "cap-dyesub-single"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kr-kch-kap-print"
+    ]
+  },
+  {
+    "sourceId": "kr-kch-kap-print",
+    "source": "https://keyreative.store/blogs/news/kch-kap-keycap-design-and-information",
+    "passageId": "cap-dyesub-reverse",
+    "category": "键帽",
+    "title": "深底浅字的反色热升华，浅色部分怎么来的？",
+    "keywords": [
+      "反色热升华",
+      "反向热升华",
+      "反转热升华",
+      "五面反色",
+      "反向染色",
+      "反升华",
+      "reverse dye-sub"
+    ],
+    "summary": "反色热升华可以先用浅色键帽，给文字周围染上深色，留下浅色字。做成五面反色时，深色背景还会延伸到四周，挑选时要看棱角和侧面的颜色是否连贯。",
+    "body": "常规做法多在浅底上染深字。反过来做深底浅字，要让字周围的底色铺得均匀，字的边缘还得留得准。验货时在同一盏灯下斜看一排，检查边角有没有露白、图案跨过转角时是否错位。五面说的是顶面加四个侧面，反色说的是怎么留下浅色图案，商品页只写了其中一项时，要再问清另一项。",
+    "claimIds": [
+      "cap-dyesub-reverse"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dygma-cap-process",
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kr-cap-screen",
+    "source": "https://keyreative.store/blogs/news/keycap-making-revealed-the-differences-between-uv-screen-printing",
+    "passageId": "cap-pad-silk-print",
+    "category": "键帽",
+    "title": "移印和丝网印刷，字是怎样印上键面的？",
+    "keywords": [
+      "键帽移印",
+      "胶头移印",
+      "丝网印刷",
+      "网版印刷",
+      "油墨印字",
+      "移印掉字",
+      "印字磨损"
+    ],
+    "summary": "移印靠软胶头把油墨转到键面，丝网印刷则让油墨穿过网版形成图案。两种做法都可能用来加印小字，担心用久掉字，要问常按的那部分有没有保护层。",
+    "body": "移印的胶头先从刻好图案的印版取墨，再压到键帽上。丝网印刷把不需要上色的地方挡住，只让油墨通过图案所在的网孔。有些键帽的主字在成型时就做好了，彩色副字才另外加印。看长期使用照片时，分别观察两种字有没有变淡或缺笔，别只凭主字还清晰，就推断小字也同样耐磨。",
+    "claimIds": [
+      "cap-pad-silk-print"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dygma-cap-process",
+      "dt-cap-print"
+    ]
+  },
+  {
+    "sourceId": "dt-cap-print",
+    "source": "https://deskthority.net/wiki/Keycap_printing",
+    "passageId": "cap-laser-etch",
+    "category": "键帽",
+    "title": "激光刻字和镭雕后填漆有什么区别？",
+    "keywords": [
+      "激光刻字",
+      "激光刻槽",
+      "镭雕去漆",
+      "镭雕填漆",
+      "激光蚀刻",
+      "刻槽填色",
+      "激光去漆"
+    ],
+    "summary": "镭雕可以让塑料局部变色，也可以刻出凹槽再填入颜色。还有一种做法是把透明键帽表面的漆去掉一部分，让灯从字形里透出来。选购时先分清是哪一种。",
+    "body": "如果是在深色键上刻槽填浅色漆，平时读到的是填料和底色之间的反差。若是在透光底材上去漆，开灯时要看字形边缘有没有漏光，长期使用还得留意周围漆层的磨损。要求卖家提供同一颗按键开灯和关灯的近照。只写激光加工时，无法判断有没有填色、是否透光，也不能推算多久会褪色。",
+    "claimIds": [
+      "cap-laser-etch"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dygma-cap-process"
+    ]
+  },
+  {
+    "sourceId": "kr-cap-screen",
+    "source": "https://keyreative.store/blogs/news/keycap-making-revealed-the-differences-between-uv-screen-printing",
+    "passageId": "cap-uv-print",
+    "category": "键帽",
+    "title": "UV 喷印的彩色插画摸起来会凸吗？",
+    "keywords": [
+      "UV喷印",
+      "UV彩印",
+      "UV打印",
+      "紫外固化",
+      "喷墨印花",
+      "彩色喷印",
+      "墨层凸起",
+      "UV 喷印",
+      "UV 打印"
+    ],
+    "summary": "UV 喷印把油墨喷到键帽上，再用紫外光让它固化，适合做多色插画和细小文字。图案摸起来有没有凸起，得看成品表面的墨层和后续处理。",
+    "body": "想知道复杂插画印出来是否清楚，可以放大浅色细线、渐变和字的边缘，检查相邻颜色有没有错开。再让卖家用斜光拍一颗常按的字母键，看看图案边界处的反光是否明显。喷印油墨负责呈现图案，表面另加的透明罩光层则起保护作用，页面只写 UV 时先问清具体指什么，别据此认定图案永远不会磨损。",
+    "claimIds": [
+      "cap-uv-print"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dygma-cap-process"
+    ]
+  },
+  {
+    "sourceId": "ck-korean-subs",
+    "source": "https://cannonkeys.com/products/nicepbt-korean-sublegend-classic-beige",
+    "passageId": "cap-sublegends",
+    "category": "键帽",
+    "title": "键帽上的第二行小字能帮我切换输入语言吗？",
+    "keywords": [
+      "副字符",
+      "副刻",
+      "双语键帽",
+      "双语字符",
+      "双语印字",
+      "韩文副刻",
+      "日文副刻",
+      "sublegends"
+    ],
+    "summary": "副字符是主字母旁边附加的小字，可以提示另一种语言的字母或符号。换上双语键帽只改变看见的标记，实际输入还要看电脑里的键盘布局和输入法。",
+    "body": "比如同一颗键上同时印有拉丁字母和韩文字母，切换输入方式后才能按对应规则输入。下单前打开电脑的屏幕键盘，对照数字行、标点和回车周围的几个键，确认小字符合自己的习惯。再看字母区的实拍，检查副字颜色和字号能否看清。只标双语时，也要问清是哪两种语言和哪个地区的版本。",
+    "claimIds": [
+      "cap-sublegends"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap",
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "dygma-cap-process",
+    "source": "https://dygma.com/blogs/product-development/how-keycaps-are-made",
+    "passageId": "cap-shine-through",
+    "category": "键帽",
+    "title": "标着 Shine-through，哪些字会亮？",
+    "keywords": [
+      "shine-through",
+      "shine through",
+      "透光字母",
+      "全透字符",
+      "透字键帽",
+      "背光字母",
+      "灯窗",
+      "透光图标"
+    ],
+    "summary": "想靠背光认字，先看光能不能从字母的笔画里透出来。有些键帽只是四周发亮，有些只给大写锁定留了小灯窗，都不等于每颗键上的字会亮。",
+    "body": "透光字符可以用半透明塑料做出字形，周围再用遮光材料包住。看实拍时把灯调成同一种颜色，分别检查字母、数字上方的小符号、方向箭头和功能图标。补印的小字可能跟主字用的工艺不同。若只想知道大写锁定是否打开，还要找指示灯窗的位置，确认它能对准键盘上的状态灯。",
+    "claimIds": [
+      "cap-shine-through"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-kit-fit",
+      "tk-rgb-caps"
+    ]
+  },
+  {
+    "sourceId": "akko-led-orientation",
+    "source": "https://en.akkogear.com/south-facing-led-vs-north-facing-led-mechanical-keyboard-which-is-better/",
+    "passageId": "cap-side-shine",
+    "category": "键帽",
+    "title": "侧面透字键帽配南向灯还是北向灯？",
+    "keywords": [
+      "侧面透字",
+      "侧透键帽",
+      "侧刻灯位",
+      "侧透南向",
+      "侧透北向",
+      "南向灯侧刻",
+      "北向灯侧刻",
+      "侧刻背光"
+    ],
+    "summary": "坐在键盘前看，南向灯在轴心靠自己的一侧，往往更容易照到朝前的侧面透字。北向灯靠屏幕一侧，更接近键顶上方的字。先确认字本身能透光，再看灯位。",
+    "body": "同一颗侧面透字键帽换到不同键盘上，灯珠到字形之间的遮挡会变，亮度也可能跟着变。先在键盘的灯位图上找到空格所在的一边，确认灯珠朝向。再找同方向、同款轴体的装机照片，坐着看最上排的数字和最下排的修饰键是否都好认。即使灯珠朝向合适，普通不透光的侧面印字也不会变成透字。",
+    "claimIds": [
+      "cap-side-shine"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap",
+      "tk-rgb-caps"
+    ]
+  },
+  {
+    "sourceId": "tk-rgb-caps",
+    "source": "https://www.thekapco.com/blogs/article/pc-keycaps-what-makes-these-transparent-keycap-so-special",
+    "passageId": "cap-jelly-frosted-rgb",
+    "category": "键帽",
+    "title": "果冻键帽想要均匀的光晕，选全透还是雾透？",
+    "keywords": [
+      "果冻灯效",
+      "果冻键帽灯光",
+      "雾透键帽",
+      "磨砂透光",
+      "半透灯效",
+      "柔光键帽",
+      "RGB光晕",
+      "灯珠光斑"
+    ],
+    "summary": "想看清键帽里面的轴体，可以看透明度较高的款式。喜欢柔和的光晕，可以试试雾透款，让光散开一些。“果冻”只是外观叫法，还得确认哪一部分会发亮。",
+    "body": "透明光面可能让你看见一颗颗很亮的灯点，雾面会把光分散到更多方向，颜色深的部分也可能挡掉一些光。比较两套时尽量找同一把键盘、同一种背光颜色和亮度的照片。先看顶面有没有刺眼的亮点，再看侧边的光是否连贯。若还要在黑暗中找键，记得单独检查字符区域的明暗反差。",
+    "claimIds": [
+      "cap-jelly-frosted-rgb"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-kit-base",
+    "category": "键帽",
+    "title": "下单页面里的 Base、Alphas 和 Mods 要全买吗？",
+    "keywords": [
+      "Base Kit",
+      "Alphas",
+      "Mods",
+      "字母包",
+      "修饰键包",
+      "主键包",
+      "阵列图",
+      "基础套阵列图"
+    ],
+    "summary": "Base 通常是整套的主体，Alphas 多放字母、数字和标点，Mods 多放修饰键等功能键。三种包的内容可能重叠，先打开所选包的阵列图，看看实际包含哪些键。",
+    "body": "把键盘键位图放在旁边，先在所选包里找字母和数字行，再找回车、退格、左右两颗 Shift 和底行修饰键。阵列图下方单列的替换键也要一起看，确认它们属于这个选项。若想换一组不同文字的字母键，先把新旧两包共有的键划掉，再核对还缺哪些。展示照片里装满整把键盘，不能说明每个选项都能单独装满。",
+    "claimIds": [
+      "cap-kit-base"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keymind-coverage",
+      "km-cap",
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-kit-novelties",
+    "category": "键帽",
+    "title": "Novelties 图案包里的键，喜欢哪个就能装哪儿吗？",
+    "keywords": [
+      "Novelties",
+      "图案包",
+      "个性增补",
+      "主题增补",
+      "图标包",
+      "装饰包",
+      "点缀包",
+      "点缀键包"
+    ],
+    "summary": "Novelties 多是把常规文字换成主题图案的装饰键，适合给少数位置换个样子。图案合心意还要看键有多宽、适合哪一排，单买这一包通常装不满一把键盘。",
+    "body": "比如想把一颗小图案放到 Esc 键的位置，就在图案包的清单里找对应宽度和排号。即使方向键看起来同样大，换到另一排也可能翘起一边。有些套装另把异色点缀键放在单独的选项里，实拍图上的彩色回车未必在图案包内。下单前把想要的图案逐个圈出来，对照所选包的明细确认。",
+    "claimIds": [
+      "cap-kit-novelties"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-kit-spacebars",
+    "category": "键帽",
+    "title": "买 Spacebars 空格增补，怎么判断哪一包用得上？",
+    "keywords": [
+      "空格增补",
+      "空格包",
+      "空格增补包",
+      "短空格包",
+      "Spacebars Kit",
+      "异色空格",
+      "空格套装"
+    ],
+    "summary": "空格增补包可能放不同长度的备用空格，也可能只换颜色。先从自己键盘的底行图上抄下需要的长度和数量，再查已选套装有没有，避免多买一包重复的键。",
+    "body": "如果要用 6.5u 空格，看到包里同时有 6u、6.25u 和 7u，也没有一颗能按标称宽度对上。若需要两颗相同的短空格，清单里只出现一次这个尺寸时，还要确认实际给几颗。选好后再看背面安装柱的分布和两端孔位。套装用的主题名称相同，也要核对批次，防止把不同轮次的清单混在一起。",
+    "claimIds": [
+      "cap-kit-spacebars"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dt-bar-dimensions"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-kit-numpad-40s",
+    "category": "键帽",
+    "title": "Numpad 和 40s 增补分别补哪些键？",
+    "keywords": [
+      "Numpad增补",
+      "数字区增补",
+      "数字区包",
+      "40s增补",
+      "40%增补",
+      "小配列增补",
+      "短修饰键",
+      "竖加号",
+      "40% 增补",
+      "40s 增补",
+      "Numpad 增补"
+    ],
+    "summary": "Numpad 主要补右侧或独立数字区用的键。40s 常给 40% 这类紧凑布局补较短的修饰键或分开的空格。两种包用途不同，先把自己缺的键名和宽度列出来。",
+    "body": "有独立数字区时，先看零键占一格还是两格，再看加号和回车是否竖着跨两排。选 40% 键盘的增补时，可以把短回车、退格、左右修饰键和拇指下的按键逐个对上图。即使清单写着支持小尺寸布局，也可能只含少数替换键。买之前确认还有哪些字母和标点需要从其他包里补齐。",
+    "claimIds": [
+      "cap-kit-numpad-40s"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap",
+      "tk-row-sizes"
+    ]
+  },
+  {
+    "sourceId": "tk-row-sizes",
+    "source": "https://www.thekapco.com/blogs/article/keycap-sizes-bottom-rows-spacebars",
+    "passageId": "cap-kit-mac-iso",
+    "category": "键帽",
+    "title": "用 Mac 的 ISO 键盘，要补哪几颗键？",
+    "keywords": [
+      "Mac增补",
+      "ISO增补",
+      "Mac键帽",
+      "国际增补",
+      "国际包",
+      "Command键",
+      "Option键",
+      "苹果键帽",
+      "地区字符",
+      "Mac 增补",
+      "ISO 增补",
+      "Command 键",
+      "Option 键"
+    ],
+    "summary": "Mac 增补常给你带有 Command、Option 标记的键，ISO 增补则要看高回车、短左 Shift 和旁边多出来的按键。两种需求可以同时存在，得分开核对。",
+    "body": "先看原键盘的回车是不是跨了两排，左 Shift 旁边有没有单独的符号键。若还需要某个地区的标点和字母，再查国际包的语言清单，有高回车也未必有全套地区字符。接着从空格两端往外数，核对每颗系统键的宽度和图标。换上带苹果系统标记的键帽后，按键功能仍由键盘设置和系统决定。",
+    "claimIds": [
+      "cap-kit-mac-iso"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-kit-fit",
+      "www.keychron.com-low"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-spacebar-stems",
+    "category": "键帽",
+    "title": "同为 6u 空格，怎么辨别居中柱和偏心柱？",
+    "keywords": [
+      "偏心空格",
+      "偏心轴柱",
+      "6u空格",
+      "居中柱",
+      "偏心柱",
+      "空格柱位",
+      "6.5u空格",
+      "空格中柱",
+      "6u 空格",
+      "6.5u 空格"
+    ],
+    "summary": "空格标的长度只能告诉你占几个键位。翻过来看，接主轴的十字孔可能在正中，也可能偏向一边。即使都是 6u，居中柱和偏心柱也未必能装到同一把键盘上。",
+    "body": "把新旧空格的长边和朝向对齐，在照片上找出整根空格的中心，再看接主轴的孔往哪边偏、偏了多少。再分别核对两边连接卫星轴的孔距。同样标着 6.25u 的空格也有不同孔距，6.5u 和 7u 更要单独核对。如果背面留了好几组孔，先让卖家标清哪三个安装点能一起用，别按正面图猜。",
+    "claimIds": [
+      "cap-spacebar-stems"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "dt-bar-dimensions",
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-short-right-shift",
+    "category": "键帽",
+    "title": "短右 Shift 要买多宽，1.75u 怎么认？",
+    "keywords": [
+      "短右Shift键帽",
+      "1.75u右Shift",
+      "1.75u Shift",
+      "短Shift",
+      "右换挡键",
+      "右Shift太长",
+      "2.75u Shift",
+      "短右 Shift",
+      "短右Shift",
+      "1.75u 右 Shift"
+    ],
+    "summary": "有些紧凑键盘为了给方向键让位，会把右 Shift 从常见的 2.75u 缩到 1.75u。别只看套装里有两颗 Shift，要在清单里找对右边那颗的宽度。",
+    "body": "普通字母所在的一格记作 1u。先查原键盘图上右 Shift 标了几格，再看键帽套装图里单独列出的替换键，短的那颗可能就在这里。若用分排有起伏的套装，还得确认它和原键盘上相邻的字母键属于同一排型。不要拿同为 1.75u 的大写锁定键直接顶替，键面倾角和底下的安装柱都可能不同。",
+    "claimIds": [
+      "cap-short-right-shift"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "tk-row-sizes"
+    ]
+  },
+  {
+    "sourceId": "tk-row-sizes",
+    "source": "https://www.thekapco.com/blogs/article/keycap-sizes-bottom-rows-spacebars",
+    "passageId": "cap-bottom-row-1u",
+    "category": "键帽",
+    "title": "底行右边的 Ctrl、Alt 和 Fn 都是 1u 吗？",
+    "keywords": [
+      "底行1u",
+      "1u修饰键",
+      "1u Ctrl",
+      "1u Alt",
+      "1u Fn",
+      "底排小键",
+      "底行修饰键",
+      "1.25u修饰键",
+      "1u 修饰键",
+      "1.25u 修饰键"
+    ],
+    "summary": "1u 相当于一个普通字母键占的位置。紧凑键盘在空格右边有时会用几个这么窄的修饰键。即使键上同样写着 Ctrl 或 Alt，也要分左右两边核对宽度。",
+    "body": "从空格右边往方向键数，记下每个位置的名称和宽度。比如这边有三颗 1u 小键，套装只给了两颗，就算多出几颗 1.25u 的也挤不进去。再检查左边那一组，不必假设左右完全对称。若想用一颗没有文字的键代替，还要核对它在套装里对应的排号，装好后看前缘能不能和相邻键排齐。",
+    "claimIds": [
+      "cap-bottom-row-1u"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-kit-fit"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-stepped-capslock",
+    "category": "键帽",
+    "title": "阶梯 Caps Lock 能直接换到普通大写锁定键上吗？",
+    "keywords": [
+      "阶梯Caps Lock",
+      "阶梯大写锁定",
+      "阶梯式大写键",
+      "阶梯Caps",
+      "阶梯大写键",
+      "偏心大写键",
+      "stepped Caps Lock",
+      "阶梯 Caps Lock",
+      "阶梯 Caps"
+    ],
+    "summary": "阶梯式大写锁定键的一侧会低一截，有些款式连底部的十字孔也偏向一边。它和普通款即使都是 1.75u，也要看键盘上那颗轴是不是正好对准安装孔。",
+    "body": "先看键帽底面照片，分清十字孔在中间还是靠一侧。再查键盘电路板和定位板的图，看看大写锁定键能不能把轴装到那个位置。若轴座固定在中间，单换一颗偏心键帽并不能把轴移过去。习惯看大小写状态灯的人，还要问清阶梯款有没有小透光窗，窗口位置是否和原键盘的灯珠重合。",
+    "claimIds": [
+      "cap-stepped-capslock"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "source": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide",
+    "passageId": "cap-split-backspace-kit",
+    "category": "键帽",
+    "title": "分裂退格增补里，为什么有不同排的短退格键？",
+    "keywords": [
+      "分裂退格增补",
+      "分裂退格键帽",
+      "退格增补",
+      "退格排号",
+      "短退格键",
+      "Split Backspace Kit",
+      "1u退格"
+    ],
+    "summary": "常见的分裂退格把一个 2u 长键换成两颗 1u 小键。退格功能可能留在数字行，也可能被移到下一排。选增补时先看自己的退格在哪，再找对应排号和宽度的键帽。",
+    "body": "在键位图上标出两颗小键各自要输入的符号。比如一颗退格、一颗反斜杠，就在清单里找同排的两颗 1u 键。若用的是把退格挪到下一排的 HHKB 风格布局，再查新位置实际占几格，别只拿原来那两颗小键去凑。装分排键帽时，字样相同也得分清排号，否则退格键的前缘可能比旁边的键高出一截。",
+    "claimIds": [
+      "cap-split-backspace-kit"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "ck-pcb-layout"
+    ]
+  },
+  {
+    "sourceId": "ck-korean-subs",
+    "source": "https://cannonkeys.com/products/nicepbt-korean-sublegend-classic-beige",
+    "passageId": "cap-alice-split-space",
+    "category": "键帽",
+    "title": "Alice 键盘除了两颗短空格，还要两颗 B 吗？",
+    "keywords": [
+      "Alice增补",
+      "Alice空格",
+      "分裂空格增补",
+      "双B键",
+      "第二颗B",
+      "双空格键帽",
+      "左右短空格",
+      "第二颗 B",
+      "双 B 键",
+      "Alice 分裂空格",
+      "Alice 空格"
+    ],
+    "summary": "有些 Alice 键盘左右手各留了一颗 B，拇指下面的空格也分成两段。挑套装时先数清自己有几颗 B，再把左右两段空格分别记下来，两边未必一样长。",
+    "body": "把两边拇指区分开看，逐颗确认键宽、轴的位置和稳定件孔位。若两边标的都是 3u，就要在清单里找到两颗合适的 3u 短空格。用同宽的 Shift 键代替时，凹面和凸面给拇指的触感也不一样。最后回到字母区找第二颗 B，有的套装把它放在附加键里，商品只写兼容 Alice 时仍需对图确认。",
+    "claimIds": [
+      "cap-alice-split-space"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-kit-fit"
+    ]
   }
 ]

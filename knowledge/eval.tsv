@@ -320,3 +320,119 @@ page	passageId	question
 轴体	-	我这单轴体能寄到香港吗？
 轴体	-	退货签收后几天退款？
 轴体	-	投影仪的梯形校正在哪开？
+键帽	cap-profile-asa	Akko ASA 键帽每排一样高吗，键顶圆不圆？
+键帽	cap-profile-asa-low	ASA Low 会不会碰到轴上凸起的聚光部件？
+键帽	cap-profile-osa	不同品牌的 OSA 球帽能按同一个尺寸补键吗？
+键帽	cap-profile-ksa	KSA 尺寸图一颗键标了两个数，该按哪条边看？
+键帽	cap-profile-lsa	LSA 矮球帽的十字口能套上常规轴就能用吗？
+键帽	cap-profile-kam	KAM 键帽改字母位置时要另外买一排吗？
+键帽	cap-profile-dcs	DCS 和 DSA 的空白键补起来能通用吗？
+键帽	cap-profile-dcx	Drop DCX 柱面的弧度大吗，配点缀键怎么对齐？
+键帽	cap-profile-xda-vs-moa	XDA 和 MOA 两套里怎么选键顶更圆的那种？
+键帽	cap-profile-cherry-vs-sa	Cherry 换 SA 后，手指碰到的弧面会怎么变？
+键帽	cap-spherical-vs-cylindrical	球面和柱面键顶摸起来有什么不同？
+键帽	cap-sculpted-vs-uniform	Sculpted 和 Uniform 哪个方便跨排换字母？
+键帽	cap-low-profile-compat	换矮键帽怕挤键，怎么量相邻两颗的间距？
+键帽	cap-ergo-wrist-height	换高键帽后手腕抬高了，旧腕托还合适吗？
+键帽	cap-sculpt-r1-r4	为什么有的图数字排是 R1，有的却标 R4？
+键帽	cap-homing-bar-vs-scoop	F 和 J 的凸条款和深凹款哪个不硌手？
+键帽	cap-convex-spacebar	分体键盘的短空格标着 Convex，拇指按上去有什么不同？
+键帽	cap-thumb-flip-spacebar	空格硌手，能反装空格让圆角朝向拇指吗？
+键帽	cap-profile-typing-error	换帽后老敲错邻键，怎么查是不是装错排？
+键帽	cap-profile-gaming	玩游戏时 WASD 横移切键容易刮手，换什么键帽好？
+键帽	cap-profile-office	办公室换帽，长文输入和表格录入该分别试哪些键？
+键帽	cap-profile-mix-warn	两套键帽混搭明明是同一排，为何摸着还有高低差？
+键帽	cap-pbt-content	卖家标高含量 PBT，怎么算混料比例，空格也一样吗？
+键帽	cap-abs-shine-reality	字母键洗完还亮，怎么区分油污和磨损？
+键帽	cap-abs-doubleshot-value	我看中了二色 ABS 的彩色字母，键面变亮字也会磨掉吗？
+键帽	cap-pc-clear	装透明 PC 键帽会看见里面的轴心，影响认字吗？
+键帽	cap-pom-jelly	POM 果冻帽摸起来滑，按下去也软吗？
+键帽	cap-ceramic-pros-cons	陶瓷釉面的开片纹每颗都不一样，到手怎么检查？
+键帽	cap-metal-cnc	铝合金键帽上的 CNC 雕刻和阳极氧化是一道工序吗？
+键帽	cap-wood-keycaps	胡桃木键帽有木纹就能算实木吗，表面会喷漆吗？
+键帽	cap-silicone-soft	换成硅胶猫爪键帽后敲字会更省力吗？
+键帽	cap-resin-artisan	树脂造景的个性键帽从单键换到长键，里面图案也一样吗？
+键帽	cap-wall-thickness	想给两套加厚键帽测厚，卡尺该夹在什么位置？
+键帽	cap-surface-texture	键帽晒纹是模具里做出来的，还是在表面喷砂？
+键帽	cap-uv-coating	有 UV 保护层的键帽能保证印在上面的字不被磨掉吗？
+键帽	cap-warping-check	刚收到的长键怎么做翘曲检查，放桌上有缝就算弯了吗？
+键帽	cap-stem-cross-fit	十字孔偏松导致键帽老掉，换个位置能查出哪里有问题吗？
+键帽	cap-north-interference	北向灯位干涉会让原厂高度的键帽提前触底吗？
+键帽	cap-sound-thin-vs-thick	同一把键盘换成厚壁键帽，声音肯定比薄壁键帽低沉吗？
+键帽	cap-color-fastness	键帽靠窗会晒褪色吗，怎么用备用键做对比？
+键帽	cap-cleaning-wash	清洗键帽能用肥皂水泡吗，洗完怎么判断已经晾干？
+键帽	cap-puller-wire-vs-ring	用钢丝拔键器还是环形拔键器拆键帽更不容易刮花？
+键帽	cap-storage-tray	键帽收纳盘格数够了，高球帽和大回车怎么放才盖得上？
+键帽	cap-budget-pick	换帽预算不多，怎么把长键增补包也算进整套花费？
+键帽	cap-doubleshot-craft	二色键帽开灯后，字母 O 里有条暗线是怎么回事？
+键帽	cap-tripleshot-craft	三色注塑和在二色键帽上补印小字怎么区分？
+键帽	cap-dyesub-single	单面热升华是不是只能印一种颜色，侧边也有花纹吗？
+键帽	cap-dyesub-reverse	五面反色热升华的白字是印上去的还是留出来的？
+键帽	cap-pad-silk-print	胶头移印和丝网印刷是怎么把副字印上去的？
+键帽	cap-laser-etch	镭雕去漆和刻槽填色的字开灯时有什么区别？
+键帽	cap-uv-print	UV 喷印的插画会不会有墨层凸起，影响手感？
+键帽	cap-legend-top-vs-side	正刻和侧刻哪个更适合需要低头找字的人？
+键帽	cap-sublegends	双语键帽上的韩文副字符能直接切换输入法吗？
+键帽	cap-shine-through	标了 Shine-through 的套装，功能键图标和小字也都亮吗？
+键帽	cap-side-shine	北向灯配侧透键帽会不会比南向灯更难看清字？
+键帽	cap-jelly-frosted-rgb	想让果冻键帽灯光柔和一点，选全透还是雾透键帽？
+键帽	cap-kit-base	想换整套，阵列图里的 Base Kit、Alphas 和 Mods 都得买吗？
+键帽	cap-kit-novelties	Novelties 图案包里的小图标能随便替换方向键吗？
+键帽	cap-kit-spacebars	空格增补包里有好几种长度，怎么知道会不会买重复？
+键帽	cap-kit-numpad-40s	40s 增补能补齐数字区吗，还是得另买一包？
+键帽	cap-kit-mac-iso	Mac 增补里有 Command 键，还需要另买 ISO 增补吗？
+键帽	cap-spacebar-stems	两根 6u 空格一样长，怎么从背面分出居中柱和偏心柱？
+键帽	cap-short-right-shift	我的右 Shift 太长挡住方向键，怎么找 1.75u 的短右 Shift？
+键帽	cap-bottom-row-1u	空格右边要三颗 1u 修饰键，套里只有两颗够吗？
+键帽	cap-stepped-capslock	普通大写键想换阶梯 Caps Lock，轴座在中间能装吗？
+键帽	cap-r1-r4-nav-column	右侧导航列的 PgUp 和 PgDn 怎么对照排号选？
+键帽	cap-split-backspace-kit	分裂退格增补里的短退格键要跟数字行选同一个排号吗？
+键帽	cap-alice-split-space	给 Alice 买分裂空格和第二颗 B，要怎么核对数量？
+键帽	cap-stab-fit-check	回车键中间能装，两头卫星轴对不齐，孔距该量哪里？
+键帽	cap-key-count-trap	键帽总数比键盘按键多几十颗，为什么还会缺键？
+键帽	cap-clone-vs-gb	复刻套能沿用原团版本的增补清单吗？
+键帽	cap-backlight-off-legibility	白天不开背光，透字键帽会不会看不清标点？
+键盘	slang-raindrop	大家说的雨滴音是指连打像下雨吗？
+键盘	slang-thock	同事说 Thocky 很低沉，工位用会不会吵？
+键盘	slang-clack	视频里说 Clacky，是按到一半就会咔嗒吗？
+键盘	slang-creamy	奶油音是不是说明按起来就很顺？
+键盘	slang-poppy	Poppy 这种啵啵声是不是代表回弹很强？
+键盘	slang-marbly	Marbly 弹珠音听着像玻璃珠碰在一起吗？
+键盘	slang-topout	评测说回顶音尖，Top-out 是松手那下吗？
+键盘	slang-scratchy-board	别人说整板发涩，Scratchy 指声音还是手感？
+键盘	slang-ping-case	金属尾音拖得长就是 Case ping 壳鸣吗？
+键盘	slang-soft-flex	评测说有下陷感，软弹感是不是等于轴很轻？
+键盘	slang-bigkey-mushy	空格发肉，怎么试出是不是只有一端拖手？
+键盘	slang-stab-tune	店家写大键精调，我收货后该怎么验？
+键盘	slang-stab-parts	卫星轴里的假轴也负责打出空格吗？
+键盘	slang-barebone-kit	二手键盘写拆轴帽出，空套通常还带什么？
+键盘	slang-gb-instock	键盘开团要等排产吗，和现货有什么区别？
+键盘	slang-tuo-shui	脱水版键盘评测只看结论够吗？
+键盘	slang-endgame	别人说这把是退烧板，Endgame 有固定标准吗？
+键盘	slang-sound-test-bias	为什么同一把键盘换个收音位置就像加了录音滤镜？
+轴体	slang-factory-lube-lottery	厂润抽奖很严重，是不是一包里肯定有坏轴？
+轴体	slang-smooth-silk	说轴丝滑就是轻轻一碰就出字吗？
+轴体	slang-wobbly-stem	视频里轴心跳舞特别夸张，实际打字也会飘吗？
+轴体	slang-tactile-snap	评测说段落脆，是过坎利落还是声音很响？
+轴体	slang-overlubed-sluggish	有人说轴润成胶水，能断定是油太多吗？
+轴体	slang-franken-switch	都叫缝合轴，Frankenswitch 到底拼了哪些零件？
+轴体	slang-heavy-finger-fatigue	玩家叫它健身轴，打字久了会不会累手？
+轴体	slang-bottomout-crispy	触底干脆到底是指声音脆还是指尖停得快？
+键帽	slang-keycap-shine	二手卖家标轻微打油，怎么拍才能看清油光？
+键帽	slang-tight-stem	键帽菊花紧，十字口太紧能不能使劲压下去？
+键帽	slang-warped-spacebar	大家说的香蕉空格是一定要换的瑕疵吗？
+键帽	slang-color-mismatch	同主题的增补包色差大，怎么比对实物颜色？
+键帽	slang-bleed-legend	键帽糊字是笔画晕染了还是位置印歪了？
+键帽	slang-chalky-touch	有人说键面有粉笔感，是摸着涩还是真掉粉？
+键帽	slang-high-profile-tall	这套高帽被叫摩天楼键帽，怎么比上机后有多高？
+键帽	slang-artisan-trap	想入坑个性键，手作孤品会寄来照片里那颗吗？
+键帽	slang-clone-debate	配色撞车就能叫克隆帽吗，怎么看这类争议？
+键帽	slang-pbt-thock-myth	只看用料就认定 PBT 必闷，靠谱吗？
+键帽	-	QXZ631N 这套键帽还有浅灰款吗？
+键帽	-	键帽套装 VJP492X 能单独补一颗吗？
+键帽	-	我的订单可以改成到付吗？
+键帽	-	键帽漏发能补寄吗？
+键帽	-	键帽快递能放丰巢吗？
+键帽	-	我的退款到账了吗？
+键帽	-	咖啡机的除垢提醒怎么关？
+键帽	-	路由器怎么改密码？

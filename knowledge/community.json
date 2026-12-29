@@ -244,5 +244,994 @@
     "supportingSourceIds": [
       "keymind-tone"
     ]
+  },
+  {
+    "passageId": "slang-raindrop",
+    "category": "键盘",
+    "title": "键盘的“雨滴音”是怎样的连打声？",
+    "keywords": [
+      "雨滴音",
+      "雨滴声",
+      "雨点音",
+      "雨滴感"
+    ],
+    "summary": "“雨滴音”像一滴滴水落下来，每一下都能听清，收尾还带一点回响。有人喜欢这种连打节奏。这是主观听感，不能代替实测 dBA 或商品事实。",
+    "body": "先找一段逐个敲字母键的原声，听单个音结束得有多快，再听一整句连打。若每一下都分得开，尾音又轻轻接在一起，就容易让人想起雨点。有人拿这个词形容清亮的声音，也有人更在意圆润的回响。下单前核对录音里的轴、帽和填充，别把背景配乐里真的雨声也算进去。",
+    "claimIds": [
+      "slang-raindrop"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-rain",
+    "source": "https://post.smzdm.com/p/a3mn76mk/",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone",
+      "keymind-playback"
+    ]
+  },
+  {
+    "passageId": "slang-thock",
+    "category": "键盘",
+    "title": "听起来低沉的 Thock 就适合工位吗？",
+    "keywords": [
+      "Thock",
+      "Thocky",
+      "低沉厚实",
+      "低频敲击",
+      "闷墩墩"
+    ],
+    "summary": "Thock 常指偏低、圆润厚实的一声“咚”。声音听着不尖，旁边的人仍可能听得很清楚。它是主观音色评价，不能替代实测 dBA 或商品事实。",
+    "body": "想找低沉的敲击声，可以先听字母区敲完一个键的尾音，再听空格。长键特别厚重时，整段录音容易显得比字母区更沉。用同一套设备轮流播放两把候选键盘的同版录音，留意自己喜不喜欢那声“咚”。如果是在共享工位用，还要看同样距离和敲击方式下测得的整机声级。",
+    "claimIds": [
+      "slang-thock"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-descriptors",
+    "source": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone",
+      "keymind-level"
+    ]
+  },
+  {
+    "passageId": "slang-clack",
+    "category": "键盘",
+    "title": "Clacky 的亮脆声一定来自会响的段落轴吗？",
+    "keywords": [
+      "Clack",
+      "Clacky",
+      "亮脆音",
+      "高频脆声",
+      "清亮敲击声"
+    ],
+    "summary": "Clacky 形容每下敲击都明亮清脆，像短短一声“哒”。普通按键碰到底也可能有这种声音。这是主观描述，不能替代实测 dBA 或商品事实。",
+    "body": "找一段能看清指尖动作的慢按视频，分清声响出现在半路、到底，还是松开之后。若按到中段有单独的一声咔嗒，可以再查轴体有没有专门发声的部件。若只在敲到底时清亮，轻按不触底再比较一次。挑键盘时还要听连续输入，单听一下很利落的高音，连着听一段时间可能会觉得刺耳。",
+    "claimIds": [
+      "slang-clack"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-descriptors",
+    "source": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone",
+      "km-switch"
+    ]
+  },
+  {
+    "passageId": "slang-creamy",
+    "category": "键盘",
+    "title": "“奶油音”是在说听着柔和，还是按着顺？",
+    "keywords": [
+      "Creamy",
+      "奶油音",
+      "奶油声",
+      "奶油感",
+      "黄油音"
+    ],
+    "summary": "“奶油音”或 Creamy 常形容敲起来柔和连贯，少有突兀的刮擦或杂响。有人也借它说手感顺滑。这是主观评价，不能替代实测 dBA 或商品事实。",
+    "body": "先听一段没有背景音乐的匀速打字录音，留意有没有一两颗键突然特别尖、特别散。再慢慢按几颗键，感受手指往下走时有没有细小阻力。录音里听不出沙沙声，可能只是话筒离得远，不能证明每颗轴都润得均匀。喜欢细腻手感的话，试打时也要照顾到小指常用的边缘键和大键。",
+    "claimIds": [
+      "slang-creamy"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-descriptors",
+    "source": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone",
+      "km-switch"
+    ]
+  },
+  {
+    "passageId": "slang-poppy",
+    "category": "键盘",
+    "title": "Poppy 的“啵”声和按键弹手有关系吗？",
+    "keywords": [
+      "Poppy",
+      "啵啵音",
+      "啵啵声",
+      "气泡音",
+      "爆米花音"
+    ],
+    "summary": "Poppy 像气泡破开时短促的一声“啵”，一下一下很有跳动感。听着有弹性，手指未必觉得顶手。这是主观听感，不能替代实测 dBA 或商品事实。",
+    "body": "先听同一颗字母键按下再松开的声音，找一下声音最突出的那一瞬间，再听连打时每下之间有没有清楚的停顿。若只在空格上听到这声“啵”，就别按这一个键推测整片字母区。想知道松手时弹得有多快，可以同一根手指连续轻点，再试长按后放开，录音没法告诉你手指承受了多大推力。",
+    "claimIds": [
+      "slang-poppy"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-descriptors",
+    "source": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone"
+    ]
+  },
+  {
+    "passageId": "slang-marbly",
+    "category": "键盘",
+    "title": "“弹珠音”是说键盘里有东西在滚吗？",
+    "keywords": [
+      "Marbly",
+      "Marble sound",
+      "弹珠音",
+      "玻璃珠音",
+      "弹珠声"
+    ],
+    "summary": "Marbly 也叫弹珠音，像两颗玻璃珠相碰，声音圆润又有清楚的硬碰声。听到这个比喻先别担心有零件掉了。它是主观听感，不能替代实测 dBA 或商品事实。",
+    "body": "可以先听慢速敲一排字母，留意那声清亮的碰响是否总跟着每次按键一起出现。再请演示的人停手几秒，听有没有额外的滚动声或拖尾的杂响。若搬动时才听到东西在壳里来回跑，就该单独记录并请卖家检查。喜欢这种音色也不用照抄别人的填充方案，换套轴帽听感就可能不同。",
+    "claimIds": [
+      "slang-marbly"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-descriptors",
+    "source": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone"
+    ]
+  },
+  {
+    "passageId": "slang-topout",
+    "category": "键盘",
+    "title": "Top-out 指按下去的声音，还是松手的声音？",
+    "keywords": [
+      "Top out",
+      "Top-out",
+      "Topout",
+      "回顶音",
+      "回顶响",
+      "松手音",
+      "回弹音"
+    ],
+    "summary": "Top-out 指松手后按键回到顶端的那一下。评测里说“回顶音尖”，说的是手指抬起时听见的响声。主观听感不能替代实测 dBA 或商品事实。",
+    "body": "挑一个字母键，按到底先停住，再让它自己弹起来。这样前后两声分开了，第二声里更容易听到轴心回到上限时的碰响。接着让手指贴着键面缓慢抬起，看看尖声有没有减弱。若只有空格两端响，还要另外检查大键的联动部件。回顶响不响无法说明下一次输入何时能被识别。",
+    "claimIds": [
+      "slang-topout"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-impact",
+    "source": "https://xenowolfx.com/peripherals-wiki/bottom-out-top-out-and-keycap-sound",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone",
+      "km-switch"
+    ]
+  },
+  {
+    "passageId": "slang-scratchy-board",
+    "category": "键盘",
+    "title": "整把键盘被说成 Scratchy，怎么听出哪里涩？",
+    "keywords": [
+      "Scratchy",
+      "刮擦感",
+      "整板发涩",
+      "砂纸感",
+      "磨砂声",
+      "刮擦音"
+    ],
+    "summary": "Scratchy 像按键行进时擦过细砂纸，有人听见轻微的刮声，有人是指尖觉得涩。先问清是哪种感受。主观描述不能替代实测 dBA 或商品事实。",
+    "body": "先用指腹把一颗字母键慢慢压到一半，先别碰到底，再慢慢放开。若中途一直有细碎摩擦感，听听其他字母键是不是也一样。只有从边角推才发涩时，换到正中按，再观察键帽边缘会不会碰相邻键。隔着视频很难分清手指划过键面的声音和轴内摩擦，别凭一段录音就决定整板拆开补润。",
+    "claimIds": [
+      "slang-scratchy-board"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-descriptors",
+    "source": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-switch",
+      "keymind-tone"
+    ]
+  },
+  {
+    "passageId": "slang-ping-case",
+    "category": "键盘",
+    "title": "敲完还有一声“叮”，这就是壳鸣吗？",
+    "keywords": [
+      "Case ping",
+      "壳鸣",
+      "壳体共鸣",
+      "金属尾音",
+      "铝坨嗡嗡响",
+      "壳体嗡鸣"
+    ],
+    "summary": "“壳鸣”或 Case ping 指敲完键后像金属在响的一小段尾音。听到余响还不能确定是外壳在振。这是主观判断，不能替代实测 dBA 或商品事实。",
+    "body": "挑靠边和靠中间的几个键，各敲一下就停住，听那声“叮”会不会在不同位置以相近的音调出现。保持敲法不变，换到桌垫上再听，排除桌面放大的影响。若只出在一颗键上，或只在空格一端出现，先分别检查那颗轴和长键的联动件，把复现位置和敲击方式记下来给售后，别急着拆壳贴胶带。",
+    "claimIds": [
+      "slang-ping-case"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-build-terms",
+    "source": "https://www.keebs101.com/en/key-terms/",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone",
+      "km-board"
+    ]
+  },
+  {
+    "passageId": "slang-soft-flex",
+    "category": "键盘",
+    "title": "“软弹”是整片键往下走，还是单颗键很轻？",
+    "keywords": [
+      "软弹感",
+      "下陷感",
+      "软趴趴",
+      "内胆下沉",
+      "弹床感",
+      "软弹不震手"
+    ],
+    "summary": "玩家说键盘“软弹”，常指按到底时手下有点让位，抬手又托回来。它和单颗键好不好按动要分开试。这是主观手感，不能替代实测 dBA 或商品事实。",
+    "body": "请演示者从侧面拍正常打字时的键面和边框。先看一颗键刚按动时相邻键有没有动，再看按到底后旁边几颗会不会一起轻微下沉。前一种轻松感可能主要来自轴，连着一片让位则要看内部板件和支撑。正中和边缘的感觉也可能不同，别拿双手用力压出来的弯曲幅度当作日常体验。",
+    "claimIds": [
+      "slang-soft-flex"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-build-terms",
+    "source": "https://www.keebs101.com/en/key-terms/",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-board",
+      "km-switch"
+    ]
+  },
+  {
+    "passageId": "slang-bigkey-mushy",
+    "category": "键盘",
+    "title": "“大键肉”为什么要分中间和两头试？",
+    "keywords": [
+      "大键肉",
+      "大键发肉",
+      "空格肉",
+      "空格发肉",
+      "大键拖泥带水",
+      "大键黏"
+    ],
+    "summary": "“大键肉”指空格、回车这类长键比旁边的小键更绵软，或松开时像被拖住。先试两端有没有差别。主观手感不能替代实测 dBA 或商品事实。",
+    "body": "用拇指在空格正中连按几下，再按平时最常敲的左端或右端。若一边明显慢，看看松手后两端能否一起回到原位。换到回车和退格试一遍，分清是个别长键还是整把键盘都软。手感偏软但每次都能回位，和按下后有一头卡住要分开处理，后者建议录下侧面动作请卖家核查。",
+    "claimIds": [
+      "slang-bigkey-mushy"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "tone-wood",
+      "kl-stab-tune"
+    ]
+  },
+  {
+    "passageId": "slang-stab-tune",
+    "category": "键盘",
+    "title": "店家说“精调大键”，到手怎么验？",
+    "keywords": [
+      "调大键",
+      "精调大键",
+      "大键精调",
+      "大键调教",
+      "大键调校",
+      "出厂调好",
+      "调卫星轴"
+    ],
+    "summary": "“精调大键”是说有人处理过长键的杂响或回弹。具体调了哪几颗、怎么验收，要看服务清单。“调得好”是主观评价，不能替代实测 dBA 或商品事实。",
+    "body": "先问清是否包括空格、回车、退格和两边的长 Shift，卖家是逐颗试按，还是只给一套样机做了演示。拿到后轻点各键的两端，再按平常速度连打一小段。若轻点时少了金属碎响，快速连敲却有一端跟不上，仍要反馈。把键位和按法拍清楚，比只说“大键没调好”容易沟通。",
+    "claimIds": [
+      "slang-stab-tune"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "kl-stab-tune",
+      "keymind-tone"
+    ]
+  },
+  {
+    "passageId": "slang-stab-parts",
+    "category": "键盘",
+    "title": "大键里的“假轴”和钢丝各管什么？",
+    "keywords": [
+      "假轴",
+      "卫星轴钢丝",
+      "卫星轴轴心",
+      "卫星轴外壳",
+      "钢丝和假轴",
+      "卫星轴座"
+    ],
+    "summary": "“假轴”常指长键两旁跟着动的支撑件，钢丝让左右两头一起升降，中间的开关负责输入。“稳不稳”是主观感受，不能替代实测 dBA 或商品事实。",
+    "body": "看常见十字接口长键的拆解图，先找中间能触发输入的开关，再看两侧滑块如何在小座里上下移动。店家说“换假轴”可能只给滑块，也可能连座和钢丝一起换。买备件前让对方在图上圈出包含的部件，问清固定在板上的方式和钢丝长度。若原来用的是平衡杆，另查配套插芯。",
+    "claimIds": [
+      "slang-stab-parts"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "dt-stabiliser",
+      "kl-stab-mount"
+    ]
+  },
+  {
+    "passageId": "slang-barebone-kit",
+    "category": "键盘",
+    "title": "二手帖写“拆轴帽出”，还剩哪些东西？",
+    "keywords": [
+      "空套",
+      "不含轴帽",
+      "拆轴帽出",
+      "套件拆卖",
+      "Barebone kit"
+    ],
+    "summary": "“拆轴帽出”是卖家留下轴和键帽，只卖其余部分。看到“空套”也要逐件问，别把展示照当交付清单。“成色好”是主观评价，不能替代实测 dBA 或商品事实。",
+    "body": "先让卖家拍拆掉轴帽后的实物，确认电路板、固定轴的板件和大键联动件都在。无线版本还要单问接收器、电池和线材是否跟着走。原来能打字的整机拆完后，最好再看一次各键位能否识别的记录。若只想把旧轴帽搬过来，提前核对轴座接口和长键尺寸，再算补齐缺件的开销。",
+    "claimIds": [
+      "slang-barebone-kit"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-build-terms",
+    "source": "https://www.keebs101.com/en/key-terms/",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-spec",
+      "km-aftersales"
+    ]
+  },
+  {
+    "passageId": "slang-gb-instock",
+    "category": "键盘",
+    "title": "“跟团”和买现货，等货时间差在哪？",
+    "keywords": [
+      "开团",
+      "跟团",
+      "团购",
+      "现货团",
+      "团期",
+      "截团",
+      "Group Buy",
+      "In stock",
+      "GB团",
+      "GB"
+    ],
+    "summary": "“跟团”常指在截止前一起订货，之后可能还要排产。现货则要确认所选版本有没有库存。“这团很稳”是主观判断，不能代替实测 dBA 或商品事实。",
+    "body": "先把截团、预计完工和预计寄出的日期分开看。看到“补款”再确认先付的金额覆盖什么，后面还需付哪些费用。打算赶在某个日子前用，就查清选中的颜色和版本是否在库、从哪里发出。有人晒出样机不代表你选的那一款也已完工，参加前把延期、取消和缺件的处理办法留好。",
+    "claimIds": [
+      "slang-gb-instock"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-cap-glossary",
+    "source": "https://www.thekapco.com/blogs/article/keycap-glossary",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-version",
+      "km-aftersales"
+    ]
+  },
+  {
+    "passageId": "slang-tuo-shui",
+    "category": "键盘",
+    "title": "键盘评测写“脱水版”，哪些信息还得回原帖看？",
+    "keywords": [
+      "脱水版",
+      "脱水评测",
+      "脱水总结",
+      "评测脱水",
+      "脱水干货"
+    ],
+    "summary": "评测标题里的“脱水版”可以理解为省去铺垫、只留要点的短版。它可能也省掉了试用条件。作者的主观结论不能替代实测 dBA 或商品事实。",
+    "body": "看到一句“这把适合办公室”，先回原帖找试用的版本、换没换轴帽、桌上垫了什么。再看作者写的是自己听着舒服，还是给了可比的声级记录。短版只有一句结论时，先把它当作筛选线索。若“脱水”出现在商品名或其他语境里，直接请对方解释删减了什么，别据此推测配置。",
+    "claimIds": [
+      "slang-tuo-shui"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-review",
+    "source": "docs/商品详细参数采集规范.md#§7",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-playback"
+    ]
+  },
+  {
+    "passageId": "slang-endgame",
+    "category": "键盘",
+    "title": "别人说能“一步退烧”，还要看适不适合我吗？",
+    "keywords": [
+      "退烧板",
+      "退烧键盘",
+      "一步退烧",
+      "一步到位",
+      "毕业键盘",
+      "毕业板",
+      "Endgame",
+      "End game"
+    ],
+    "summary": "“退烧板”或 Endgame 是玩家觉得终于合心意、暂时不想再换的键盘。每个人愿意停下来的理由不同。这是主观评价，不能替代实测 dBA 或商品事实。",
+    "body": "先列出现用键盘最烦你的两件事，比如方向键够不着、空格声太突出。再对照他整篇使用分享，看推荐者花心思解决的是这些问题，还是他自己喜欢的外观和手感。若晒图里换了轴、键帽或内部配件，把这些也记入试用条件和花费。能不能长期用得顺手，比对方已经买过多少把更值得关心。",
+    "claimIds": [
+      "slang-endgame"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-endgame-discussion",
+    "source": "https://www.reddit.com/r/MechanicalKeyboards/comments/d0j68d/someone_explain_to_me_what_the_end_game_is_on/",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-version",
+      "keymind-spec"
+    ]
+  },
+  {
+    "passageId": "slang-sound-test-bias",
+    "category": "键盘",
+    "title": "同一把键盘的两段录音，为什么听着像换了轴？",
+    "keywords": [
+      "听音辨轴",
+      "听音识轴",
+      "录音照骗",
+      "录音滤镜",
+      "音频美化",
+      "打字音测",
+      "录音失真",
+      "收音位置",
+      "声音照骗"
+    ],
+    "summary": "玩家说“录音有滤镜”，意思是收音、后期或播放设备可能让声音变了样。听着不一样，未必真的换了配件。主观试听不能替代实测 dBA 或商品事实。",
+    "body": "先确认两段演示用的轴帽、填充和桌垫是否一致，再看话筒靠近空格还是朝着字母区。离某一颗键特别近，那颗键的杂响可能就更突出。若作者还调过增益、做过降噪，连尾音也可能变短。比较时尽量找同一个人用同一套设备连续录的片段，别从回放音量反推整机在房间里有多响。",
+    "claimIds": [
+      "slang-sound-test-bias"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "keymind-playback",
+    "source": "backend/sample_cards.json#playback",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-tone",
+      "km-review"
+    ]
+  },
+  {
+    "passageId": "slang-factory-lube-lottery",
+    "category": "轴体",
+    "title": "“厂润抽奖”是说每包都有坏轴吗？",
+    "keywords": [
+      "厂润抽奖",
+      "厂润彩票",
+      "厂润看脸",
+      "润轴抽奖",
+      "厂润翻车",
+      "厂润玄学"
+    ],
+    "summary": "“厂润抽奖”是抱怨买到的轴有的顺、有的涩，和预期不一样。这个说法没有给出坏轴比例。个人的主观体验不能代替实测 dBA 或商品事实。",
+    "body": "看到“十颗九雷”一类评价，先看作者实际试了多少颗，来自几包、哪一批，有没有把偏涩和按了不出字混在一起算。再找同版本其他人的试用记录，看他们比较的是杂响、下压阻力还是松手后的速度。只拿最好或最差的一颗录音，都看不出整包里手感不一致的轴有多少，介意差异就先少量试用。",
+    "claimIds": [
+      "slang-factory-lube-lottery"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-review"
+    ]
+  },
+  {
+    "passageId": "slang-smooth-silk",
+    "category": "轴体",
+    "title": "轴很“丝滑”，是不是手指轻碰就会出字？",
+    "keywords": [
+      "丝滑",
+      "顺滑度",
+      "顺到飞起",
+      "丝般顺滑",
+      "黄油般顺滑",
+      "顺如丝",
+      "Silky",
+      "Buttery smooth"
+    ],
+    "summary": "“丝滑”是说按键上下走得顺，手指不太感觉到细碎的刮擦。有些轴从头到尾很平顺，按起来却相当费力。主观评价不能替代实测 dBA 或商品事实。",
+    "body": "找两颗候选轴装上相同的键帽，先从正中缓慢下压，再从边角轻轻按。留意走到半路有没有忽紧忽松的摩擦感，松开时也试一遍。接着打开输入框，按平时的速度按到刚好出字，比较手指用了多大力。若只在意打字省不省力，除了顺滑程度，还要核对力程图上的起步阻力和触发点。",
+    "claimIds": [
+      "slang-smooth-silk"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "tone-descriptors"
+    ]
+  },
+  {
+    "passageId": "slang-wobbly-stem",
+    "category": "轴体",
+    "title": "“轴心跳舞”的特写，能说明打字时也晃吗？",
+    "keywords": [
+      "轴心跳舞",
+      "轴心跳广场舞",
+      "晃得像船",
+      "轴心虚位",
+      "轴心很飘",
+      "晃成拨杆",
+      "稳如焊死"
+    ],
+    "summary": "“轴心跳舞”是夸张地说键帽被左右一推就能晃。捏着帽顶来回拨，和日常打字施力不同。视频里的主观印象不能替代实测 dBA 或商品事实。",
+    "body": "看演示时先找到手指接触键帽的位置和方向。捏着很高的键帽顶端拨，边缘移动会显得醒目，换了矮帽或镜头拉远又可能不明显。请对方用同一颗帽、相同拍摄距离比较两款轴，再录一段正常打字。自己试时重点看斜着落指会不会蹭邻键、卡住或影响回位，别凭放大画面的摆幅判断寿命。",
+    "claimIds": [
+      "slang-wobbly-stem"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "passageId": "slang-tactile-snap",
+    "category": "轴体",
+    "title": "段落很“脆”，手指过坎时是什么感觉？",
+    "keywords": [
+      "段落脆",
+      "段落干脆",
+      "过坎感",
+      "过坎利落",
+      "段落利落",
+      "段落像掰断",
+      "Snappy tactile"
+    ],
+    "summary": "“段落脆”通常形容按到一处阻力后，一过坎就突然轻下来，指尖能分清前后两段。这个脆说的是主观手感，不能替代实测 dBA 或商品事实。",
+    "body": "用食指按住一颗键，慢压到感觉被顶住，稍微加一点力，试试接下来是突然往下落，还是顺着一段缓坡慢慢滑过去。先不敲到底也能试出这种差别。再按正常速度打几个字，看看这个坎会不会让你反复用力。想知道刚过坎有没有出字，要对照输入结果和导通位置，别只听有没有响声。",
+    "claimIds": [
+      "slang-tactile-snap"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "kl-spring-guide"
+    ]
+  },
+  {
+    "passageId": "slang-overlubed-sluggish",
+    "category": "轴体",
+    "title": "评论说轴“润成胶水”，真的粘住了吗？",
+    "keywords": [
+      "油腻感",
+      "润成胶水",
+      "油轴黏手",
+      "润成肉",
+      "油腻拖手",
+      "油糊住",
+      "油腻轴"
+    ],
+    "summary": "“润成胶水”形容按下或松开时有明显拖拽，像隔着一层黏东西。评论者未必拆过轴，不能由此认定油量。主观感受不能代替实测 dBA 或商品事实。",
+    "body": "看试用分享时，先问清拖手出现在放一阵后的第一下，还是快速连按后每次都这样。把手指从键面垂直抬开，看看按键能不能自己回到顶端，再换旁边几颗字母键比较。若只是指腹粘在帽面上，先排除表面污渍。若按键真的停在半路，保留复现视频并停用那颗，别再往轴内滴油试探。",
+    "claimIds": [
+      "slang-overlubed-sluggish"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "kl-lube-tips"
+    ]
+  },
+  {
+    "passageId": "slang-franken-switch",
+    "category": "轴体",
+    "title": "“缝合轴”是把几种轴装在同一把键盘上吗？",
+    "keywords": [
+      "缝合轴",
+      "缝合怪轴",
+      "拼轴",
+      "杂交轴",
+      "混搭轴",
+      "Frankenswitch",
+      "Franken switch"
+    ],
+    "summary": "“缝合轴”是把不同轴的零件拼成一颗轴，跟在字母区和空格分别装两种成品轴有区别。大家夸它好按是主观感受，不能替代实测 dBA 或商品事实。",
+    "body": "看到玩家给拼轴起的外号，先向组装的人要一份完整的零件清单，分别写清上盖、底壳、轴心和弹簧取自哪一版，手工处理过哪些位置。外形接近也可能合盖后卡住，或触发位置发生变化。打算照做时，先用一颗检查能否扣紧、回位和正常输入，别把原来任意一款轴的参数直接抄给它。",
+    "claimIds": [
+      "slang-franken-switch"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "kl-franken",
+      "km-version"
+    ]
+  },
+  {
+    "passageId": "slang-heavy-finger-fatigue",
+    "category": "轴体",
+    "title": "别人喊“健身轴”，我用也会累手吗？",
+    "keywords": [
+      "重手轴",
+      "累手",
+      "练指力",
+      "健身轴",
+      "小指遭罪",
+      "手指酸",
+      "压不动"
+    ],
+    "summary": "“健身轴”是打趣按键费劲，尤其长时间打字或用小指按住时容易觉得累。每个人的敲法和用力习惯不同，主观感受不能替代实测 dBA 或商品事实。",
+    "body": "先想想你常做的动作。写长文要反复起按，游戏里可能长按同一颗键，习惯每次敲到底的人还会感受到末段的阻力。拿候选轴试着打完一小段常用的文字，再用平常按住修饰键的手指持续按一会儿，分别记下哪里觉得费劲。对照压力曲线时看对应位置，别光凭一个克数给所有人排轻重。",
+    "claimIds": [
+      "slang-heavy-finger-fatigue"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "status": "published",
+    "supportingSourceIds": [
+      "keymind-spec"
+    ]
+  },
+  {
+    "passageId": "slang-bottomout-crispy",
+    "category": "轴体",
+    "title": "“触底干脆”是手指停得利落，还是耳朵听到脆声？",
+    "keywords": [
+      "触底干脆",
+      "触底脆",
+      "撞底清脆",
+      "触底利落",
+      "落底清脆",
+      "硬朗触底",
+      "Crisp bottom out"
+    ],
+    "summary": "“触底干脆”有时指按到尽头一下就停住，有时指落底声短而清楚。两种感觉可以分开出现。主观手感和听感不能替代实测 dBA 或商品事实。",
+    "body": "先用指腹带着键帽慢慢走到底，感受最后一小段还有没有软垫似的余量。接着照平常力度敲一下，按住不放，单听落底那一声，避免把松手时的响声也算进去。若只听到了清亮的声音，别替手指下结论。想比较两颗轴，最好在同一个键位用同一颗键帽轮流试，保持手指落点不变。",
+    "claimIds": [
+      "slang-bottomout-crispy"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-impact",
+    "source": "https://xenowolfx.com/peripherals-wiki/bottom-out-top-out-and-keycap-sound",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-switch",
+      "keymind-tone"
+    ]
+  },
+  {
+    "passageId": "slang-keycap-shine",
+    "category": "键帽",
+    "title": "二手键帽说“轻微打油”，照片上怎么认？",
+    "keywords": [
+      "油光",
+      "油光锃亮",
+      "轻微打油",
+      "无油无亮",
+      "油到反光",
+      "油王",
+      "键帽成色",
+      "Surface shine",
+      "二手键帽打油",
+      "二手键帽成色"
+    ],
+    "summary": "玩家说“打油”，常指常按的键面比别处亮、摸着更滑。“轻微”看每个人能接受多少反光。主观成色评价不能替代实测 dBA 或商品事实。",
+    "body": "比如挑一套二手 ABS 键帽，请卖家把空格的拇指落点、常用字母和同套少用的键放进同一个画面，转动一下光源，让亮斑从边缘扫到中间。正面拍得很亮时，局部差别可能反而看不清。再问照片是在清洁前还是清洁后拍的，有没有原本就很亮的表面处理。别用一张只看得到整把键盘的远景图推算上家用了多久。",
+    "claimIds": [
+      "slang-keycap-shine"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-cap-glossary",
+    "source": "https://www.thekapco.com/blogs/article/keycap-glossary",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "passageId": "slang-tight-stem",
+    "category": "键帽",
+    "title": "键帽“菊花紧”是哪里紧，应该硬按吗？",
+    "keywords": [
+      "菊花紧",
+      "紧菊",
+      "爆菊",
+      "撑菊",
+      "紧轴口",
+      "十字口太紧",
+      "拔帽带轴"
+    ],
+    "summary": "“菊花紧”是玩家说键帽背面的十字孔套上轴心很费力。先停下来看有没有对歪，别靠猛压装到底。松紧的主观感受不能替代实测 dBA 或商品事实。",
+    "body": "装一颗就遇到明显阻力时，先确认孔型、方向和适用的轴，再用侧光找找孔口的毛边、白痕或裂口。若原来的帽能正常装，新帽却连起头都很难，拍下接口近照给卖家核对。拔帽时把整颗轴也带起来，还要看轴的卡扣有没有固定好。别直接扩孔或掰轴心，改过就很难复原。",
+    "claimIds": [
+      "slang-tight-stem"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-cap",
+    "source": "docs/商品详细参数采集规范.md#§6.2",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-aftersales"
+    ]
+  },
+  {
+    "passageId": "slang-warped-spacebar",
+    "category": "键帽",
+    "title": "卖家说是“香蕉空格”，要不要换一根？",
+    "keywords": [
+      "香蕉空格",
+      "香蕉条",
+      "弯空格",
+      "跷跷板空格",
+      "空格弯成香蕉",
+      "空格弯了"
+    ],
+    "summary": "“香蕉空格”是说长空格弯得像根香蕉。有人在意侧面看着不直，有人更关心按完会不会卡。主观评价不能代替实测 dBA 或商品事实。",
+    "body": "先问对方说的是取下来能看见弯，还是装上以后左右一头高一头低。请拍一张沿着长边看的照片，再录一段左右交替轻点、松手后完全回位的过程。若准备申请换件，保留原样并对照店家给的允差和验收方法。只有外号没有参照物，判断不了弯了多少，也别急着加热掰直。",
+    "claimIds": [
+      "slang-warped-spacebar"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-cap-glossary",
+    "source": "https://www.thekapco.com/blogs/article/keycap-glossary",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-cap",
+      "km-aftersales"
+    ]
+  },
+  {
+    "passageId": "slang-color-mismatch",
+    "category": "键帽",
+    "title": "被吐槽“色差大”，我收到的也会偏色吗？",
+    "keywords": [
+      "色差",
+      "色偏",
+      "货不对色",
+      "翻车色",
+      "渲染骗",
+      "实物偏色",
+      "颜色翻车",
+      "照骗色",
+      "键帽色差",
+      "增补包色差",
+      "色差大",
+      "实物色差"
+    ],
+    "summary": "键帽“色差大”是说实物和预想的颜色对不上。要先问拿来比较的是渲染图、样品还是另一批实物。主观观感不能替代实测 dBA 或商品事实。",
+    "body": "先核对两张图里是不是同一版、同一批键帽，尤其留意后补的增补包。想拼成一套时，尽量让卖家在同一光源下把两包并排拍，关掉背光，画面里放一张白纸作参照。相机和屏幕也会改变看到的颜色。若有厂商认可的色样，优先用它比对，别拿不同设备上的两张截图估算偏差。",
+    "claimIds": [
+      "slang-color-mismatch"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-version",
+    "source": "docs/商品详细参数采集规范.md#§1 版本如何拆分",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-review",
+      "slang-cap-glossary"
+    ]
+  },
+  {
+    "passageId": "slang-bleed-legend",
+    "category": "键帽",
+    "title": "“糊字”和整行印歪了，怎么看出区别？",
+    "keywords": [
+      "糊字",
+      "晕染",
+      "字晕开了",
+      "字符洇色",
+      "溢色",
+      "字边发虚",
+      "字符发糊"
+    ],
+    "summary": "“糊字”是说笔画边缘发虚，挤在一起像是洇开了。整行偏向一边但边缘清楚，主要看位置。主观观感不能替代实测 dBA 或商品事实。",
+    "body": "让卖家关掉背光，正对键面拍一张对焦清楚的原图，找字母里本来留白的小孔和细笔画，看边界有没有连在一起。再挑几颗相同字号的键并排对照，排除字体本来就粗或图片压缩的影响。只有个别字看不清时，记下键名和所在位置，按该套的确认样图核对，别凭照片猜工艺。",
+    "claimIds": [
+      "slang-bleed-legend"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-cap-user-review",
+    "source": "https://www.reddit.com/r/MechanicalKeyboards/comments/juti5q/review_of_infinikey/",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-cap",
+      "slang-cap-glossary"
+    ]
+  },
+  {
+    "passageId": "slang-chalky-touch",
+    "category": "键帽",
+    "title": "键帽摸起来有“粉感”，真的会掉粉吗？",
+    "keywords": [
+      "粉感",
+      "粉笔感",
+      "干粉感",
+      "粉粉的",
+      "粉涩",
+      "干涩触感",
+      "Chalky"
+    ],
+    "summary": "“粉感”常说的是指腹摸着干、带细细的涩感，有点像碰粉笔。说手感像粉和真的有粉末要分开。主观触感不能替代实测 dBA 或商品事实。",
+    "body": "先问试用者指的是滑过键面时有细微阻力，还是拿起手指后真有东西附着。前一种可以和手边熟悉的细磨砂键放在一起摸，看看自己喜不喜欢。后一种先看包装里有没有同样的碎屑，拍清楚是哪一面留下痕迹，再按厂商的保养说明处理。别凭触感断定塑料配方或涂层脱落。",
+    "claimIds": [
+      "slang-chalky-touch"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-cap-user-review",
+    "source": "https://www.reddit.com/r/MechanicalKeyboards/comments/juti5q/review_of_infinikey/",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-cap",
+      "km-review"
+    ]
+  },
+  {
+    "passageId": "slang-high-profile-tall",
+    "category": "键帽",
+    "title": "玩家说换上“摩天楼”，怎么判断对我会不会太高？",
+    "keywords": [
+      "摩天楼键帽",
+      "摩天楼高帽",
+      "高耸键帽",
+      "帽子太高",
+      "高帽顶手",
+      "高帽硌手"
+    ],
+    "summary": "键帽被叫作“摩天楼”，是说装上后显得特别高，手指可能得多抬一点。照片里看着高，实际要看常按的那一排。主观印象不能替代实测 dBA 或商品事实。",
+    "body": "先找侧视图，标出空格、字母中排和数字行。有人拍照时只对着后排最高的角，日常打字时你碰到的却是键面中间。问清测的是单颗从底边到顶端，还是装在键盘上离桌面的距离。想象不出差别时，在自己的键盘旁放把直尺拍同角度的照片，比较大拇指能否舒服地跨过前沿。",
+    "claimIds": [
+      "slang-high-profile-tall"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "km-posture",
+    "source": "docs/商品详细参数采集规范.md#§2",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "passageId": "slang-artisan-trap",
+    "category": "键帽",
+    "title": "“入坑个性键”之前，手作孤品要问清什么？",
+    "keywords": [
+      "个性键坑",
+      "个性键入坑",
+      "入坑个性键",
+      "手作孤品",
+      "个性键盲盒",
+      "抽签帽",
+      "天价猫爪",
+      "Artisan入坑"
+    ],
+    "summary": "“入坑个性键”就是开始收集造型特别的单颗键帽。叫作手作或孤品，也要另查制作方式和数量。“值得收”是主观判断，不能替代实测 dBA 或商品事实。",
+    "body": "先看收到的是图里那一颗、同款随机一颗，还是只有参与抽选的资格。再问是否附底座、盒子和作者标识，有没有实物各面的照片。若想天天装在键盘上用，还得核对高度、外沿和旁边按键的空隙，试试手指会不会碰到凸起。只打算当摆件，也要确认展示用的配件是否随附。",
+    "claimIds": [
+      "slang-artisan-trap"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-cap-glossary",
+    "source": "https://www.thekapco.com/blogs/article/keycap-glossary",
+    "status": "published",
+    "supportingSourceIds": [
+      "km-cap",
+      "km-aftersales"
+    ]
+  },
+  {
+    "passageId": "slang-clone-debate",
+    "category": "键帽",
+    "title": "大家争论“克隆帽”，只看颜色能定吗？",
+    "keywords": [
+      "山寨帽",
+      "克隆帽",
+      "克隆键帽",
+      "抄袭争议",
+      "配色撞车",
+      "仿帽",
+      "Keycap clones"
+    ],
+    "summary": "“克隆帽”是玩家对模仿已有设计的键帽的叫法。有人指整套图案照搬，有人连颜色相近也算进去。主观判断不能替代实测 dBA 或商品事实。",
+    "body": "先请发帖人指出相同的地方，是常见的两种颜色，还是专门画的图案、字形甚至包装。再看店家有没有冒用别人的品牌或把别家的实拍当成交付图。想支持某位作者，可以从他的公开发布页查合作渠道。社区对原创的看法、论坛允许展示什么和这套有没有获得授权，要分别核对。",
+    "claimIds": [
+      "slang-clone-debate"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "slang-clone-discussion",
+    "source": "https://www.reddit.com/r/CustomKeyboards/comments/vzs3ty/new_rule_no_counterfeit_keyboards_or_cloned/",
+    "status": "published",
+    "supportingSourceIds": [
+      "slang-cap-glossary",
+      "km-version"
+    ]
+  },
+  {
+    "passageId": "slang-pbt-thock-myth",
+    "category": "键帽",
+    "title": "选 PBT 就一定有低沉的 Thock 吗？",
+    "keywords": [
+      "PBT 必闷",
+      "PBT必闷",
+      "PBT就低沉",
+      "PBT低音",
+      "PBT一定闷",
+      "PBT出闷音",
+      "PBT出Thock",
+      "PBT低频"
+    ],
+    "summary": "“PBT 必闷”是把部分玩家换帽后的听感当成了材料规律。同一种塑料做的两套帽也可能一套沉、一套亮。主观音色不能替代实测 dBA 或商品事实。",
+    "body": "看对比视频时先暂停，核对两次是不是同一把键盘、同一颗轴、同一个键位。如果从矮薄的小键换成高厚的长键，形状、厚度和支撑都变了，很难单独听出用料的作用。喜欢低沉声，可以先找目标套装在相近配置上的原声，再听长键和字母区是否都合心意，别只按材料名下单。",
+    "claimIds": [
+      "slang-pbt-thock-myth"
+    ],
+    "simulated": false,
+    "revoked": false,
+    "sourceId": "tone-descriptors",
+    "source": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained",
+    "status": "published",
+    "supportingSourceIds": [
+      "tone-impact",
+      "km-cap",
+      "keymind-tone"
+    ]
   }
 ]

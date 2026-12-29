@@ -1848,5 +1848,455 @@
     "verificationStatus": "verified",
     "notes": "解释文中典型薄膜构造，不能根据胶碗外形判断检测方式。",
     "url": "https://www.logitech.com/en-us/discover/a/mechanical-membrane-keyboards"
+  },
+  {
+    "sourceId": "akko-asa-low",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "ASA-Low 在标准 Akko SA（ASA） 的基础上降低了高度。该套装页面提示，装在带聚光部件的 TTC Demon、Princess 轴上会有干涉。",
+    "verificationStatus": "verified",
+    "notes": "干涉提醒限定于页面点名的组合，不推及所有带灯的轴或其他套装。",
+    "url": "https://en.akkogear.com/product/prunus-lannesiana-keycap-set-154-key/"
+  },
+  {
+    "sourceId": "kc-profile-chart",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "图中 OSA 采用接近 OEM 的高度和球面键顶，从功能排到空格排标 R4、R4、R3、R2、R1、R1。KSA 从 SA 改来，逐排分别标前后边缘高度。XDA 等高，LSA 是给矮轴设计的球面轮廓。",
+    "verificationStatus": "verified",
+    "notes": "只在该指南的示例套装内读排号和尺寸。接口、轴高和实际键位需要分别匹配。",
+    "url": "https://www.keychron.com/blogs/news/keycap-profiles"
+  },
+  {
+    "sourceId": "yuzu-kam",
+    "sourceType": "official_doc",
+    "publisher": "Yuzu Keycaps",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "KAM 由 Keyreative 制作，采用球面键顶，源自 KAT 的 R2。各排高度、倾角相同，跨排调换字母时无需另配排号。",
+    "verificationStatus": "verified",
+    "notes": "只讨论同规格字母键的换位，长键和定位标记另核。",
+    "url": "https://yuzukeycaps.com/guides/keycap-profiles/kam"
+  },
+  {
+    "sourceId": "sp-cap-families",
+    "sourceType": "official_doc",
+    "publisher": "Signature Plastics",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "DCS 是中等高度的分排柱面键帽。DSA 是各排一致的球面键帽，SA 则采用高而分排的球面轮廓。键顶形状和各排是否等高分别描述。",
+    "verificationStatus": "verified",
+    "notes": "以厂商列出的系列为例，同名套装仍应核对排型图与安装口。",
+    "url": "https://spkeyboards.com/blogs/product-guides/keycap-family-specs"
+  },
+  {
+    "sourceId": "drop-dcx-dolch",
+    "sourceType": "official_doc",
+    "publisher": "CORSAIR / Drop",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "DCX 全称 Drop Cylindrical X，键面略呈柱形。Dolch 套装采用二色 ABS。页面说明各排字符采用一致的左对齐方式，另有不同点缀套件。",
+    "verificationStatus": "verified",
+    "notes": "以该页说明轮廓和字符位置，不能证明可与别家柱面键帽无缝混搭。",
+    "url": "https://www.corsair.com/us/en/p/gaming-gear-accessories/dh-9911001-na/drop-dcx-dolch-keycap-set-dh-9911001-na"
+  },
+  {
+    "sourceId": "yuzu-cherry-profile",
+    "sourceType": "official_doc",
+    "publisher": "Yuzu Keycaps",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Cherry 的柱面键顶主要沿一个方向弯曲，每排倾角有别。与较高的 SA 相比，手指落点更靠近桌面，球面键顶则从多个方向围住指尖。",
+    "verificationStatus": "verified",
+    "notes": "比较轮廓与键面，不引用速度或准确率推断。",
+    "url": "https://yuzukeycaps.com/guides/keycap-profiles/cherry"
+  },
+  {
+    "sourceId": "sp-cap-terms",
+    "sourceType": "official_doc",
+    "publisher": "Signature Plastics",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "以常规 QWERTY 为例，数字排、Q 排、A 排依次用 R1 至 R3，Z 排和空格排用 R4。功能排也可能用 R5 或 R1 的形状。",
+    "verificationStatus": "verified",
+    "notes": "这是该厂举例的编号顺序，其他套装须看自己的排型图。",
+    "url": "https://spkeyboards.com/blogs/mechanical-keyboards-101/guideskeycap-terms"
+  },
+  {
+    "sourceId": "sp-sap-convex",
+    "sourceType": "official_doc",
+    "publisher": "Signature Plastics",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "SA-P 系列单颗凸面空格提供 1、1.25、1.5、1.75、2、2.25 和 2.75 等多种宽度选项。",
+    "verificationStatus": "verified",
+    "notes": "仅说明短空格也可选凸面，不据此推断安装孔位。",
+    "url": "https://spkeyboards.com/products/sp-sap-convex-single-keycap"
+  },
+  {
+    "sourceId": "ck-blank-homing",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "NicePBT Blanks 页面单独列出 Sleepytime 版与米色版的差异，前者没有深凹定位键，也缺少部分空格规格。",
+    "verificationStatus": "verified",
+    "notes": "仅作同系列不同版本需逐一核对定位键的例子，以具体版本的清单为准。",
+    "url": "https://cannonkeys.com/products/nicepbt-blanks"
+  },
+  {
+    "sourceId": "kl-keycap-wear",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "常按键的表面纹理会被磨平，清洗可去油污，不能还原原来的纹理。文中也区分了二色字符和另加的 UV 印字。",
+    "verificationStatus": "verified",
+    "notes": "比较使用痕迹和字符做法，不预测哪天开始发亮。",
+    "url": "https://kineticlabs.com/blog/gmk-vs-pbt-keycaps"
+  },
+  {
+    "sourceId": "gmk-cyl-abs",
+    "sourceType": "official_doc",
+    "publisher": "GMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "CYL 系列页面介绍二色注塑、颜色搭配和键面纹理，也提供另外加印彩色字符的选择。",
+    "verificationStatus": "verified",
+    "notes": "仅取该系列的工艺说明，不采用永久耐用的宣传语。",
+    "url": "https://www.gmk.net/en/products/keycaps-keyboards-accessories/cyl-keycaps"
+  },
+  {
+    "sourceId": "akko-pc-clear",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "82 键透明套装采用聚碳酸酯本体，字符为丝网印刷，页面分开说明了灯效与字样。",
+    "verificationStatus": "verified",
+    "notes": "仅作透明本体与印刷字符的组合示例，不能代表所有透明套装。",
+    "url": "https://en.akkogear.com/product/akko-pc-transparent-keycap-set-82-key/"
+  },
+  {
+    "sourceId": "esc-pom-rainbow",
+    "sourceType": "official_doc",
+    "publisher": "Escape Keyboard",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "彩虹果冻套装使用聚甲醛，列有无刻和侧刻版本，侧刻只覆盖字母数字区。保养说明建议避免长期阳光直射。",
+    "verificationStatus": "verified",
+    "notes": "按该套装的字符范围和保养建议解释，不推算褪色时间。",
+    "url": "https://esckeyboard.com/products/pom-jelly-keycaps-rainbow-full-kit"
+  },
+  {
+    "sourceId": "esc-pom-feel",
+    "sourceType": "official_doc",
+    "publisher": "Escape Keyboard",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "厂方将自家聚甲醛键帽的表面描述为没有亮面效果，手指滑过时仍很顺滑。",
+    "verificationStatus": "verified",
+    "notes": "触感是品牌对样品的描述，不推导录音效果或材料优劣。",
+    "url": "https://esckeyboard.com/pages/why-pom"
+  },
+  {
+    "sourceId": "cerakey-glaze",
+    "sourceType": "official_doc",
+    "publisher": "Cerakey",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "陶瓷键帽采用氧化铝陶瓷和釉面，烧制后形状和釉纹可能有差异。开片款使用较厚的釉层，另有 UV 保护涂层。",
+    "verificationStatus": "verified",
+    "notes": "页面展示多种版本，只引用材料、表面工艺和差异提示。",
+    "url": "https://www.cerakey.com/products/full-set-v2"
+  },
+  {
+    "sourceId": "kc-alloy-console",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Family Computer 款使用铝合金，分列 CNC 雕刻与阳极氧化着色，规格为 2u，适配标准高度 MX 类轴，不适配矮轴。",
+    "verificationStatus": "verified",
+    "notes": "只举加工方式和适用平台的例子，其他造型另核。",
+    "url": "https://www.keychron.com/products/family-computer-aluminium-alloy-artisan-keycap"
+  },
+  {
+    "sourceId": "mechanicallee-walnut",
+    "sourceType": "official_doc",
+    "publisher": "Mechanicallee Keyboards",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Walnut Plateau 以胡桃木硬木整体雕刻，手工修整后喷薄漆封护，标有 MX 接口。",
+    "verificationStatus": "verified",
+    "notes": "限这款实木键帽的用料和表面处理，不能据此确定其他木纹款的材料。",
+    "url": "https://www.mechanicallee.com/shop/walnut-plateau-keycap"
+  },
+  {
+    "sourceId": "kc-silicone-paw",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "猫爪造型的 1u 键帽用硅胶制作柔软的爪垫，下方是铝合金底座。",
+    "verificationStatus": "verified",
+    "notes": "用于说明软质局部与硬质底座的组合，不作为整键压力证据。",
+    "url": "https://www.keychron.com/products/silicone-kitty-paw-aluminium-alloy-artisan-keycap"
+  },
+  {
+    "sourceId": "jellykey-terix",
+    "sourceType": "official_doc",
+    "publisher": "Jelly Key",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Terix 以树脂浇注、分层着色制作，页面展示 1u、2.25u 和 6.25u 造型以及 MX 接口。",
+    "verificationStatus": "verified",
+    "notes": "仅说明该系列的工艺与不同键宽，手工做法不能从效果图推断。",
+    "url": "https://www.jellykey.com/artisan-keycaps/the-terix"
+  },
+  {
+    "sourceId": "protolabs-mold-texture",
+    "sourceType": "official_doc",
+    "publisher": "Protolabs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "注塑模具可在局部或整体制作纹理。可在模腔表面通过化学蚀刻形成浅纹，也可用激光加工较复杂的纹样。",
+    "verificationStatus": "verified",
+    "notes": "仅解释模具纹理的形成，不能用来认定某套键帽采用特定加工方法。",
+    "url": "https://www.protolabs.com/resources/design-tips/mold-texture-standards-and-finishes/"
+  },
+  {
+    "sourceId": "kl-polycaps-warp",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "塑料键帽出模冷却时可能收缩变形，文中举出长空格和其他宽键不够平直的情形。",
+    "verificationStatus": "verified",
+    "notes": "用于解释变形风险，不设翘曲公差，也不建议买家自行加热修复。",
+    "url": "https://kineticlabs.com/blog/what-are-polycaps-pbt-keycaps"
+  },
+  {
+    "sourceId": "awekeys-metal-fit",
+    "sourceType": "official_doc",
+    "publisher": "Awekeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "全金属键帽与不同十字轴心配合时可能偏松或偏紧，品牌为自家产品提供调整工具和说明。",
+    "verificationStatus": "verified",
+    "notes": "只解释配合差异，指定工具与调整方法不可照搬到其他键帽。",
+    "url": "https://awekeys.com/blogs/news/quick-guide-how-to-adjust-tight-or-loose-metal-keycaps"
+  },
+  {
+    "sourceId": "kc-keycap-clearance",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "部分原厂高度键帽装在北向轴上，下压时可能碰到轴体外壳。存在为避让做过调整的款式。",
+    "verificationStatus": "verified",
+    "notes": "仅说明干涉原理，适配还需核对实装组合。",
+    "url": "https://www.keychron.com/blogs/news/oem-vs-cherry-profile"
+  },
+  {
+    "sourceId": "kl-keycap-walls",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "侧壁厚度、质量与刚性会改变触底时键帽的振动。增加质量未必让音调降低，其他装机部件也会影响结果。",
+    "verificationStatus": "verified",
+    "notes": "只说明影响因素，不把音调变化等同于声级变化。",
+    "url": "https://kineticlabs.com/blog/pbt-keycaps-buyers-guide"
+  },
+  {
+    "sourceId": "corsair-keycap-wash",
+    "sourceType": "official_doc",
+    "publisher": "Corsair",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "清洁前先拍照。将拆下的键帽放入温肥皂水中，冲净擦干后隔夜晾干，完全干燥再装回，避免液体滴入键盘。",
+    "verificationStatus": "verified",
+    "notes": "仅用于厂商允许水洗的可拆键帽，不能套用到整机或特殊饰面。",
+    "url": "https://help.corsair.com/hc/en-us/articles/360059094911-Tips-on-cleaning-your-keycaps-and-keyboard"
+  },
+  {
+    "sourceId": "kl-wire-puller",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "指南建议使用钢丝拔键器，待两侧钩住键帽下缘后垂直轻提，斜拉可能损伤键帽或其他零件。",
+    "verificationStatus": "verified",
+    "notes": "用于常规可拔键帽，特殊结构与长键需核对厂商拆装说明。",
+    "url": "https://kineticlabs.com/blog/how-to-use-keycap-puller"
+  },
+  {
+    "sourceId": "kbdfans-keycap-tray",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "PBTfans 收纳盘采用三层加盖设计，首层固定键位，另两层能灵活摆放，标明可容纳的异形键。",
+    "verificationStatus": "verified",
+    "notes": "所述分区限该收纳盘，高键帽和异形造型仍需按实物核对。",
+    "url": "https://kbdfans.com/products/pbtfans-keycap-trays"
+  },
+  {
+    "sourceId": "dt-cap-print",
+    "sourceType": "authoritative_wiki",
+    "publisher": "Deskthority",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "二色将字形和帽体分别注塑，另有三次注塑及补印颜色的做法。激光可使塑料变色、刻槽后填色，或去除透明基材上的涂层。",
+    "verificationStatus": "verified",
+    "notes": "区分不同标记路线，不能据镭雕或多色外观断定具体工序。",
+    "url": "https://deskthority.net/wiki/Keycap_printing"
+  },
+  {
+    "sourceId": "dygma-cap-process",
+    "sourceType": "official_doc",
+    "publisher": "Dygma",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "移印用硅胶头转印油墨。二色注塑的透光字符可见内部支撑。热升华用热把染料转入塑料，反向做法能做出深底浅字。",
+    "verificationStatus": "verified",
+    "notes": "只引用加工原理和字形细节，耐久、亮度与具体成品有关。",
+    "url": "https://dygma.com/blogs/product-development/how-keycaps-are-made"
+  },
+  {
+    "sourceId": "kr-cap-screen",
+    "sourceType": "official_doc",
+    "publisher": "Keyreative",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "丝网印刷使油墨从网版开放处落到键帽上。UV 印刷用紫外光固化墨层，能表现细线和复杂图案。",
+    "verificationStatus": "verified",
+    "notes": "说明上墨和固化方式，不把宣传的抗磨效果换算为使用寿命。",
+    "url": "https://keyreative.store/blogs/news/keycap-making-revealed-the-differences-between-uv-screen-printing"
+  },
+  {
+    "sourceId": "kr-kch-kap-print",
+    "sourceType": "official_doc",
+    "publisher": "Keyreative",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "KCH 与 KAP 的工艺说明分别展示顶面热升华和五面反色热升华的例子。",
+    "verificationStatus": "verified",
+    "notes": "按示例说明图案覆盖范围，其他套装是否反色需另查。",
+    "url": "https://keyreative.store/blogs/news/kch-kap-keycap-design-and-information"
+  },
+  {
+    "sourceId": "tk-rgb-caps",
+    "sourceType": "official_doc",
+    "publisher": "Thekapco",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "透明材料便于看清内部，雾面会散射光线，深色可能透过更少的光。键帽本体发亮时，印刷字符仍可能不透光。",
+    "verificationStatus": "verified",
+    "notes": "实际观感还取决于灯位、轴体和具体键帽，不能用材质推定亮度。",
+    "url": "https://www.thekapco.com/blogs/article/pc-keycaps-what-makes-these-transparent-keycap-so-special"
+  },
+  {
+    "sourceId": "kb-kit-fit",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "逐项核对键宽、排号、数量与安装点。图解短右 Shift、阶梯大写锁定、分裂退格、分裂空格和偏心柱，另列基础包、数字区、国际、空格、40s 和装饰包。",
+    "verificationStatus": "verified",
+    "notes": "尺寸与柱位图用于示范，实物以具体电路板、定位板和所选包型为准。",
+    "url": "https://kbdfans.com/blogs/news/pbtfans-keycap-compatibility-guide"
+  },
+  {
+    "sourceId": "tk-row-sizes",
+    "sourceType": "official_doc",
+    "publisher": "Thekapco",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "普通字母占 1u。紧凑布局可能需要短右 Shift、1u 修饰键或不同排的导航键。Mac 字符不限定底行键宽，ISO 回车需另看形状。",
+    "verificationStatus": "verified",
+    "notes": "不把常见底行、排号或修饰键数量套用到所有型号。",
+    "url": "https://www.thekapco.com/blogs/article/keycap-sizes-bottom-rows-spacebars"
+  },
+  {
+    "sourceId": "dt-bar-dimensions",
+    "sourceType": "authoritative_wiki",
+    "publisher": "Deskthority",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "表内分列 6.25u、6.5u、7u 等空格规格。同为 6.25u，存在中柱到两侧安装点距离不同的版本。",
+    "verificationStatus": "verified",
+    "notes": "表内含旧版键盘与不同位置的测量值，仅用于解释差异，不直接判定具体机型。",
+    "url": "https://deskthority.net/wiki/Space_bar_dimensions"
+  },
+  {
+    "sourceId": "ck-korean-subs",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "这版 NicePBT 在主字符以外加了韩文副字符，套件另含分裂空格和第二颗 B，供部分 Alice 键盘使用。",
+    "verificationStatus": "verified",
+    "notes": "副字符与附加键以该套实物为例，不表示所有语言套装都有同样的覆盖范围。",
+    "url": "https://cannonkeys.com/products/nicepbt-korean-sublegend-classic-beige"
+  },
+  {
+    "sourceId": "akko-led-orientation",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "北向灯在轴体上方，利于点亮靠上方的顶面字符。南向灯在轴体下方，厂商也提供相配的侧面字符方案。",
+    "verificationStatus": "verified",
+    "notes": "方向按使用者俯视键盘的视角描述，灯位不能保证字符透光或每颗亮度一致。",
+    "url": "https://en.akkogear.com/south-facing-led-vs-north-facing-led-mechanical-keyboard-which-is-better/"
+  },
+  {
+    "sourceId": "tone-rain",
+    "sourceType": "community_glossary",
+    "publisher": "什么值得买 · 键盘音色讨论",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "作者把雨滴音描述成分开的一声声轻响，末尾带一点回声，并用更脆亮的石子音作对比。",
+    "verificationStatus": "verified",
+    "notes": "只采用这篇文章的听感比喻，不采用配件搭配建议或声学推论。",
+    "url": "https://post.smzdm.com/p/a3mn76mk/"
+  },
+  {
+    "sourceId": "tone-descriptors",
+    "sourceType": "community_glossary",
+    "publisher": "Rate My Keyboard",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Thocky 偏低沉圆润，Clacky 偏亮，Creamy 和 Silky 描述柔顺感，Scratchy 带摩擦感。Poppy 像短促的啵声，Marbly 像弹珠相碰。",
+    "verificationStatus": "verified",
+    "notes": "音高、质感与声音特点可同时出现，社区描述不对应固定分贝、材料或加工要求。",
+    "url": "https://ratemykeyboard.com/learn/keyboard-sound-types-explained"
+  },
+  {
+    "sourceId": "tone-impact",
+    "sourceType": "community_glossary",
+    "publisher": "XenoWolf Peripherals Wiki",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Bottom-out 指按到底，Top-out 指松开后回到上限。两处撞击、键帽振动和卫星轴活动需分开听，不能由此推算触发或复位时间。",
+    "verificationStatus": "verified",
+    "notes": "仅按社区用法区分敲击阶段，具体接触部位和声音取决于装机。",
+    "url": "https://xenowolfx.com/peripherals-wiki/bottom-out-top-out-and-keycap-sound"
+  },
+  {
+    "sourceId": "slang-build-terms",
+    "sourceType": "community_glossary",
+    "publisher": "KEEBS101",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Barebone 条目提示另查轴、帽与电路板。Flex Cuts 条目谈板件弯曲，Force Break Mod 条目用 ping 形容金属机身传出的响声。",
+    "verificationStatus": "verified",
+    "notes": "作装机词汇参考，不据此判断特定套件包含件、杂响根源或改装效果。",
+    "url": "https://www.keebs101.com/en/key-terms/"
+  },
+  {
+    "sourceId": "slang-cap-glossary",
+    "sourceType": "community_glossary",
+    "publisher": "The KapCo",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "词汇表区分团购与现货、个性键帽与授权，举例说明常触区域磨亮、长空格变形和图案对位，提醒结合规格与实际使用判断。",
+    "verificationStatus": "verified",
+    "notes": "用于解释玩家用语和核查思路。是否授权、能否安装及交期须逐版确认。",
+    "url": "https://www.thekapco.com/blogs/article/keycap-glossary"
+  },
+  {
+    "sourceId": "slang-endgame-discussion",
+    "sourceType": "community_glossary",
+    "publisher": "Reddit · r/MechanicalKeyboards",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "问答中有人把 Endgame 理解为追求理想的最终版本，也有人认为是否满足只取决于使用者自己。",
+    "verificationStatus": "verified",
+    "notes": "社区问答的几种理解，无统一产品等级或配置门槛。",
+    "url": "https://www.reddit.com/r/MechanicalKeyboards/comments/d0j68d/someone_explain_to_me_what_the_end_game_is_on/"
+  },
+  {
+    "sourceId": "slang-clone-discussion",
+    "sourceType": "community_glossary",
+    "publisher": "Reddit · r/CustomKeyboards",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "版规讨论涉及未经允许复制设计、冒充原作及普通颜色组合的区别，回帖对何为克隆和如何看待仿款有分歧。",
+    "verificationStatus": "verified",
+    "notes": "仅说明社区争议，不能据此判定具体商品的真伪、授权或法律责任。",
+    "url": "https://www.reddit.com/r/CustomKeyboards/comments/vzs3ty/new_rule_no_counterfeit_keyboards_or_cloned/"
+  },
+  {
+    "sourceId": "slang-cap-user-review",
+    "sourceType": "community_glossary",
+    "publisher": "Reddit · r/MechanicalKeyboards",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "试用者用粉笔感形容表面没有明显凸纹、摸着却很干涩，另外谈到字符中的白点、正常距离下的模糊和笔画间距。",
+    "verificationStatus": "verified",
+    "notes": "仅举例说明触感与字符清晰度的描述，不据此判定材料配方或印刷缺陷的原因。",
+    "url": "https://www.reddit.com/r/MechanicalKeyboards/comments/juti5q/review_of_infinikey/"
   }
 ]
