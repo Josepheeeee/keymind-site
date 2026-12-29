@@ -1,0 +1,78 @@
+services:
+  nginx:
+    image: nginx:1.28-alpine
+    depends_on:
+      keymind-api:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+  keymind-api:
+    image: keymind-api:${KEYMIND_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      KEYMIND_SNAPSHOT_DIR: /data/snapshots
+      KEYMIND_VOICE_LOG: "0"
+      UVICORN_WORKERS: "${UVICORN_WORKERS:-1}"
+      REDIS_URL: "${REDIS_URL-redis://redis:6379/0}"
+      KEYMIND_REDIS_URL: "${KEYMIND_REDIS_URL-${REDIS_URL-redis://redis:6379/0}}"
+    volumes:
+      - "${KEYMIND_SNAPSHOT_HOST:-../../.local/snapshots}:/data/snapshots:ro"
+      - runtime:/app/.local
+    stop_grace_period: 1m
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "192mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 384m
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    profiles: [observability]
+    depends_on: [prometheus]
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${KEYMIND_GRAFANA_PASSWORD:-}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        : "$${GF_SECURITY_ADMIN_PASSWORD:?请在宿主机设置 KEYMIND_GRAFANA_PASSWORD}"
+        exec /run.sh
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+volumes:
+  runtime:
+  redis-data:
+  prometheus-data:
+  grafana-data:
