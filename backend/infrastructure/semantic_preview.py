@@ -5,7 +5,9 @@ import json
 import logging
 import os
 import re
-from contextlib import aclosing
+import time
+from collections.abc import AsyncGenerator
+from contextlib import aclosing, contextmanager, suppress
 from dataclasses import dataclass, replace
 from typing import Literal, NotRequired, TypedDict
 from urllib.parse import urlsplit
@@ -13,6 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from backend.domain.catalog import SearchCriteria
+from backend.domain.ports import CostBreaker, NoOpTelemetrySink, TelemetrySink
 from backend.domain.semantic_evidence import (
     EVIDENCE_PROMPT,
     allows_update,
@@ -21,6 +24,7 @@ from backend.domain.semantic_evidence import (
     resolved_hint,
     shared_hints,
 )
+from backend.infrastructure.harness import CircuitBreakerRegistry
 from backend.infrastructure.semantic_schema import (
     COLORS,
     DEFAULT_RETRIEVER,
@@ -54,6 +58,9 @@ __all__ = [
 ]
 
 logger = logging.getLogger(__name__)
+_UPSTREAM_ERRORS = (httpx.HTTPError, httpx.InvalidURL, httpx.StreamError, OSError, EOFError)
+_WINDOW_SIZE = 300
+_CLAUSE_END = re.compile(r"[，,。；;！？!?、\n]")
 
 
 class VoiceCommand(TypedDict):
@@ -76,6 +83,79 @@ class PreviewSnapshot:
     knowledgeSpan: tuple[int, int] | None = None
 
 
+@dataclass
+class _Flight:
+    """只取消上游读取任务。下游正绘制首帧或增量时直接关闭挂起的生成器。"""
+
+    stream: AsyncGenerator[PreviewSnapshot, None]
+    pending: asyncio.Task | None = None
+
+    async def cancel(self):
+        if self.pending is not None and not self.pending.done():
+            self.pending.cancel()
+            await asyncio.gather(self.pending, return_exceptions=True)
+        else:
+            await self.stream.aclose()
+
+
+def _wire_criteria(criteria, keys, *, include_clears=False):
+    result = {}
+    for key in keys:
+        value = getattr(criteria, key)
+        if not include_clears and value in (None, []):
+            continue
+        if key in MONEY_WIRE and value is not None:
+            value /= 100
+        result[MONEY_WIRE.get(key, key)] = value
+    return result
+
+
+def _clause_at(prefix, pos):
+    """没有标点的长段只取证据前后各 40 个码点。"""
+    left = max(0, pos - 40)
+    for cut in _CLAUSE_END.finditer(prefix, left, pos):
+        left = cut.end()
+    right = _CLAUSE_END.search(prefix, pos)
+    return left, min(pos + 40, right.start() if right else len(prefix))
+
+
+def _semantic_window(category, text, base, locked, retriever):
+    """仅缩短发给模型的文本。规则、指令及证据定位始终使用整轮原文。"""
+    if len(text) <= _WINDOW_SIZE:
+        return text, None
+    boundary = len(text) - _WINDOW_SIZE
+    # 尽量从分句开头保留最近 300 字，未断句的 ASR 不无限回溯。
+    cuts = list(_CLAUSE_END.finditer(text, max(0, boundary - 32), boundary))
+    start = cuts[-1].end() if cuts else max(0, boundary - 16)
+    prefix, recent = text[:start], text[start:]
+    specs = retriever.registry[category]
+    v3 = "switchType" in specs
+    settled, spans, _ = _rules(prefix, base, category, locked, v3)
+    _, changes, _ = _rules(recent, base, category, locked, v3)
+    edited = set(changes)
+    if edited.intersection(MONEY_WIRE) or "预算" in recent:
+        edited.update(MONEY_WIRE)
+
+    # 改口带回该维度最后生效的旧句。未能由规则定稿的词例也保留原话供模型判断。
+    excerpts = set()
+    for key, spec in specs.items():
+        if key in locked:
+            continue
+        terms = (*spec.aliases, *spec.hints, *spec.choices)
+        if key in spans:
+            if key not in edited and not any(term in recent for term in terms):
+                continue
+            pos = spans[key][0]
+        else:
+            pos = max((prefix.rfind(term) for term in terms), default=-1)
+            if pos < 0:
+                continue
+        excerpts.add(_clause_at(prefix, pos))
+    context = [prefix[left:right] for left, right in sorted(excerpts)]
+    summary = _wire_criteria(settled.criteria, spans, include_clears=True)
+    return "\n".join([*context, recent]), summary
+
+
 def _messages(category, text, base, locked, retriever):
     specs = retriever.registry[category]
     schema = [
@@ -87,6 +167,7 @@ def _messages(category, text, base, locked, retriever):
         '格式 {"f":"字段名","v":"值","w":"原文连续子串","s":"e"}。歧义输出 {"a":"简短中文追问"}。'
         f"{EVIDENCE_PROMPT}"
         "只提取相对 baseCriteria 的口述变更，跳过 lockedFields 和未提及项。"
+        "settledCriteria 是早段规则条件，后续改口以 text 中的新表达为准，禁止凭摘要编造原词。"
         "区分筛选和术语追问，如“98配列呢”“我没看懂这个意思啊”“什么是TKL”。"
         '问句及其回指的术语绝不输出 {"f":...}。有术语追问时，单独输出一行'
         '{"q":"简短术语","w":"原文连续子串"}，只取最新追问，w 从 text 逐字复制完整问句，不回答问题。'
@@ -106,23 +187,22 @@ def _messages(category, text, base, locked, retriever):
         "金额只填元，块等于元，阈值可含小数，不换算。只用以下字段：\n"
         + "\n".join(schema)
     )
+    text, settled = _semantic_window(category, text, base, locked, retriever)
     examples = {}
     for name in retriever.retrieve(category, text):
         spec = specs[name]
         if spec.aliases or spec.hints:
             examples[name] = {"explicit": spec.aliases, "inferred": spec.hints}
     payload = {
-        "fields": examples,
-        "baseCriteria": {
-            MONEY_WIRE.get(k, k): v / 100 if k in MONEY_WIRE else v
-            for k in specs
-            if (v := getattr(base, k)) is not None and v != []
-        },
+        "baseCriteria": _wire_criteria(base, specs),
         "lockedFields": sorted(MONEY_WIRE.get(k, k) for k in locked if k in specs),
-        "text": text,
     }
+    if settled is not None:
+        payload["settledCriteria"] = settled
+    payload["fields"] = examples
     if shared := shared_hints(text, specs):
         payload["sharedHints"] = shared
+    payload["text"] = text
     return [
         {"role": "system", "content": prompt},
         {
@@ -446,7 +526,7 @@ def _apply(
     return replace(snapshot, criteria=criteria, highlights=marks, hint=hint)
 
 
-async def _lines(response, deadline):
+async def _lines(response, deadline, usage):
     """httpx 处理 UTF-8 跨包及 SSE 物理行，模型内容另按 NDJSON 逻辑行切分。"""
     pending = ""
     async for event in response.aiter_lines():
@@ -465,6 +545,9 @@ async def _lines(response, deadline):
             continue
         if "error" in packet:
             raise httpx.StreamError("模型服务返回流错误")
+        if isinstance(packet.get("usage"), dict):
+            # 部分兼容接口逐包给出累计值，只记最后一份。
+            usage.update(packet["usage"])
         choices = packet.get("choices")
         if (
             not isinstance(choices, list)
@@ -489,7 +572,12 @@ async def _lines(response, deadline):
 
 
 class SemanticPreviewer:
-    def __init__(self, *, transport=None, provisional_timeout=2.5, final_timeout=5.0, v3=True):
+    def __init__(
+        self, *, transport=None, provisional_timeout=2.5, final_timeout=5.0, v3=True,
+        registry: CircuitBreakerRegistry | None = None,
+        telemetry: TelemetrySink | None = None,
+        cost_breaker: CostBreaker | None = None,
+    ):
         self.v3 = v3
         self.retriever = DEFAULT_RETRIEVER if v3 else LEGACY_RETRIEVER
         self.model = os.getenv("KEYMIND_MODEL", "").strip()
@@ -506,8 +594,19 @@ class SemanticPreviewer:
         self._client_lock = asyncio.Lock()
         self.provisional_timeout = provisional_timeout
         self.final_timeout = final_timeout
+        self.registry = registry if registry is not None else CircuitBreakerRegistry()
+        self.telemetry = telemetry if telemetry is not None else NoOpTelemetrySink()
+        self.cost_breaker = cost_breaker
+        self._request_usage = telemetry is not None or cost_breaker is not None
+        self._flights: dict[str, _Flight] = {}
 
     async def aclose(self):
+        flights, self._flights = self._flights, {}
+        for flight in flights.values():
+            await flight.cancel()
+        await self._close_client()
+
+    async def _close_client(self):
         client, loop = self._client, self._client_loop
         self._client = self._client_loop = None
         if client is None or client.is_closed or loop.is_closed():
@@ -530,7 +629,7 @@ class SemanticPreviewer:
                 or self._client.is_closed
                 or self._client_loop is not loop
             ):
-                await self.aclose()
+                await self._close_client()
                 # 初始化 TLS 信任库可能读磁盘，避免阻塞启动后的第一批请求。
                 self._client = await asyncio.to_thread(
                     httpx.AsyncClient,
@@ -544,6 +643,61 @@ class SemanticPreviewer:
                 self._client_loop = loop
             return self._client
 
+    def _fallback(self, reason):
+        with suppress(Exception):
+            self.telemetry.inc_counter("keymind_fallback_total", {"reason": reason})
+
+    @contextmanager
+    def _model_call(self):
+        """预热与预览共用准入。用户改口和下游断开只释放探测资格。"""
+        if self.cost_breaker is not None and not self.cost_breaker.allow():
+            self._fallback("preview_budget")
+            yield False
+            return
+        permit = self.registry.acquire("semantic_preview")
+        if permit is None:
+            self._fallback("preview_circuit")
+            yield False
+            return
+        started = time.monotonic()
+        status = "cancelled"
+        try:
+            yield True
+        except _UPSTREAM_ERRORS as exc:
+            status = "error"
+            permit.failure(exc)
+            self._fallback("preview_upstream")
+            raise
+        except BaseException:
+            permit.cancel()
+            raise
+        else:
+            status = "ok"
+            permit.success()
+        finally:
+            with suppress(Exception):
+                self.telemetry.observe_histogram(
+                    "keymind_preview_duration_seconds",
+                    time.monotonic() - started,
+                    {"status": status},
+                )
+
+    def _record_usage(self, usage):
+        if not isinstance(usage, dict):
+            return
+        prompt = usage.get("prompt_tokens", 0)
+        completion = usage.get("completion_tokens", 0)
+        if any(type(n) is not int or n < 0 for n in (prompt, completion)):
+            return
+        if self.cost_breaker is not None:
+            # 标准兼容接口只返回 token，未提供实际人民币用量时不推算单价。
+            self.cost_breaker.record(prompt, completion, 0.0)
+        for direction, amount in (("input", prompt), ("output", completion)):
+            with suppress(Exception):
+                self.telemetry.inc_counter(
+                    "keymind_llm_tokens_total", {"direction": direction}, amount
+                )
+
     async def warmup(self):
         if not self.enabled:
             return
@@ -551,7 +705,9 @@ class SemanticPreviewer:
             client = await self._get_client()
             if os.getenv("KEYMIND_LLM_WARMUP", "1") == "0":
                 return
-            with quiet_warmup_logs():
+            with self._model_call() as allowed, quiet_warmup_logs():
+                if not allowed:
+                    return
                 # 复用首屏键盘的完整系统前缀，用户消息只含空条件和空转写。
                 messages = _messages("keyboard", "", SearchCriteria(), (), self.retriever)
                 async with asyncio.timeout(4):
@@ -561,6 +717,10 @@ class SemanticPreviewer:
                         timeout=4.0,
                     )
                     response.raise_for_status()
+                    with suppress(ValueError):
+                        body = response.json()
+                        if isinstance(body, dict):
+                            self._record_usage(body.get("usage"))
         except Exception as exc:
             logger.warning("语义预览预热失败 %s", type(exc).__name__)
 
@@ -582,15 +742,23 @@ class SemanticPreviewer:
 
     async def _request(self, messages, limit, deadline):
         client = await self._get_client()
+        body = {**self._body(messages), "stream": True}
+        if self._request_usage:
+            body["stream_options"] = {"include_usage": True}
         async with client.stream(
             "POST",
             self.url + "/chat/completions",
-            json={**self._body(messages), "stream": True},
+            json=body,
             timeout=httpx.Timeout(limit, connect=3.0),
         ) as response:
             response.raise_for_status()
-            async for line in _lines(response, deadline):
-                yield line
+            usage = {}
+            try:
+                async for line in _lines(response, deadline, usage):
+                    yield line
+            finally:
+                if usage:
+                    self._record_usage(usage)
 
     async def stream_preview(
         self,
@@ -603,6 +771,36 @@ class SemanticPreviewer:
         confirmed=None,
         command_offset: int = 0,
         knowledge_offset: int = 0,
+        session_key: str | None = None,
+    ):
+        stream = self._preview(
+            transcript, base, category, locked, is_final, confirmed, command_offset, knowledge_offset
+        )
+        async with aclosing(stream):
+            if not session_key:
+                async for frame in stream:
+                    yield frame
+                return
+            # 在首个规则帧前登记，纯规则改口也能抢占正在等待模型的请求。
+            previous = self._flights.get(session_key)
+            current = self._flights[session_key] = _Flight(stream)
+            try:
+                if previous is not None:
+                    await previous.cancel()
+                while self._flights.get(session_key) is current:
+                    current.pending = asyncio.create_task(anext(stream, None))
+                    frame = await current.pending
+                    if frame is None:
+                        return
+                    if self._flights.get(session_key) is current:
+                        yield frame
+                raise asyncio.CancelledError
+            finally:
+                if self._flights.get(session_key) is current:
+                    del self._flights[session_key]
+
+    async def _preview(
+        self, transcript, base, category, locked, is_final, confirmed, command_offset, knowledge_offset,
     ):
         locked = frozenset(WIRE_TO_INTERNAL.get(k, k) for k in locked)
         snapshot, spans, evidence = _rules(transcript, base, category, locked, self.v3)
@@ -626,44 +824,42 @@ class SemanticPreviewer:
         touched = set(locked).union(spans)
         snapshot = replace(snapshot, semanticPending=True)
         display = _with_confirmed(snapshot, confirmed, specs, touched)
-        yield display
-        limit = self.final_timeout if is_final else self.provisional_timeout
-        deadline = asyncio.get_running_loop().time() + limit
-        messages = _messages(category, transcript, base, locked, self.retriever)
         try:
-            async with aclosing(self._request(messages, limit, deadline)) as lines:
-                while True:
-                    # 每次读取共用绝对截止时间，不能让心跳续期，也不能取消下游绘制。
-                    async with asyncio.timeout_at(deadline):
-                        line = await anext(lines, None)
-                    if line is None:
-                        break
-                    try:
-                        update = _apply(
-                            json.loads(line),
-                            snapshot,
-                            evidence,
-                            model_specs,
-                            locked,
-                            spans,
-                            touched,
-                            raw_text=transcript,
-                            command_offset=command_offset,
-                            knowledge_offset=knowledge_offset,
-                        )
-                    except (ValueError, RecursionError):
-                        continue
-                    if update is not None and update != snapshot:
-                        snapshot = update
-                        display = _with_confirmed(snapshot, confirmed, specs, touched)
-                        yield display
-        except (
-            TimeoutError,
-            httpx.HTTPError,
-            httpx.InvalidURL,
-            httpx.StreamError,
-            OSError,
-        ) as exc:
+            with self._model_call() as allowed:
+                if not allowed:
+                    yield replace(display, semanticPending=False)
+                    return
+                yield display
+                limit = self.final_timeout if is_final else self.provisional_timeout
+                deadline = asyncio.get_running_loop().time() + limit
+                messages = _messages(category, transcript, base, locked, self.retriever)
+                async with aclosing(self._request(messages, limit, deadline)) as lines:
+                    while True:
+                        # 每次读取共用绝对截止时间，不能让心跳续期，也不能取消下游绘制。
+                        async with asyncio.timeout_at(deadline):
+                            line = await anext(lines, None)
+                        if line is None:
+                            break
+                        try:
+                            update = _apply(
+                                json.loads(line),
+                                snapshot,
+                                evidence,
+                                model_specs,
+                                locked,
+                                spans,
+                                touched,
+                                raw_text=transcript,
+                                command_offset=command_offset,
+                                knowledge_offset=knowledge_offset,
+                            )
+                        except (ValueError, RecursionError):
+                            continue
+                        if update is not None and update != snapshot:
+                            snapshot = update
+                            display = _with_confirmed(snapshot, confirmed, specs, touched)
+                            yield display
+        except _UPSTREAM_ERRORS as exc:
             # 异常文本可能包含 URL、请求凭证或转写，只记录类型和 HTTP 状态。
             reason = type(exc).__name__
             if isinstance(exc, httpx.HTTPStatusError):
