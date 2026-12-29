@@ -6,6 +6,7 @@
 
 ## 2026-12-29 发布前清理与知识库扩充（本机，未发布）
 
+- [x] **Wave 1-1 导购编排与上下文**。接入确定性直查、类型化专家派发、跨轮记忆、确认复核、单项澄清与零命中试算。V3 异步查询支持取消，重排文本上限 350 字符。[离线用例](../backend/test_agent_loop_context.py)覆盖快照恢复、跨轮预算、证据冲突、幻觉回退和 SQLite 中断。浏览器账本往返、线上模型时延及发布待后续验证。
 - [x] **RAG 知识库易读性重写与深度百科扩充（78 → 398 张正式卡）**。在分支 `codex/rag-knowledge-300` 按风格 A（`summary` 60–95 字白话直出、`body` 120–200 字展开机理/选购与边界）全量重写 78 张存量正式卡，并分批新增 320 张正式卡至 **398 张**（[rule.json](../knowledge/rule.json) 76、[official.json](../knowledge/official.json) 276 正式 + 1 草稿 `capacitive`、[community.json](../knowledge/community.json) 46；品类覆盖键盘 172 / 轴体 124 / 键帽 102），[来源台账](../knowledge/sources.json)扩充至 230 条（外部链接均已实测访问原文核验，零未引用、零重复 URL），[题集](../knowledge/eval.tsv)扩充至 437 题（401 正例 + 36 拒答）。独立复跑 `knowledge_build`（398）、`unittest backend.test_retrieval`（20/20）、离线 `knowledge_eval`（RRF Top-1 **99.0% (397/401)**、Top-2/Top-3 **100%**、拒答 **100% (36/36)**；RRF+重排 Top-3 **100%**）及真实云端 `--live --rerank`（`text-embedding-v4` + `gte-rerank-v2`：RRF Top-1 **99.3% (398/401)**、RRF+重排 Top-1 **99.5% (399/401)**、Top-2/Top-3 **100%**、拒答 **88.9% (32/36)**、降级 0，398 卡向量预热 3.91 s）；前端 36 项参数/标签术语在词法、离线向量、真实向量与真实重排四路下均 **36/36 (100%)** 命中。本机已刷新 `.local/knowledge.json` 与 `.local/sample.db`，尚未推送远端或发布。
 - [x] **J 移除临时实录筛选和麦克风回听工具**。按[维护手册](上线与维护.md#测试录音与上线前清理)扫描后端及前端源码，临时标记为零。Chrome 在 1440 和 390 px 下恢复带旧筛选的任务，首次请求保留预算且不含 `hasAudio`。V3 默认和重置后均为 1,129 个版本。关闭留存后 `voiceLog=false`，[回听接口测试](../backend/test_phase3.py)覆盖留存开启和关闭时均返回 404。
 

@@ -1,5 +1,6 @@
 """只读 V3 台账。保留版本级证据，复用主站的推荐、备选和对比契约。"""
 
+import asyncio
 import hashlib
 import json
 import os
@@ -7,14 +8,16 @@ import re
 import sqlite3
 import stat
 from collections import defaultdict
-from contextlib import closing
+from contextlib import closing, contextmanager
 from copy import deepcopy
 from pathlib import Path
+from threading import Event
 
 from anyio.from_thread import start_blocking_portal
 
 from backend.application.catalog import CatalogQueryUseCase
 from backend.domain.catalog import SearchCriteria, difference
+from backend.domain.contracts import TurnDeadline
 from backend.experimental_v3.media_appearance import make_appearance
 from backend.experimental_v3.media_manifest import load_manifest, resolve_entry, validate_media_name
 from backend.experimental_v3.normalize import compact, switch_name
@@ -29,6 +32,35 @@ _FIELDS = {
     "caseMaterial": "case_material", "mountStructure": "mount_structure",
     "hasKnob": "has_knob", "hasScreen": "has_screen", "connectivity": "connectivity",
 }
+
+
+def _check_cancelled(cancelled=None, deadline: TurnDeadline | None = None):
+    if deadline and deadline.is_expired():
+        raise TimeoutError("商品召回超时")
+    if cancelled and cancelled():
+        raise asyncio.CancelledError
+
+
+@contextmanager
+def _readonly(uri, cancelled=None, deadline=None):
+    """每轮独占一个只读连接。查询中途由 SQLite 虚拟机回调检查，不等整句 SQL 完成。"""
+    _check_cancelled(cancelled, deadline)
+
+    def abort():
+        return bool((deadline and deadline.is_expired()) or (cancelled and cancelled()))
+
+    with closing(sqlite3.connect(uri, uri=True, check_same_thread=False)) as db:
+        db.row_factory = sqlite3.Row
+        if cancelled or deadline:
+            db.set_progress_handler(abort, 100)
+        try:
+            yield db
+        except sqlite3.OperationalError as exc:
+            if getattr(exc, "sqlite_errorcode", None) != sqlite3.SQLITE_INTERRUPT:
+                raise
+            if deadline and deadline.is_expired():
+                raise TimeoutError("商品召回超时") from exc
+            raise asyncio.CancelledError from exc
 
 
 def is_media_file(path: Path) -> bool:
@@ -91,6 +123,8 @@ def _clip_file(clip, directory, root):
 
 def _constraints(c):
     hard = {key: getattr(c, field) for field, key in _FIELDS.items() if getattr(c, field) is not None}
+    if c.material:
+        hard["keycap_material"] = c.material.casefold()
     if c.minFen is not None or c.maxFen is not None:
         hard["price_fen"] = {"min": c.minFen, "max": c.maxFen}
     if c.colors:
@@ -233,12 +267,12 @@ class CatalogV3UseCase(CatalogQueryUseCase):
         audio_root = audio_root or os.getenv("KEYMIND_AUDIO_V3_ROOT") or r"E:\keymind_intake_v3\derived"
         self._audio = Path(audio_root).resolve() if Path(audio_root).is_dir() else None
         manifest = load_manifest(self._media) if self._media else {"entries": {}}
-        with closing(sqlite3.connect(self._uri, uri=True)) as db:
-            db.row_factory = sqlite3.Row
+        with _readonly(self._uri) as db:
             versions = list(self._load_versions(db, manifest))
         with path.open("rb") as source:
             revision = "v3-" + hashlib.file_digest(source, "sha256").hexdigest()[:16]
         super().__init__(revision, versions)
+        self._unpriced = frozenset(v.versionId for v in versions if type(v.price) is not int or v.price <= 0)
 
     def _clips(self, version):
         clips = []
@@ -312,21 +346,49 @@ class CatalogV3UseCase(CatalogQueryUseCase):
     def compare_versions(self, left_id, right_id, criteria=SearchCriteria()):
         return self.get_versions([left_id, right_id], criteria)
 
-    def _recall(self, plan, top_k):
-        # 每次调用独立打开只读连接，避免在不同的 FastAPI 工作线程间复用 SQLite 句柄。
+    def _excluded(self, strict, excluded_ids):
+        # 浏览保留待核价卡，正式推荐、备选和试算只允许有效整数分。
+        return self._unpriced.union(excluded_ids) if strict else frozenset(excluded_ids)
+
+    def _engine(self, db, strict, excluded):
+        return ProductRecallEngine(db, joint_feasibility=True, encoder=self._embeddings,
+                                   reranker=self._reranker, cache_path=None, lenient_unknown_pass=not strict,
+                                   excluded_ids=self._excluded(strict, excluded))
+
+    def _recall(self, plan, top_k, strict, excluded):
+        # 仅同步兼容入口需要桥接异步提供方。
         if plan.raw_query and self._embeddings:
             with start_blocking_portal() as portal:
-                return portal.call(self._live_recall, plan, top_k)
-        with closing(sqlite3.connect(self._uri, uri=True)) as db:
-            engine = ProductRecallEngine(db, joint_feasibility=True)
+                return portal.call(self.arecall, plan, top_k, strict, excluded)
+        with _readonly(self._uri) as db:
+            engine = self._engine(db, strict, excluded)
             return engine.recall_sync(plan, mode="bm25" if plan.raw_query else "rule", top_k=top_k)
 
-    async def _live_recall(self, plan, top_k):
-        with closing(sqlite3.connect(self._uri, uri=True)) as db:
-            engine = ProductRecallEngine(db, joint_feasibility=True, encoder=self._embeddings,
-                                         reranker=self._reranker, cache_path=None)
+    async def arecall(self, plan, top_k=10, strict=True, excluded_ids=(), *, cancelled=None, deadline=None):
+        """提供方在调用方事件循环执行。数据库阶段串行移至工作线程，取消后先停查询再关连接。"""
+        stopped = Event()
+
+        def abort():
+            return stopped.is_set() or (cancelled and cancelled())
+
+        async def run_sync(function, *args):
+            _check_cancelled(abort, deadline)
+            work = asyncio.create_task(asyncio.to_thread(function, *args))
+            try:
+                return await asyncio.shield(work)
+            except asyncio.CancelledError:
+                stopped.set()
+                db.interrupt()
+                await asyncio.gather(work, return_exceptions=True)
+                raise
+
+        mode = "bm25" if plan.raw_query else "rule"
+        if plan.raw_query and self._embeddings:
             mode = "hybrid_rerank" if self._reranker else "hybrid"
-            return await engine.recall(plan, mode=mode, top_k=top_k)
+        with _readonly(self._uri, abort, deadline) as db:
+            engine = self._engine(db, strict, excluded_ids)
+            async with asyncio.timeout(deadline.remaining() if deadline else None):
+                return await engine.recall(plan, mode=mode, top_k=top_k, run_sync=run_sync)
 
     def _order(self, ids, criteria):
         descending = criteria.preference == "price_desc" and not criteria.equalPriorityGroups
@@ -348,13 +410,13 @@ class CatalogV3UseCase(CatalogQueryUseCase):
         elif criteria.preference:
             ids.sort(key=quiet if criteria.preference == "quiet" else price)
 
-    def _text_hits(self, response, query):
+    def _text_hits(self, rows, query, degraded=False):
         """从全量硬条件合格池中选出有检索依据的版本，同级保留召回顺序。"""
         needle = compact(query)
         terms = {word for word in tokens(query) if len(word) >= 2}
         codes = {w for w in terms if re.search("[a-z]", w) and re.search("[0-9]", w)}
         hits = {}
-        for rank, row in enumerate(response.results):
+        for rank, row in enumerate(rows):
             key = row["version_id"]
             version = self.by_id[key]
             if needle in version.search_text or needle in version.search_id:
@@ -372,7 +434,7 @@ class CatalogV3UseCase(CatalogQueryUseCase):
                     scores["bm25"] > 0 and sum(w in doc for w in terms) >= 2
                 )
                 # 沿用知识检索的余弦阈值，只纳入混合召回前 20 条中的语义命中。
-                semantic = (not response.degraded and rank < 20
+                semantic = (not degraded and rank < 20
                             and scores["vector"] is not None and scores["vector"] >= 0.62)
                 if not (lexical or semantic):
                     continue
@@ -380,22 +442,77 @@ class CatalogV3UseCase(CatalogQueryUseCase):
             hits[key] = priority
         return sorted(hits, key=hits.get)
 
-    def _search(self, category, c, page, formal, excluded=(), *, query=""):
-        if category != "keyboard":
-            return dict(status="coming_soon", categoryStatus="coming_soon", catalogRevision=self.revision,
-                        total=0, checked=0, catalogSize=0, excluded={}, items=[], difference=difference([]))
-        query = query.strip()
-        # 仅完整版本编号直达。名称、型号及编号片段与其他检索证据一起参与排序。
+    def _plan(self, category, criteria, query):
+        # 仅完整版本编号直达，仍须通过硬条件和排除项。
         term = compact(query)
         direct = {key for key, v in self.by_id.items() if term == v.search_id} if term else set()
         text = "" if direct else query
-        plan = QueryPlan(text, category, _constraints(c), [text] if text else [])
+        plan = QueryPlan(text, category, _constraints(criteria), [text] if text else [])
+        if category != "keyboard" or not (plan.hard_constraints or text):
+            plan = None
+        return plan, direct
+
+    def _probe_ids(self, category, criteria, *, query="", excluded_ids=(), cancelled=None, deadline=None):
+        _check_cancelled(cancelled, deadline)
+        if category != "keyboard":
+            return []
+        plan, direct = self._plan(category, criteria, query.strip())
+        pool = self.by_id
+        if plan:
+            with _readonly(self._uri, cancelled, deadline) as db:
+                rows = self._engine(db, True, excluded_ids).probe(plan)
+            pool = self._text_hits(rows, plan.raw_query) if plan.raw_query else (r["version_id"] for r in rows)
+        excluded = () if plan else self._excluded(True, excluded_ids)
+        return [key for key in pool if key not in excluded and (not direct or key in direct)]
+
+    def count_matches(self, category, criteria, **kwargs):
+        return len(self._probe_ids(category, criteria, **kwargs))
+
+    def candidates(self, category, criteria, **kwargs):
+        result = []
+        for key in self._probe_ids(category, criteria, **kwargs):
+            card = self.by_id[key]._card
+            result.append(dict(versionId=key, priceFen=card["priceFen"], layout=card["layout"],
+                               wireless=card["wireless"], quiet=card["quiet"],
+                               switchType=card["coreSpecs"]["switch_type"]["value"]))
+        return result
+
+    def _limit(self, criteria, query, page, formal):
+        # 后续需要过滤或重排时取回全池，否则仅返回当前页所需的逐版证据。
+        if query or criteria.preference or criteria.equalPriorityGroups:
+            return len(self.by_id)
+        return 3 if formal else page * 12
+
+    def _search(self, category, c, page, formal, excluded=(), *, query=""):
+        query = query.strip()
+        plan, direct = self._plan(category, c, query)
+        limit = self._limit(c, query, page, formal)
+        response = self._recall(plan, limit, formal, excluded) if plan else None
+        return self._result(category, c, page, formal, excluded, query, direct, response)
+
+    async def _asearch(self, category, c, page, formal, query, excluded, cancelled, deadline):
+        _check_cancelled(cancelled, deadline)
+        query = query.strip()
+        plan, direct = self._plan(category, c, query)
+        limit = self._limit(c, query, page, formal)
+        response = (await self.arecall(plan, limit, formal, excluded, cancelled=cancelled, deadline=deadline)
+                    if plan else None)
+        _check_cancelled(cancelled, deadline)
+        return self._result(category, c, page, formal, excluded, query, direct, response)
+
+    async def abrowse(self, category, criteria, page=1, query="", *, excluded_ids=(), cancelled=None, deadline=None):
+        return await self._asearch(category, criteria, page, False, query, excluded_ids, cancelled, deadline)
+
+    async def arecommend(self, category, criteria, *, query="", excluded_ids=(), cancelled=None, deadline=None):
+        return await self._asearch(category, criteria, 1, True, query, excluded_ids, cancelled, deadline)
+
+    def _result(self, category, c, page, formal, excluded, query, direct, response):
+        if category != "keyboard":
+            return dict(status="coming_soon", categoryStatus="coming_soon", catalogRevision=self.revision,
+                        total=0, checked=0, catalogSize=0, excluded={}, items=[], difference=difference([]))
         start = (page - 1) * 12
         stop = start + (3 if formal else 12)
-        if plan.hard_constraints or text:
-            # 引擎始终核对全库，只有后续还要过滤或重排时才需取回全池的逐版证据。
-            full_pool = query or excluded or c.preference or c.equalPriorityGroups
-            response = self._recall(plan, len(self.by_id) if full_pool else stop)
+        if response:
             checked = response.checked
             total = response.hard_matched_total + response.unknown_passed_total
             pool = {row["version_id"]: row for row in response.results}
@@ -403,7 +520,8 @@ class CatalogV3UseCase(CatalogQueryUseCase):
             # 无硬条件的默认列表直接使用启动快照，省去全库逐版读取解释的开销。
             total = checked = len(self.by_id)
             pool = dict.fromkeys(self.by_id)
-        candidates = self._text_hits(response, query) if text else pool
+        candidates = self._text_hits(response.results, query, response.degraded) if query and not direct else pool
+        excluded = () if response else self._excluded(formal, excluded)
         ids = [k for k in candidates if k not in excluded and (not direct or k in direct)]
         if query or excluded:
             total = len(ids)

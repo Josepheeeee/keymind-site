@@ -17,7 +17,31 @@ def describe(row):
     )
 
 
-def summarize(guard, delivery, baseline):
+def enrich_summary(text, blackboard):
+    """零命中仅提出备选条件。对同一冲突只提示一次，不能由模型省略。"""
+    if blackboard is None:
+        return text
+    options = [
+        f"{item.label}（{item.matchCount} 款）"
+        for item in blackboard.relaxationOptions[:3]
+        if item.matchCount > 0
+    ]
+    if options:
+        suggestion = "可尝试" + "、".join(options) + "，尚未修改筛选条件。"
+        if suggestion not in text:
+            text += suggestion
+    for conflict in blackboard.conflicts:
+        resolution = conflict.resolution.rstrip("。")
+        if resolution and resolution not in text:
+            text += resolution + "。"
+    return text
+
+
+def summarize(guard, delivery, baseline, blackboard=None):
+    return enrich_summary(_verified_summary(guard, delivery, baseline), blackboard)
+
+
+def _verified_summary(guard, delivery, baseline):
     items = delivery["items"]
     rows = items + ([delivery["alternative"]] if delivery.get("alternative") else [])
     if baseline:
