@@ -26,6 +26,7 @@ __all__ = [
     "QueryPlan",
     "ProductRecallEngine",
     "RecallResponse",
+    "build_compact_rerank_doc",
     "compact_rerank_doc",
 ]
 
@@ -82,6 +83,13 @@ class _Candidate:
 
 _CANONICAL_SUFFIX = re.compile(r"\s*\([a-z0-9_]+\)\s*:")
 _FACET_HEADER = re.compile(r"^\[([a-zA-Z0-9_]+)\]$")
+_HIGHLIGHTS = {"sound_impression": "听感", "pros": "优点", "cons": "缺点"}
+
+
+def build_compact_rerank_doc(structured: str, longtail: str, query_text: str = "", *,
+                             max_chars: int = 350) -> str:
+    """只压缩发给重排器的副本，原文仍供 BM25、向量检索和证据回查。"""
+    return compact_rerank_doc(structured, longtail, query_text, max_chars=max(1, min(350, max_chars)))
 
 
 def compact_rerank_doc(structured: str, longtail: str, query_text: str = "", *, max_chars: int = 500) -> str:
@@ -91,13 +99,21 @@ def compact_rerank_doc(structured: str, longtail: str, query_text: str = "", *, 
 
     s_lines = [line.strip() for line in (structured or "").splitlines() if line.strip()]
     header = s_lines[0] if s_lines else ""
-    core_items = [_CANONICAL_SUFFIX.sub(":", line, count=1).replace(": ", ":") for line in s_lines[1:]]
+    if len(header) > 80:
+        header = header[:52] + "…" + header[-27:]  # 版本名在型号别名之后
+    core_items = []
+    for line in s_lines[1:]:
+        label, _, value = _CANONICAL_SUFFIX.sub(":", line, count=1).partition(":")
+        value = value.strip()
+        if value and value.casefold() not in {"unknown", "null", "未知"}:
+            core_items.append(f"{label}:{value}")
 
     # 从长尾与口碑中提取去重片段，跳过噪声区块；按查询词命中优先，其次保留口碑评价。
-    snippets: list[tuple[bool, str, int]] = []
+    snippets = []
     seen: set[str] = set()
     facet = None
-    for idx, raw in enumerate((longtail or "").splitlines()):
+    query_terms = set(tokens(query_text)) if query_text else set()
+    for raw in (longtail or "").splitlines():
         line = raw.strip()
         if not line:
             continue
@@ -110,61 +126,30 @@ def compact_rerank_doc(structured: str, longtail: str, query_text: str = "", *, 
         if norm in seen:
             continue
         seen.add(norm)
-        snippets.append((facet is not None, norm, idx))
+        hits = len(query_terms.intersection(tokens(norm))) if query_terms else 0
+        snippets.append((hits, facet, norm))
 
-    parts: list[str] = []
-    used = 0
-    if header:
-        head = header[:max_chars]
-        parts.append(head)
-        used = len(head)
-
-    if core_items and used + 2 < max_chars:
-        # 核心规范参数上限约占预算一半，避免宽表挤掉评价片段。
-        core_budget = max_chars - used - 1 if not snippets else min(max_chars - used - 1, max(120, int(max_chars * 0.52)))
-        core_buf: list[str] = []
-        core_len = 0
-        for item in core_items:
-            sep = 1 if core_buf else 0
-            if core_len + sep + len(item) > core_budget:
-                if not core_buf and core_budget >= 16:
-                    core_buf.append(item[:core_budget])
-                    core_len = len(core_buf[0])
-                break
-            core_buf.append(item)
-            core_len += sep + len(item)
-        if core_buf:
-            core_line = "；".join(core_buf)
-            parts.append(core_line)
-            used += 1 + len(core_line)
-
-    if snippets and used + 2 < max_chars:
-        query_terms = set(tokens(query_text)) if query_text else set()
-        if query_terms:
-            ranked = sorted(
-                snippets,
-                key=lambda item: (
-                    -len(query_terms.intersection(tokens(item[1]))),
-                    0 if item[0] else 1,
-                    item[2],
-                ),
-            )
-        else:
-            ranked = sorted(snippets, key=lambda item: (0 if item[0] else 1, item[2]))
-        for _, snippet, _ in ranked:
-            remaining = max_chars - used - 1
-            if remaining < 12:
-                break
-            piece = snippet if len(snippet) <= remaining else snippet[:remaining].rstrip()
-            if not piece:
-                continue
-            parts.append(piece)
-            used += 1 + len(piece)
-
-    result = "\n".join(parts)
-    if not result:
-        return (structured or longtail or "")[:max_chars]
-    return result[:max_chars]
+    # 每类优先取最贴近问题的一条，预留独立空间，避免单条长评挤掉缺点。
+    snippets.sort(key=lambda row: (row[0], bool(row[1])), reverse=True)
+    best = {}
+    for _, facet, text in snippets:
+        best.setdefault(facet, text)
+    highlights = [f"{label}:{best[key][:22]}" for key, label in _HIGHLIGHTS.items() if key in best]
+    remaining = max_chars - len(header) - sum(len(line) + 1 for line in highlights)
+    core = []
+    for item in core_items:
+        if len(item) + 1 <= remaining:
+            core.append(item)
+            remaining -= len(item) + 1
+    parts = [header, "；".join(core), *highlights]
+    for _, facet, text in snippets:
+        if remaining < 12:
+            break
+        if facet in _HIGHLIGHTS and text == best[facet]:
+            continue
+        parts.append(text[:remaining - 1])
+        remaining -= len(parts[-1]) + 1
+    return "\n".join(filter(None, parts))[:max_chars]
 
 
 def _constraints(raw):
@@ -477,6 +462,11 @@ def _ordinal_scores(order, pool, channel):
         pool[key].scores[channel] = float(len(order) - i)
 
 
+async def _inline(function, *args):
+    """测试或外部注入的普通 SQLite 连接只能在其创建线程访问。"""
+    return function(*args)
+
+
 class ProductRecallEngine:
     """传入 SQLite 连接或文件路径。默认离线，live=True 才装配环境中的服务。
 
@@ -490,7 +480,7 @@ class ProductRecallEngine:
                  model_name: str | None = None, cache_path=_LOCAL / "embeddings_cache.sqlite3",
                  parser: QueryParser | None = None, live=False, lenient_unknown_pass=True,
                  joint_feasibility: bool = False, vector_timeout=30., rerank_timeout=1.5,
-                 rerank_top_k: int = 20, rerank_max_chars: int = 500):
+                 rerank_top_k: int = 20, rerank_max_chars: int = 350, excluded_ids=()):
         if type(rerank_top_k) is not int or rerank_top_k < 1:
             raise ValueError("rerank_top_k 必须为正整数")
         if type(rerank_max_chars) is not int or rerank_max_chars < 0:
@@ -518,6 +508,7 @@ class ProductRecallEngine:
         self.rerank_timeout = rerank_timeout
         self.rerank_top_k = rerank_top_k
         self.rerank_max_chars = rerank_max_chars
+        self.excluded_ids = frozenset(excluded_ids)
         self._category_docs: dict[str, dict[str, _DocEntry]] = {}
         self._doc_by_digest: dict[str, _DocEntry] = {}
         self._bm25_cache: OrderedDict[tuple, BM25Okapi] = OrderedDict()
@@ -595,10 +586,19 @@ class ProductRecallEngine:
         lenient = self.lenient if lenient_unknown_pass is None else lenient_unknown_pass
         joint = self.joint_feasibility if joint_feasibility is None else joint_feasibility
         checked, pool = _filter(self.db, plan, lenient, joint)
+        # 排除项不进入向量请求，也不占用有限的重排名额。
+        for key in self.excluded_ids:
+            pool.pop(key, None)
         text = " ".join(plan.soft_query_facets).strip() or plan.raw_query
         if pool and mode != "rule":
             self._populate_docs(plan.category, pool)
         return checked, pool, text
+
+    def probe(self, plan: QueryPlan) -> list[dict]:
+        """反事实计数和澄清只取严格匹配的编号与本地分数，不加载逐版解释或外部服务。"""
+        mode = "bm25" if plan.raw_query else "rule"
+        _, pool, text = self._prepare(plan, mode, False, True)
+        return [dict(version_id=key, scores=pool[key].scores) for key in self._order(pool, text, mode)]
 
     def _semantic_order(self, pool, text, mode):
         if not pool or mode == "rule":
@@ -651,7 +651,7 @@ class ProductRecallEngine:
 
     async def recall(self, query: str | QueryPlan, category: str | None = None, *,
                      mode="hybrid", top_k=10, lenient_unknown_pass=None,
-                     joint_feasibility: bool | None = None) -> RecallResponse:
+                     joint_feasibility: bool | None = None, run_sync=_inline) -> RecallResponse:
         start = time.perf_counter()
         if mode not in _MODES or top_k < 0:
             raise ValueError("召回模式或 top_k 无效")
@@ -663,7 +663,7 @@ class ProductRecallEngine:
             if not category:
                 raise ValueError("文本查询必须指定品类")
             plan = await self.parser.parse(query, category)
-        checked, pool, text = self._prepare(plan, mode, lenient_unknown_pass, joint_feasibility)
+        checked, pool, text = await run_sync(self._prepare, plan, mode, lenient_unknown_pass, joint_feasibility)
         reason = None
         if pool and mode not in ("rule", "bm25"):
             try:
@@ -671,12 +671,12 @@ class ProductRecallEngine:
                     await self.index.score(pool, text)
             except Exception as exc:
                 reason = f"vector_{type(exc).__name__} -> bm25"
-        order = self._order(pool, text, "bm25" if reason else mode)
+        order = await run_sync(self._order, pool, text, "bm25" if reason else mode)
         # 稳定分层，先分配重排名额，重排后仍只允许同一缺失数内部换位。
         if order and mode == "hybrid_rerank" and not reason:
             head = order[:self.rerank_top_k]
             documents = [
-                compact_rerank_doc(pool[k].structured, pool[k].longtail, text, max_chars=self.rerank_max_chars)
+                build_compact_rerank_doc(pool[k].structured, pool[k].longtail, text, max_chars=self.rerank_max_chars)
                 if self.rerank_max_chars > 0 else pool[k].doc
                 for k in head
             ]
@@ -688,4 +688,4 @@ class ProductRecallEngine:
                 order[:len(head)] = sorted(reranked, key=lambda key: len(pool[key].missing))
             except Exception as exc:
                 reason = f"rerank_{type(exc).__name__} -> hybrid"
-        return self._response(plan, mode, top_k, start, checked, pool, text, order, reason)
+        return await run_sync(self._response, plan, mode, top_k, start, checked, pool, text, order, reason)

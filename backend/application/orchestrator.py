@@ -1,137 +1,155 @@
+"""会话排序、运行端口与单轮生命周期。HTTP 和模型实现均在外层装配。"""
 import asyncio
 import time
-from dataclasses import dataclass, field
 
-from .agents import MainAgent
-from .guard import SequencingTracker, Session
+from backend.domain.contracts import HarnessPolicy, QueryTask, TurnDeadline, compute_payload_hash
+from backend.domain.ports import (
+    CancelBus, InMemoryCancelBus, InMemoryRunStore, NoOpTelemetrySink, RunRecord, RunStore,
+    TelemetrySink,
+)
 
-
-@dataclass
-class Run:
-    request: object
-    guard: SequencingTracker
-    events: list = field(default_factory=list)
-    signal: asyncio.Event = field(default_factory=asyncio.Event)
-    task: asyncio.Task | None = None
-    finished: bool = False
-    created: float = field(default_factory=time.monotonic)
-    status: str = "ok"
-
-    def emit(self, name, value):
-        if self.finished or self.guard.cancelled:
-            return
-        if name == "clarify":
-            self.status = "clarify"
-        if name == "ui.patch":
-            self.status = value["status"]
-        common = dict(threadId=self.request.sessionId, runId=self.request.turnId)
-        if name in ("RUN_STARTED", "RUN_FINISHED", "RUN_ERROR"):
-            event = dict(type=name, **common, **value)
-        elif name.startswith("step."):
-            event = dict(
-                type="STEP_STARTED" if name.endswith("start") else "STEP_FINISHED",
-                stepName=value,
-            )
-        else:
-            event = dict(
-                type="CUSTOM",
-                name=name,
-                value=value,
-                criteriaRevision=self.guard.criteria,
-                viewActionRevision=self.guard.view,
-            )
-        self.events.append(event)
-        self.signal.set()
-
-    def stop(self):
-        if self.finished:
-            return
-        self.guard.cancelled = True
-        self.finished = True
-        self.signal.set()
-        self.task.cancel()
+from .agents import DispatchDAG, MainAgent
+from .context import build_context, record_health
+from .delivery import TurnDelivery, resolve_action
+from .funnel import choose_best_clarification, expire_stale_confirmations
+from .memory import hydrate_session
+from .query import candidate_pool
+from .router import is_open_recommendation, pre_route
+from .runtime import Run, TurnGuard
 
 
 class Orchestrator:
-    def __init__(self, catalog, knowledge, model, adapter):
-        self.catalog, self.knowledge, self.model = catalog, knowledge, model
-        self.adapter = adapter
+    def __init__(self, catalog, knowledge, model, adapter, run_store: RunStore | None = None,
+                 cancel_bus: CancelBus | None = None, telemetry: TelemetrySink | None = None,
+                 policy: HarnessPolicy | None = None):
+        self.catalog, self.knowledge, self.model, self.adapter = catalog, knowledge, model, adapter
+        self.run_store = run_store if run_store is not None else InMemoryRunStore()
+        self.cancel_bus = cancel_bus if cancel_bus is not None else InMemoryCancelBus()
+        self.telemetry = telemetry if telemetry is not None else NoOpTelemetrySink()
+        self.policy = policy or HarnessPolicy.default()
         self.sessions = {}
         self.runs = {}
 
-    def start(self, r):
-        runkey = (r.sessionId, r.turnId)
-        now = time.monotonic()
+    def start(self, r, *, memory_ledger=None, preview_handover=None, proposal_id=None, payload_hash=None):
+        key = (r.sessionId, r.turnId)
+        inputs = dict(memoryLedger=memory_ledger, previewHandover=preview_handover,
+                      proposalId=proposal_id, payloadHash=payload_hash)
+        inputs = {k: getattr(r, k, None) if v is None else v for k, v in inputs.items()}
+        digest = compute_payload_hash({
+            k: v.model_dump() if hasattr(v, "model_dump") else v for k, v in inputs.items()
+        })
+        now = time.time()
+        self.run_store.delete_expired(now=now)
         for k, v in list(self.runs.items()):
-            if v.finished and now - v.created > 900:
+            if v.finished and now - v.record.created_at >= 900:
                 self.runs.pop(k)
-        if runkey in self.runs:
-            old = self.runs[runkey]
-            if old.request.model_dump(exclude={"requestId", "cursor"}) != r.model_dump(
-                exclude={"requestId", "cursor"}
-            ):
+        if old := self.runs.get(key):
+            ignore = {"requestId", "cursor"}
+            if old.input_hash != digest or old.request.model_dump(exclude=ignore) != r.model_dump(exclude=ignore):
                 raise ValueError("轮次冲突")
             return old
-        if len(self.runs) >= 512:
-            raise ValueError("请求过多")
-        sessions = {session for session, _ in self.runs}
-        self.sessions = {k: s for k, s in self.sessions.items() if k in sessions}
-        s = self.sessions.setdefault(r.sessionId, Session())
+        if self.run_store.count() >= 512 or self.run_store.get(*key):
+            raise ValueError("请求过多或轮次冲突")
+        active = self.run_store.active_sessions()
+        self.sessions = {k: s for k, s in self.sessions.items() if k in active}
+        deadline = TurnDeadline.from_budget(self.policy.turn_timeout_s)
+        s = self.sessions.get(r.sessionId)
+        if s is None:
+            raw = inputs["memoryLedger"]
+            s = hydrate_session({} if raw is None else raw, self.catalog, self.knowledge)
         if r.criteriaRevision < s.criteria or r.viewActionRevision < s.view:
             raise ValueError("页面已更新，请重新确认具体型号")
+        if s.ledger.catalogRevision != self.catalog.revision:
+            s.ledger = hydrate_session(s.ledger, self.catalog, self.knowledge).ledger
+        ledger = expire_stale_confirmations(s.ledger, r.criteriaRevision, self.catalog.revision)
+        route = pre_route(
+            r.message, r.pageSnapshot, ledger, inputs["previewHandover"],
+            criteria_revision=r.criteriaRevision, catalog_revision=self.catalog.revision,
+            proposal_id=inputs["proposalId"], payload_hash=inputs["payloadHash"],
+        )
         for (session, _), run in self.runs.items():
             if session == r.sessionId:
                 run.stop()
+        self.sessions[r.sessionId] = s
         s.loops.last.clear()
         s.view, s.criteria = r.viewActionRevision, r.criteriaRevision
-        guard = SequencingTracker(
-            s,
-            s.view,
-            s.criteria,
-            self.catalog.revision,
-            active_revision=lambda: self.catalog.revision,
-        )
-        run = Run(r, guard)
-        self.runs[runkey] = run
-        run.task = asyncio.create_task(self.execute(run))
+        guard = TurnGuard(s, s.view, s.criteria, self.catalog.revision, policy=self.policy,
+                          deadline=deadline, active_revision=lambda: self.catalog.revision)
+        run = Run(r, guard, self.run_store, RunRecord(*key), ledger, route, digest)
+        self.run_store.put(run.record)
+        self.runs[key] = run
+        loop = asyncio.get_running_loop()
+        run.unsubscribe = self.cancel_bus.subscribe(*key, lambda: loop.call_soon_threadsafe(run.stop))
+        run.task = loop.create_task(self.execute(run))
         return run
 
     def cancel(self, r, turn):
+        self.cancel_bus.publish_cancel(r.sessionId, turn)
         if run := self.runs.get((r.sessionId, turn)):
             run.stop()
 
+    async def _dispatch(self, ctx, route, message):
+        if route.kind == "help":
+            ctx.emit("text.delta", route.text)
+        elif route.kind == "confirmation":
+            if task := resolve_action(ctx, route.confirmation):
+                await DispatchDAG(ctx).run(task)
+        elif route.kind == "query":
+            await DispatchDAG(ctx).run(route.task)
+        else:
+            if is_open_recommendation(message):
+                dimension = choose_best_clarification(
+                    await candidate_pool(ctx), ctx.page.criteria, ctx.ledger.askedClarifications,
+                )
+                if dimension:
+                    ctx.emit("clarify", dimension)
+                    return
+                if ctx.model is None:
+                    await DispatchDAG(ctx).run(QueryTask())
+                    return
+            await MainAgent(ctx).run(message)
+
     async def execute(self, run):
-        r = run.request
+        r, g = run.request, run.guard
         run.emit("RUN_STARTED", {})
+        ctx = None
         try:
-            run.guard.current()
-            ctx = self.adapter(
-                self.model,
-                run.guard,
-                r.pageSnapshot,
-                self.catalog,
-                self.knowledge,
-                run.emit,
+            g.current()
+            ctx = self.adapter(self.model, g, r.pageSnapshot, self.catalog, self.knowledge, run.emit)
+            ctx.deadline, ctx.policy = run.deadline, self.policy
+            ctx.ledger, ctx.blackboard = run.ledger, run.blackboard
+            ctx.emit = delivery = TurnDelivery(ctx, run.emit)
+            ctx.context_text, run.health = build_context(
+                ctx.page, ctx.ledger, r.message, history_turns=g.session.turns, policy=self.policy,
             )
-            async with asyncio.timeout(50):
-                await MainAgent(ctx).run(r.message)
-            if run.guard.failed:
-                run.status = "unverified"
-                for role in sorted(run.guard.failed):
-                    run.emit(
-                        "text.delta",
-                        "术语解释暂不可用"
-                        if role == "RAGAgent"
-                        else "查询暂未完成，请重试。",
-                    )
+            async with asyncio.timeout(run.deadline.remaining()):
+                await self._dispatch(ctx, run.route, r.message)
+                await delivery.conclude(r.message, synthesize=run.route.kind == "dag_agent")
+                g.current()
+                run.ledger = delivery.remember(r.turnId, run.route.kind)
+                g.session.ledger = run.ledger
+                g.session.turns += 1
+            if g.failed:
+                run.record.status = "unverified"
+                for role in sorted(g.failed):
+                    run.emit("text.delta", "术语解释暂不可用" if role == "RAGAgent" else "查询暂未完成，请重试。")
+            run.health = ctx.usage.metrics(run.health)
+            run.emit("context.health", run.health.model_dump())
             run.emit("run.end", {"status": run.status})
             run.emit("RUN_FINISHED", {})
+        except asyncio.CancelledError:
+            g.cancelled = True
+            raise
         except Exception as exc:
-            run.guard.diagnose("MainAgent", "run", "执行", exc)
-            run.emit(
-                "RUN_ERROR",
-                dict(message="结果未核验或服务暂不可用，请重试。", code="unverified"),
-            )
+            g.diagnose("MainAgent", "run", "执行", exc)
+            run.record.status = "unverified"
+            run.emit("RUN_ERROR", dict(message="结果未核验或服务暂不可用，请重试。", code="unverified"))
         finally:
-            run.finished = True
-            run.signal.set()
+            run.finish()
+            if run.health:
+                if g.cancelled or run.status == "unverified":
+                    run.health = ctx.usage.metrics(run.health)
+                try:
+                    record_health(run.health, self.telemetry)
+                except Exception as exc:
+                    g.diagnose("MainAgent", "telemetry", "记录", exc)
