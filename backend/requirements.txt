@@ -9,3 +9,5 @@ onnxruntime==1.32.0
 dashscope==2.1.7
 python-dotenv==1.2.1
 pillow==13.0.0
+redis==8.2.1
+prometheus-client==0.27.0

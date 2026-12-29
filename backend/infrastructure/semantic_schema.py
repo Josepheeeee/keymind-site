@@ -156,6 +156,69 @@ SCHEMA_REGISTRY = {
 }
 
 
+def all_field_names(category: str = "keyboard", v3: bool = True) -> tuple[str, ...]:
+    """按品类注册顺序返回内部条件名，金额字段使用分。"""
+    registry = SCHEMA_REGISTRY if v3 else _LEGACY_REGISTRY
+    return tuple(registry[category])
+
+
+def export_criteria_tool_schema(v3: bool = True) -> dict:
+    """导出 catalog_search 参数，排除项和语义查询独立于筛选增量。
+
+    合并增量后的预算区间、数量和并列偏好仍由 SearchCriteria 校验。
+    """
+    # 原有字段表与检索器仍可在仅有标准库的环境使用。
+    from pydantic import TypeAdapter
+
+    from backend.domain.catalog import SearchCriteria
+    from backend.domain.contracts import NegativeExclusion
+
+    specs = {
+        name: SCHEMA_REGISTRY[category][name]
+        for category in SCHEMA_REGISTRY
+        for name in all_field_names(category, v3)
+    }
+    fields = TypeAdapter(SearchCriteria).json_schema()["properties"]
+    changes = {}
+    for name, spec in specs.items():
+        prop = fields[name]
+        # 增量未传的字段沿用当前值，不能套用新建 SearchCriteria 的默认值。
+        prop.pop("default", None)
+        prop.pop("title", None)
+        if name in MONEY_WIRE:
+            bound = "下限" if name == "minFen" else "上限"
+            prop["description"] = f"{spec.dimension}{bound}（人民币整数分）"
+        else:
+            prop["description"] = spec.label
+        if spec.choices:
+            # 保留 Literal 与可空类型，补齐配列、材质和色系数组的枚举。
+            for option in prop.get("anyOf", [prop]):
+                value = option.get("items", option)
+                if value["type"] == "string":
+                    value.setdefault("enum", list(spec.choices))
+        changes[name] = prop
+
+    return {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["changes"],
+        "properties": {
+            "changes": {
+                "type": "object",
+                "description": "仅传需要修改的筛选条件，可空字段用 null 撤销。",
+                "additionalProperties": False,
+                "properties": changes,
+            },
+            "semanticQuery": {"type": "string", "description": "用于语义召回的原话"},
+            "negativeExclusions": {
+                "type": "array",
+                "items": NegativeExclusion.model_json_schema(),
+                "description": "用户明确排除的条件或商品版本",
+            },
+        },
+    }
+
+
 def _terms(text):
     for part in re.findall(r"[a-z]+|\d+%?|[\u4e00-\u9fff]+", text.casefold()):
         if part.isascii():
