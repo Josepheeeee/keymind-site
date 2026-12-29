@@ -996,5 +996,521 @@
     "status": "published",
     "revoked": false,
     "simulated": false
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "layout-foldable",
+    "category": "键盘",
+    "title": "折叠键盘怎么检查铰链和展开后的平稳度？",
+    "keywords": [
+      "折叠键盘",
+      "折叠便携",
+      "三折键盘",
+      "对折键盘",
+      "铰链",
+      "折痕",
+      "折叠尺寸",
+      "折叠处",
+      "折缝"
+    ],
+    "summary": "选折叠键盘要量两组尺寸，合起来能否塞进包里，展开后能否在小桌板上放稳。铰链附近的按键可能和惯用键盘有差别，买前放大键位图看看折缝经过哪里。",
+    "body": "先对照收纳时的长、宽、厚，再核对展开后的占地和防滑支点有没有超出桌面。有的三折款在两处铰链附近也做了支撑，试用时把键盘完全展开，放在平整硬面，交替按两端和折缝旁的键，看看会不会晃。检查常用字母有没有缩窄或分得太开。铰链能开合多少次，需要单独的耐久测试依据。",
+    "claimIds": [
+      "layout-foldable"
+    ],
+    "supportingSourceIds": [
+      "iclever-bk08",
+      "keymind-spec"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "layout-f13-nav",
+    "category": "键盘",
+    "title": "多一颗 F13，能补上缺少的编辑导航键吗？",
+    "keywords": [
+      "F13",
+      "F13键",
+      "F13配列",
+      "编辑导航区",
+      "六键区",
+      "导航六键",
+      "Insert",
+      "Home键",
+      "End键",
+      "PgUp",
+      "PgDn",
+      "上下翻页键"
+    ],
+    "summary": "F13 是顶排可多出的一颗功能键。键盘有 F13，也可能没有单独的插入、行首或翻页键。如果想拿它补一个常用操作，先查能否改键和软件是否接受。",
+    "body": "对着键位图，把 Insert、Delete、Home、End、PgUp 和 PgDn 逐个圈出来。缺的键再去查组合键表。若只缺一个经常用的 Home，可以确认固件能否把 F13 那个位置设为 Home。若想直接把 F13 设成软件快捷键，则到应用的快捷键设置里试着录入，两种做法用到的功能不同。",
+    "claimIds": [
+      "layout-f13-nav"
+    ],
+    "supportingSourceIds": [
+      "qmk-keycodes",
+      "ck-pcb-layout"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-posture",
+    "source": "docs/商品详细参数采集规范.md#§2",
+    "passageId": "ergo-desk-height",
+    "category": "键盘",
+    "title": "加了厚桌垫，怎么重新调桌椅和键盘高度？",
+    "keywords": [
+      "桌面高度",
+      "桌椅高度",
+      "键盘高度调节",
+      "桌垫",
+      "厚桌垫",
+      "手腕姿势",
+      "腕部姿势",
+      "肘部高度",
+      "手腕上翘",
+      "工位高度"
+    ],
+    "summary": "加桌垫后，键盘和手肘的相对高度可能变了。按平时坐姿把手放到字母键上，看看肩膀能否放松、手腕能否顺着前臂自然伸直，再决定调桌椅还是换薄垫。",
+    "body": "比较键盘本身时，先移开桌垫，在同一硬桌面量前排键面离桌多高。实际试用时铺回常用桌垫，让手肘自然靠近身体，和键盘大致齐高。看看打字时是否耸肩，手腕是否往上翘。每次只调桌高、椅高或脚撑中的一项，打一段常用文字后再看。不同坐姿和桌椅组合没有统一的合适高度。",
+    "claimIds": [
+      "ergo-desk-height"
+    ],
+    "supportingSourceIds": [
+      "osha-keyboard",
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "gasket-compression",
+    "category": "键盘",
+    "title": "垫片压缩量怎么影响按键下沉的余量？",
+    "keywords": [
+      "垫片压缩量",
+      "垫片厚度",
+      "压缩余量",
+      "预压量",
+      "垫片硬度",
+      "垫片太厚",
+      "垫片材质",
+      "Gasket 压缩"
+    ],
+    "summary": "垫片合壳时就会被压住一部分，打字时能再压多少还得看剩下的空间。想换更软的垫片，先量原件厚度、核对槽深，再看内胆下方有没有被底棉顶住。",
+    "body": "比较两套垫片，可以先记下材料、硬度和没受压时的厚度，再查合壳后留给垫片的实际间隙（mm），用原厚度减去受压后的厚度，就是压缩量。只换更厚的垫片，装好时可能已经压得很紧。组装按厂商顺序均匀锁紧，别靠松螺丝找手感。试按中间和四角，若一边先碰底，还要查垫片是否跑位或填充过厚。",
+    "claimIds": [
+      "gasket-compression"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "ck-sat75x",
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "side-underglow",
+    "category": "键盘",
+    "title": "侧灯和底灯能分开调吗，关掉会影响按键背光吗？",
+    "keywords": [
+      "侧灯",
+      "底灯",
+      "侧边灯",
+      "侧边灯带",
+      "底部灯带",
+      "底部氛围灯",
+      "底部灯光",
+      "氛围光",
+      "Underglow",
+      "独立控灯"
+    ],
+    "summary": "侧灯沿着机身边缘发光，底灯主要把光投到桌面，逐键背光则照向各个按键。晚上想只留按键亮着，买前重点看边缘和底部能否单独关闭，别只看灯效总数。",
+    "body": "可以让卖家在暗处演示，先只开按键背光，再单独点亮机身边缘和底部，看看桌面反光和侧面亮度能不能接受。QMK 可以把底灯与按键灯分成不同类别，成品是否提供独立开关还要看具体固件。若你白天和晚上用不同亮度，再核对各区能否分别调暗，以及重连后是否还保留上次设置。",
+    "claimIds": [
+      "side-underglow"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "qmk-rgb-matrix"
+    ]
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "linux-compat",
+    "category": "键盘",
+    "title": "Linux、平板和手机上能打字，就能改键吗？",
+    "keywords": [
+      "Linux",
+      "安卓平板",
+      "Android",
+      "iPad",
+      "iPadOS",
+      "iOS",
+      "平板改键",
+      "手机改键",
+      "手机键盘",
+      "移动端驱动",
+      "系统兼容",
+      "基础输入"
+    ],
+    "summary": "在 Linux 电脑、平板或手机上能正常输入，只能说明基础打字可用。想在这些设备上改键、录宏或升级固件，要分开核对系统版本、浏览器和厂商开放的功能。",
+    "body": "先按自己的设备试连接、切换输入法和常用快捷键，再查配置工具支持哪些平台。例如 Keychron 的 Launcher 介绍列出 Linux 上的改键、宏和灯光设置，更新指南则另列适用系统。若平板是唯一设备，买前确认能否直接打开配置页并选中键盘。只有电脑能设置时，再看能否先写入键盘、带回平板使用。",
+    "claimIds": [
+      "linux-compat"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-launcher-guide",
+      "kc-q1-he"
+    ]
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "knob-screen-power",
+    "category": "键盘",
+    "title": "旋钮带屏版会多耗多少电，固件还能放下新功能吗？",
+    "keywords": [
+      "带屏续航",
+      "带屏功耗",
+      "小屏耗电",
+      "旋钮耗电",
+      "开屏续航",
+      "常亮耗电",
+      "屏幕功耗",
+      "固件空间",
+      "固件占用",
+      "程序空间",
+      "固件容量"
+    ],
+    "summary": "选带旋钮和小屏的键盘，要分别看续航与固件空间。开屏多久、亮度多高会影响耗电，菜单和显示功能还要占用程序空间。只看多了一个旋钮，算不出少用几小时。",
+    "body": "先查旋钮负责哪些操作，转动时会不会点亮显示区、多久自动熄屏。用相同连接、灯光和打字时长对比开屏与关屏的续航，别把两版的全部差距都归给旋钮。想自己加菜单或动画，再看主控可用空间和编译后的固件大小。例如 QMK 的 AVR 指南就提到，精简显示代码可以腾出程序空间。",
+    "claimIds": [
+      "knob-screen-power"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "qmk-avr",
+      "zmk-power",
+      "ep-glyph",
+      "qmk-encoder"
+    ]
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "detachable-cable",
+    "category": "键盘",
+    "title": "键线分离的键盘，换根 USB-C 线为什么只能充电？",
+    "keywords": [
+      "出线口",
+      "走线槽",
+      "出线方向",
+      "只充电不打字",
+      "数据线",
+      "USB-C线",
+      "插头外壳",
+      "键线分离接口",
+      "键线分离的出线口",
+      "键线分离的线",
+      "线材规格",
+      "换数据线",
+      "USB-C 线"
+    ],
+    "summary": "键线分离方便把线留在桌上，换线时要同时看数据传输和插头尺寸。键盘接口如果藏在凹槽里，插头外壳太宽，接口形状对得上也可能插不到底。",
+    "body": "从键盘背面或底部的照片找出线口，看看线要往左、右还是正后方走。贴墙摆放时，给插头尾部和转弯留出位置，量线长也要沿实际走线量。想插线打字，先确认键盘有有线输入档，再选两端接口合适、支持传数据的线。换线后若只有充电灯亮，先用原装数据线直连电脑对照，别硬推卡在凹槽口的插头。",
+    "claimIds": [
+      "detachable-cable"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-cables"
+    ]
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "replaceable-battery",
+    "category": "键盘",
+    "title": "经常出门，选可换干电池还是内置锂电池？",
+    "keywords": [
+      "干电池",
+      "可换电池",
+      "换电池",
+      "内置锂电",
+      "备用电池",
+      "换电式",
+      "电池仓"
+    ],
+    "summary": "出差怕中途没电，选有电池仓的款式可以带一组匹配的备用电池。内置锂电款省去随身带电池的麻烦，但要确认怎么补电、没电时能否插线继续工作。",
+    "body": "先看底部有没有用户可以打开的电池仓，按说明书核对电池类型、规格和节数。能换干电池的键盘也要单独查是否允许装充电电池，不要给一次性干电池充电。选内置款时，查充电接口、充满所需时间和日后换电池的维修渠道。比较续航要对齐使用时长和灯光设置，包装上一边写月数、一边写小时数时尤其要看测试条件。",
+    "claimIds": [
+      "replaceable-battery"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keymind-spec",
+      "nuphy-power",
+      "energizer-care"
+    ]
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "barebone-kit",
+    "category": "键盘",
+    "title": "买准系统，怎么列一张不漏件的补购清单？",
+    "keywords": [
+      "准系统",
+      "补购清单",
+      "无轴无帽",
+      "缺件清单",
+      "套件缺件",
+      "Barebone 套件",
+      "准系统清单",
+      "准系统配件"
+    ],
+    "summary": "买准系统时，把已经装好的、盒里另放的、需要自己买的分成三列。除了轴体和键帽，最容易漏掉的是长键用的配件、连接线，以及无线版的接收器。",
+    "body": "从选定版本的装箱单开始，勾出外壳、电路板、定位板和装配件，确认是否已经组好、是否需要焊接。照准备使用的键位图数一遍轴位，别把旋钮算作普通轴。逐个核实空格、回车和长 Shift 的卫星轴及钢丝是否随附，再对照键帽覆盖图补齐特殊尺寸。把确认缺的列入预算，清单没写的先问清，避免同一零件买两次。",
+    "claimIds": [
+      "barebone-kit"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "km-aftersales",
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "km-review",
+    "source": "docs/商品详细参数采集规范.md#§7",
+    "passageId": "office-quiet-guide",
+    "category": "键盘",
+    "title": "开放式办公室选键盘，怎么判断会不会打扰同事？",
+    "keywords": [
+      "办公室键盘",
+      "办公静音",
+      "开放式办公室",
+      "工位噪声",
+      "办公室选键盘",
+      "同事嫌吵",
+      "办公键盘"
+    ],
+    "summary": "工位挨得近，可以先筛带静音设计的版本，再找同款整机的声级实测。试打时别只敲字母，反复按几次空格、回车和退格，听听旁边的人最容易听见哪一声。",
+    "body": "把候选款的轴体、键帽、填充和大键配置对上实测那一版。比较 dBA 时先看话筒距离、办公室背景声、敲击力度和统计方式，平均值别拿去和另一把的峰值比。有条件就让同事坐在相邻工位，听一段正常速度的输入，再试会议中常用的快捷键。只有试听时可以挑音色，无法据此保证在工位上有多安静。",
+    "claimIds": [
+      "office-quiet-guide"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "keymind-spec"
+    ]
+  },
+  {
+    "sourceId": "km-review",
+    "source": "docs/商品详细参数采集规范.md#§7",
+    "passageId": "dorm-quiet-guide",
+    "category": "键盘",
+    "title": "宿舍熄灯后还要打字，怎么找出吵到室友的声音？",
+    "keywords": [
+      "宿舍键盘",
+      "宿舍夜间",
+      "宿舍熄灯",
+      "室友",
+      "夜间打字",
+      "寝室",
+      "桌面振动",
+      "深夜打字"
+    ],
+    "summary": "宿舍夜里打字，先分辨室友听见的是某个键回弹时的响声，还是敲击带着桌面一起响。换桌垫、放轻手法和检查大键可以分开试，看看哪一步真能减轻打扰。",
+    "body": "和室友约在休息前试一次。键盘和座位不动，先按平时力度打一小段，再把同一段轻敲一遍。接着只换桌垫，听低沉的桌面响声有没有变。若只有空格突出，就分别轻按中间和两端，检查松手时有没有杂响。还可以关掉会打扰人的灯效。不同宿舍的桌子和背景声差别很大，不能预先许诺垫上桌垫能降低多少分贝。",
+    "claimIds": [
+      "dorm-quiet-guide"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "keymind-spec"
+    ]
+  },
+  {
+    "sourceId": "km-board",
+    "source": "docs/商品详细参数采集规范.md#§4.1",
+    "passageId": "fps-gaming-guide",
+    "category": "键盘",
+    "title": "玩 FPS 选键盘，怎么试急停和多键操作？",
+    "keywords": [
+      "FPS",
+      "射击游戏",
+      "竞技键盘",
+      "游戏选键盘",
+      "急停",
+      "低灵敏度",
+      "游戏走位",
+      "蹲跳"
+    ],
+    "summary": "玩射击游戏，先给鼠标留够横向移动的位置，再用常玩的走位组合检查会不会漏键。想练急停，除了看第一次按下的响应速度，也要看松开方向键后多久能识别。",
+    "body": "按平时的鼠标灵敏度在桌上试一次大幅转身，看看鼠标会不会碰到键盘。接着在常用连接模式下同时试移动、蹲下和跳跃，观察松开其中一个键时其余动作是否保持。看评测时找按下与释放各自的延迟和测试方法。磁轴支持快速触发时可单独调整方向键，再试轻微抬手会不会意外停步。单看最高回报率无法判断这些表现。",
+    "claimIds": [
+      "fps-gaming-guide"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "keymind-spec",
+      "woot-scan",
+      "wooting.io-rt"
+    ]
+  },
+  {
+    "sourceId": "km-posture",
+    "source": "docs/商品详细参数采集规范.md#§2",
+    "passageId": "typing-ergo-guide",
+    "category": "键盘",
+    "title": "长时间码字或编程，试键盘该打哪段内容？",
+    "keywords": [
+      "长时间打字",
+      "码字",
+      "编程键盘",
+      "程序员",
+      "写代码",
+      "长文输入",
+      "打字累",
+      "程序员键盘"
+    ],
+    "summary": "长时间写文章或代码，试打时带上一小段自己常改的文字。除了连续打字，还要反复选中、删改、输入括号，看看哪只手需要频繁挪动，手腕会不会越打越翘。",
+    "body": "先按常用坐姿摆好键盘，放松肩膀，让手腕和前臂自然对齐。用同一段内容比较两款，留意小指按住 Shift 时够不够得到符号键，光标移动和删除是否需要反复换层。再试轻按和按到底两种力度，结合压力曲线分清是起步费劲还是触底偏重。有可调脚撑时，最后换一档再试。短时间的手感和标称克数都无法保证长时间舒适。",
+    "claimIds": [
+      "typing-ergo-guide"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "km-switch",
+      "osha-keyboard"
+    ]
+  },
+  {
+    "sourceId": "keymind-spec",
+    "source": "docs/商品详细参数采集规范.md#§2–7",
+    "passageId": "portable-keyboard",
+    "category": "键盘",
+    "title": "出差或去图书馆，键盘连包带线怎么估算负担？",
+    "keywords": [
+      "出差键盘",
+      "便携键盘",
+      "图书馆",
+      "通勤键盘",
+      "随身携带",
+      "收纳包",
+      "装包尺寸",
+      "旅行键盘"
+    ],
+    "summary": "挑随身带的键盘，先量包里真正能用的空间，再把保护套、线材和接收器一起算进携带重量。带到图书馆还要试试，小桌板上能不能同时摆下电脑和键盘。",
+    "body": "用毫米记下带键帽整机的长、宽和最高处，套上保护套后再量一遍，尤其留意凸起的旋钮会不会被压住。例如 Keychron V3 Max 用 ABS 塑料机身，成品仍有约 895 克。估算时用装好轴帽的净重，另加随身配件，别把快递包装也算进去。无线款查接收器有无收纳位，去图书馆时还要留意实际敲击声。出发前用随身设备试一次连接，确认不带转接头也能输入，或把缺的配件一起装包。",
+    "claimIds": [
+      "portable-keyboard"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "km-review",
+      "www.keychron.com-v3"
+    ]
+  },
+  {
+    "sourceId": "km-aftersales",
+    "source": "docs/商品详细参数采集规范.md#§3",
+    "passageId": "warranty-checklist",
+    "category": "键盘",
+    "title": "键盘开箱验机，要查哪些质保条款和凭证？",
+    "keywords": [
+      "开箱验机",
+      "质保条款",
+      "质保凭证",
+      "保修凭证",
+      "保修例外",
+      "开箱检查",
+      "验机清单",
+      "质保范围"
+    ],
+    "summary": "下单前先查销售地区、质保范围和自行拆装的例外。开箱时把型号、配件和原始状态留个记录，用原装配置逐键试过再换轴，遇到问题更容易说清楚。",
+    "body": "先核对购买渠道和适用地区，查清质保从哪天算，电池、外观瑕疵和自行改装各按什么条款处理。保留订单、购买凭证和对应版本的条款。到货后对照装箱单清点配件，检查外壳和接口，再用原配线和随附接收器分别试输入。发现异常就记录键位、连接档和复现步骤，先联系官方售后。不同地区和版本的期限要分别确认。",
+    "claimIds": [
+      "warranty-checklist"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-review",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "km-review",
+    "source": "docs/商品详细参数采集规范.md#§7",
+    "passageId": "spec-conflict-check",
+    "category": "键盘",
+    "title": "官网、详情页和评测的参数对不上，信哪一份？",
+    "keywords": [
+      "参数冲突",
+      "参数不一致",
+      "参数对不上",
+      "规格冲突",
+      "官网和评测",
+      "详情页写错",
+      "版本不符",
+      "待复核"
+    ],
+    "summary": "官网和评测数字不一致，先对型号后缀、销售版本和测试条件。官方标称值和独立实测可以分别保留。同一条件下还有冲突，就把两份依据留下，等进一步核实。",
+    "body": "例如官网写的是有线档的最高回报率，评测用的是蓝牙档，两组数据可以同时成立。先对照包装和型号，再查同版说明书、固件、单位及测量方法。把两边的原文、链接、截图日期和对应条件一起保存。若同一项仍对不上，向厂商查证，结果明确前标为待复核。不能挑更好看的数字，或取两者的平均值当成新参数。",
+    "claimIds": [
+      "spec-conflict-check"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-version"
+    ]
   }
 ]

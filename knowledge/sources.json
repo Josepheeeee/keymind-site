@@ -638,5 +638,725 @@
     "verificationStatus": "verified",
     "notes": "仅说明弹性支撑原理，不把这一款的垫片设计套用到其他板簧定位板。",
     "url": "https://shop.wuquestudio.com/products/tata80-add-on-1"
+  },
+  {
+    "sourceId": "dygma-layout",
+    "sourceType": "official_doc",
+    "publisher": "Dygma",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "文中演示 65% 的独立方向键、60% 的方向层及 40% 的数字层。正交键区按网格对齐，列交错设计把各列前后错开，后者既有一体式也有分体式。",
+    "verificationStatus": "verified",
+    "notes": "采用键位示意和层切换例子，不将一种默认键位或适应体验推广到其他产品。",
+    "url": "https://dygma.com/blogs/ergonomics/weird-keyboards-101-sizes-layouts-explained"
+  },
+  {
+    "sourceId": "kc-size-guide",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "指南按保留键区比较键盘大小。美式全尺寸范例为 104 键，96% 保留数字区，TKL 保留独立导航区，75% 收紧方向与导航区，65% 和 60% 将部分功能放到组合键上。建议给鼠标留出实测空间。",
+    "verificationStatus": "verified",
+    "notes": "按常见布局选型，键数、宽度及组合键以对应版本为准。",
+    "url": "https://www.keychron.com/blogs/news/keyboard-size-layout-buying-guide/"
+  },
+  {
+    "sourceId": "akko-compact",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "会计选购指南举出全尺寸 108 键、96% 和 98 键的 1800 紧凑布局。文中 98 键示例给字母区、方向区与数字区留出了分隔。",
+    "verificationStatus": "verified",
+    "notes": "这里的 98 指示例键数。厂商百分比与 1800 名称没有统一的键数和间距保证，不采信效率承诺。",
+    "url": "https://en.akkogear.com/blog-the-best-mechanical-keyboard-for-an-accountant/"
+  },
+  {
+    "sourceId": "rapoo-1800",
+    "sourceType": "official_doc",
+    "publisher": "RAPOO",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "1800 名称源于 Cherry G80-1800。经典款保留全键并收紧键区间距，现代紧凑款可能删并按键，98 键是文中的一种示例。",
+    "verificationStatus": "verified",
+    "notes": "仅描述布局沿革，不把示例键数、宽度或分区间距当作统一标准。",
+    "url": "https://shop.rapoo.com/blogs/keyboard-guides/1800-keyboard-compact-guide"
+  },
+  {
+    "sourceId": "kc-southpaw",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Southpaw 系列将数字区放到左边，示例是左手录入表格数字，右手操作鼠标切换单元格。",
+    "verificationStatus": "verified",
+    "notes": "只采纳键位和操作示例，具体版本能否改键需另查。",
+    "url": "https://www.keychron.com/collections/southpaw-keyboards"
+  },
+  {
+    "sourceId": "kc-pad-guide",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "外接数字键盘独立连接。文中 Q0 Max 的数字区旁另有 M1 至 M5 宏键，使用网页配置时要有线连接。",
+    "verificationStatus": "verified",
+    "notes": "数字键与可编程按键是两项能力，不能把示例的改键方式套给其他副键盘。",
+    "url": "https://www.keychron.com/blogs/news/do-you-need-a-number-pad"
+  },
+  {
+    "sourceId": "kinesis-360",
+    "sourceType": "official_doc",
+    "publisher": "Kinesis",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Advantage360 有线款的左右键区可以分开、旋转，内侧抬升有三档。字母键区呈碗状，拇指区含回车、空格等键。清单分列主线和两半之间的连接线。",
+    "verificationStatus": "verified",
+    "notes": "只描述该有线版本的几何形态、键位与线材，不推断个体适应性和保健效果。",
+    "url": "https://kinesis-ergo.com/shop/adv360/"
+  },
+  {
+    "sourceId": "kinesis-tilt",
+    "sourceType": "official_doc",
+    "publisher": "Kinesis Gaming",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "TKO 示例中撑起后缘为正倾角，撑起靠近使用者的前缘可形成负倾角。",
+    "verificationStatus": "verified",
+    "notes": "用于区分前后倾斜方向，未验证其他键盘是否支持同样的调节方式。",
+    "url": "https://gaming.kinesis-ergo.com/ergonomics/"
+  },
+  {
+    "sourceId": "razer-tartarus",
+    "sourceType": "official_doc",
+    "publisher": "Razer",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Tartarus Pro 将可编程键和可分配导航或其他命令的八向拇指方向键集中在游戏键区，可通过侧键切换配置。",
+    "verificationStatus": "verified",
+    "notes": "以该版本说明游戏副键盘的控制布局，不能推断其他机型的映射和游戏兼容性。",
+    "url": "https://www.razer.com/newsroom/product-news/experience-superior-control-with-every-keystroke-on-the-razer-tartarus-pro"
+  },
+  {
+    "sourceId": "iclever-bk08",
+    "sourceType": "official_doc",
+    "publisher": "iClever",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "BK08 采用两处铰链实现三折，展开后铰链处的支撑及两端防滑设计用于稳定键盘。",
+    "verificationStatus": "verified",
+    "notes": "仅用作折叠和支撑方式的实例，不推算铰链寿命。",
+    "url": "https://tech.iclever.com/products/BK08-Portable-Tri-folding-Bluetooth-Keyboard-with-Touchpad"
+  },
+  {
+    "sourceId": "qmk-keycodes",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "基础键码表分别列出 F13、Insert、Delete、Home、End、Page Up 与 Page Down。部分键码的系统支持栏不同。",
+    "verificationStatus": "verified",
+    "notes": "键码表说明固件可表达的输入，不保证某款键盘有独立键或应用支持指定快捷键。",
+    "url": "https://docs.qmk.fm/keycodes"
+  },
+  {
+    "sourceId": "ck-pcb-layout",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "电路板列表分别标识退格和右 Shift 支持标准或分裂键位的情况。Vida 有两种选择，BastionTKL 系列另列 F12、F13 和组合板版本。",
+    "verificationStatus": "verified",
+    "notes": "按具体板号查看可用键位，定位板和键帽需另外核实。",
+    "url": "https://collab.cannonkeys.com/designers/keyboards/pcb-resources/"
+  },
+  {
+    "sourceId": "osha-keyboard",
+    "sourceType": "official_doc",
+    "publisher": "OSHA",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "键盘高度与座椅、桌面需一起调整，肘部靠近身体并大致与键盘齐高，肩膀放松，手腕和前臂保持自然对齐。",
+    "verificationStatus": "verified",
+    "notes": "用于桌面摆放与试用，不提供固定的最佳高度或疾病预防承诺。",
+    "url": "https://www.osha.gov/etools/computer-workstations/components/keyboards"
+  },
+  {
+    "sourceId": "akko-mounts",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Bottom Mount 将内胆沿底壳边缘对孔固定。Integrated Mount 把上壳与定位板从同一块材料加工出来。",
+    "verificationStatus": "verified",
+    "notes": "区分板边固定与整个上框一体成型，手感不作保证。",
+    "url": "https://akkogear.eu/blogs/news/keyboard-mounting-style"
+  },
+  {
+    "sourceId": "ck-bakeneko",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Bakeneko 将硅胶圈绕内胆一周，退格键稳定器旁空间较小，胶圈靠摩擦固定组件，内胆最后落在壳内支点上。",
+    "verificationStatus": "verified",
+    "notes": "仅说明整圈胶圈的安装实例。",
+    "url": "https://docs.cannonkeys.com/bakeneko/"
+  },
+  {
+    "sourceId": "kbd-aepex",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Aepex 60 在定位板角落安装硅胶豆，上下壳夹紧后形成点状支撑。",
+    "verificationStatus": "verified",
+    "notes": "只描述硅胶豆所在位置和装配方式。",
+    "url": "https://kbdfans.com/products/aepex-60"
+  },
+  {
+    "sourceId": "kbd-tofu-mounts",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "TOFU Jr 按板型可选上盖固定或硅胶套支撑，TOFU60 和 TOFU65 的 2.0 版另有硅胶碗方案。",
+    "verificationStatus": "verified",
+    "notes": "同系列各代可用部件有差别。",
+    "url": "https://kbdfans.com/blogs/news/tofu-universe"
+  },
+  {
+    "sourceId": "kbd-tofu60-plate",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "TOFU60 3.0 列有热插拔及焊接等电路板，无定位板装配说明指定配合焊接版。",
+    "verificationStatus": "verified",
+    "notes": "不推定同系列其他板号支持无板。",
+    "url": "https://kbdfans.com/products/tofu60-3-0"
+  },
+  {
+    "sourceId": "qk-evo80",
+    "sourceType": "official_doc",
+    "publisher": "Qwertykeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Evo80 的碰珠机构配合磁吸连接器，可按压抬起开壳，内胆另用蝶形板簧及垫片。",
+    "verificationStatus": "verified",
+    "notes": "壳体闭合、内部连接与内胆支撑分别看。",
+    "url": "https://www.qwertykeys.com/products/evo80"
+  },
+  {
+    "sourceId": "ck-ripple",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Ripple 的 USB 子板对准壳体开孔，使用 JST 线连接主板。热插拔版装轴时让电路板平放或用手指托住背面轴座。",
+    "verificationStatus": "verified",
+    "notes": "仅适用于可接触电路板的组装步骤。",
+    "url": "https://docs.cannonkeys.com/ripple-guide/"
+  },
+  {
+    "sourceId": "ck-sat75x",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Sat75 X 装配指南要求在垫片槽放入垫片，初装保留支撑件，对角交替装回螺丝以使垫片受压更均匀。",
+    "verificationStatus": "verified",
+    "notes": "不推广具体螺丝数量或扭矩。",
+    "url": "https://docs.cannonkeys.com/sat75-x/"
+  },
+  {
+    "sourceId": "kl-plates",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "同厚度下 PP、PC、POM 较易弯，PC 和 POM 的音色示例偏低沉，PC 常见透光款。FR4 为玻纤环氧层压板，碳纤维铺层影响刚性。铝较挺，黄铜和钢更硬，钢板可能有余响。",
+    "verificationStatus": "verified",
+    "notes": "对照材料趋势，不把原料模量当成整机挠度或声音实测。",
+    "url": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials"
+  },
+  {
+    "sourceId": "kbd-class60-plates",
+    "sourceType": "official_doc",
+    "publisher": "KBDfans",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Class60 V2 的 MX 定位板可选铝全板或半板，另有黄铜全板和铜全板。厂方推荐铝半板配焊接电路板。",
+    "verificationStatus": "verified",
+    "notes": "只作同材质不同覆盖范围的装配示例。",
+    "url": "https://kbdfans.com/products/class60-v2-accessories"
+  },
+  {
+    "sourceId": "mb-pegasus",
+    "sourceType": "official_doc",
+    "publisher": "MelonBred",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Pegasus 设计者说明一体式半板的用意是让字母区更容易下弯，同时在修饰键保留支撑。",
+    "verificationStatus": "verified",
+    "notes": "只作半板分区支撑的设计实例。",
+    "url": "https://www.melonbred.dev/keyboards/pegasus"
+  },
+  {
+    "sourceId": "mg-case-finishes",
+    "sourceType": "official_doc",
+    "publisher": "MonsGeek",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "ABS 是常见的塑料壳材料，塑料壳常用注塑，表面也能喷液体漆。铝件可压铸或数控切削。阳极氧化增厚氧化层，电泳靠电场沉积漆膜，喷粉加热成膜，表面准备和固化会影响效果。",
+    "verificationStatus": "verified",
+    "notes": "仅比较工艺差异，不以名称排耐刮程度。",
+    "url": "https://www.monsgeek.com/blog/what-does-a-keyboard-case-actually-change-plastic-aluminum-and-finishes/?wmc-currency=USD"
+  },
+  {
+    "sourceId": "meletrix-mesh",
+    "sourceType": "official_doc",
+    "publisher": "Meletrix",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Zoom64 产品页将 220 目阳极工艺与另一种表面处理并列展示。",
+    "verificationStatus": "verified",
+    "notes": "目数标注只作工艺描述示例。",
+    "url": "https://meletrix.com/products/zoom64-mystic-ink"
+  },
+  {
+    "sourceId": "komaspec-powder",
+    "sourceType": "official_doc",
+    "publisher": "Komaspec",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "金属零件静电喷粉后加热固化，粉末涂层可做不同颜色和纹理。",
+    "verificationStatus": "verified",
+    "notes": "仅引用通用金属表面处理过程。",
+    "url": "https://www.komaspec.com/about-us/blog/surface-finishing-for-sheet-metal-parts/"
+  },
+  {
+    "sourceId": "qk-neo60-weight",
+    "sourceType": "official_doc",
+    "publisher": "Qwertykeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Neo60 Cu 的底壳和配重分开说明，配重使用镜面 PVD 不锈钢。",
+    "verificationStatus": "verified",
+    "notes": "不据此推断其他配重基材或表面耐磨性。",
+    "url": "https://www.qwertykeys.com/products/neo60-cu-custom-mechanical-keyboard-1"
+  },
+  {
+    "sourceId": "decorinox-care",
+    "sourceType": "official_doc",
+    "publisher": "Decorinox",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "不锈钢表面应先区分指印与划伤，拉丝面顺纹轻擦，镜面侧光检查，磨料可能磨去 PVD 表面颜色。",
+    "verificationStatus": "verified",
+    "notes": "限不锈钢表面，一体电子设备以厂方养护说明为准。",
+    "url": "https://www.decorinox.bg/en/journal/cleaning-decorative-steel/"
+  },
+  {
+    "sourceId": "lofree-edge",
+    "sourceType": "official_doc",
+    "publisher": "Lofree",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Edge 标注碳纤维上盖和半固态铸造镁合金底壳，整机标称 485 g。",
+    "verificationStatus": "verified",
+    "notes": "仅用于区分轻量化用料与整机规格。",
+    "url": "https://www.lofree.co/products/edge-mechanical-keyboard"
+  },
+  {
+    "sourceId": "gateron-socket-v2",
+    "sourceType": "official_doc",
+    "publisher": "Gateron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Hot swap 2.0 轴座 KS-2P02B01-01-a 的规格书第 6.1 节规定机械耐久试验为每分钟 20 次，共 50000 次，试后检查接触电阻等。",
+    "verificationStatus": "verified",
+    "notes": "仅引用该料号测试条件，不代表用户换轴次数或整机保修。",
+    "url": "https://gateron.com/u_file/2311/22/file/GATERONUpgradeHot-swapPCB20Socket-KS-2P02B01-01-a.pdf"
+  },
+  {
+    "sourceId": "ck-jris80",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "JRIS80 有线多配列热插拔版有 1.2 mm 开槽与 1.6 mm 无槽选项，另列 1.2 mm 无槽三模版。",
+    "verificationStatus": "verified",
+    "notes": "板厚、连接方式与开槽分别核实。",
+    "url": "https://cannonkeys.com/products/jris80"
+  },
+  {
+    "sourceId": "kl-spacefoam",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "空格棉适配标准 MX 接口的 6.25u、7u 空格，粘在键帽底部两端，中间可选加薄片。减轻空响无法消除稳定器杂音。",
+    "verificationStatus": "verified",
+    "notes": "空间与厚度按实际键帽和填充件确认。",
+    "url": "https://kineticlabs.com/misc/kinetic/keyboard-spacebar-foam"
+  },
+  {
+    "sourceId": "kc-q1-he",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Q1 HE 的四动作示例将轻按、深按与两段回程分别设置。该页要求通过指定浏览器和有线模式打开 Launcher 配置。",
+    "verificationStatus": "verified",
+    "notes": "仅说明该版键盘与对应配置工具，其他型号的连接要求另查。",
+    "url": "https://www.keychron.com/products/keychron-q1-he-qmk-wireless-custom-keyboard"
+  },
+  {
+    "sourceId": "valve-input",
+    "sourceType": "official_doc",
+    "publisher": "Valve",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Counter-Strike 2 的公告要求赛前关闭 Snap Tap 等辅助输入，说明官方服务器可能将涉嫌用一次输入自动执行多个角色动作的玩家踢出比赛。",
+    "verificationStatus": "verified",
+    "notes": "定位 2024 年 8 月的 Side-stepping Skill 公告及更新说明，不推广至其他游戏。",
+    "url": "https://store.steampowered.com/news/posts/?appids=730&enddate=1724200000&feed=steam_community_announcements"
+  },
+  {
+    "sourceId": "woot-socd",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "同时按相反方向可保留两键、互相抵消、按先后或按深度取舍。文中区分 Snap Tap 的后按优先与 Rappy Snappy 的深按优先。",
+    "verificationStatus": "verified",
+    "notes": "仅解释输入处理策略，赛场许可以游戏及赛事规则为准。",
+    "url": "https://wooting.io/post/rappy-snappy-tappy"
+  },
+  {
+    "sourceId": "woot-cs2",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "指南说明 Tachyon 会关闭动态 RGB 效果并调低亮度，列出在 CS2 服务器应关闭的辅助方向功能。",
+    "verificationStatus": "verified",
+    "notes": "只用于该指南的设置示例，赛事规则与具体固件另核。",
+    "url": "https://wooting.io/post/wooting-cs2-guide-in-game-benefits-rapid-trigger-settings-and-pro-profiles"
+  },
+  {
+    "sourceId": "qmk-modtap",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MT 在轻点时发普通键码，按住时作修饰键，示例含 Esc 与 Ctrl 或 Shift 的组合。",
+    "verificationStatus": "verified",
+    "notes": "仅指 QMK 的 Mod-Tap 行为，其他驱动的长按动作范围另核。",
+    "url": "https://docs.qmk.fm/mod_tap"
+  },
+  {
+    "sourceId": "kc-gamepad",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Launcher 的 HE 手柄模式允许映射摇杆、设置曲线。线性模式按固定比例输出，模拟时键盘输入可另行控制。",
+    "verificationStatus": "verified",
+    "notes": "适用于文中支持手柄模拟的版本，游戏对混合输入的支持另查。",
+    "url": "https://www.keychron.com/blogs/news/how-to-set-gamepad-analog-and-gamepad-curves-on-launcher"
+  },
+  {
+    "sourceId": "woot-analog",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "模拟键盘可以被识别为手柄。游戏未处理混合输入时，鼠标和手柄会互相打断，或引起操作提示反复切换。",
+    "verificationStatus": "verified",
+    "notes": "采用文中的输入兼容性解释，不据此列出当前支持游戏名单。",
+    "url": "https://wooting.io/post/how-can-game-developers-support-analog-keyboards"
+  },
+  {
+    "sourceId": "kc-he-settings",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "标准 Q6 HE 的触发范围为 0.2 至 3.8 mm，调节步长 0.1 mm。Q6 HE 8K 按行程区段列出按压灵敏度，另有逐键设置和按下、抬起阈值说明。",
+    "verificationStatus": "verified",
+    "notes": "区分调节步长、标称灵敏度与测量精度，不将参数跨版本套用。",
+    "url": "https://www.keychron.com/blogs/news/magnetic-keyboard-explained"
+  },
+  {
+    "sourceId": "woot-accuracy",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "文中区分读数接近实际位移和多次读数保持一致。传感器噪声、固件及磁铁尺寸都会影响读数表现。",
+    "verificationStatus": "verified",
+    "notes": "仅引用测量概念与影响因素，不沿用厂商的跨平台优劣判断。",
+    "url": "https://wooting.io/post/hall-effect-vs-tmr-pause-the-funeral"
+  },
+  {
+    "sourceId": "akko-temp",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MOD007B PC Santorini 的说明提醒运输中温度与环境变化可能影响霍尔感应，并列出该款的初始及重置后校准建议。",
+    "verificationStatus": "verified",
+    "notes": "温度影响是复测条件，不能据此推算其他型号的漂移量。",
+    "url": "https://en.akkogear.com/product/mod007b-pc-santorini-mechanical-keyboard/"
+  },
+  {
+    "sourceId": "kc-8k-guide",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "输入链包含到达触发点、扫描、上报、系统、游戏与显示。Q6 Ultra 8K 的接收器最高 8000 Hz，默认 1000 Hz，蓝牙为 125 Hz。文章也列出直连排查和关灯续航条件。",
+    "verificationStatus": "verified",
+    "notes": "频率为指定版本的标称值，链路示意图不是独立实测。",
+    "url": "https://www.keychron.com/blogs/news/8k-polling-rate-keyboard"
+  },
+  {
+    "sourceId": "logi-usb3",
+    "sourceType": "official_doc",
+    "publisher": "Logitech",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "USB 3.0 移动硬盘等可能干扰用 USB 2.0 接收器的 2.4 GHz 外设，表现为延迟、漏字或距离缩短。可用延长线把接收器移近外设、远离干扰端口。",
+    "verificationStatus": "verified",
+    "notes": "仅作摆位排查，不能由漏字直接诊断干扰。",
+    "url": "https://support.logi.com/hc/en-hk/articles/360023414273-Wireless-product-not-working-properly-when-also-using-a-USB-3-0-device"
+  },
+  {
+    "sourceId": "vial-site",
+    "sourceType": "official_doc",
+    "publisher": "Vial",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Vial 同时提供开源跨平台图形界面和 QMK 分支，支持网页或桌面操作，自动识别需要键盘已装兼容固件。",
+    "verificationStatus": "verified",
+    "notes": "工具可用不等于任意固件都适配。",
+    "url": "https://get.vial.today/"
+  },
+  {
+    "sourceId": "vial-port",
+    "sourceType": "official_doc",
+    "publisher": "Vial",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "移植指南在键位配置中同时要求启用 VIA 和 Vial 并包含键盘定义，单独启用 VIA 不足以完成适配。",
+    "verificationStatus": "verified",
+    "notes": "仅据此解释为什么要另核 Vial 支持，不提供通用刷机流程。",
+    "url": "https://get.vial.today/docs/porting-to-vial.html"
+  },
+  {
+    "sourceId": "zmk-intro",
+    "sourceType": "official_doc",
+    "publisher": "ZMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "ZMK 是为能效与灵活性设计的开源键盘固件，支持有线、低功耗蓝牙、多设备、低功耗休眠与外设供电控制。",
+    "verificationStatus": "verified",
+    "notes": "固件支持的能力不等于所有成品均启用。",
+    "url": "https://zmk.dev/docs"
+  },
+  {
+    "sourceId": "zmk-power",
+    "sourceType": "official_doc",
+    "publisher": "ZMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "ZMK 估算工具将显示和 RGB 底灯作为可选负载，说明续航结果会受打字活动、电池和硬件假设影响。",
+    "verificationStatus": "verified",
+    "notes": "工具输出为估计值，不能替代同版整机实测。",
+    "url": "https://zmk.dev/power-profiler"
+  },
+  {
+    "sourceId": "chrome-webhid",
+    "sourceType": "official_doc",
+    "publisher": "Chrome for Developers",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "WebHID 应用可请求用户选择 HID 设备，或向浏览器查询已授权给当前网站的设备。",
+    "verificationStatus": "verified",
+    "notes": "授权逻辑限 WebHID，不能据此保证某款配置器可用。",
+    "url": "https://developer.chrome.com/docs/capabilities/hid"
+  },
+  {
+    "sourceId": "kc-launcher-guide",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "网页改键指定浏览器和连接要求。Q6 Max 为 Mac 和 Windows 分设键层，可导出键位、录制宏。文中单列 Linux 配置支持与固件更新指南覆盖的系统。",
+    "verificationStatus": "verified",
+    "notes": "按当页示例区分配置和升级，键层编号不可跨型号照抄。",
+    "url": "https://www.keychron.com/blogs/news/keychron-launcher-review"
+  },
+  {
+    "sourceId": "razer-bwe",
+    "sourceType": "official_doc",
+    "publisher": "Razer",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "BlackWidow Elite 手册说明 USB 与音频直通需另接相应线缆。游戏模式可分别设置 Win 和切换窗口等快捷键，配置要写入板载槽位才能带到未安装软件的电脑。",
+    "verificationStatus": "verified",
+    "notes": "参见设备布局、游戏模式及 Stored Profiles 小节，仅对应此版键盘和 Synapse 3。",
+    "url": "https://dl.razer.com/master-guides/RazerSynapse3/BlackWidowElite-00000552-en.pdf#page=7"
+  },
+  {
+    "sourceId": "qmk-dynamic",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "动态宏在使用时录制与回放，共享有限缓存，重启或断电会丢失，文档明确提醒避免递归调用。",
+    "verificationStatus": "verified",
+    "notes": "适用于 QMK 动态宏，不把默认容量套给其他宏类型或品牌。",
+    "url": "https://docs.qmk.fm/features/dynamic_macros"
+  },
+  {
+    "sourceId": "kc-reset",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "文档分别说明恢复默认设置和更新固件，更新时要匹配目标设备，在写入过程中不得断开键盘。",
+    "verificationStatus": "verified",
+    "notes": "操作流程与固件取决于型号和系统，无通用回滚承诺。",
+    "url": "https://www.keychron.com/pages/how-to-factory-reset-or-use-the-launcher-web-app-to-flash-firmware-for-your-keyboard"
+  },
+  {
+    "sourceId": "qmk-rgb-matrix",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "灯珠标记区分底部氛围灯和按键背光，可用不同类别描述发光位置。",
+    "verificationStatus": "verified",
+    "notes": "分类依据不代表具体成品开放分区开关。",
+    "url": "https://docs.qmk.fm/features/rgb_matrix"
+  },
+  {
+    "sourceId": "logi-mk950",
+    "sourceType": "official_doc",
+    "publisher": "Logitech",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "商用 MK955 与 MK950 指南区分白色大写锁定灯、三个设备切换键的白灯和红绿电池灯，配对时相应通道灯会闪烁。",
+    "verificationStatus": "verified",
+    "notes": "图示和配对说明适用于该手册覆盖的套装，不推广灯色。",
+    "url": "https://www.logitech.com/assets/70176/web_0569_-_web-621-002564_002_b2b_signature_mk955-mk950_web_qsg_amr_24_-_403.VIE.pdf#page=12"
+  },
+  {
+    "sourceId": "woot-bios",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "部分主机或 BIOS 下键盘响应异常可尝试在 Wootility 切换全键无冲，键盘会短暂断开后重新连接。",
+    "verificationStatus": "verified",
+    "notes": "仅用于兼容性排查，未承诺解决所有开机无法输入的情况。",
+    "url": "https://help.wooting.io/article/106-how-to-use-your-wooting-keyboard-with-playstation-xbox-or-pc-bios-nkro-off"
+  },
+  {
+    "sourceId": "qmk-avr",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "在程序空间受限的 AVR 平台，调整 OLED 显示代码和裁减灯效等功能能减少编译后固件占用。",
+    "verificationStatus": "verified",
+    "notes": "仅作固件空间取舍示例，不能据此计算某个部件耗电量。",
+    "url": "https://docs.qmk.fm/squeezing_avr"
+  },
+  {
+    "sourceId": "bt-le-primer",
+    "sourceType": "official_doc",
+    "publisher": "Bluetooth SIG",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "第 7.8.1 节区分连接间隔与外设延迟参数。后者允许外设跳过若干连续连接事件的监听来省电。",
+    "verificationStatus": "verified",
+    "notes": "协议参数适用于已建立的低功耗连接，无法推算某款键盘从休眠到恢复输入的时长。",
+    "url": "https://www.bluetooth.com/bluetooth-le-primer/"
+  },
+  {
+    "sourceId": "woot-cables",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "长线可能造成压降，卷线的实际长度容易低估。排查误触时建议短电源数据线直连，绕过无源集线器，降低灯光或关闭性能模式对照。",
+    "verificationStatus": "verified",
+    "notes": "适用于文中设备的供电排查，不把推荐线长或功耗套给其他型号。",
+    "url": "https://help.wooting.io/article/94-my-keyboard-wont-stop-spamming-random-letters"
+  },
+  {
+    "sourceId": "nuphy-power",
+    "sourceType": "official_doc",
+    "publisher": "NuPhy",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "排查续航缩短时可关灯对照，检查休眠、长期插线及充电习惯。文中建议用 5 V USB 供电、避免快充，问题持续可联系售后更换电池。",
+    "verificationStatus": "verified",
+    "notes": "该品牌的维护建议，其他型号按相应说明书核对。",
+    "url": "https://support.nuphy.com/hc/en-us/articles/28473947007388-Battery-Charging-Battery-Life-Issues"
+  },
+  {
+    "sourceId": "nuphy-swelling",
+    "sourceType": "official_doc",
+    "publisher": "NuPhy",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "电池膨胀可能顶开外壳接缝，遇到鼓包应立即断开电源。",
+    "verificationStatus": "verified",
+    "notes": "只引用识别异常和断电建议，不指导自行处理电芯。",
+    "url": "https://support.nuphy.com/hc/en-us/articles/28473983519004-Swollen-Battery-Issue"
+  },
+  {
+    "sourceId": "energizer-care",
+    "sourceType": "official_doc",
+    "publisher": "Energizer",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "按设备说明选电池尺寸和类型，同组一起更换，避免新旧混用。没有明确可充电标识的电池不能充电。",
+    "verificationStatus": "verified",
+    "notes": "作为可换电池使用边界，不推断任一键盘的电池规格。",
+    "url": "https://energizer.com/about-batteries/battery-care/"
+  },
+  {
+    "sourceId": "dt-stabiliser",
+    "sourceType": "authoritative_wiki",
+    "publisher": "Deskthority",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "长键借钢丝联动，插芯连接钢丝和键帽。文中有 Filco 的 Costar 插芯及 Cherry MX 联动机构实例。",
+    "verificationStatus": "verified",
+    "notes": "用于分辨大键零件，专有结构要看对应拆装图。",
+    "url": "https://deskthority.net/wiki/Stabiliser"
+  },
+  {
+    "sourceId": "kl-stab-mount",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "板装卫星轴扣在定位板切口，PCB 款需要电路板孔位，分卡扣和螺丝两种。拆换路径不同，套装还需核实空格钢丝长度。",
+    "verificationStatus": "verified",
+    "notes": "以文中 Cherry 风格卫星轴为例，开孔与实际支持尺寸仍查套件图。",
+    "url": "https://kineticlabs.com/blog/plate-mount-vs-pcb-mount-stabilizers"
+  },
+  {
+    "sourceId": "kl-stab-tune",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "指南建议检查钢丝是否平直、薄润滑动面并处理钢丝端部。假轴底部已平则无需剪脚，油脂过多或垫片过厚可能使回弹变慢。",
+    "verificationStatus": "verified",
+    "notes": "剪脚有不可逆风险，仅针对有多余凸脚且适合调整的型号。",
+    "url": "https://kineticlabs.com/blog/how-to-properly-tune-your-stabilizers"
+  },
+  {
+    "sourceId": "km-aftersales",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "核对版本、地区、保修期限、随附配件、需另购项及说明书等资料。",
+    "verificationStatus": "verified",
+    "notes": "质保凭证与例外另见第 7 节和第 4.1 节，不承诺具体售后政策。",
+    "repoPath": "docs/商品详细参数采集规范.md#§3"
+  },
+  {
+    "sourceId": "kl-solder",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "热插拔方便反复换轴，预设轴座会限制可选键位。焊接板可提供多种布局，焊好后为调校而拆轴需要返工脱焊。",
+    "verificationStatus": "verified",
+    "notes": "比较传统机械轴 PCB，实际分裂键位由具体板号决定。",
+    "url": "https://kineticlabs.com/blog/hot-swap-vs-solderable-keyboard-pcbs"
+  },
+  {
+    "sourceId": "km-review",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "逐版保留参数原值、单位、条件、链接及核验状态。冲突并列待核。声级比较要求装机和测量条件可比。清单还包括收纳配件、质保凭证与官方售后渠道。",
+    "verificationStatus": "verified",
+    "notes": "站内资料复核与实测口径，不代替具体商品测量和服务承诺。",
+    "repoPath": "docs/商品详细参数采集规范.md#§7"
+  },
+  {
+    "sourceId": "woot-spill",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "进液后立即拔线，黏性残留需及时清理以防腐蚀。接口等位置可能没有涂层保护，清理并充分晾干后再考虑接电。",
+    "verificationStatus": "verified",
+    "notes": "原文针对相应键盘，其他机型的拆机与清洁剂要求不作类推。",
+    "url": "https://help.wooting.io/article/12-basic-troubleshooting"
+  },
+  {
+    "sourceId": "logi-clean",
+    "sourceType": "official_doc",
+    "publisher": "Logitech",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "清洁前断开连接、关机并取出用户可换电池。可用压缩空气清除键间灰尘，用微湿软布轻擦，避免直接喷液或浸泡。",
+    "verificationStatus": "verified",
+    "notes": "日常表面清理按设备材料与厂商许可操作。",
+    "url": "https://support.logi.com/hc/en-gb/articles/5304203060503-Cleaning-your-Logitech-device"
+  },
+  {
+    "sourceId": "iec-ip",
+    "sourceType": "official_doc",
+    "publisher": "IEC",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "IP 代码的第一位数字表示外壳对固体异物的防护，第二位数字表示对液体的防护。",
+    "verificationStatus": "verified",
+    "notes": "解释数字含义，不替代整机的具体测试条件和适用范围。",
+    "url": "https://www.iec.ch/ip-ratings"
   }
 ]

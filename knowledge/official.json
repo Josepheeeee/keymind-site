@@ -1755,5 +1755,2292 @@
     "status": "published",
     "revoked": false,
     "simulated": false
+  },
+  {
+    "sourceId": "dygma-layout",
+    "source": "https://dygma.com/blogs/ergonomics/weird-keyboards-101-sizes-layouts-explained",
+    "passageId": "layout-40",
+    "category": "键盘",
+    "title": "40% 极简键盘没有数字行，怎么输日期？",
+    "keywords": [
+      "40%配列",
+      "40配列",
+      "40%键盘",
+      "极简配列",
+      "数字层",
+      "没有数字行",
+      "四十配列",
+      "层切",
+      "40% 键盘",
+      "40 配列",
+      "40% 配列"
+    ],
+    "summary": "40% 键盘常把字母上方的整排数字也省去。要输日期，可能得按住切层键，让一部分字母键临时变成数字键。常在文字和数字间切换，先试试这套指法。",
+    "body": "打开默认键位图，分别找到数字、符号和方向键所在的层。试着从一句中文切到一串带短横线的日期，再退回字母层继续写。如果短横线还要切到另一层，记下哪根手指得一直按着，另一只手能否顺手按到退格。不同极简键盘保留的实体键各异，买前确认切层键能否移到惯用的拇指位置。",
+    "claimIds": [
+      "layout-40"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "dygma-layout",
+    "source": "https://dygma.com/blogs/ergonomics/weird-keyboards-101-sizes-layouts-explained",
+    "passageId": "layout-60",
+    "category": "键盘",
+    "title": "60% 键盘没独立方向键，改字怎么挪光标？",
+    "keywords": [
+      "60%配列",
+      "60配列",
+      "60%键盘",
+      "六十配列",
+      "无独立方向键",
+      "方向层",
+      "组合方向键",
+      "方向键层",
+      "60% 键盘",
+      "60 配列",
+      "60% 配列"
+    ],
+    "summary": "常见的 60% 键盘保留字母和上排数字，把方向键放进另一层。偶尔改字可以按组合键移动光标，常用方向键配合 Shift 选文字的人，最好先试一遍。",
+    "body": "有的键盘让你按住 Fn，再按 W、A、S、D 来移动光标。翻开说明书找出实际组合，试着选中一行字里的几个字，再把光标移到上一行。留意按着 Shift 时，手指能不能同时够到 Fn 和所需的方向。若商品图上已经有四颗独立箭头，就按那一版的实物图和键位表判断。",
+    "claimIds": [
+      "layout-60"
+    ],
+    "supportingSourceIds": [
+      "kc-size-guide"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kc-size-guide",
+    "source": "https://www.keychron.com/blogs/news/keyboard-size-layout-buying-guide/",
+    "passageId": "layout-65",
+    "category": "键盘",
+    "title": "65% 键盘保留了方向键，还能一键翻页吗？",
+    "keywords": [
+      "65%配列",
+      "65配列",
+      "65%键盘",
+      "六五配列",
+      "独立箭头",
+      "右侧短列",
+      "小配列带方向键",
+      "65% 键盘",
+      "65 配列",
+      "65% 配列"
+    ],
+    "summary": "65% 键盘通常留下独立方向键，省去顶部一排 F 键。右侧还能放几颗导航键，各家安排不同。如果你看文档常用上下翻页，买前要找出这两颗键。",
+    "body": "顺着回车键右侧那一列往下看，找出删除、上翻页和下翻页。先确认哪些键直接按就能用，哪些还要同时按 Fn。接着看方向键上沿和右 Shift 怎么衔接，试试选中文字时能否轻松换行。若日常还得频繁按 F2 重命名或 F5 刷新，把对应的组合键也一起试过再决定。",
+    "claimIds": [
+      "layout-65"
+    ],
+    "supportingSourceIds": [
+      "dygma-layout",
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kc-size-guide",
+    "source": "https://www.keychron.com/blogs/news/keyboard-size-layout-buying-guide/",
+    "passageId": "layout-75",
+    "category": "键盘",
+    "title": "75% 键盘能保留整排 F 键吗？",
+    "keywords": [
+      "75%键盘",
+      "75%配列",
+      "七五配列",
+      "F区分组",
+      "独立F区",
+      "功能行",
+      "紧凑F区",
+      "75键盘",
+      "75% 键盘",
+      "75 配列",
+      "独立 F 区",
+      "F 区分组",
+      "F 键调试"
+    ],
+    "summary": "75% 键盘常保留顶部的 F1 到 F12 和右下角的方向键，把部分导航键挪到右侧一列。常按 F 键调试程序，可以重点看功能行有没有留出分组空隙。",
+    "body": "在键位图上找 F4、F5 和 F8、F9 之间的间隔。习惯靠空隙摸到调试键的人，可以遮住字符试按一遍，看会不会偏一格。再找 Delete 和 Home，确认是否需要组合键。还要查系统模式下顶排默认发出功能键还是多媒体指令。若要反复按 Fn，记得核对能否交换默认功能。",
+    "claimIds": [
+      "layout-75"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kc-size-guide",
+    "source": "https://www.keychron.com/blogs/news/keyboard-size-layout-buying-guide/",
+    "passageId": "layout-tkl",
+    "category": "键盘",
+    "title": "80% 的 TKL 键盘能给鼠标腾出多宽？",
+    "keywords": [
+      "80%配列",
+      "80配列",
+      "80%键盘",
+      "TKL键盘",
+      "Tenkeyless",
+      "87键",
+      "八十配列",
+      "无数字区",
+      "鼠标空间",
+      "TKL 键盘",
+      "80% 键盘",
+      "80% 配列",
+      "87 键"
+    ],
+    "summary": "常见的 TKL 键盘也叫 80% 键盘。它去掉右侧数字区，保留方向键和单独的编辑区。想给鼠标腾位置，可以把字母区对齐后，量一量右边实际多了多少空间。",
+    "body": "先把旧键盘摆到平时打字的位置，用胶带标出右边缘。查候选键盘的机身宽度和边框，按标注的实际宽度（毫米）在桌上比出它的轮廓，保持字母区中心不动，再横向滑动鼠标试试。美式 87 键是常见例子，侧边多出宏键或边框较宽时，腾出的距离也会变，不能按全尺寸的八成直接换算。",
+    "claimIds": [
+      "layout-tkl"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kc-size-guide",
+    "source": "https://www.keychron.com/blogs/news/keyboard-size-layout-buying-guide/",
+    "passageId": "layout-96",
+    "category": "键盘",
+    "title": "96% 紧凑全键怎么试出会不会按串？",
+    "keywords": [
+      "96%配列",
+      "96配列",
+      "96%键盘",
+      "九六配列",
+      "紧凑全键",
+      "紧凑全尺寸",
+      "数字区误触",
+      "密集键区",
+      "96% 键盘",
+      "96 配列",
+      "96% 配列"
+    ],
+    "summary": "96% 键盘把顶部功能行和数字区都留在较窄的机身里。有些款式把方向键和数字区排得很近。填表时经常来回换区，可以先试试盲按时会不会碰到隔壁键。",
+    "body": "把手指放在数字区的 5 键上，输入带小数的金额，再用左方向键退一格，接着回到数字区按零。多试几次，留意有没有把方向键按成数字，或把小数点按成回车。看图时还要找一下截屏键和暂停键，有些版本为了缩短机身会把它们省掉。键区间隔和省去的键都以实际键位图为准。",
+    "claimIds": [
+      "layout-96"
+    ],
+    "supportingSourceIds": [
+      "akko-compact",
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "rapoo-1800",
+    "source": "https://shop.rapoo.com/blogs/keyboard-guides/1800-keyboard-compact-guide",
+    "passageId": "layout-98",
+    "category": "键盘",
+    "title": "98 配列和经典 1800 的键位完全一样吗？",
+    "keywords": [
+      "98配列",
+      "98%配列",
+      "98%键盘",
+      "98键",
+      "九八配列",
+      "1800配列",
+      "1800紧凑",
+      "经典1800",
+      "1800 Compact",
+      "98% 键盘",
+      "98 配列",
+      "98% 配列",
+      "经典 1800",
+      "1800 配列",
+      "98 键"
+    ],
+    "summary": "挑 98 配列时，常会遇到 1800 紧凑布局的叫法。这些键盘想在较短的机身里留住数字区。换旧键盘时，先比方向键的位置和分区，别只看名称。",
+    "body": "1800 这个叫法来自 Cherry G80-1800。经典款靠缩小各键区之间的空隙节省桌面，现代紧凑款还会合并或省去一些键。比如 Akko 介绍的 98 键方案在方向键和数字区之间保留了分隔。换键盘前，先看方向键有没有向下错开，再查导航键去了哪里。即使标着 98%，也得按键位图另数实键。",
+    "claimIds": [
+      "layout-98"
+    ],
+    "supportingSourceIds": [
+      "akko-compact",
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kc-size-guide",
+    "source": "https://www.keychron.com/blogs/news/keyboard-size-layout-buying-guide/",
+    "passageId": "layout-100",
+    "category": "键盘",
+    "title": "100% 全尺寸选 104 键还是 108 键？",
+    "keywords": [
+      "100%配列",
+      "100配列",
+      "100%键盘",
+      "全尺寸键盘",
+      "104键",
+      "108键",
+      "标准全尺寸",
+      "全键盘",
+      "100% 键盘",
+      "100 配列",
+      "100% 配列"
+    ],
+    "summary": "100% 全尺寸键盘通常把字母、功能、编辑和数字区分开排。美式布局常见 104 键，也有 108 键的款式。多出来的键能做什么，得翻到对应版本的键位表。",
+    "body": "先找数字区上方和功能行两端，对照两张俯视图，圈出多出的四个位置。再看说明书写的是独立快捷键、可改键，还是你很少用的控制键。若每天要在文字、表格和计算器之间来回切换，试试能否单手够到它们。比较前先确认地区版和回车形状相同，避免把地区差异也算成新增功能。",
+    "claimIds": [
+      "layout-100"
+    ],
+    "supportingSourceIds": [
+      "akko-compact",
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kc-southpaw",
+    "source": "https://www.keychron.com/collections/southpaw-keyboards",
+    "passageId": "layout-southpaw",
+    "category": "键盘",
+    "title": "Southpaw 左置数字区适合右手用鼠标的人吗？",
+    "keywords": [
+      "Southpaw",
+      "左手数字区",
+      "左侧数字区",
+      "左置小键盘",
+      "左手小键盘",
+      "左手录入",
+      "左置数字键"
+    ],
+    "summary": "Southpaw 把数字区放在字母键左边。右手用鼠标选格子，左手就能接着输数字。习惯右手盲打数字的人，先核对加号、回车和零键的位置，再试左手指法。",
+    "body": "拿一张常用的表格，右手点选单元格，左手从数字 5 出发，连续输入两笔带小数的金额。看看按完回车能不能顺手回到定位点。左置描述的是整块数字区的位置，里面的按键是否左右镜像，要看俯视图。还要给左边留出足够桌面，别让数字区挤到笔记本支架或惯用的记事本。",
+    "claimIds": [
+      "layout-southpaw"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kc-pad-guide",
+    "source": "https://www.keychron.com/blogs/news/do-you-need-a-number-pad",
+    "passageId": "layout-numpad-standalone",
+    "category": "键盘",
+    "title": "外接数字键盘能兼作 Macropad 快捷键盘吗？",
+    "keywords": [
+      "独立数字小键盘",
+      "外接数字键盘",
+      "外接小键盘",
+      "Macropad",
+      "Macro Pad",
+      "宏键盘",
+      "副键盘",
+      "独立小键盘",
+      "快捷键盘"
+    ],
+    "summary": "外接数字键盘能单独连电脑，适合偶尔填表时拿出来用。Macropad 主要用来放自定义快捷操作。希望一块副键盘兼顾两种用途，就查能否改键、能放几颗快捷键。",
+    "body": "先数数字和运算符之外还剩几颗键。比如 Keychron Q0 Max 另有一列 M1 到 M5，可以保留数字键，把常用快捷操作放到旁边。若只有数字键可改，要确认有没有第二层，切回去能否照常输数。再核对副键盘单独占用的接口或蓝牙连接，以及改键时是否还得插线。",
+    "claimIds": [
+      "layout-numpad-standalone"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "dygma-layout",
+    "source": "https://dygma.com/blogs/ergonomics/weird-keyboards-101-sizes-layouts-explained",
+    "passageId": "layout-ortho",
+    "category": "键盘",
+    "title": "正交键盘的方格排列，和普通键盘差在哪？",
+    "keywords": [
+      "正交配列",
+      "正交键盘",
+      "Ortholinear",
+      "Ortho",
+      "正交布局",
+      "网格键盘",
+      "方格配列",
+      "行交错"
+    ],
+    "summary": "正交键盘把字母键排成整齐的方格，横看成行，竖看也对齐。习惯普通键盘每排错开一点的人，换过去要重新找斜上方和斜下方的键，尤其要试试盲打。",
+    "body": "从 F 和 J 所在的一排开始，沿同一列往前后看，确认指尖直着伸出去会落在哪个字母上。试打一段含有上下排字母和标点的文字，再看看回车、空格和退格是否也换了位置。正交只说明键区如何排列，数字行能否直接按、左右两边能不能分开摆，还要另外看整把键盘的设计。",
+    "claimIds": [
+      "layout-ortho"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "dygma-layout",
+    "source": "https://dygma.com/blogs/ergonomics/weird-keyboards-101-sizes-layouts-explained",
+    "passageId": "layout-col-stagger",
+    "category": "键盘",
+    "title": "列交错键盘的小指那一列怎么选？",
+    "keywords": [
+      "列交错",
+      "列交错配列",
+      "Column-Staggered",
+      "Column Stagger",
+      "列错位",
+      "错列键盘",
+      "小指列",
+      "纵向错位"
+    ],
+    "summary": "列交错键盘让同一列的字母键纵向对齐，各列再按手指长短前后错开。小指列和中指列相差多远，各款都可能不同。选购时可以按实物大小比一比。",
+    "body": "找一张标明尺寸的俯视图，按实际大小打印，用尺量过键距再把手放上去。从常用字母那一排开始，试试小指够到外侧顶排时，手掌要不要跟着挪，再看食指能否照顾内侧两列，拇指能不能轻松够到空格。有的列交错键盘仍共用一个外壳，列间的错位量和左右两手能拉开的距离要分开看。",
+    "claimIds": [
+      "layout-col-stagger"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kinesis-360",
+    "source": "https://kinesis-ergo.com/shop/adv360/",
+    "passageId": "layout-keywell",
+    "category": "键盘",
+    "title": "凹井键盘把按键排进碗里，怎么试手？",
+    "keywords": [
+      "凹井",
+      "凹井键面",
+      "碗状键区",
+      "Keywell",
+      "下凹键盘",
+      "凹面键盘",
+      "拇指键群"
+    ],
+    "summary": "凹井键盘把一组按键排成中间低、周围高的浅碗，手指向前伸和往回收时，碰到的键面高度也跟着变。挑这种键盘，最好连最远一排和拇指区一起试。",
+    "body": "先从侧面看整片字母区的起伏，区别于单颗键帽顶面的小凹槽。把手放在常用字母上，轮流去够最远的一排和靠近掌心的一排，看看是否总要抬手换位置。有些机型把回车、空格和退格放到拇指旁，试试连续删字能否按准。同样叫凹井键盘，键面弧度和拇指区位置可能不同，最好用实物试手。",
+    "claimIds": [
+      "layout-keywell"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kinesis-360",
+    "source": "https://kinesis-ergo.com/shop/adv360/",
+    "passageId": "layout-true-split",
+    "category": "键盘",
+    "title": "真分体键盘的两半能分开摆多远？",
+    "keywords": [
+      "真分体",
+      "分离式键盘",
+      "分体间距",
+      "两半连接",
+      "左右连接线",
+      "分体连接线",
+      "分体连线",
+      "Split Keyboard"
+    ],
+    "summary": "真分体键盘的左右两半能各自移动和转向。想在中间放平板，要先看两半之间怎么连。走线需要绕过支架时，实际能留出的空位可能比连接线短不少。",
+    "body": "按左右两半的外形尺寸在桌上摆两张纸，转到顺手的角度，再量中间最窄的距离。查说明书，分清哪根线接电脑，哪根线连接左右两半，沿实际出线方向给插头和弯折留点空间，再看线长够不够绕过支架。若产品写着无线，仍要单独确认两半之间是否需要接线，不能只看它怎么连电脑。",
+    "claimIds": [
+      "layout-true-split"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "kinesis-360",
+    "source": "https://kinesis-ergo.com/shop/adv360/",
+    "passageId": "layout-tenting",
+    "category": "键盘",
+    "title": "分体键盘的 Tenting 和负倾角分别抬高哪一边？",
+    "keywords": [
+      "Tenting",
+      "帐篷角",
+      "横向抬升角",
+      "内侧抬升",
+      "分体倾角",
+      "负倾斜",
+      "分体支架",
+      "负倾角支架",
+      "负倾角"
+    ],
+    "summary": "分体键盘的 Tenting 常把左右两半靠拇指的内侧抬高，手掌会跟着向外转。负倾角则是靠身体的前缘较高，按键朝远处降低。这两种调节可以分开核对。",
+    "body": "从正面看左右两半向哪边倾斜，再从侧面看前后排的高低。规格里的角度要对照图示，确认是相对桌面的横向抬升，还是前后倾斜。试用时先固定两半间距，每次只调一个方向，观察手是否还能自然落到常用键上。下单前查清要用哪套支架、支架是否需要另购，以及两种角度能否同时调。",
+    "claimIds": [
+      "layout-tenting"
+    ],
+    "supportingSourceIds": [
+      "kinesis-tilt",
+      "km-posture"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "razer-tartarus",
+    "source": "https://www.razer.com/newsroom/product-news/experience-superior-control-with-every-keystroke-on-the-razer-tartarus-pro",
+    "passageId": "layout-onehand",
+    "category": "键盘",
+    "title": "单手游戏键盘能放下常用的移动键和技能键吗？",
+    "keywords": [
+      "单手游戏键盘",
+      "单手键盘",
+      "游戏小键盘",
+      "游戏键区",
+      "八向拇指键",
+      "拇指方向键",
+      "单手游戏",
+      "Tartarus"
+    ],
+    "summary": "单手游戏键盘把移动、技能和其他常用指令集中到一只手能操作的区域，另一只手可以留在鼠标上。挑选时，先看拇指能操作哪些键，再数剩下的技能键。",
+    "body": "列出要同时按住的移动、蹲下和跳跃等操作，按实际手型在键位图上比一遍，看看有没有两项都得靠同一根手指。以 Tartarus Pro 为例，拇指处的八向方向键也能分配指令。选其他型号时另查方向键能否重设、切换配置要按哪里。还需要打字聊天的话，记得给主键盘留位置。",
+    "claimIds": [
+      "layout-onehand"
+    ],
+    "supportingSourceIds": [
+      "km-board"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "ck-pcb-layout",
+    "source": "https://collab.cannonkeys.com/designers/keyboards/pcb-resources/",
+    "passageId": "layout-split-backspace",
+    "category": "键盘",
+    "title": "分裂退格和分裂右 Shift 可以只换键帽实现吗？",
+    "keywords": [
+      "分裂退格",
+      "分裂右Shift",
+      "分裂Shift",
+      "Split Backspace",
+      "Split Right Shift",
+      "拆分退格",
+      "退格拆分",
+      "分裂键位"
+    ],
+    "summary": "分裂退格或分裂右 Shift，是把原来一颗长键的位置改排成两颗独立按键。想多出一颗快捷键，先查电路板有没有两个对应的轴位，再准备合适的键帽。",
+    "body": "找出所购板号的键位图，分别查退格和右 Shift 那一行是否支持分裂。焊接版和热插拔版要各看各的。再对照定位板开孔，确认两颗轴都能装下，按键宽单位 U 查齐两颗短键帽。最后查看默认映射，弄清哪颗负责退格或 Shift，旁边新增的键能不能按你的习惯重设。",
+    "claimIds": [
+      "layout-split-backspace"
+    ],
+    "supportingSourceIds": [
+      "km-board",
+      "km-cap"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "akko-mounts",
+    "source": "https://akkogear.eu/blogs/news/keyboard-mounting-style",
+    "passageId": "bottom-mount",
+    "category": "键盘",
+    "title": "Bottom Mount 和船壳都固定在下面，怎么区分？",
+    "keywords": [
+      "Bottom Mount",
+      "Bottom结构",
+      "底装结构",
+      "底壳固定",
+      "下盖固定",
+      "下壳锁板",
+      "底壳锁板"
+    ],
+    "summary": "底装键盘（Bottom Mount）通常把定位板边缘锁在下壳。传统船壳则把电路板锁上底壳螺柱。看螺丝穿过哪块板，比看螺丝头朝哪边更好分辨。",
+    "body": "拿到拆解图，先找夹住轴体的定位板。沿着板边的小耳朵追到螺丝孔，看看它们能否和下壳内沿的孔一一对应。如果螺丝只负责合上外壳，里面的板子还靠垫条支撑，就要另查内胆的固定方式。想换底装定位板，除键位外还得比对耳朵的位置、外形和孔距，不能直接套用同尺寸上盖固定款的图纸。",
+    "claimIds": [
+      "bottom-mount"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "mount-reference",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "akko-mounts",
+    "source": "https://akkogear.eu/blogs/news/keyboard-mounting-style",
+    "passageId": "integrated-plate",
+    "category": "键盘",
+    "title": "一体式定位板以后还能单换吗？",
+    "keywords": [
+      "Integrated Plate",
+      "Integrated Mount",
+      "一体式定位板",
+      "一体定位板",
+      "上盖一体",
+      "上壳一体",
+      "一体成型定位板"
+    ],
+    "summary": "一体式定位板把夹住轴体的那层和上框做成同一个零件。想换成更软的板材，通常得连上框一起换，下单前先看厂商有没有配套的替换件。",
+    "body": "从装配图上找轴孔四周的材料，看它是否一直连到外框。普通上盖固定款能看到单独的板边和固定点，一体式则把两者做在一起。有些键盘会露出整片金属面板，但外观也可能来自独立盖板。打算以后改成分裂退格、换一套大键或改板材，先确认上框开孔和下面的电路板都支持目标方案。",
+    "claimIds": [
+      "integrated-plate"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "mount-reference"
+    ]
+  },
+  {
+    "sourceId": "ck-bakeneko",
+    "source": "https://docs.cannonkeys.com/bakeneko/",
+    "passageId": "oring-mount",
+    "category": "键盘",
+    "title": "Gummy O-ring 靠一整圈胶圈怎么固定内胆？",
+    "keywords": [
+      "Gummy O-ring",
+      "O-ring Mount",
+      "大胶圈",
+      "整圈胶圈",
+      "胶圈固定",
+      "硅胶圈固定",
+      "橡胶圈悬挂"
+    ],
+    "summary": "大胶圈固定把有弹性的圈套在定位板和电路板组成的内胆外沿，装进壳里后靠胶圈接触支撑。买替换胶圈要查尺寸，还要看大键旁能否放得下。",
+    "body": "以 Bakeneko 为例，硅胶圈要绕内胆一周，退格键的卫星轴附近尤其紧。装好后胶圈靠摩擦留住内胆，内胆落在壳内支点上。另一种做法只在几颗固定螺丝旁放小胶圈，两者的配件和装法都不同。选购时把装配图和配件表放在一起看，确认胶圈粗细、适配版本和卫星轴的避让要求。",
+    "claimIds": [
+      "oring-mount"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "mount-reference",
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "kbd-aepex",
+    "source": "https://kbdfans.com/products/aepex-60",
+    "passageId": "silicone-sock",
+    "category": "键盘",
+    "title": "硅胶套和硅胶豆都能换到我的键盘上吗？",
+    "keywords": [
+      "硅胶套",
+      "硅胶豆",
+      "硅胶袜",
+      "硅胶碗",
+      "Gasket Sock",
+      "Silicone Beans",
+      "套式垫片"
+    ],
+    "summary": "硅胶套和硅胶豆都能给内胆提供弹性支撑，但形状和落点各有讲究。有的套在板边，有的夹在四角，买备件要先对上定位板的形状和外壳里的槽。",
+    "body": "例如 TOFU Jr 可按板型选硅胶套支撑或上盖固定，Aepex 60 则把硅胶豆放在定位板的角上，合壳后由上下两半夹住。换件时先拍下原装件朝向，数清有几处支点，再对照零件图检查槽宽、套口和厚度。只写着适用垫片键盘的通用胶条，未必能在这些位置坐稳，硬度相同也不能保证通用。",
+    "claimIds": [
+      "silicone-sock"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kbd-tofu-mounts",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kbd-tofu60-plate",
+    "source": "https://kbdfans.com/products/tofu60-3-0",
+    "passageId": "plateless",
+    "category": "键盘",
+    "title": "无定位板的键盘靠什么把轴装正？",
+    "keywords": [
+      "Plateless",
+      "无定位板",
+      "无板装配",
+      "无板焊接",
+      "裸板装轴",
+      "无钢板方案"
+    ],
+    "summary": "无定位板方案省掉了夹住轴体的那一层，轴直接装到电路板上。喜欢这种手感，先核对哪款电路板支持无板装配，带换轴插座也不一定能直接去掉定位板。",
+    "body": "例如 TOFU60 3.0 有多种电路板，厂商把无板装配列在焊接版说明里。缺少定位板帮忙对齐时，焊前要检查轴体是否贴平、同一排键帽的间隙是否均匀。打算选热插拔版，还要查轴体的定位脚、板上孔位和内胆支撑点。若说明只列出带板的装法，别自行抽掉原板当作无板套件。",
+    "claimIds": [
+      "plateless"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-layout",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "qk-evo80",
+    "source": "https://www.qwertykeys.com/products/evo80",
+    "passageId": "ball-catch",
+    "category": "键盘",
+    "title": "碰珠快拆和磁吸连接各管哪一步？",
+    "keywords": [
+      "碰珠快拆",
+      "碰珠结构",
+      "碰珠卡扣",
+      "磁吸快拆",
+      "磁吸连接器",
+      "磁吸触点",
+      "Ball Catch",
+      "免工具开壳"
+    ],
+    "summary": "碰珠快拆方便把上下壳分开，磁吸连接器则可能只负责接通内部电路。想经常拆开换填充，先看开壳动作，再查上下两半之间还有没有线连着。",
+    "body": "比如 Evo80 同时使用碰珠和磁吸连接器，厂商演示按压再抬起就能开壳，里面另有板簧和垫片支撑。其他键盘即使标着磁吸，也要查磁铁吸住的是外壳、装饰件还是连接器。拆前按说明关机断线，抬起一小段就先看有没有排线牵住。碰珠能打开外壳，不代表内胆也能徒手拆下。",
+    "claimIds": [
+      "ball-catch"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "ck-ripple"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-pc",
+    "category": "键盘",
+    "title": "想让触底柔和些，换 PC 定位板要看什么？",
+    "keywords": [
+      "PC板透光",
+      "聚碳酸酯定位板",
+      "聚碳酸酯板",
+      "PC全板",
+      "透光定位板",
+      "Polycarbonate Plate",
+      "PC 定位板透光",
+      "PC 定位板手感",
+      "换 PC 定位板",
+      "PC 定位板软硬"
+    ],
+    "summary": "聚碳酸酯（PC）定位板通常比同形状的铝板更容易弯，适合想减轻触底生硬感的人。部分板子还会透光，想看灯效要确认板子的颜色和透光区域。",
+    "body": "比如 Keychron V3 Max 的机身用 ABS，定位板用 PC。想换板还要对上安装方式。在 GEON F1 系列里，PC 三明治板和铝制板簧方案的装法就有区别，连垫圈要求也不同。若两版装法不一样，试打感受到的差距就不能全算在材料上。喜欢背光的可以看装好键帽后的实拍，板边有光也不表示键帽上的字符会亮。",
+    "claimIds": [
+      "plate-pc"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "geon-plate",
+      "km-board",
+      "www.keychron.com-v3"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-pp",
+    "category": "键盘",
+    "title": "嫌 PC 板还硬，换 PP 定位板会更软吗？",
+    "keywords": [
+      "PP定位板",
+      "PP板",
+      "聚丙烯定位板",
+      "聚丙烯板",
+      "PP全板",
+      "Polypropylene Plate",
+      "PP 定位板",
+      "PP 板",
+      "聚丙烯"
+    ],
+    "summary": "聚丙烯（PP）定位板比较容易弯。觉得现在的板子按到底太硬，可以试试同厚度的 PP 板。若底下已经塞满泡棉，换板后也可能没有多少活动空间。",
+    "body": "挑 PP 板可以先问自己喜欢的是触底时略有缓冲，还是整片字母区都跟着往下走。前者可以先轻敲再重按，后者还要观察附近几个键会不会一起移动。比较时最好沿用原来的轴体和键帽，确认板厚、开槽及支撑方式相近。若空格频繁碰底或回位不顺，先核对内部间隙，别继续加厚填充。",
+    "claimIds": [
+      "plate-pp"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-pom",
+    "category": "键盘",
+    "title": "POM 定位板与 PC 板，靠听音就能选吗？",
+    "keywords": [
+      "POM定位板",
+      "POM板",
+      "聚甲醛定位板",
+      "聚甲醛板",
+      "POM Plate",
+      "POM全板",
+      "POM 定位板",
+      "POM 板",
+      "聚甲醛"
+    ],
+    "summary": "聚甲醛（POM）定位板和 PC 板都偏柔，两者的软硬可能很接近。想靠换板改变音色，先找同一把键盘只换板的试听，再确认自己是否喜欢触底的感觉。",
+    "body": "POM 和 PC 都可能让敲击声听起来偏低沉，装到同款键盘上也要听过再选。选板时可以听同一组字母键的敲击，再单听空格，留意声音的高低和尾音有没有变化。两段录音若连轴体、键帽或填充也换了，就很难分出板材影响。即使觉得其中一版更低沉，也不能据此断定它的实测分贝更低。",
+    "claimIds": [
+      "plate-pom"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "keymind-spec"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-fr4",
+    "category": "键盘",
+    "title": "FR4 玻纤板和电路板是同一块吗？",
+    "keywords": [
+      "FR4定位板",
+      "FR-4定位板",
+      "FR4板",
+      "FR4玻纤板",
+      "玻纤定位板",
+      "玻璃纤维板",
+      "FR4 Plate",
+      "FR4 定位板",
+      "FR4 玻纤",
+      "FR-4 定位板"
+    ],
+    "summary": "FR4 是玻璃纤维和环氧树脂压合成的板材，既能做电路板的基材，也能单独做定位板。想比软塑料板多一点支撑，又嫌铝板偏硬，可以试试 FR4 定位板。",
+    "body": "看套件清单时，先分清带电路和轴座的主板，以及上面那片开了许多方孔、用来卡住轴体的定位板。如果只有主板规格写了 FR4，还不能确定配的定位板也用它。对比同一套件的几种选项时，先用相同力度敲字母区，再试两侧靠近固定点的键，看看是否都保留了你想要的一点弹性。",
+    "claimIds": [
+      "plate-fr4"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-alu",
+    "category": "键盘",
+    "title": "选铝合金定位板，开槽版和无槽版怎么比？",
+    "keywords": [
+      "铝合金定位板",
+      "铝板开槽",
+      "铝全板",
+      "铝定",
+      "铝板簧",
+      "Alu Plate",
+      "Aluminum Plate"
+    ],
+    "summary": "铝合金定位板通常比软塑料板更挺，触底反馈也更直接。喜欢干脆的手感又怕太硬，可以看板边是否带弹性支撑，别把所有铝板都当成硬邦邦的一整片。",
+    "body": "把两张板图放在一起，先看字母区有没有长槽，再看板边连接固定点的地方有没有做成能弯的细臂。以 GEON F1 系列为例，就有把铝板边缘做成板簧的选项。比较时可以连续按同一排键，感受从中间到边缘是否变化明显。如果连固定方法都换了，就要把板和支撑件一起考虑。",
+    "claimIds": [
+      "plate-alu"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "geon-plate",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-steel",
+    "category": "键盘",
+    "title": "钢制定位板敲完有余音，该怎么判断？",
+    "keywords": [
+      "钢制定位板",
+      "不锈钢定位板",
+      "钢板余音",
+      "钢板共振",
+      "钢定",
+      "钢板回响",
+      "Steel Plate"
+    ],
+    "summary": "钢制定位板通常不容易弯，按到底时支撑感强，有些搭配还能听见短促的金属余音。介意这种声音，可以逐区试敲，先分辨是某一颗键响还是一大片都响。",
+    "body": "从同排的几个字母键开始，每次敲一下，松手后停一会儿听尾音，再换到离边框近的位置。若只有一个键响，轴内弹簧也值得核对。若多个位置都有类似回响，再查板材、固定点和外壳接触处。规格只写钢制时，不要自行补成某个不锈钢牌号，更不能单凭余音判断整机噪声是否超标。",
+    "claimIds": [
+      "plate-steel"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-brass",
+    "category": "键盘",
+    "title": "黄铜定位板和铜配重，哪个更影响触底？",
+    "keywords": [
+      "黄铜定位板",
+      "黄铜全板",
+      "黄铜定",
+      "铜定位板",
+      "黄铜板触底",
+      "Brass Plate"
+    ],
+    "summary": "黄铜定位板直接托住轴体，常带来比较扎实的触底感。底壳上的铜配重主要给机身增重。想试偏硬的金属板，先问清楚黄铜用在按键下面还是机身背面。",
+    "body": "看配件表时还要分清黄铜和其他铜材。例如 Class60 V2 把黄铜全板和铜全板分成两个选项，只写一个“铜”字还不够。若平时喜欢段落轴，可以先慢按感受中途的阻力变化，再按到底体会板子的支撑。两段感觉来自不同部件，换黄铜板并不会把轴体原有的触发压力改成另一档。",
+    "claimIds": [
+      "plate-brass"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kbd-class60-plates",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kl-plates",
+    "source": "https://kineticlabs.com/blog/comparing-mechanical-keyboard-plate-materials",
+    "passageId": "plate-cf",
+    "category": "键盘",
+    "title": "碳纤维定位板为什么也会有软硬差别？",
+    "keywords": [
+      "碳纤维板",
+      "碳纤维铺层",
+      "碳纤维全板",
+      "碳板",
+      "碳定",
+      "CF定位板",
+      "Carbon Fiber Plate",
+      "碳纤维定位板铺层",
+      "CF 定位板"
+    ],
+    "summary": "碳纤维定位板常有比较清晰的触底反馈。同样写着碳纤维，纤维朝向和叠放方式也会影响板子受力时弯曲的程度，只看表面的编织纹路很难选准。",
+    "body": "先查规格表里的碳纤维究竟指定位板、上盖，还是只用来描述外观的碳纹。若能拿到两款板的资料，除了厚度，还可以比较纤维铺层、开槽方向以及板边支点。没写铺层时，尽量找同一套件装板后的试按演示，留意空格附近和字母区的差异。换了板形后，不能照搬另一款碳板的手感评价。",
+    "claimIds": [
+      "plate-cf"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-layout",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kbd-class60-plates",
+    "source": "https://kbdfans.com/products/class60-v2-accessories",
+    "passageId": "plate-half",
+    "category": "键盘",
+    "title": "半定位板省掉了哪部分，能搭热插拔吗？",
+    "keywords": [
+      "半定位板",
+      "半板",
+      "全定位板",
+      "半板焊接",
+      "半板热插拔",
+      "Half Plate",
+      "Full Plate",
+      "半定位板挖空",
+      "半板开孔",
+      "半定位板兼容",
+      "半板和全板"
+    ],
+    "summary": "全板给各个按键留出轴孔，半定位板则把一部分区域连片挖空，例如字母区。空出来的键更依赖下方电路板固定，买前要查厂商推荐搭配哪一版电路板。",
+    "body": "拿半板图对着键位图看，找出哪些轴周围还有单独的方孔，哪些要直接装在电路板上。这里的“半”不代表面积恰好减半，也和板厚减半无关。比如 Class60 V2 的铝半板推荐配焊接版电路板。若想保留免焊换轴的便利，要查所选套件有没有明确兼容的热插拔方案，不能照搬全板的装法。",
+    "claimIds": [
+      "plate-half"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "mb-pegasus",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "mg-case-finishes",
+    "source": "https://www.monsgeek.com/blog/what-does-a-keyboard-case-actually-change-plastic-aluminum-and-finishes/?wmc-currency=USD",
+    "passageId": "finish-anodize",
+    "category": "键盘",
+    "title": "阳极氧化写着多少目，能看出耐刮程度吗？",
+    "keywords": [
+      "阳极氧化工艺",
+      "喷砂目数",
+      "阳极目数",
+      "阳极铝",
+      "阳极划痕",
+      "阳极保养",
+      "Anodizing",
+      "阳极氧化目数",
+      "阳极氧化划痕",
+      "阳极氧化保养",
+      "耐刮",
+      "氧化层"
+    ],
+    "summary": "阳极氧化让铝表面的氧化层变厚，还能染色并保留金属质感。商品页写的目数要结合表面加工说明看，不能当作硬度等级，也不代表日常使用不会留下划痕。",
+    "body": "比如 Zoom64 页面展示了标作 220 目的阳极工艺。看到这样的数字，可以追问它对应哪道表面处理，再看同一颜色在侧光下的细节。阳极处理前的刀纹和划痕仍可能看得见，颜色也会受合金和表面准备影响。平时用柔软的超细纤维布轻擦，发现细痕先拍照核对，别用金属抛光膏直接打磨。",
+    "claimIds": [
+      "finish-anodize"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "meletrix-mesh",
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "mg-case-finishes",
+    "source": "https://www.monsgeek.com/blog/what-does-a-keyboard-case-actually-change-plastic-aluminum-and-finishes/?wmc-currency=USD",
+    "passageId": "finish-ecoat",
+    "category": "键盘",
+    "title": "电泳白的键盘边角怎么防磕碰？",
+    "keywords": [
+      "电泳白",
+      "电泳涂层",
+      "电泳漆",
+      "电泳掉漆",
+      "电泳铝",
+      "E-Coat",
+      "E-coating"
+    ],
+    "summary": "电泳靠电场让漆膜沉积在金属表面，常用来做乳白等均匀的实色。边角受到撞击时，涂层仍可能崩开露出底色，拆装和携带时尤其要留意硬物。",
+    "body": "选浅色机身可以看上框内沿、螺丝孔和下壳接缝的近照，再确认上下两件是否都做了电泳。漆膜的配方、前处理和固化都会影响耐用程度，同样叫电泳白也可能有差异。换键帽时别让拔键器蹭着边框移动，收纳时把金属线头隔开。发现污印先用软布轻擦，避免用强溶剂或粗糙擦片。",
+    "claimIds": [
+      "finish-ecoat"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-layout"
+    ]
+  },
+  {
+    "sourceId": "mg-case-finishes",
+    "source": "https://www.monsgeek.com/blog/what-does-a-keyboard-case-actually-change-plastic-aluminum-and-finishes/?wmc-currency=USD",
+    "passageId": "finish-powder",
+    "category": "键盘",
+    "title": "静电喷粉外壳摸起来一定有颗粒吗？",
+    "keywords": [
+      "静电喷粉",
+      "喷粉涂层",
+      "粉末喷涂",
+      "喷粉颗粒",
+      "粉末涂层",
+      "Powder Coating"
+    ],
+    "summary": "静电喷粉让干粉吸附在金属表面，再加热形成涂层。成品可以做出不同纹理，手指能否摸到明显的颗粒，还要看具体款式，不能只凭磨砂外观认工艺。",
+    "body": "想选细腻的表面，可以让卖家拍一段光线斜着扫过上框的视频，再看手指常碰的前沿是否也用同样的处理。比如 ABS 塑料壳喷上液体漆也能做出磨砂质感。若页面只写喷涂，要问清用的是液体漆还是粉末。喷粉的牢固程度还受底材处理和固化影响，看到明显凸点时先对照厂商样图，别自行刮掉。",
+    "claimIds": [
+      "finish-powder"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "komaspec-powder"
+    ]
+  },
+  {
+    "sourceId": "qk-neo60-weight",
+    "source": "https://www.qwertykeys.com/products/neo60-cu-custom-mechanical-keyboard-1",
+    "passageId": "finish-pvd",
+    "category": "键盘",
+    "title": "镜面 PVD 配重上的指印和细痕怎么分？",
+    "keywords": [
+      "PVD配重",
+      "镜面配重",
+      "拉丝配重",
+      "镜面指纹",
+      "PVD镀层",
+      "PVD划痕",
+      "镜面刮花",
+      "镜面 PVD",
+      "PVD 配重",
+      "PVD 镀膜",
+      "拉丝 PVD",
+      "PVD"
+    ],
+    "summary": "PVD 说的是表面镀膜工艺，镜面和拉丝描述的是表面效果。擦不锈钢配重时先分清纹理，用干净软布轻擦，再换个角度看，别把指印当划痕去抛光。",
+    "body": "例如 Neo60 Cu 的配重写明是镜面 PVD 不锈钢。遇到印子，先查有无特殊防指纹层和厂商养护要求。镜面可借侧光检查擦过后是否仍有细线，拉丝面则沿着可见纹路轻擦。磨料可能损伤镀层，若痕迹一直在就先拍照留存。其他金属或另有保护层的配重，要按各自说明处理。",
+    "claimIds": [
+      "finish-pvd"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "decorinox-care"
+    ]
+  },
+  {
+    "sourceId": "lofree-edge",
+    "source": "https://www.lofree.co/products/edge-mechanical-keyboard",
+    "passageId": "case-magnesium",
+    "category": "键盘",
+    "title": "镁合金键盘够轻，拿起来会不会软？",
+    "keywords": [
+      "镁合金外壳",
+      "镁合金底壳",
+      "镁合金键盘",
+      "镁壳",
+      "轻量镁合金",
+      "Magnesium Alloy"
+    ],
+    "summary": "镁合金可以用来做轻量化机身，但键盘有多轻、拿起来会不会弯，还受壳体厚度和内部支撑影响。出门用先比整机克数，再确认上盖和底壳分别用什么。",
+    "body": "以 Lofree Edge 为例，厂商列出碳纤维上盖、镁合金底壳和 485 g 的整机重量。这个数包含整套配置，不能拿来推算一块镁合金外壳比铝壳轻多少。想兼顾便携和刚性，试用时可以把键盘放平，轻按面板中部和边沿，看看外框是否跟着变形。按键区域下沉还可能来自内胆的弹性支撑。",
+    "claimIds": [
+      "case-magnesium"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "mg-case-finishes",
+    "source": "https://www.monsgeek.com/blog/what-does-a-keyboard-case-actually-change-plastic-aluminum-and-finishes/?wmc-currency=USD",
+    "passageId": "case-injection-vs-cnc",
+    "category": "键盘",
+    "title": "注塑壳和 CNC 加工壳是怎么做出来的？",
+    "keywords": [
+      "注塑壳",
+      "CNC加工壳",
+      "CNC切削",
+      "注塑成型",
+      "数控加工",
+      "数控切削",
+      "开模注塑",
+      "CNC 加工壳",
+      "CNC 铝壳"
+    ],
+    "summary": "注塑是让熔融塑料进入模具，冷却后得到外壳。常见的 CNC 铝壳则由刀具从整块铝料上切出轮廓和凹槽。挑成品还要看接缝、开孔和内壁支撑。",
+    "body": "常见的 ABS 塑料机身可以用注塑批量成形，同一副模具能反复做出相同的形状。数控加工可以通过改程序调整螺丝孔和零件凹位，也有外壳先压铸成形，再对局部做精加工。看到 CNC 字样可以问清哪一层、哪些位置用了它。到手看上下壳是否合缝，插头能否顺利插到底。外壳怎么成形，不能替代对表面涂层和整机手感的检查。",
+    "claimIds": [
+      "case-injection-vs-cnc"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "nk65-pc",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "ck-ripple",
+    "source": "https://docs.cannonkeys.com/ripple-guide/",
+    "passageId": "daughterboard",
+    "category": "键盘",
+    "title": "独立 USB 小板为什么还要用线接到主板？",
+    "keywords": [
+      "独立小板",
+      "USB子板",
+      "接口小板",
+      "独立子板",
+      "小板排线",
+      "JST线",
+      "Daughterboard",
+      "USB 小板",
+      "USB 子板",
+      "JST 线"
+    ],
+    "summary": "独立小板把 USB 插口和主电路板分开，用短线在内部连接。这样插口能固定在外壳上，内胆活动时有线材留出余量，但排线本身不能保证减震效果。",
+    "body": "例如 Ripple 把带 USB 接口的子板对准底壳开孔固定，再用 JST 线接到主板。选替换件先核对板号、螺丝孔、插口高度和线序，别只看外面都是 USB-C。装回前确认线没有绷紧，也不会被壳边夹住。拆机按说明先断电，遇到插头卡紧别拽线，避免把主板上的小插座一起扯掉。",
+    "claimIds": [
+      "daughterboard"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "ck-bakeneko",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "gateron-socket-v2",
+    "source": "https://gateron.com/u_file/2311/22/file/GATERONUpgradeHot-swapPCB20Socket-KS-2P02B01-01-a.pdf",
+    "passageId": "pcb-hotswap-sockets",
+    "category": "键盘",
+    "title": "热插拔轴座能换多少次，装轴怎样避免顶掉？",
+    "keywords": [
+      "轴座寿命",
+      "插拔次数",
+      "轴座顶掉",
+      "顶掉轴座",
+      "轴座脱落",
+      "凯华轴座",
+      "佳达隆轴座",
+      "热插拔次数",
+      "热插拔轴座",
+      "轴座插拔"
+    ],
+    "summary": "轴座寿命看的是对应料号的插拔试验，不能拿轴体的敲击次数来算。装轴时若有明显阻力就先停，能接触到电路板背面时，托住轴座再装更稳妥。",
+    "body": "佳达隆 KS-2P02B01-01-a 轴座规格书规定，耐久试验每分钟插拔 20 次，共 5 万次，结束后还要检查接触电阻。这个条件只对应指定料号，不能套到其他佳达隆或凯华轴座上。自己装套件时先断电，把板子放平，或用手指从背面托住对应轴座。轴脚偏了别硬压，若插座已经松动就停用并联系维修。",
+    "claimIds": [
+      "pcb-hotswap-sockets"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "ck-ripple",
+      "kc-hot-swap",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "ck-jris80",
+    "source": "https://cannonkeys.com/products/jris80",
+    "passageId": "pcb-flex-vs-rigid",
+    "category": "键盘",
+    "title": "选硬板还是开槽薄板，只看 PCB 厚度够吗？",
+    "keywords": [
+      "硬板PCB",
+      "PCB硬板",
+      "开槽薄板",
+      "薄板PCB",
+      "无槽硬板",
+      "无槽PCB",
+      "柔性PCB",
+      "硬板 PCB",
+      "开槽 PCB",
+      "PCB 薄板"
+    ],
+    "summary": "想要敲下去支撑直接，可以先试无槽硬板。喜欢整片按键有些下沉，再试开槽薄板。电路板的厚度和是否开槽要分开查，薄板也有不切槽的版本。",
+    "body": "比如 JRIS80 的支持多种布局的有线热插拔版有 1.2 mm 开槽板和 1.6 mm 无槽板可选，另有 1.2 mm 无槽三模版。若只记住厚度，就可能连连接方案也选错。选好板号后再看底壳到板底有多少空隙，底棉太厚可能限制活动。试打时连续按字母区再换到边角，感受支撑是否合意。",
+    "claimIds": [
+      "pcb-flex-vs-rigid"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kb-layout",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kl-spacefoam",
+    "source": "https://kineticlabs.com/misc/kinetic/keyboard-spacebar-foam",
+    "passageId": "spacebar-foam",
+    "category": "键盘",
+    "title": "空格填充条贴在哪，能去掉钢丝声吗？",
+    "keywords": [
+      "空格填充条",
+      "空格棉",
+      "空格键填充",
+      "空格消音条",
+      "空格消音棉",
+      "Spacebar Foam"
+    ],
+    "summary": "空格填充条贴在长空格键帽的内侧，主要减轻帽腔里的空响。只在按一端时听见钢丝碰撞声，还要检查卫星轴，继续往键帽里塞棉未必有用。",
+    "body": "买之前把空格翻过来，核对长度、里面的加强筋和几个安装柱的位置。以 Kinetic Labs 的空格棉为例，标准 6.25u 和 7u 分规格选，先贴两端，中间还可选贴薄片。别堵住轴心和卫星轴的接口。装回后分别按中间和两头，若松手后回位变慢，先撤掉新增填充再做对照。",
+    "claimIds": [
+      "spacebar-foam"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kc-q1-he",
+    "source": "https://www.keychron.com/products/keychron-q1-he-qmk-wireless-custom-keyboard",
+    "passageId": "dks",
+    "category": "键盘",
+    "title": "DKS 四段触发，按下和松开各算几段？",
+    "keywords": [
+      "DKS",
+      "动态键程",
+      "动态按键",
+      "四段触发",
+      "四段键程",
+      "一键四动作",
+      "多段触发",
+      "Dynamic Keystroke"
+    ],
+    "summary": "动态键程（DKS）能让一颗键在不同深度执行不同动作。有的键盘把按下和松开各分两段，所以写着四段触发，手指往下按时可能只有两个触发点。",
+    "body": "以 Keychron Q1 HE 为例，轻按可以走路，深按改成跑步，往回抬时还有两段能分别设置。买前看驱动图，沿着按下和回弹两个方向逐格读，确认每段发出哪个按键、上一段动作何时结束。再试试只轻按就松手，会不会多触发一次。涉及一键执行多个操作时，进游戏前先查该模式的输入规则。",
+    "claimIds": [
+      "dks"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "ep-he",
+      "valve-input"
+    ]
+  },
+  {
+    "sourceId": "woot-socd",
+    "source": "https://wooting.io/post/rappy-snappy-tappy",
+    "passageId": "socd",
+    "category": "键盘",
+    "title": "SOCD、Snap Tap 和 Rappy Snappy 怎么处理反向键？",
+    "keywords": [
+      "SOCD",
+      "Snap Tap",
+      "SnapTap",
+      "Rappy Snappy",
+      "Snappy Tappy",
+      "方向对冲",
+      "反向键",
+      "后按优先",
+      "深按优先",
+      "急停辅助"
+    ],
+    "summary": "左右两个方向同时按住，就出现了方向冲突（SOCD）。键盘可以让两边抵消，也可以只保留后按的键或按得更深的键。打比赛前要看具体规则是否允许。",
+    "body": "假设左键已经按到底，右键刚按过触发点。Snap Tap 优先响应后按的右键。Rappy Snappy 会比较按下的深度，保留按得更深的左键。如果两键都不输出，还要看看是否选了抵消模式。CS2 官方公告要求关闭 Snap Tap 等输入自动化功能。其他游戏和赛事也要分别查规则，不能只看驱动里有没有开关。",
+    "claimIds": [
+      "socd"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "valve-input",
+      "woot-cs2"
+    ]
+  },
+  {
+    "sourceId": "qmk-modtap",
+    "source": "https://docs.qmk.fm/mod_tap",
+    "passageId": "mod-tap",
+    "category": "键盘",
+    "title": "Mod-Tap 能把轻点的 Esc 和按住的 Ctrl 放在同一键吗？",
+    "keywords": [
+      "Mod-Tap",
+      "Mod Tap",
+      "ModTap",
+      "MT",
+      "长短按",
+      "短按长按",
+      "长按复用",
+      "点按修饰键"
+    ],
+    "summary": "Mod-Tap（MT）让同一个键轻点和按住时有两种用途。例如轻点一下当退出键，按住时当 Ctrl。想省一个键位，要试试按自己的打字速度能不能稳定区分这两种动作。",
+    "body": "在 QMK 的 Mod-Tap 设置里，轻点发送普通按键，按住用作 Ctrl 或 Shift 这样的修饰键。先试点一下能否退出菜单，再按住它配合字母用快捷键，最后连续快打，检查两键按下时间重叠时有没有误判。买前问清长短按的判断时间能否调整，以及长按允许分配哪些动作，别默认所有驱动都能随意指定两个普通键。",
+    "claimIds": [
+      "mod-tap"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "ep-he",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "ep-he",
+    "source": "https://epomaker.com/blogs/guides/magnetic-keyboard-features-explained-a-guide-to-rt-dks-socd-and-more",
+    "passageId": "toggle-key",
+    "category": "键盘",
+    "title": "TGL 切换键松手后还在按，怎样停下来？",
+    "keywords": [
+      "TGL",
+      "Toggle",
+      "切换键",
+      "按一下保持",
+      "按键保持",
+      "持续按住",
+      "持续触发",
+      "再按取消",
+      "Toggle Key",
+      "TGL 键"
+    ],
+    "summary": "切换键（TGL）让你按一下开启某项输入，再按一下关闭。用它代替一直按住某个键时，手指松开后输入仍可保持。想要反复点按同一个键，还得另查是否支持。",
+    "body": "例如某个操作原本需要一直按住，驱动若允许把它设成保持输入，第一次点按后就可以松手，第二次点按才结束。检查时用按键测试页看按下和松开的时机，别只看文本框里有没有重复字符。再核对切换配置后怎样解除保持，以及应用本身有没有同样的开关，以免两边设置打架。游戏里使用前先查规则。",
+    "claimIds": [
+      "toggle-key"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kc-gamepad",
+    "source": "https://www.keychron.com/blogs/news/how-to-set-gamepad-analog-and-gamepad-curves-on-launcher",
+    "passageId": "analog-mode",
+    "category": "键盘",
+    "title": "磁轴能像手柄摇杆一样慢慢打方向吗？",
+    "keywords": [
+      "模拟摇杆",
+      "手柄模拟",
+      "模拟手柄",
+      "模拟输入",
+      "模拟输出",
+      "线性输出",
+      "摇杆曲线",
+      "Gamepad",
+      "Analog Mode",
+      "混合输入"
+    ],
+    "summary": "支持手柄模拟的键盘能把按下的深浅换成摇杆偏移量，例如轻按小幅转向，深按转得更多。想一边用鼠标一边用模拟摇杆，还要确认游戏能同时接收两种输入。",
+    "body": "以 Keychron 的手柄模式为例，先把方向键映射到摇杆，再看输出曲线。选择线性曲线时，按键下压距离和摇杆输出量按固定比例变化。可以在测试界面慢慢按下，看看中间位置能不能稳住，再进游戏同时移动鼠标。若按键提示来回跳，或一动鼠标转向就失效，先核对游戏的混合输入支持和键盘映射，别急着换轴。",
+    "claimIds": [
+      "analog-mode"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-analog",
+      "kc-he-settings"
+    ]
+  },
+  {
+    "sourceId": "kc-he-settings",
+    "source": "https://www.keychron.com/blogs/news/magnetic-keyboard-explained",
+    "passageId": "actuation-point",
+    "category": "键盘",
+    "title": "磁轴的触发点能调多浅，步进怎么看？",
+    "keywords": [
+      "触发点",
+      "可调触发",
+      "触发行程调节",
+      "可调键程",
+      "触发深度",
+      "逐键触发",
+      "调节步长",
+      "触发步进",
+      "Actuation Point"
+    ],
+    "summary": "触发点是从按键原位往下按多深，键盘才会认定你按下了这个键。可调范围给出最浅和最深两端，步进表示每次能调多少毫米。手指常搭在键上时，可以先把容易误碰的键调深。",
+    "body": "例如Keychron Q6 HE 标准版标出的范围是 0.2 至 3.8 mm，步进为 0.1 mm。两端都算上，共有 37 个可选位置。挑键盘时要对准具体版本，再看能否单独调整游戏常用键，让其他字母键保留原设置。试用时先只调一个键，轻搭手指再连续输入。快速触发中松开多少才复位，要看另一项设置。",
+    "claimIds": [
+      "actuation-point"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-tachyon"
+    ]
+  },
+  {
+    "sourceId": "woot-accuracy",
+    "source": "https://wooting.io/post/hall-effect-vs-tmr-pause-the-funeral",
+    "passageId": "rt-precision",
+    "category": "键盘",
+    "title": "RT 标到 0.01 mm，实际每次都能这么准吗？",
+    "keywords": [
+      "RT精度",
+      "RT 步进",
+      "0.01mm",
+      "0.01 mm",
+      "磁轴精度",
+      "机械误差",
+      "重复精度",
+      "温漂",
+      "漂移",
+      "触发误差",
+      "RT 精度",
+      "RT步进"
+    ],
+    "summary": "看到快速触发标着 0.01 mm，先辨认它说的是设置步进、感应灵敏度，还是实测误差。能在软件里调这么细，不代表每颗键反复按下都能在同一位置响应。",
+    "body": "查规格时先确认这个数适用于下按、抬起，还是只适用于一段行程。比较实测时，看同一颗键重复触发的位置相差多少，再看不同键之间的偏差。轴内磁铁尺寸、传感器噪声和固件处理都可能影响读数。要判断温漂，还得记录温度变化前后的结果，并保持轴体、固件和校准条件一致。缺少这些记录就无法推算误差。",
+    "claimIds": [
+      "rt-precision"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "akko-temp",
+      "kc-he-settings",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kc-8k-guide",
+    "source": "https://www.keychron.com/blogs/news/8k-polling-rate-keyboard",
+    "passageId": "end-to-end-latency",
+    "category": "键盘",
+    "title": "从按下到画面变化，端到端延迟包括哪些时间？",
+    "keywords": [
+      "端到端延迟",
+      "端到端时延",
+      "全链路延迟",
+      "按键到画面",
+      "按下到显示",
+      "首键延迟",
+      "连续延迟",
+      "输入链路",
+      "延迟测试"
+    ],
+    "summary": "从手指开始按到画面变化，中间要经过按键触发、键盘扫描和上报，还要等电脑处理和显示器刷新。比较延迟时先问清计时从哪里开始、在哪里结束，再看相差多少毫秒。",
+    "body": "一份测试从触点接通算到电脑收到报告，另一份从手指按下算到画面变化，两者不能直接排名。机械轴还要看消抖策略，无线连接要计入传输到接收器的过程，之后还可能等主机轮询。找同一测试方法下的毫秒数（ms），把休眠后第一键和连续输入分开看，再对比多次结果的波动。只凭扫描率和轮询率算不出总耗时。",
+    "claimIds": [
+      "end-to-end-latency"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "qmk-debounce",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kc-8k-guide",
+    "source": "https://www.keychron.com/blogs/news/8k-polling-rate-keyboard",
+    "passageId": "wireless-8k",
+    "category": "键盘",
+    "title": "无线 8K 要用哪个接收器，开了还能用多久？",
+    "keywords": [
+      "无线8K",
+      "无线 8K",
+      "无线8000Hz",
+      "8K接收器",
+      "8K无线",
+      "无线高回报",
+      "8K续航",
+      "8K档位"
+    ],
+    "summary": "无线 8K 表示在指定无线模式下，键盘最高每秒能向电脑报告八千次按键状态。先确认需要哪个接收器、默认开在哪一档。比较耗电时要找同一档位和相同灯光条件下的续航记录。",
+    "body": "例如 Keychron Q6 Ultra 8K 用 2.4 GHz 接收器最高能选 8000 Hz，指南列出的默认值为 1000 Hz，蓝牙则是 125 Hz。试用时先查当前档位，若输入断续，把接收器放近键盘再试。想知道高档位是否值得，用相同距离、灯光和每天使用时长分别测两档，记录卡顿和剩余电量。关灯续航不能直接当作开灯结果。",
+    "claimIds": [
+      "wireless-8k"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "logi-usb3"
+    ]
+  },
+  {
+    "sourceId": "woot-cs2",
+    "source": "https://wooting.io/post/wooting-cs2-guide-in-game-benefits-rapid-trigger-settings-and-pro-profiles",
+    "passageId": "tachyon-vs-rgb",
+    "category": "键盘",
+    "title": "开了 Tachyon，为什么键盘灯变暗、动画停了？",
+    "keywords": [
+      "Tachyon",
+      "Tachyon灯效",
+      "灯光变暗",
+      "灯效变暗",
+      "RGB变暗",
+      "灯效停了",
+      "动态灯效",
+      "亮度受限",
+      "性能优先"
+    ],
+    "summary": "部分键盘开启性能优先设置后，会降低灯光亮度，甚至停止动态灯效。如果刚切换游戏配置就发现灯变暗，先查这个配置里的性能选项，再判断灯珠有没有故障。",
+    "body": "以 Wooting 的 CS2 设置指南为例，开启 Tachyon 后，键盘会关闭动态 RGB 效果并降低亮度，把更多处理能力留给输入。可以先记下原有灯效和亮度，在同一配置里只切换这一项，看看整板灯光能否恢复。如果始终只有一颗键不亮，这条说明就解释不了。习惯靠颜色认键的用户，买前可先核对开启后哪些灯效还能保留。",
+    "claimIds": [
+      "tachyon-vs-rgb"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-tachyon"
+    ]
+  },
+  {
+    "sourceId": "vial-site",
+    "source": "https://get.vial.today/",
+    "passageId": "vial",
+    "category": "键盘",
+    "title": "已经支持 VIA 的键盘能直接用 Vial 吗？",
+    "keywords": [
+      "Vial",
+      "Vial-QMK",
+      "Vial固件",
+      "Vial兼容",
+      "Vial Web",
+      "Vial改键",
+      "VIA和Vial"
+    ],
+    "summary": "Vial 是一套开源改键工具，既有网页和桌面界面，也有配套的键盘固件。如果商品页只写支持 VIA，想改用 Vial，还要确认到手的键盘装了兼容固件。",
+    "body": "Vial 的移植指南要求在固件里同时启用 VIA 和 Vial 支持，并加入相应的键盘定义。所以电脑能打开配置网页，和工具能认出你的键盘，是两件事。买前先按电路板版本查有没有预装兼容固件。若需要自己刷写，再核对厂商有没有提供匹配的文件和恢复方法，别只凭外壳相似就拿其他版本试。",
+    "claimIds": [
+      "vial"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "vial-port"
+    ]
+  },
+  {
+    "sourceId": "zmk-intro",
+    "source": "https://zmk.dev/docs",
+    "passageId": "zmk",
+    "category": "键盘",
+    "title": "ZMK 无线键盘靠什么省电？",
+    "keywords": [
+      "ZMK",
+      "Zephyr",
+      "无线固件",
+      "低功耗固件",
+      "蓝牙固件",
+      "外设断电",
+      "ZMK 固件",
+      "ZMK 省电"
+    ],
+    "summary": "ZMK 是一款兼顾有线和无线输入的开源键盘固件，支持低功耗蓝牙，也能在闲置时让键盘休眠。选无线键盘时，实际能用多久还要看厂商启用了哪些省电功能。",
+    "body": "例如键盘不再输入时，主控可以进入低功耗状态。硬件配合时，固件还可以切断部分外设的供电。准备带去上班，可以先查键盘闲置多久会休眠、唤醒要按哪个键，再看灯光和显示区会不会跟着关闭。ZMK 的功耗估算工具也要考虑电池和使用情况，比较续航时请找相同连接和亮灯条件下的整机记录。",
+    "claimIds": [
+      "zmk"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "zmk-power",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "chrome-webhid",
+    "source": "https://developer.chrome.com/docs/capabilities/hid",
+    "passageId": "web-driver",
+    "category": "键盘",
+    "title": "网页免驱改键为什么还要浏览器授权？",
+    "keywords": [
+      "WebHID",
+      "网页驱动",
+      "网页免驱",
+      "免驱改键",
+      "浏览器授权",
+      "网页改键",
+      "本地驱动",
+      "网页识别",
+      "浏览器兼容"
+    ],
+    "summary": "网页改键可以省去安装桌面软件的步骤。使用 WebHID 的网页还得通过浏览器取得设备访问权限。键盘能打字却连不上配置页时，先查浏览器、接线和授权。",
+    "body": "例如 Keychron Q1 HE 的产品说明要求用有线模式，并列出支持的浏览器。打开品牌提供的配置页，点连接后从授权窗口选中对应键盘。若在公司电脑使用，先核对浏览器能否授权外设。本地驱动则要看系统版本和安装权限。即使网页能改键，升级固件也可能另需工具，想离线配置还要单独确认。",
+    "claimIds": [
+      "web-driver"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-q1-he",
+      "kc-launcher-guide"
+    ]
+  },
+  {
+    "sourceId": "razer-bwe",
+    "source": "https://dl.razer.com/master-guides/RazerSynapse3/BlackWidowElite-00000552-en.pdf#page=7",
+    "passageId": "onboard-memory",
+    "category": "键盘",
+    "title": "换台电脑，板载存储能把哪些设置带过去？",
+    "keywords": [
+      "板载存储",
+      "板载内存",
+      "板载记忆",
+      "板载配置",
+      "板载保存",
+      "配置槽位",
+      "断电保存",
+      "换电脑",
+      "离线配置",
+      "云端配置"
+    ],
+    "summary": "板载存储指把设置保存在键盘里。换到没装驱动的电脑也想用原来的快捷键，要确认配置已经写入键盘，并分别核对键位、宏和灯效能保存哪些。",
+    "body": "雷蛇 BlackWidow Elite 的手册把电脑、云端保存和写入板载槽位分开说明。可以给一个不常用的键改个容易识别的功能，按说明保存到键盘，断开后接到另一台电脑，切到对应配置再试。还要单独检查录下的按键序列，比如 QMK 的临时动态宏重启就会丢失。能记住一个改键，不能证明全部设置都会跟着走。",
+    "claimIds": [
+      "onboard-memory"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "qmk-dynamic",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "qmk-dynamic",
+    "source": "https://docs.qmk.fm/features/dynamic_macros",
+    "passageId": "macro-limits",
+    "category": "键盘",
+    "title": "宏能录多长，循环播放能带进游戏吗？",
+    "keywords": [
+      "宏录制",
+      "录制宏",
+      "动态宏",
+      "宏长度",
+      "循环宏",
+      "宏循环",
+      "宏回放",
+      "宏命令",
+      "自动连按",
+      "反作弊",
+      "游戏宏"
+    ],
+    "summary": "宏可以把一串按键录下来，再用一个键回放。办公时要确认能录多长、能否保留间隔和停止循环。游戏里还得查反作弊规定，键盘提供的功能也可能被限制。",
+    "body": "先用常用的办公操作试录一次，看看能否完整回放，再查多条宏是否共用存储空间。以 QMK 动态宏为例，两条录制会共享有限缓存，重启后还要重录。想重复执行时要有明确的停止方法，避免让宏反复调用自己。CS2 官方公告提到，一次输入自动执行多个角色动作可能导致被踢出对局，其他游戏另查各自规定。",
+    "claimIds": [
+      "macro-limits"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "valve-input",
+      "kc-launcher-guide",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "razer-bwe",
+    "source": "https://dl.razer.com/master-guides/RazerSynapse3/BlackWidowElite-00000552-en.pdf#page=7",
+    "passageId": "win-lock",
+    "category": "键盘",
+    "title": "锁 Win 键后，为什么还能切出游戏？",
+    "keywords": [
+      "锁Win",
+      "锁 Win",
+      "Win键锁定",
+      "Win Lock",
+      "WinLock",
+      "禁用Win",
+      "Windows键",
+      "快捷键锁定",
+      "防切屏",
+      "Alt+Tab",
+      "Alt+F4"
+    ],
+    "summary": "锁 Win 键能防止误按弹出开始菜单。想避免切换窗口或关掉游戏，还要看看游戏模式能不能另外禁用 Alt+Tab 和 Alt+F4，以及怎样恢复这些快捷键。",
+    "body": "以雷蛇 BlackWidow Elite 为例，游戏模式会禁用 Windows 键，另外两个快捷键要在软件里分别设置。试用时先在桌面打开空白窗口，确认开启后指示灯有没有变化，再试最容易误碰的组合。回到办公场景记得解除锁定。如果只有开始菜单打不开，先核对锁键状态和当前配置，再判断按键是否损坏。",
+    "claimIds": [
+      "win-lock"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kc-launcher-guide",
+    "source": "https://www.keychron.com/blogs/news/keychron-launcher-review",
+    "passageId": "fn-layers",
+    "category": "键盘",
+    "title": "按住 Fn 才能调音量，该改哪一层？",
+    "keywords": [
+      "Fn 层",
+      "Fn组合键",
+      "Fn键",
+      "Fn层切换",
+      "功能层",
+      "多媒体键",
+      "媒体键",
+      "功能键映射",
+      "默认层",
+      "按住Fn",
+      "Fn 组合键",
+      "Fn层",
+      "Fn 键"
+    ],
+    "summary": "按住 Fn 可以临时换一套键位，让同一个键平时发送功能键，配合 Fn 控制音量。改完没效果时，先看正在用哪套系统配置，再看刚才改的是默认层还是功能层。",
+    "body": "以 Keychron Q6 Max 为例，Mac 默认用第 0 层，按住 Fn 时切到第 1 层，Windows 默认用第 2 层。想让某个键单按发送 F 键、配合 Fn 切歌，就先看 Fn 实际指向哪一层，再分别设置两个位置。改好后单按、组合按各试一次，换系统再测。其他型号的层号和切换方法要按自己的键位图确认。",
+    "claimIds": [
+      "fn-layers"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kc-reset",
+    "source": "https://www.keychron.com/pages/how-to-factory-reset-or-use-the-launcher-web-app-to-flash-firmware-for-your-keyboard",
+    "passageId": "firmware-update",
+    "category": "键盘",
+    "title": "固件升级后想回退，恢复出厂设置有用吗？",
+    "keywords": [
+      "固件升级",
+      "更新固件",
+      "固件更新",
+      "刷固件",
+      "固件回滚",
+      "回退固件",
+      "固件降级",
+      "刷机",
+      "出厂重置",
+      "恢复出厂",
+      "恢复默认设置"
+    ],
+    "summary": "升级固件会改写键盘运行的程序，恢复出厂通常只把设置还原。想退回旧版本，要先确认厂商有没有为这块电路板提供对应文件和回滚方法，更新前记得备份键位。",
+    "body": "先记下型号、电路板版本和当前固件号，能导出就保存一份配置，不能导出的设置可以截图。对照更新说明，确认要解决的问题和适用版本。以 Keychron 的更新指南为例，进入更新模式后要匹配正确的设备，写入过程中不可拔线。完成后再核对版本、常用键和连接状态。没有官方回退步骤时，别用相近型号的旧文件试刷。",
+    "claimIds": [
+      "firmware-update"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-launcher-guide",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "logi-mk950",
+    "source": "https://www.logitech.com/assets/70176/web_0569_-_web-621-002564_002_b2b_signature_mk955-mk950_web_qsg_amr_24_-_403.VIE.pdf#page=12",
+    "passageId": "indicator-leds",
+    "category": "键盘",
+    "title": "键盘上的小灯在闪，是大写锁定、配对还是没电？",
+    "keywords": [
+      "状态灯",
+      "指示灯",
+      "大写锁定灯",
+      "大小写指示灯",
+      "电量灯",
+      "电池灯",
+      "通道灯",
+      "配对灯",
+      "低电量提示",
+      "Caps Lock",
+      "Easy-Switch"
+    ],
+    "summary": "判断键盘上的指示灯，先看灯在什么位置，再看颜色、常亮还是闪烁。大写锁定、剩余电量和无线通道可能各有提示，换一款键盘后，同样的灯色也可能换了含义。",
+    "body": "例如罗技商用 MK950 套装的键盘上，大写锁定键与设备切换键都有白灯，另有一盏能亮红色或绿色的电池状态灯。配对时，对应的设备键还会闪烁。遇到不熟悉的灯号，先对照同版说明书的示意图，再试按一次大写锁定键，观察哪盏灯变化。若担心晚上太亮，还要确认关掉背光后状态灯是否仍亮。",
+    "claimIds": [
+      "indicator-leds"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "woot-bios",
+    "source": "https://help.wooting.io/article/106-how-to-use-your-wooting-keyboard-with-playstation-xbox-or-pc-bios-nkro-off",
+    "passageId": "nkro-bios",
+    "category": "键盘",
+    "title": "开机进 BIOS 按键没反应，要切到 6KRO 吗？",
+    "keywords": [
+      "BIOS",
+      "UEFI",
+      "开机界面",
+      "启动菜单",
+      "开机不识别",
+      "兼容模式",
+      "关闭NKRO",
+      "切换6KRO",
+      "NKRO切换",
+      "六键模式",
+      "关闭 NKRO",
+      "切到 6KRO",
+      "BIOS 不识别",
+      "进 BIOS"
+    ],
+    "summary": "有些电脑在开机设置界面识别不了键盘的全键无冲模式。如果进入系统后打字正常，唯独进 BIOS 没反应，可以查这款键盘能否切到六键无冲模式再试。",
+    "body": "先用有线连接确认问题是否只出现在开机阶段。以 Wooting 的说明为例，可以进入系统，在配置工具里关闭 NKRO，等键盘短暂断开并重新连接后，再重启测试。其他键盘要查说明书，看有没有 6KRO 选项以及断电后能否记住。若系统内也无法输入，或切换后仍然无效，还需检查接口和主机设置。",
+    "claimIds": [
+      "nkro-bios"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-roll"
+    ]
+  },
+  {
+    "sourceId": "razer-bwe",
+    "source": "https://dl.razer.com/master-guides/RazerSynapse3/BlackWidowElite-00000552-en.pdf#page=7",
+    "passageId": "usb-passthrough",
+    "category": "键盘",
+    "title": "键盘自带 USB 口和耳机孔，能给电脑省接口吗？",
+    "keywords": [
+      "USB Hub",
+      "USB集线器",
+      "USB扩展口",
+      "USB直通",
+      "USB透传",
+      "USB Passthrough",
+      "音频扩展口",
+      "音频直通",
+      "耳机孔",
+      "耳麦接口",
+      "USB 直通",
+      "USB 集线器",
+      "USB 扩展口"
+    ],
+    "summary": "键盘上的扩展口能把鼠标或耳机接到手边，但有些只是把电脑的接口延长到桌上。想给笔记本省接口，要先看是内置集线器还是单独直通，数清电脑端要插几根线。",
+    "body": "以雷蛇 BlackWidow Elite 为例，除了键盘本身的连接，使用 USB 直通还要再占一个电脑接口，使用耳麦孔也要接对应的音频线。挑带 USB 集线器的键盘时，另查下游接口数量、传输规格和供电限制。需要接耳麦的，还要看插孔能否同时传声音和麦克风信号。光凭侧面接口照片，无法确认这些功能。",
+    "claimIds": [
+      "usb-passthrough"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "logi-usb3",
+    "source": "https://support.logi.com/hc/en-hk/articles/360023414273-Wireless-product-not-working-properly-when-also-using-a-USB-3-0-device",
+    "passageId": "dongle-interference",
+    "category": "键盘",
+    "title": "插上移动硬盘就漏字，接收器该放哪儿？",
+    "keywords": [
+      "接收器干扰",
+      "接收器延长线",
+      "接收器底座",
+      "无线漏字",
+      "硬盘干扰",
+      "USB 3.0",
+      "2.4G干扰",
+      "接收器摆放"
+    ],
+    "summary": "接上移动硬盘后，原本正常的无线键盘开始漏字，可以先换接收器的位置。用延长线把它放到键盘附近，和正在传数据的高速接口拉开距离，再试同一段文字。",
+    "body": "罗技的排查说明提到，部分 USB 3.0 设备工作时可能干扰附近的 2.4 GHz 无线接收器，让按键响应变慢或可用距离缩短。先保持键盘位置和电量条件不变，把接收器换到电脑另一侧的接口，或用延长底座移到桌面上。分别在硬盘空闲和传文件时试打，观察漏字是否随摆位改变。仍有问题再查配对和电量，单凭一次漏字无法确定原因。",
+    "claimIds": [
+      "dongle-interference"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "bt-le-primer",
+    "source": "https://www.bluetooth.com/bluetooth-le-primer/",
+    "passageId": "bluetooth-version",
+    "category": "键盘",
+    "title": "蓝牙版本越新，休眠后回连就越快吗？",
+    "keywords": [
+      "蓝牙版本",
+      "蓝牙回连",
+      "低功耗蓝牙",
+      "蓝牙唤醒",
+      "唤醒时间",
+      "首键丢失",
+      "Bluetooth LE",
+      "BLE"
+    ],
+    "summary": "蓝牙版本号无法告诉你离开工位再回来要等多久。关心第一下会不会漏字，要分开试键盘自己休眠后的唤醒，以及电脑断开连接后重新连上的速度。",
+    "body": "蓝牙低功耗连接建立后，设备按约定的间隔通信。为了省电，外设可以按设置跳过一些监听机会。这个间隔和整机休眠后恢复输入所需的时间是两回事。比较时用同一台电脑，先确认键盘确实进入休眠，再按一个字母，记录第一下是否出现、多久能连续打字。另试电脑睡眠再唤醒的情况，别把两组等待时间混在一起。",
+    "claimIds": [
+      "bluetooth-version"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "kc-sleep"
+    ]
+  },
+  {
+    "sourceId": "www.keychron.com-v3",
+    "source": "https://www.keychron.com/products/keychron-v3-max-qmk-via-wireless-custom-mechanical-keyboard?variant=40868403249241",
+    "passageId": "bt-vs-24g",
+    "category": "键盘",
+    "title": "同一把键盘，打游戏用蓝牙还是 2.4G？",
+    "keywords": [
+      "蓝牙和2.4G",
+      "蓝牙还是接收器",
+      "蓝牙打游戏",
+      "无线模式对比",
+      "2.4G打游戏",
+      "蓝牙还是 2.4G",
+      "蓝牙对比接收器",
+      "蓝牙和 2.4G",
+      "蓝牙与 2.4 GHz",
+      "无线延迟对比"
+    ],
+    "summary": "同一把无线键盘，蓝牙和接收器模式下报送按键的频率可能不同。平板上写字可以优先试蓝牙，玩游戏则先比较两种模式的响应实测，别只看包装上最大的数字。",
+    "body": "以 Keychron V3 Max 的规格表为例，蓝牙一栏标的是 90 Hz，2.4 GHz 接收器一栏是 1000 Hz。这样的差距只说明报送频率有别，不能按比例换算游戏里快了多少。经常换设备时，可以先把平板留在蓝牙通道，电脑插上配套接收器，再试切换后能否马上输入。其他型号要按各自的无线模式查表。",
+    "claimIds": [
+      "bt-vs-24g"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "woot-scan"
+    ]
+  },
+  {
+    "sourceId": "woot-cables",
+    "source": "https://help.wooting.io/article/94-my-keyboard-wont-stop-spamming-random-letters",
+    "passageId": "coiled-cable",
+    "category": "键盘",
+    "title": "换上航插卷线后偶尔乱跳字，怎么排查？",
+    "keywords": [
+      "航插线",
+      "卷线",
+      "螺旋线",
+      "线材压降",
+      "供电不足",
+      "长线压降",
+      "航插接头"
+    ],
+    "summary": "卷线盘在桌上看着短，电流要经过的线却可能很长。换上带航插接头的卷线后开始乱跳字，可以先换回原配短线直连电脑，看看问题会不会跟着线走。",
+    "body": "长线可能带来额外压降。Wooting 建议在灯光开得很亮、性能模式开启时留意供电，先绕开无源扩展坞，用能传数据的短线复测。使用 8K 档时也先保持档位不变，只换线，再单独降低灯光亮度做对照。若只有某条线出问题，再核对实际线长、接头和厂商要求。不能凭航插外观判断它能带动哪一档，也没有适用所有键盘的长度上限。",
+    "claimIds": [
+      "coiled-cable"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-8k-guide",
+      "kc-foam"
+    ]
+  },
+  {
+    "sourceId": "kc-foam",
+    "source": "https://www.keychron.com/products/keychron-q3-ultra-8k-wireless-custom-mechanical-keyboard",
+    "passageId": "charge-while-use",
+    "category": "键盘",
+    "title": "无线键盘能边充边用吗，误接快充头怎么办？",
+    "keywords": [
+      "边充边用",
+      "边充边打",
+      "充电器",
+      "快充头",
+      "充电保护",
+      "充电输入",
+      "充电打字"
+    ],
+    "summary": "能插线充电，还要看说明书是否允许同时打字、按键通过哪条通道传输。误接快充头先断开，核对键盘要求的供电规格和充电器输出，再决定用哪种电源。",
+    "body": "例如 Keychron Q3 Ultra 8K 明确支持充电时使用。换成别的型号，先查插线后是否要切到有线档，能否继续用原来的无线通道。NuPhy 的维护指南建议用 5 V USB 供电并避免快充。不同型号的充电保护设计可能不同，不能凭充电灯亮就认定兼容。若发现外壳鼓起，立即停用断电，联系售后。",
+    "claimIds": [
+      "charge-while-use"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "nuphy-power",
+      "nuphy-swelling",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "nuphy-power",
+    "source": "https://support.nuphy.com/hc/en-us/articles/28473947007388-Battery-Charging-Battery-Life-Issues",
+    "passageId": "battery-aging",
+    "category": "键盘",
+    "title": "无线键盘一直插着电，怎样判断电池有没有老化？",
+    "keywords": [
+      "电池衰减",
+      "电池老化",
+      "长期插电",
+      "一直插电",
+      "掉电快",
+      "续航缩水",
+      "电池鼓包"
+    ],
+    "summary": "以前一周充一次，现在隔天就得充，先回想最近有没有常开背光或关掉休眠。固定连接和灯光设置再比较续航，才能判断要不要请售后检查电池。",
+    "body": "电池老化会让一次充电能用的时间变短。以 NuPhy 的排查建议为例，先关闭背光和侧灯，核对休眠设置、充电方式和是否长期插电。不用时按说明关机，记录每天实际打字多久，再和过去同条件的记录比。长期接线办公要查本机供电策略，别默认电流会绕过电池。发现底壳鼓起或接缝被顶开，应立即断电停用，联系售后。",
+    "claimIds": [
+      "battery-aging"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "nuphy-swelling",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "dt-stabiliser",
+    "source": "https://deskthority.net/wiki/Stabiliser",
+    "passageId": "costar-stabs",
+    "category": "键盘",
+    "title": "平衡杆键盘换空格键，帽底的小塑料件要留吗？",
+    "keywords": [
+      "平衡杆",
+      "Costar",
+      "平衡杆插芯",
+      "钢丝挂钩",
+      "大键插芯",
+      "换空格键帽"
+    ],
+    "summary": "常见的平衡杆用小塑料插芯把钢丝挂到长键帽上。换空格键时别把插芯当包装件丢掉。卫星轴也有钢丝，分辨两者要看键帽两端接到什么零件上。",
+    "body": "以 Costar 平衡杆为例，键帽底下两侧有插芯，钢丝两端要和它们配合。常见的卫星轴则把两侧滑块留在键盘上，键帽装到滑块的柱子上。拔大键前先断电，查拆装图，记下钢丝弯头和插芯朝向。抬起一侧遇到牵拉就停，按原结构解开连接。换帽时核对两侧孔距和钢丝活动空间，装回后轻按两头看能否顺畅复位。",
+    "claimIds": [
+      "costar-stabs"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-stab-mount",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kl-stab-mount",
+    "source": "https://kineticlabs.com/blog/plate-mount-vs-pcb-mount-stabilizers",
+    "passageId": "pcb-vs-plate-stabs",
+    "category": "键盘",
+    "title": "板装卫星轴能直接换成螺丝卫星轴吗？",
+    "keywords": [
+      "板装卫星轴",
+      "定位板卫星轴",
+      "螺丝卫星轴",
+      "卡扣卫星轴",
+      "卫星轴改装",
+      "卫星轴孔位",
+      "PCB 卫星轴",
+      "PCB卡扣式卫星轴"
+    ],
+    "summary": "想把卡在定位板上的卫星轴换成螺丝款，先看电路板两侧有没有配套安装孔，还得确认定位板能让出位置。只看空格键有多长，容易买到装不上的零件。",
+    "body": "定位板款靠外壳卡扣扣住板边，拆换时要能碰到卡扣。电路板（PCB）款既有卡扣式，也有要从背面锁紧的螺丝式，调校时可能得先取出整块内胆。买之前对照两块板的开孔图，再核对钢丝适合的是 6.25U 还是 7U 空格。若原来的大键只有一边响，先检查钢丝平整度和润滑，换固定方式未必能解决。",
+    "claimIds": [
+      "pcb-vs-plate-stabs"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "kl-stab-tune"
+    ]
+  },
+  {
+    "sourceId": "kl-stab-tune",
+    "source": "https://kineticlabs.com/blog/how-to-properly-tune-your-stabilizers",
+    "passageId": "stab-lube-basics",
+    "category": "键盘",
+    "title": "卫星轴调校先润滑、校直钢丝，还是剪脚？",
+    "keywords": [
+      "卫星轴润滑",
+      "卫星轴调校",
+      "润卫星轴",
+      "卫星轴剪脚",
+      "钢丝校直",
+      "钢丝找平",
+      "大键回弹慢"
+    ],
+    "summary": "空格一端有杂响，先看钢丝放平后会不会翘，再检查滑动处和钢丝端部的润滑。只有部分旧式假轴底部有可修剪的凸脚，底面已经平整的就别再剪了。",
+    "body": "先断电，按装配说明取出允许拆卸的卫星轴。把钢丝放在硬平面上，按住一端轻点另一端，再换边检查。确有翘起才小幅校直，别猛掰。滑块和外壳接触面薄涂适用润滑剂，钢丝端部少量补润，装回逐次试按。油脂太多可能拖慢回弹。剪脚无法复原，分不清多余凸脚和固定卡扣时，保留原样。",
+    "claimIds": [
+      "stab-lube-basics"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kl-solder",
+    "source": "https://kineticlabs.com/blog/hot-swap-vs-solderable-keyboard-pcbs",
+    "passageId": "solder-vs-hotswap",
+    "category": "键盘",
+    "title": "想改分裂空格，选焊接板还是热插拔板？",
+    "keywords": [
+      "焊接板",
+      "焊接PCB",
+      "焊接版",
+      "焊接和热插拔",
+      "焊接还是热插拔",
+      "脱焊",
+      "免焊板",
+      "热插拔板和焊接板",
+      "焊接版和热插拔版"
+    ],
+    "summary": "爱换不同手感的轴，选有轴座的热插拔板会方便些。想改分裂空格或阶梯大写键，要先看电路板的可选键位图，部分焊接板给同一位置留了多种装法。",
+    "body": "焊接版要把机械轴的金属脚焊到电路板上，日后拆轴要先脱焊。热插拔版靠轴座接触，通常按预装轴座的位置装轴，也有支持多种布局的设计。先圈出自己要用的空格和大写键位置，再核对选中的板号、定位板开口和键帽尺寸。准备焊接时，先试装大键确认没有卡滞，免得焊完为调整卫星轴又拆一次。",
+    "claimIds": [
+      "solder-vs-hotswap"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "ck-pcb-layout"
+    ]
+  },
+  {
+    "sourceId": "woot-spill",
+    "source": "https://help.wooting.io/article/12-basic-troubleshooting",
+    "passageId": "spill-emergency",
+    "category": "键盘",
+    "title": "键盘洒上水或奶茶，第一步做什么？",
+    "keywords": [
+      "键盘进水",
+      "洒水",
+      "洒饮料",
+      "洒了水",
+      "奶茶",
+      "泼到",
+      "打翻",
+      "进液",
+      "进水怎么办"
+    ],
+    "summary": "水或饮料洒到键盘上，先在能安全操作的情况下拔掉电源线和数据线，关掉无线开关。别急着按键试好坏，也别接回去充电，表面擦干了，里面还可能有残液。",
+    "body": "只取出说明书允许用户取出的电池，内置电池款别强行撬壳。用干布吸走表面液体，记下洒入的位置和饮料种类。含糖饮料干了仍会留下黏性残留，液体进入接口或电路板也可能引起腐蚀。尽快联系售后确认内部清理办法，彻底清理并干燥前不要通电。机身有防泼溅涂层，也要留意接口等未覆盖的地方。",
+    "claimIds": [
+      "spill-emergency"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "logi-clean",
+      "nuphy-swelling"
+    ]
+  },
+  {
+    "sourceId": "logi-clean",
+    "source": "https://support.logi.com/hc/en-gb/articles/5304203060503-Cleaning-your-Logitech-device",
+    "passageId": "dust-cleaning",
+    "category": "键盘",
+    "title": "键缝积灰怎么清，防尘罩要怎么挑？",
+    "keywords": [
+      "清灰",
+      "键缝",
+      "积灰",
+      "防尘罩",
+      "日常清洁",
+      "清理灰尘",
+      "清洁键盘",
+      "键盘清洁"
+    ],
+    "summary": "日常清灰先断电，把键缝里的浮尘清出来，再用拧到不滴水的软布擦键面。想少落灰，可以在闲置时盖上大小合适的防尘罩，留意别让罩子一直压着键帽。",
+    "body": "先拔线、关机，能由用户更换的电池按说明取下。以罗技的清洁指南为例，键间碎屑可用压缩空气吹走，键面用微湿的无绒软布轻擦。不要把清洁液直接喷进键缝，也别用强溶剂擦外壳。待完全干燥再使用。选硬质防尘罩时，量好最外侧按键和最高处，检查旋钮是否顶住罩子，后沿能否避开插头。",
+    "claimIds": [
+      "dust-cleaning"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-review"
+    ]
+  },
+  {
+    "sourceId": "iec-ip",
+    "source": "https://www.iec.ch/ip-ratings",
+    "passageId": "ip-rating",
+    "category": "键盘",
+    "title": "有排液孔就能水洗吗，IP 等级怎么看？",
+    "keywords": [
+      "IP等级",
+      "防尘防水",
+      "防水等级",
+      "防泼溅",
+      "排液孔",
+      "疏水孔",
+      "水洗",
+      "防水键盘",
+      "IP防护"
+    ],
+    "summary": "排液孔给流入的水留了出口，不能证明整把键盘能冲洗。看到 IP 后面有两位数字，前一位看固体异物防护，后一位看进水防护，还要查测试覆盖了哪些部位。",
+    "body": "找对应型号的完整防护标识和测试说明。先分清说的是整机外壳、局部电路板还是单颗轴体，再看接口是否需要盖好，测试用的是溅水、喷水还是浸水条件。只写防泼溅或展示底部排液孔时，防护等级仍然未知。即使有明确等级，也别自行推断能抵御含糖饮料或清洁剂，能否水洗以该型号的清洁说明为准。",
+    "claimIds": [
+      "ip-rating"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-board",
+      "woot-spill"
+    ]
+  },
+  {
+    "sourceId": "qmk-ghost",
+    "source": "https://docs.qmk.fm/how_a_matrix_works?sid=yT2952",
+    "passageId": "key-matrix-basics",
+    "category": "键盘",
+    "title": "键盘怎么认出按了哪颗键，串联二极管有什么用？",
+    "keywords": [
+      "按键矩阵",
+      "键盘矩阵",
+      "矩阵扫描",
+      "行列扫描",
+      "串联二极管",
+      "二极管",
+      "电流路径",
+      "矩阵电路"
+    ],
+    "summary": "机械键盘可以把开关接成行和列，控制器轮流检查哪些交点接通，就能认出按下的键。多个键一起按时，串联的二极管能挡住反向绕行的电流，减少误判。",
+    "body": "以 QMK 的示意图为例，控制器依次给每一列送信号，同时读各行的状态。一个开关闭合，就能从列号和行号找到对应键位。若按住矩形三个角上的键，缺少单向限制时，电流可能绕到第四角，让控制器以为它也被按下了。给每个开关串上方向正确的二极管可以阻断这条绕路。一次能向电脑报告几个键，还要看固件和连接模式。",
+    "claimIds": [
+      "key-matrix-basics"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-roll"
+    ]
   }
 ]

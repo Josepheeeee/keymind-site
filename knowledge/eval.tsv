@@ -124,3 +124,103 @@ page	passageId	question
 键盘	-	YZK731 的旋钮能按下静音吗
 键盘	-	ZXQ987 的木壳有多重
 键帽	-	键帽订单能修改收货地址吗
+键盘	layout-40	40% 键盘没有数字行，怎么切到数字层输日期
+键盘	layout-60	60% 配列没独立方向键，怎么选中一段文字
+键盘	layout-65	65% 键盘有独立箭头，右边还留了翻页键吗
+键盘	layout-75	75% 键盘的独立 F 区会分组吗，调试程序好用吗
+键盘	layout-tkl	换成 87 键 TKL 键盘能腾出多少鼠标空间
+键盘	layout-96	96% 紧凑全键填表时怎么检查数字区误触
+键盘	layout-98	98 配列和经典 1800 的方向键位置一定相同吗
+键盘	layout-100	100% 全尺寸键盘从 104 键换到 108 键多了什么
+键盘	layout-southpaw	Southpaw 左手录入表格时，右手还能一直用鼠标吗
+键盘	layout-numpad-standalone	外接数字键盘能当 Macropad 用又保留数字输入吗
+键盘	layout-ortho	Ortholinear 正交键盘的字母为什么排成方格
+键盘	layout-col-stagger	Column-Staggered 列交错配列怎么判断小指列够不够得着
+键盘	layout-keywell	凹井键盘的 Keywell 是键帽凹下去还是整个键区下凹
+键盘	layout-true-split	真分体键盘两半连接线会限制分体间距吗
+键盘	layout-tenting	Tenting 横向抬升角和负倾角可以一起调吗
+键盘	layout-onehand	单手游戏键盘用拇指方向键移动，其他手指还能按技能吗
+键盘	layout-foldable	三折键盘的铰链会不会让折缝旁边的键按着晃
+键盘	layout-f13-nav	多一颗 F13 键能补上编辑导航区里缺的 Home 键吗
+键盘	layout-split-backspace	分裂退格和分裂右 Shift 只买两颗短键帽能改吗
+键盘	ergo-desk-height	换厚桌垫之后手腕上翘，桌面高度怎么调
+键盘	bottom-mount	Bottom Mount 和船壳都是把板子锁在底壳上吗
+键盘	integrated-plate	Integrated Plate 一体式定位板能拆下来换成软板吗
+键盘	oring-mount	Gummy O-ring 是给每颗螺丝套小胶圈吗
+键盘	silicone-sock	键盘的硅胶豆能用硅胶套替换吗
+键盘	plateless	Plateless 无定位板方案能直接用热插拔电路板吗
+键盘	ball-catch	标着碰珠快拆的键盘内部一定用磁吸触点吗
+键盘	gasket-compression	垫片压缩量越大是不是下沉余量越多
+键盘	plate-pc	聚碳酸酯定位板按到底更柔和吗，还能透光吗
+键盘	plate-pp	换聚丙烯 PP 定位板会比原来更容易下弯吗
+键盘	plate-pom	POM 定位板和 PC 板哪个更适合听低沉的键音
+键盘	plate-fr4	FR4 玻纤定位板和下面的电路板算一块吗
+键盘	plate-alu	铝合金定位板带开槽会不会还是很硬
+键盘	plate-steel	不锈钢定位板打完字有金属余音就是钢板的问题吗
+键盘	plate-brass	黄铜定位板和机身背后的铜配重都能让触底更扎实吗
+键盘	plate-cf	碳纤维铺层不同会影响碳板的软硬吗
+键盘	plate-half	半定位板挖空字母区以后还能装热插拔板吗
+键盘	finish-anodize	阳极氧化工艺写着 220 目，目数越高就越耐刮吗
+键盘	finish-ecoat	电泳白键盘边角容易掉漆吗，换键帽要注意什么
+键盘	finish-powder	静电喷粉会让键盘外壳摸起来有明显颗粒吗
+键盘	finish-pvd	镜面 PVD 配重沾了指纹可以用抛光膏擦吗
+键盘	case-magnesium	镁合金外壳能让键盘轻多少，刚性会不会差
+键盘	case-injection-vs-cnc	注塑壳和 CNC 加工壳怎么选，所有铝壳都是整块切出来的吗
+键盘	daughterboard	独立 USB 小板的排线能给键盘内胆减震吗
+键盘	pcb-hotswap-sockets	佳达隆轴座寿命按敲击还是插拔次数算，怎样防止顶掉轴座
+键盘	pcb-flex-vs-rigid	买硬板 PCB 还是开槽薄板，薄板一定开了槽吗
+键盘	spacebar-foam	空格填充条能消除敲一侧时的钢丝声吗
+键盘	dks	磁轴的 DKS 四段触发是不是往下按就有四个动作
+键盘	socd	SOCD 里 Snap Tap 和 Rappy Snappy 都是后按优先吗
+键盘	mod-tap	Mod-Tap 的 MT 能不能短按退出、长按当 Ctrl
+键盘	toggle-key	TGL 切换键松手后还在按，要怎么取消
+键盘	analog-mode	磁轴模拟摇杆能线性输出，还能同时用鼠标吗
+键盘	actuation-point	磁轴触发点可调范围和步进怎么看
+键盘	rt-precision	RT 精度写 0.01 mm 是步进还是实测误差
+键盘	end-to-end-latency	端到端延迟是到电脑收到按键还是到画面变化
+键盘	wireless-8k	无线 8K 接收器插上就默认跑满吗，续航怎么看
+键盘	tachyon-vs-rgb	打开 Tachyon 以后 RGB 变暗而且灯效停了怎么办
+键盘	vial	我的键盘支持 VIA，能直接用 Vial 改键吗
+键盘	zmk	写着 ZMK 无线固件就一定很省电吗
+键盘	web-driver	网页免驱改键为什么还要给 WebHID 授权
+键盘	onboard-memory	板载存储能让我换电脑后继续用原来的快捷键吗
+键盘	macro-limits	宏录制有长度限制吗，循环宏能在游戏里用吗
+键盘	win-lock	锁 Win 键后怎么按 Alt+Tab 还是会切出游戏
+键盘	fn-layers	想把 Fn 组合键改成切歌，多媒体键要设在哪一层
+键盘	firmware-update	固件升级后想回滚，恢复出厂设置能退回旧版吗
+键盘	side-underglow	侧灯和底灯能单独关掉只留按键亮着吗
+键盘	indicator-leds	键盘通道灯一直闪和电量指示灯怎么区分
+键盘	linux-compat	在 Linux 和 iPad 上能打字就都能用网页改键吗
+键盘	nkro-bios	进 BIOS 时按键失灵，关闭 NKRO 切到 6KRO 有用吗
+键盘	usb-passthrough	键盘有 USB 直通和耳机孔，电脑上能少插几根线吗
+键盘	knob-screen-power	带屏版开屏续航差多少，自己加动画要看固件空间吗
+键盘	dongle-interference	移动硬盘传文件时无线漏字，用接收器延长线有用吗
+键盘	bluetooth-version	低功耗蓝牙版本越高，第一下唤醒回连就越快吗
+键盘	bt-vs-24g	三模键盘玩游戏用蓝牙还是 2.4G，两档频率一样吗
+键盘	detachable-cable	键线分离的出线口很窄，换线要看插头多宽吗
+键盘	coiled-cable	换了航插卷线，开高亮后乱跳字会是线材压降吗
+键盘	charge-while-use	键盘边充边用时误接了手机快充头，该核对什么
+键盘	replaceable-battery	出差带可换干电池的键盘，还是内置锂电款方便
+键盘	battery-aging	一直插电用，最近续航缩水怎么判断是不是电池老化
+键盘	costar-stabs	Costar 平衡杆换空格键帽，原来的插芯要留下吗
+键盘	pcb-vs-plate-stabs	板装卫星轴想换螺丝卫星轴，电路板上得有孔吗
+键盘	stab-lube-basics	卫星轴润滑后回弹慢，还要做钢丝校直和剪脚吗
+键盘	barebone-kit	无轴无帽的准系统，补购清单里还要列卫星轴吗
+键盘	solder-vs-hotswap	打算做分裂空格，焊接板和热插拔板哪种能选键位
+键盘	office-quiet-guide	开放式办公室选键盘，除了静音轴还要试哪些大键
+键盘	dorm-quiet-guide	宿舍夜间打字室友说桌子跟着响，换桌垫怎么试
+键盘	fps-gaming-guide	玩 FPS 选键盘，怎么检查急停和蹲跳时会不会漏键
+键盘	typing-ergo-guide	长时间写代码选编程键盘，除了按键轻重还要试什么
+键盘	portable-keyboard	去图书馆带便携键盘，收纳包和线材也要一起称吗
+键盘	spill-emergency	奶茶打翻导致键盘进水，擦干表面就能接电试吗
+键盘	dust-cleaning	键缝积灰怎么清理，平时能盖硬质防尘罩吗
+键盘	ip-rating	底部有排液孔的键盘能水洗吗，IP等级看哪一位
+键盘	warranty-checklist	开箱验机想先换轴，哪些质保条款和凭证得留好
+键盘	spec-conflict-check	同一型号官网和评测参数对不上，能取平均值吗
+键盘	key-matrix-basics	按键矩阵里每颗开关为什么都要串联二极管
+键盘	-	ZXK742 的蓝牙回连要几秒？
+键盘	-	现在下单能指定周六送到吗？
+键盘	-	退款会原路退回银行卡吗？
+键盘	-	企业抬头的发票能补开吗？
+键帽	-	店铺券能和平台满减叠加吗？
+键盘	-	显卡风扇停转时怎么查看显存温度？
