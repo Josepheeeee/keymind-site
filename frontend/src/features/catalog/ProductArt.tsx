@@ -5,6 +5,7 @@ import {
   type PlaybackScope,
 } from "../compare/playback";
 import { useDrawerOpen } from "../../components/ConfirmDialog";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import {
   lazy,
   memo,
@@ -15,14 +16,26 @@ import {
   type CSSProperties,
 } from "react";
 import { buildBoardSpec } from "../keyboard3d/layouts";
+import type { Keyboard3DCanvasProps } from "../keyboard3d/Keyboard3DCanvas";
 import { normalizeAppearance3D } from "../keyboard3d/types";
 import type { Item } from "./types";
 import { groups, label } from "./formatters";
 import "./cards-v3.css";
 
-export const Keyboard3DCanvas = lazy(
-  () => import("../keyboard3d/Keyboard3DCanvas"),
-);
+// 渲染/加载异常和异步 WebGL 失败共用同一静图。重试挂载新的 lazy 实例，
+// 避免 React 复用上一次加载失败的 Promise。
+export function Keyboard3DCanvas(props: Keyboard3DCanvasProps) {
+  const [Canvas] = useState(() =>
+    lazy(() => import("../keyboard3d/Keyboard3DCanvas")),
+  );
+  return (
+    <ErrorBoundary fallback={() => null} onError={props.onError}>
+      <Suspense fallback={null}>
+        <Canvas {...props} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
 
 export function mediaImage(url?: string | null) {
   return url?.startsWith("/api/v1/media/") ? url : undefined;
@@ -142,10 +155,25 @@ export const KeyboardPlaceholder = memo(function KeyboardPlaceholder({
   );
 });
 
+// 封面本身可点进详情，不在按钮内嵌套按钮。下一次播放时重新尝试绘制。
+function TypingCanvas({ item, offsetMs }: { item: Item; offsetMs: number }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+  return (
+    <Keyboard3DCanvas
+      appearance={item.appearance3d}
+      mode="typing"
+      active={true}
+      offsetMs={offsetMs}
+      label={item.name + " 键位示意"}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 function VersionArt({ item, offsetMs }: { item: Item; offsetMs?: number }) {
   const drawerOpen = useDrawerOpen();
   const [broken, setBroken] = useState<string[]>([]);
-  const [failed, setFailed] = useState(false);
   const image = [item.studioRenderUrl, item.realPhotoUrl, item.photo]
     .map(mediaImage)
     .find((url) => url && !broken.includes(url));
@@ -168,23 +196,11 @@ function VersionArt({ item, offsetMs }: { item: Item; offsetMs?: number }) {
     <KeyboardPlaceholder item={item} />
   );
   // 打开详情后由详情画布接管，列表、购物车等不重复申请上下文。
-  const typing =
-    !drawerOpen && offsetMs !== undefined && !!item.appearance3d && !failed;
+  const typing = !drawerOpen && offsetMs !== undefined && !!item.appearance3d;
   return (
     <span className="art km-art v3-art" data-typing={typing}>
       {still}
-      {typing && (
-        <Suspense fallback={null}>
-          <Keyboard3DCanvas
-            appearance={item.appearance3d}
-            mode="typing"
-            active={true}
-            offsetMs={offsetMs}
-            label={item.name + " 键位示意"}
-            onError={() => setFailed(true)}
-          />
-        </Suspense>
-      )}
+      {typing && <TypingCanvas item={item} offsetMs={offsetMs} />}
       {!typing && (!image || image !== item.studioRenderUrl) && (
         <span className="v3-art-caption">{image ? caption : "外观示意"}</span>
       )}

@@ -6,6 +6,7 @@ import {
   useState,
   type Ref,
 } from "react";
+import { transientStore } from "../../app/transientStore";
 import { createKeyboardStudio } from "./scene";
 import type { Appearance3D, Keyboard3DMode } from "./types";
 
@@ -74,6 +75,7 @@ export function Keyboard3DCanvas({
             reducedMotion,
             onError: fail,
             onKeyPress: notifyKey,
+            onDragChange: transientStore.drag.set,
             onFirstRender: () => {
               if (studio.current !== scene || canvas.current !== element)
                 return;

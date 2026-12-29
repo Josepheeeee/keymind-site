@@ -25,6 +25,7 @@ interface StudioOptions {
   onError?: () => void;
   onFirstRender?: () => void;
   onKeyPress?: (keyId: string) => void;
+  onDragChange?: (dragging: boolean) => void;
 }
 
 const radians = THREE.MathUtils.degToRad;
@@ -169,6 +170,7 @@ export function createKeyboardStudio(
     onError,
     onFirstRender,
     onKeyPress,
+    onDragChange,
   }: StudioOptions = {},
 ) {
   const overhead = mode === "studio";
@@ -387,8 +389,11 @@ export function createKeyboardStudio(
   }
   function pointerMove(event: PointerEvent) {
     if (drag?.pointerId !== event.pointerId) return;
-    if (!orbiting && !moved(event)) return;
-    orbiting = true;
+    if (!orbiting) {
+      if (!moved(event)) return;
+      orbiting = true;
+      onDragChange?.(true);
+    }
     yaw -= (event.clientX - drag.clientX) * 0.009;
     elevation = THREE.MathUtils.clamp(
       elevation + (event.clientY - drag.clientY) * 0.008,
@@ -402,6 +407,8 @@ export function createKeyboardStudio(
     if (event.pointerId !== drag?.pointerId) return;
     const click = event.type === "pointerup" && !orbiting && !moved(event);
     origin = drag = undefined;
+    if (orbiting) onDragChange?.(false);
+    orbiting = false;
     if (click) tap(event);
   }
   function zoomBy(factor: number) {
@@ -420,6 +427,7 @@ export function createKeyboardStudio(
     disposed = true;
     if (frame !== undefined) cancelAnimationFrame(frame);
     events.abort();
+    if (orbiting) onDragChange?.(false);
     if (drag && canvas.hasPointerCapture(drag.pointerId))
       canvas.releasePointerCapture(drag.pointerId);
     canvas.style.touchAction = oldTouchAction;

@@ -1,7 +1,19 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import { transientStore } from "../../app/transientStore";
 import { useAgent, useTask, useView, useVoice } from "../../app/store";
 import { MessageBubble } from "./MessageBubble";
 import { ProposeCard } from "./ProposeCard";
+import { AgentTraceStrip } from "../voice/AgentTraceStrip";
+
+function StreamingReply() {
+  const { reply } = transientStore;
+  const text = useSyncExternalStore(
+    reply.subscribe,
+    reply.getSnapshot,
+    reply.getSnapshot,
+  );
+  return text ? <MessageBubble message={{ text }} /> : null;
+}
 
 function Replies() {
   const {
@@ -52,6 +64,7 @@ function Replies() {
           <small>临时对比</small>
         )}
         <div className="reply-tools">
+          {!history && <AgentTraceStrip />}
           {(start > 0 || revised) && (
             <button
               type="button"
@@ -113,6 +126,7 @@ function Replies() {
         {shown.map((entry, i) => (
           <MessageBubble key={offset + i} message={entry} />
         ))}
+        <StreamingReply />
         <ProposeCard />
       </div>
       {step && (

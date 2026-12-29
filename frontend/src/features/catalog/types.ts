@@ -124,6 +124,73 @@ export type Highlight = {
   end: number;
   source: "explicit" | "inferred";
 };
+export type PreviewHandover = {
+  criteriaRevision: number;
+  criteria: Criteria;
+  transcript: string;
+  confirmed: boolean;
+  inferredFields: string[];
+};
+export type RelaxationOption = {
+  dimension: string;
+  label: string;
+  relaxedCriteria?: Criteria;
+  matchCount: number;
+  deltaSummary: string;
+};
+type JsonValue =
+  string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type PendingConfirmation = {
+  proposalId: string;
+  kind:
+    | "switch_tradeoff"
+    | "replace_handpicked"
+    | "clear_category"
+    | "select_version";
+  expiresAtRevision: number;
+  catalogRevision: string;
+  payloadHash: string;
+  status: "pending" | "accepted" | "rejected" | "expired";
+  payload: Record<string, JsonValue>;
+};
+export type MemoryTurnSummary = {
+  turnId: string;
+  intent: string;
+  resolvedVersionIds: string[];
+  criteriaDiff: Record<string, JsonValue>;
+  citedPassageIds: string[];
+  summary: string;
+};
+export type MemoryLedger = {
+  schemaVersion: 1;
+  funnelStage:
+    | "DISCOVERING"
+    | "NARROWING"
+    | "COMPARING"
+    | "RESOLVING_TRADEOFF"
+    | "DECIDED";
+  rejectedVersionIds: string[];
+  declinedTradeoffs: string[];
+  confirmedTradeoffs: string[];
+  askedClarifications: string[];
+  negativeExclusions: {
+    field:
+      | "color"
+      | "switchType"
+      | "caseMaterial"
+      | "mountStructure"
+      | "layout"
+      | "brand"
+      | "versionId";
+    value: string;
+    reason: string;
+  }[];
+  pendingConfirmations: PendingConfirmation[];
+  recentTurns: MemoryTurnSummary[];
+  staleVersionIds: string[];
+  stalePassageIds: string[];
+  catalogRevision: string;
+};
 export type KnowledgeCardItem = {
   title: string;
   summary: string;
@@ -149,6 +216,8 @@ export type VoiceAction = {
   | { kind: "clarify"; text: string }
 );
 export type Result = {
+  memoryLedger?: MemoryLedger;
+  relaxationOptions?: RelaxationOption[];
   status?: "ok" | "empty" | "coming_soon";
   categoryStatus?: "ready" | "coming_soon";
   catalogRevision?: string;
@@ -174,6 +243,7 @@ export type Message = {
   refs?: { summary: string; sourceId: string; passageId: string }[];
 };
 export type Task = {
+  memoryLedger?: MemoryLedger;
   query?: string;
   cart?: Item[];
   category: Category;
@@ -202,6 +272,7 @@ export type FeatureFlags = {
   voiceLog: boolean;
 };
 export type Proposal = Result & {
+  pendingConfirmation?: PendingConfirmation;
   confirm: {
     old: string;
     new: string;

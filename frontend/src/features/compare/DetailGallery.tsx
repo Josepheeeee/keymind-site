@@ -1,5 +1,4 @@
 import {
-  Suspense,
   type RefObject,
   useEffect,
   useEffectEvent,
@@ -68,9 +67,7 @@ function InteractiveCanvas(props: Omit<Keyboard3DCanvasProps, "onReady">) {
   const [ready3d, setReady3d] = useState(false);
   return (
     <>
-      <Suspense fallback={null}>
-        <Keyboard3DCanvas {...props} onReady={() => setReady3d(true)} />
-      </Suspense>
+      <Keyboard3DCanvas {...props} onReady={() => setReady3d(true)} />
       {!ready3d && (
         <small className="v3-model-loading" role="status">
           正在加载键盘模型…
@@ -224,7 +221,20 @@ function VersionGallery({ item, compact = false }: GalleryProps) {
         <small className="v3-photo-label">{photoLabel}</small>
       )}
       {view === "studio" && <small>外观示意 · 正俯拍</small>}
-      {failed3d && <small role="status">3D 交互暂不可用</small>}
+      {failed3d && (
+        <div className="v3-camera">
+          <small role="status">3D 交互暂不可用</small>
+          <button
+            type="button"
+            onClick={() => {
+              setFailed3d(false);
+              setView("interactive");
+            }}
+          >
+            重试 3D
+          </button>
+        </div>
+      )}
       {(failedPhoto || failedStudio) && (
         <small role="status">图片暂不可用</small>
       )}

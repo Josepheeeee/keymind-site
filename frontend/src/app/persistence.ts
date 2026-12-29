@@ -1,4 +1,5 @@
 import type { Category, FeatureFlags, Task } from "../features/catalog/types";
+import { parseLedger } from "./ledger.ts";
 
 const VALID_CATEGORIES: ReadonlySet<string> = new Set<Category>([
   "keyboard",
@@ -49,6 +50,13 @@ function isValidTask(value: unknown): value is Task {
   );
 }
 
+function withCompactLedger(task: Task): Task {
+  if (task.memoryLedger === undefined) return task;
+  const { memoryLedger, ...rest } = task;
+  const ledger = parseLedger(memoryLedger);
+  return ledger ? { ...rest, memoryLedger: ledger } : rest;
+}
+
 export function restore(mode?: CatalogMode) {
   const key = storageKey(mode);
   try {
@@ -58,7 +66,7 @@ export function restore(mode?: CatalogMode) {
       (key, value) => (key === "hasAudio" ? undefined : value),
     );
     if (isValidTask(task) && (task.keep || Date.now() - task.at < MAX_AGE_MS))
-      return task;
+      return withCompactLedger(task);
     localStorage.removeItem(key);
   } catch {
     // 忽略受限存储或损坏缓存，安全退回初始工作区。
@@ -67,7 +75,10 @@ export function restore(mode?: CatalogMode) {
 }
 
 export function persist(task: Task, mode?: CatalogMode) {
-  localStorage.setItem(storageKey(mode), JSON.stringify(task));
+  localStorage.setItem(
+    storageKey(mode),
+    JSON.stringify(withCompactLedger(task)),
+  );
 }
 export function persistScroll(y: number, mode?: CatalogMode) {
   const key = storageKey(mode);
