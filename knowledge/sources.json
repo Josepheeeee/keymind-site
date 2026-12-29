@@ -63,8 +63,8 @@
     "sourceId": "keymind-spec",
     "sourceType": "internal_rule",
     "publisher": "KeyMind",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "机身前高不含键帽。布局、定位板、开槽、填充、力程曲线、磁轴适配、键帽材料与字符工艺分别记录，未知不得补推。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "机身前高不含键帽。整机净重用 g，包装毛重另记。套件列明包含件、焊接及另购要求。按同一版本核对官网与旗舰店报价、整包数量、实际键位、轴体力程曲线、适配、键帽与字符工艺。录音与 dBA 分开，按装机和测量条件比较，缺失不补推。",
     "verificationStatus": "verified",
     "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
     "repoPath": "docs/商品详细参数采集规范.md#§2–7"
@@ -73,8 +73,8 @@
     "sourceId": "km-board",
     "sourceType": "internal_rule",
     "publisher": "KeyMind",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "外壳、配重、工艺、开槽和固定结构分列。按实际层序记夹心棉、轴下垫、轴座棉、底棉及 PORON、IXPE、EVA、PET、硅胶等材料。按模式、回报率、灯效和使用时长核对续航。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "分列左置、右置、可拆和独立数字区、各层壳体、配重、工艺、固定点、定位板材料和开槽。按实际层序记夹心棉、轴下垫、轴座棉、底棉及 PORON、IXPE、EVA、PET、硅胶。另查旋钮方向和按压、LCD、OLED、点阵等显示与上传限制、灯光、系统和驱动。分连接方式核对配对、回报率、延迟及续航条件。",
     "verificationStatus": "verified",
     "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
     "repoPath": "docs/商品详细参数采集规范.md#§4.1"
@@ -83,8 +83,8 @@
     "sourceId": "km-switch",
     "sourceType": "internal_rule",
     "publisher": "KeyMind",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "段落位置与峰谷差分开。记录轴心、导轨、上下壳用料、弹簧段数与预压、发声结构和润滑范围。触底、回程、弹片音与沙沙音须注明测试条件。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "核对轴体品牌、代工、代际、颜色、平台和实装兼容。段落位置、强弱与力值分开。分记轴心、导轨、上下盖、弹簧段数与预压、发声与消音结构和润滑范围。触底、回程、弹簧音、弹片音与沙沙音须注明测试条件。",
     "verificationStatus": "verified",
     "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
     "repoPath": "docs/商品详细参数采集规范.md#§5.1"
@@ -93,8 +93,8 @@
     "sourceId": "km-cap",
     "sourceType": "internal_rule",
     "publisher": "KeyMind",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "分排核对壁厚和测点，记录键面纹理、定位条或点、深凹、五面热升华、侧刻、透光范围、灯位及单颗重量。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "分排核对尺寸、壁厚及测点，记录键面纹理、定位条或点、深凹、五面热升华、侧刻、透光范围、灯位及单颗重量。MX 十字、Choc V1 双柱、Choc V2 十字等接口、柱位、卫星轴孔距、实装平台与套装实际键位分列。",
     "verificationStatus": "verified",
     "notes": "站内采集与核对口径，不证明具体产品达到某项规格。",
     "repoPath": "docs/商品详细参数采集规范.md#§6.2"
@@ -113,8 +113,8 @@
     "sourceId": "www.keychron.com-guide",
     "sourceType": "official_doc",
     "publisher": "Keychron",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "选购指南分别说明 Gasket 垫片、Top 上框、Tray 螺柱、卫星轴、南北灯、蓝牙和接收器、QMK 改键以及键帽轮廓。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "指南区分 Gasket 垫片、Top 上框、Tray 底壳螺柱、铝和塑料外壳。定位板固定轴体，铝、黄铜、钢、FR4 和 PC 等板材刚性可有差异。另列线性、段落、点击手感，卫星轴、南北灯、轮廓、QMK 与 VIA，以及有线、蓝牙和专用无线接收器。",
     "verificationStatus": "verified",
     "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
     "url": "https://www.keychron.com/blogs/news/how-to-choose-a-custom-mechanical-keyboard"
@@ -123,8 +123,8 @@
     "sourceId": "www.keychron.com-v3",
     "sourceType": "official_doc",
     "publisher": "Keychron",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "V3 Max 规格单列热插拔及多数三脚或五脚 MX 机械轴兼容性。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "V3 Max 支持热插拔及多数三脚或五脚 MX 机械轴。该版为 ABS 塑料外壳、PC 定位板，配有线、蓝牙和 2.4 GHz，按模式分列回报率。蓝牙可配对三台设备，另有两种接口的接收器。",
     "verificationStatus": "verified",
     "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
     "url": "https://www.keychron.com/products/keychron-v3-max-qmk-via-wireless-custom-mechanical-keyboard?variant=40868403249241"
@@ -193,8 +193,8 @@
     "sourceId": "geon-plate",
     "sourceType": "official_doc",
     "publisher": "GEONWORKS",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "F1 系列适配表区分 Alu Leaf Spring 与 PC Sandwich，并说明后者无需 Viton 垫圈。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "F1 系列适配表区分铝制板簧定位板与 PC 三明治定位板，后者无需 Viton 垫圈。F1 组装说明另列用于增加机身重量的可选内部配重。",
     "verificationStatus": "verified",
     "notes": "只解释资料所述设计，适配与指标另核具体型号和版本。",
     "url": "https://geon.works/pages/plate-and-case-compatibility"
@@ -463,8 +463,8 @@
     "sourceId": "mount-reference",
     "sourceType": "authoritative_wiki",
     "publisher": "Keyboard Central",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "三明治结构将定位板夹在上下壳之间。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "传统 Tray 将电路板装到底壳，Top 把定位板周边固定在上盖，改型可在固定点加胶圈。三明治将定位板夹在上下壳之间。Gasket 用垫条或胶圈隔开内胆和外壳。也提到用开槽或板簧改变支撑的软硬。",
     "verificationStatus": "verified",
     "notes": "仅用于安装方式的术语解释。",
     "url": "https://keyboardcentral.net/case-mounting"
@@ -483,8 +483,8 @@
     "sourceId": "tone-hifi",
     "sourceType": "community_glossary",
     "publisher": "什么值得买社区",
-    "verifiedAt": "2026-12-25",
-    "evidenceExcerpt": "轴体简评在标题和正文用 HIFI 麻将音描述听感。",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "作者用 HIFI 麻将音形容触底清脆、听起来干净悦耳的敲击声。",
     "verificationStatus": "verified",
     "notes": "仅核对公开词语语境，不采信文章里的商品结论、成绩或推测原因。",
     "url": "https://post.smzdm.com/p/aovkdvn6/"
@@ -518,5 +518,125 @@
     "verificationStatus": "verified",
     "notes": "只记录主观用词，不采用用户的故障归因。",
     "url": "https://detail.zol.com.cn/1364/1363639/review.shtml"
+  },
+  {
+    "sourceId": "km-version",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "配列、连接、轴体、外壳、键帽、配色、套件和成品需按实际销售版本核对。轴体按代际、力度和包装区分，键帽按主题、配色及包型区分。",
+    "verificationStatus": "verified",
+    "notes": "用于成套购买、识别版本及核对展示图，不能把系列可选项当成实配。",
+    "repoPath": "docs/商品详细参数采集规范.md#§1 版本如何拆分"
+  },
+  {
+    "sourceId": "km-posture",
+    "sourceType": "internal_rule",
+    "publisher": "KeyMind",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "统一前高和键面测点。打字倾角要写明参考面和脚撑档位，定位板与外壳坡度分开。核对掌托高度、深度和可拆性，单凭机身前高无法判断是否需要腕托。",
+    "verificationStatus": "verified",
+    "notes": "站内测量口径。保留厂商另有定义的标称值，分档比较。",
+    "repoPath": "docs/商品详细参数采集规范.md#§2"
+  },
+  {
+    "sourceId": "qmk-encoder",
+    "sourceType": "official_doc",
+    "publisher": "QMK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "旋转编码器的顺、逆时针动作可按层映射。默认处理示例为顺时针加音量、逆时针减音量。",
+    "verificationStatus": "verified",
+    "notes": "此处采用 QMK 的默认处理示例，具体键盘可覆盖设置。",
+    "url": "https://docs.qmk.fm/features/encoders"
+  },
+  {
+    "sourceId": "ep-glyph",
+    "sourceType": "official_doc",
+    "publisher": "EPOMAKER",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Glyph 规格列出 TFT 屏，可显示状态、时间及自选动图。旋钮可在音量和屏幕控制间切换。三模指 2.4 GHz、蓝牙和 USB 有线。",
+    "verificationStatus": "verified",
+    "notes": "仅为屏幕功能、操作及连接方式的实例，不推广到其他型号。",
+    "url": "https://epomaker.com/products/epomaker-glyph"
+  },
+  {
+    "sourceId": "nk65-pc",
+    "sourceType": "official_doc",
+    "publisher": "NovelKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "NK65 Olivia Edition 列出注塑聚碳酸酯外壳和铝制定位板，二者用料分别标示。",
+    "verificationStatus": "verified",
+    "notes": "只核对该版本的外壳与定位板，未据此认定透光程度。",
+    "url": "https://novelkeys.com/products/nk65-olivia-edition"
+  },
+  {
+    "sourceId": "akko-acr",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "ACR 87 套装清单将键盘标为叠层亚克力，并单列 RGB 和热插拔。",
+    "verificationStatus": "verified",
+    "notes": "仅作叠层亚克力实例，材料名称不代表层数、透光率或固定方式。",
+    "url": "https://en.akkogear.com/product/acr-87-keyboard-bundle-mechanical-keyboard/"
+  },
+  {
+    "sourceId": "kc-walnut",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "K8 HE All-Wood Special Edition 的框架为胡桃木，侧板为 CNC 加工的铝材。",
+    "verificationStatus": "verified",
+    "notes": "只采用该版本分部件的材料说明。",
+    "url": "https://www.keychron.com/products/keychron-k8-he-wireless-magnetic-switch-custom-keyboard-all-wood-special-edition"
+  },
+  {
+    "sourceId": "kc-dual",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "K1 SE 日文 JIS 第五版把蓝牙 5.1 和 Type-C 有线称作双模，另列最多切换三台设备。机身规格另列塑料与铝框的组合。",
+    "verificationStatus": "verified",
+    "notes": "用于区分连接模式和可配对设备数，不推断其他版本功能。",
+    "url": "https://www.keychron.com/products/keychron-k1-se-wireless-mechanical-keyboard-japan-jis-layout-version-5"
+  },
+  {
+    "sourceId": "kc-q11",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Q11 Ultra 8K 的无线双模指 2.4 GHz 与蓝牙，规格另列有线。机身为 CNC 铝，定位板为 PC。蓝牙支持切换三台设备，网页配置需有线连接。",
+    "verificationStatus": "verified",
+    "notes": "只说明此版本的用词、结构、连接与驱动要求，未引用营销性能结论。",
+    "url": "https://www.keychron.com/products/keychron-q11-ultra-8k-wireless-custom-mechanical-keyboard"
+  },
+  {
+    "sourceId": "woot-tachyon",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "游戏设置指南称 Tachyon 模式可降低处理开销、提高回报率，同时降低 RGB 亮度。",
+    "verificationStatus": "verified",
+    "notes": "仅是该指南中的性能设置示例，不代表无线协议、通用功能或独立延迟实测。",
+    "url": "https://wooting.io/post/wooting-geometry-dash-guide-in-game-benefits-settings-and-pro-profiles"
+  },
+  {
+    "sourceId": "kc-hot-swap",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "换轴前关机并拔线，分用拔键器和拔轴器，垂直拔出并对准轴座装入，复装后通电测试。机械轴换后无响应可检查弯脚。",
+    "verificationStatus": "verified",
+    "notes": "操作须核对具体机型的关机方式和轴体支持列表，弯脚只是可能原因。",
+    "url": "https://www.keychron.com/blogs/news/hot-swappable"
+  },
+  {
+    "sourceId": "wuque-swan",
+    "sourceType": "official_doc",
+    "publisher": "Wuque Studio",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Tata80 的 Swan 垫片借鉴板簧设计，用弹性金属片支撑定位板和电路板，允许组件受力时移动。",
+    "verificationStatus": "verified",
+    "notes": "仅说明弹性支撑原理，不把这一款的垫片设计套用到其他板簧定位板。",
+    "url": "https://shop.wuquestudio.com/products/tata80-add-on-1"
   }
 ]
