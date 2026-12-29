@@ -1,6 +1,16 @@
-import { parseSSEStream, runHttpRequest } from "@ag-ui/client";
-import type { Message, Proposal, Result } from "../features/catalog/types";
-import type { Meta } from "./api";
+import { isRelaxationOption } from "../features/catalog/relaxation.ts";
+import { eventFrames, type Meta } from "./api.ts";
+import { supportedRunFields } from "./runContract.ts";
+import { traceStore } from "../app/traceStore.ts";
+import { transientStore } from "../app/transientStore.ts";
+import type {
+  MemoryLedger,
+  Message,
+  PreviewHandover,
+  Proposal,
+  RelaxationOption,
+  Result,
+} from "../features/catalog/types";
 
 type Reference = NonNullable<Message["refs"]>[number];
 export type AguiCustomEvent =
@@ -13,34 +23,40 @@ export type AguiCustomEvent =
         | Record<string, unknown>;
     }
   | { name: "evidence.refs"; value: { refs: Reference[] } }
+  | { name: "relaxation.options"; value: RelaxationOption[] }
+  | { name: "memory.ledger"; value: unknown }
   | { name: "text.delta"; value: string }
   | { name: "clarify"; value: "budget" | "endpoint" | "pick" | string };
 
-type RunRequest = Meta & { turnId: string };
+type RunRequest = Meta & {
+  turnId: string;
+  memoryLedger?: MemoryLedger;
+  previewHandover?: PreviewHandover;
+};
 type Subscription = { unsubscribe: () => void };
 export type RunStream = (
   body: RunRequest & { cursor: number },
   signal: AbortSignal,
 ) => {
   subscribe(observer: {
-    next: (event: unknown) => void;
+    next: (event: unknown, id?: number) => void;
     error: (error: unknown) => void;
     complete: () => void;
-  }): Subscription;
+  }): Subscription | void;
 };
 
-const httpStream: RunStream = (body, signal) =>
-  parseSSEStream(
-    runHttpRequest("/api/v1/ag-ui/run", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-      },
-      body: JSON.stringify(body),
-      signal,
-    }),
-  );
+// parseSSEStream 会丢弃 SSE id。直接消费共用的帧读取器也避免断线后
+// SDK 重复取消出错的 reader，导致未处理的 Promise 拒绝。
+const httpStream: RunStream = (body, signal) => ({
+  subscribe(observer) {
+    async function read() {
+      for await (const { id, data } of eventFrames("ag-ui/run", body, signal)) {
+        if (data) observer.next(JSON.parse(data), id);
+      }
+    }
+    void read().catch(observer.error);
+  },
+});
 
 const steps = new Map([
   ["QueryAgent", "正在核查全库与官方标价…"],
@@ -87,6 +103,17 @@ function customEvent({
   value,
 }: Record<string, unknown>): AguiCustomEvent | undefined {
   switch (name) {
+    case "memory.ledger":
+      if (isRecord(value)) return { name, value };
+      break;
+    case "relaxation.options": {
+      const options = isRecord(value)
+        ? (value.relaxationOptions ?? value.options)
+        : value;
+      if (Array.isArray(options) && options.every(isRelaxationOption))
+        return { name, value: options };
+      break;
+    }
     case "ui.patch":
       if (isResult(value)) return { name, value };
       break;
@@ -117,12 +144,34 @@ export function stream(
   stop: () => void,
   runStream: RunStream = httpStream,
 ) {
+  if (signal.aborted || !current()) return;
+  traceStore.start(body.turnId);
+  transientStore.cursor.reset();
   let cursor = 0;
-  function read(retried: boolean) {
+  let retries = 0;
+
+  function cancelTrace() {
+    if (traceStore.getSnapshot()?.runId === body.turnId) traceStore.reset();
+  }
+  signal.addEventListener("abort", cancelTrace, { once: true });
+  function finish() {
+    signal.removeEventListener("abort", cancelTrace);
+    stop();
+  }
+  function retryLater() {
+    const delay = 250 * 2 ** retries++ * (0.8 + 0.4 * Math.random());
+    const clear = () => clearTimeout(timer);
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", clear);
+      read();
+    }, delay);
+    signal.addEventListener("abort", clear, { once: true });
+  }
+  function read() {
     if (signal.aborted || !current()) return;
-    // SDK 用独立订阅读取 HTTP，退出时同时终止底层请求与事件订阅。
+    // 退出时同时终止底层请求与适配器的独立订阅。
     const attempt = new AbortController();
-    let subscription: Subscription | undefined;
+    let subscription: Subscription | void;
     function close() {
       if (attempt.signal.aborted) return;
       signal.removeEventListener("abort", close);
@@ -139,29 +188,55 @@ export function stream(
     function disconnected(error?: unknown) {
       if (!active()) return;
       close();
-      if (isRecord(error) && error.name === "AbortError") return stop();
+      if (isRecord(error) && error.name === "AbortError") {
+        cancelTrace();
+        return finish();
+      }
       const status = isRecord(error) ? error.status : undefined;
       const clientError =
         typeof status === "number" && status >= 400 && status < 500;
-      if (!retried && !clientError) return read(true);
+      // 明确的 5xx 或适配器正常结束可立即续读一次。真实断线按指数退避，
+      // 每轮最多重试三次。恢复后仍沿用原 turnId、requestId 和已消费游标。
+      if (
+        !clientError &&
+        retries === 0 &&
+        (error === undefined || typeof status === "number")
+      ) {
+        retries++;
+        return read();
+      }
+      if (!clientError && error !== undefined && retries < 3)
+        return retryLater();
+      traceStore.consume({ type: "RUN_ERROR" });
       warn("导购服务暂未完成，请重试。");
-      stop();
+      finish();
     }
 
-    function next(event: unknown) {
+    function next(event: unknown, id?: number) {
       if (!active()) return;
       // 游标按服务端发送的事件计数，包含过期补丁和无需展示的事件。
-      cursor++;
+      if (id !== undefined) {
+        if (id <= cursor) return;
+        if (id !== cursor + 1) return disconnected(new Error("事件序号不连续"));
+      }
+      transientStore.cursor.set(++cursor);
       if (!isRecord(event)) return;
+      if (event.type !== "CUSTOM") traceStore.consume(event);
       if (event.type === "RUN_FINISHED" || event.type === "RUN_ERROR") {
         close();
+        if (
+          event.type === "RUN_FINISHED" &&
+          isRecord(event.result) &&
+          isRecord(event.result.memoryLedger)
+        )
+          receive({ name: "memory.ledger", value: event.result.memoryLedger });
         if (event.type === "RUN_ERROR")
           warn(
             typeof event.message === "string"
               ? event.message
               : "导购服务暂未完成，请重试。",
           );
-        stop();
+        finish();
         return;
       }
       if (event.type === "STEP_STARTED")
@@ -178,6 +253,7 @@ export function stream(
         )
           return;
         const custom = customEvent(event);
+        if (custom || event.name === "trace.step") traceStore.consume(event);
         if (custom) receive(custom);
       }
       if (!current()) close();
@@ -195,7 +271,13 @@ export function stream(
       return;
     }
     // 注入的流可以在 subscribe 返回之前同步结束。
-    if (attempt.signal.aborted) subscription.unsubscribe();
+    if (attempt.signal.aborted) subscription?.unsubscribe();
   }
-  read(false);
+  // 旧版 FastAPI 拒绝额外字段。首次带扩展时先确定请求形状，重连复用同一份。
+  if (runStream === httpStream && (body.memoryLedger || body.previewHandover)) {
+    void supportedRunFields(body).then((payload) => {
+      body = payload;
+      read();
+    });
+  } else read();
 }

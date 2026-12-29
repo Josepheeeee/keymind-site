@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useAgent, useTask, useView, useVoice } from "../../app/store";
 import { AgentDrawer } from "../agent/AgentDrawer";
 import { VoiceHud } from "../voice/VoiceHud";
+import { ErrorBoundary } from "../../components/ErrorBoundary";
 import "./composer.css";
 
 function ComposerIcon({
@@ -42,8 +43,8 @@ function ComposerIcon({
 
 export function CompareDock() {
   const { task, features } = useTask();
-  const { view, display } = useView();
-  const { voiceActive, start } = useVoice();
+  const { view, display, warn } = useView();
+  const { voiceActive, start, toText, dismissListenCard } = useVoice();
   const { agent, send } = useAgent();
   const input = useRef<HTMLInputElement>(null);
   const dock = useRef<HTMLElement>(null);
@@ -106,7 +107,20 @@ export function CompareDock() {
   return (
     <footer ref={dock} className="command-dock" aria-label="导购输入">
       <AgentDrawer />
-      <VoiceHud />
+      <ErrorBoundary
+        resetKey={voiceActive}
+        onError={() => {
+          if (voiceActive) toText();
+          else dismissListenCard();
+          warn("语音界面暂不可用，已切换到文字输入。");
+          requestAnimationFrame(() =>
+            input.current?.focus({ preventScroll: true }),
+          );
+        }}
+        fallback={() => null}
+      >
+        <VoiceHud />
+      </ErrorBoundary>
       {!voiceActive && (
         <form
           className="float-input-bar"

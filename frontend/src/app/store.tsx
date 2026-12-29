@@ -10,7 +10,22 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { api, id, postStream, features as getFeatures } from "../services/api";
-import { isProposal, stream } from "../services/agui";
+import { stream } from "../services/agui";
+import {
+  decideProposal,
+  flushReply,
+  proposalMatches,
+  resultMessage,
+  turnEvents,
+  capturePreview,
+  optionsForResult,
+  runPayload,
+  type PendingProposal,
+  type Relaxations,
+} from "./agentTurn";
+import { ledgerForRevision } from "./ledger";
+import { traceStore } from "./traceStore";
+import { transientStore } from "./transientStore";
 import { restore, fresh, persist, persistScroll, forget } from "./persistence";
 import type {
   Task,
@@ -22,7 +37,7 @@ import type {
   Highlight,
   Message,
   FeatureFlags,
-  Proposal,
+  PreviewHandover,
   FeedbackKind,
 } from "../features/catalog/types";
 import {
@@ -82,51 +97,17 @@ type VoiceDraft = {
   highlights: Highlight[];
   semanticPending: boolean;
   draft?: Criteria;
-  final: string;
-  partial: string;
-  level: number;
-  onset: boolean;
   locked: string[];
   pulse: string[];
   phase: VoicePhase | null;
   hint: string;
 };
-type PendingProposal = {
-  id: string;
-  value: Proposal;
-  fingerprint: string;
+type AgentRun = {
+  step: string;
+  pending?: PendingProposal;
+  relaxations?: Relaxations;
 };
-type AgentRun = { step: string; pending?: PendingProposal };
 
-// 换款基准是请求中首个可见版本。手选页之外，它来自最近的导购结果。
-function visibleVersions(task: Task) {
-  return task.compare
-    ? task.picks
-    : (task.history
-        .findLast((entry) => entry.result)
-        ?.result?.items.map((item) => item.versionId) ?? []);
-}
-
-function proposalFingerprint(
-  value: Proposal,
-  task: Task,
-  { criteriaRevision, viewActionRevision }: ReturnType<Skydive["revisions"]>,
-) {
-  return JSON.stringify({
-    criteriaRevision,
-    viewActionRevision,
-    session: task.sessionId,
-    category: task.category,
-    query: task.query,
-    compare: task.compare,
-    picks: task.picks,
-    source: visibleVersions(task),
-    criteria: task.c,
-    targets: value.items.map(({ versionId }) => versionId),
-    changes: value.criteria,
-    confirm: value.confirm,
-  });
-}
 const idleVoice: VoiceDraft = {
   knowledgeCard: null,
   listenItem: null,
@@ -134,10 +115,6 @@ const idleVoice: VoiceDraft = {
   overlayKind: null,
   highlights: [],
   semanticPending: false,
-  final: "",
-  partial: "",
-  level: 0,
-  onset: false,
   locked: [],
   pulse: [],
   phase: null,
@@ -149,8 +126,18 @@ const idleView: ViewUI = {
   toast: null,
   input: "",
 };
-const idleAgent: AgentRun = { step: "" };
+const idleAgent: AgentRun = {
+  step: "",
+  pending: undefined,
+  relaxations: undefined,
+};
 function merge<State>(state: State, patch: Partial<State>) {
+  if (
+    (Object.keys(patch) as (keyof State)[]).every((key) =>
+      Object.is(state[key], patch[key]),
+    )
+  )
+    return state;
   return { ...state, ...patch };
 }
 
@@ -226,19 +213,20 @@ function useWorkspace(features: FeatureFlags) {
     activeProposal.current = null;
     setAgent({ pending: undefined });
   }
-  function proposalMatches(pending: PendingProposal, task: Task) {
-    return (
-      pending.fingerprint ===
-      proposalFingerprint(pending.value, task, scheduler.revisions())
-    );
-  }
   function resolve(accept: boolean) {
     const pending = activeProposal.current;
     // 旧按钮不能确认或关闭后来出现的新提议。先同步消费，再触发任何写入。
     if (!pending || pending.id !== agent.pending?.id) return;
-    const valid = accept && proposalMatches(pending, current.current);
     invalidateProposal();
-    if (valid) apply(pending.value);
+    const decision = decideProposal(
+      pending,
+      current.current,
+      scheduler.revisions(),
+      accept,
+      features.catalogRevision,
+    );
+    if (decision?.ledger) update({ memoryLedger: decision.ledger });
+    if (decision?.applied) apply(pending.value);
   }
   function update(patch: Partial<Task>) {
     if (
@@ -249,9 +237,15 @@ function useWorkspace(features: FeatureFlags) {
     )
       commandNumber.current++;
     const next = { ...current.current, ...patch, at: Date.now() };
+    if (next.memoryLedger)
+      next.memoryLedger = ledgerForRevision(
+        next.memoryLedger,
+        scheduler.criteriaRevision,
+        features.catalogRevision,
+      );
     if (
       activeProposal.current &&
-      !proposalMatches(activeProposal.current, next)
+      !proposalMatches(activeProposal.current, next, scheduler.revisions())
     )
       invalidateProposal();
     current.current = next;
@@ -267,6 +261,7 @@ function useWorkspace(features: FeatureFlags) {
     if (!active) return;
     run.current = null;
     active.abort.abort();
+    flushReply(record);
     setAgent({ step: "" });
     void post("ag-ui/runs/" + active.turn + "/cancel", {
       sessionId: current.current.sessionId,
@@ -280,17 +275,12 @@ function useWorkspace(features: FeatureFlags) {
         if (mic.current) setVoice({ semanticPending: false });
       },
       warn: (hint) => setVoice({ hint, semanticPending: false }),
-      level: (level, onset) => setVoice({ level, onset }),
-      subtitle: () => {
-        const pending = mic.current?.pendingSegment;
-        setVoice({
-          final: Array.from(scheduler.segments)
-            .filter(([segment]) => segment !== pending)
-            .map(([, text]) => text)
-            .join("，"),
-          partial: pending == null ? "" : scheduler.segments.get(pending) || "",
-        });
-      },
+      level: transientStore.level,
+      subtitle: () =>
+        transientStore.transcribe(
+          scheduler.segments,
+          mic.current?.pendingSegment,
+        ),
       preview: (
         transcript,
         criteria,
@@ -479,6 +469,14 @@ function useWorkspace(features: FeatureFlags) {
       window.removeEventListener("scroll", scheduleScroll);
       window.removeEventListener("scrollend", flushScroll);
       window.removeEventListener("pagehide", leave);
+      mic.current?.stop();
+      mic.current = null;
+      run.current?.abort.abort();
+      run.current = null;
+      scheduler.interrupt();
+      transientStore.resetVoice();
+      transientStore.reply.reset();
+      traceStore.reset();
     };
   }, []);
   useEffect(() => {
@@ -640,6 +638,7 @@ function useWorkspace(features: FeatureFlags) {
     mic.current?.stop();
     mic.current = null;
     resetVoiceActions();
+    transientStore.resetVoice();
     setVoice({ ...idleVoice, preview: undefined, draft: undefined });
     scheduler.rollback();
     display({ invalid: false, detail: undefined, toast: null });
@@ -681,20 +680,7 @@ function useWorkspace(features: FeatureFlags) {
     scheduler.criteriaRevision++;
     update({ c: result.criteria, page: 1 });
     display({ invalid: false });
-    record({
-      text:
-        result.checked == null
-          ? "已核对指定版本"
-          : "已核查 " +
-            result.checked +
-            " 款，符合 " +
-            result.total +
-            " 款。" +
-            Object.entries(result.excluded ?? {})
-              .map(([reason, count]) => reason + " " + count)
-              .join(" · "),
-      result,
-    });
+    record(resultMessage(result));
   }
   function addToCart(item: Item) {
     const cart = current.current.cart ?? [];
@@ -757,6 +743,7 @@ function useWorkspace(features: FeatureFlags) {
     const localFilter = isLocalFilter(message);
     if (!command && !localFilter && !resetFilter.test(message)) return false;
     cancel();
+    traceStore.reset();
     const token = ++commandNumber.current;
     const unchanged = () => token === commandNumber.current;
     const snapshot = current.current;
@@ -853,6 +840,7 @@ function useWorkspace(features: FeatureFlags) {
     spoken = false,
     voiceTraceId?: string,
     focus = "",
+    handover?: PreviewHandover,
   ) {
     if (!message.trim()) return;
     if (mic.current) endVoice();
@@ -878,26 +866,16 @@ function useWorkspace(features: FeatureFlags) {
     const turn = id(),
       abort = new AbortController();
     run.current = { turn, abort };
-    setAgent({ step: "正在理解需求…" });
+    setAgent({ step: "正在理解需求…", relaxations: undefined });
     display({ input: "" });
-    const visibleIds = visibleVersions(snapshot);
-    const locked = spoken ? [...scheduler.locked] : [];
-    const body = {
-      ...meta(),
-      turnId: turn,
-      sessionId: snapshot.sessionId,
-      message,
-      voiceTraceId,
-      pageSnapshot: {
-        category: snapshot.category,
-        criteria: { ...snapshot.c, ...scheduler.lockedValues(locked) },
-        locked,
-        handpickedIds: snapshot.picks,
-        visibleIds,
-        focus,
-      },
-    };
     record({ text: "你 · " + message });
+    const body = runPayload(current.current, meta(), scheduler, {
+      turnId: turn,
+      message,
+      focus,
+      voiceTraceId,
+      previewHandover: handover,
+    });
     const active = () =>
       run.current?.turn === turn &&
       !abort.signal.aborted &&
@@ -907,71 +885,24 @@ function useWorkspace(features: FeatureFlags) {
       abort.signal,
       active,
       (step) => setAgent({ step }),
-      ({ name, value }) => {
-        if (
-          name === "ui.patch" &&
-          body.criteriaRevision === scheduler.criteriaRevision
-        )
-          apply(value);
-        if (name === "ui.propose") {
-          if (isProposal(value)) {
-            const pending = {
-              id: id(),
-              value,
-              fingerprint: proposalFingerprint(value, snapshot, body),
-            };
-            if (
-              !active() ||
-              !visibleIds.length ||
-              !value.items.length ||
-              !proposalMatches(pending, current.current)
-            )
-              return;
-            activeProposal.current = pending;
-            setAgent({ pending });
-          } else if (typeof value.versionId !== "string" || !value.versionId)
-            warn("请点选具体版本确认。");
-          else if (
-            value.action === "select" &&
-            visibleIds.includes(value.versionId) &&
-            message.split(/[^A-Za-z0-9_-]/).includes(value.versionId) &&
-            /选定|就选/.test(message) &&
-            !/不|别|不要|取消|暂不/.test(message)
-          )
-            update({ chosen: value.versionId });
-          else if (value.action === "replace")
-            writePicks(
-              [...new Set<string>([value.versionId, ...snapshot.picks])].slice(
-                0,
-                2,
-              ),
-            );
-          else warn("请点选具体版本确认。");
-        }
-        if (name === "evidence.refs")
-          record({
-            text: value.refs.length
-              ? features.simulatedCatalog === false
-                ? "站内资料 · 已审核"
-                : "站内资料 · 模拟词卡"
-              : "库内暂无可靠依据。",
-            refs: value.refs,
-          });
-        if (name === "text.delta") record({ text: value });
-        if (name === "clarify")
-          record({
-            text:
-              value === "budget"
-                ? "预算是多少？"
-                : value === "endpoint"
-                  ? "要改上限还是下限？"
-                  : "请确认具体版本。",
-            clarify: value,
-          });
-      },
+      turnEvents(snapshot, body, features, {
+        current: () => current.current,
+        revisions: () => scheduler.revisions(),
+        record,
+        apply,
+        update,
+        writePicks,
+        warn,
+        suggest: (relaxations) => setAgent({ relaxations }),
+        propose: (pending) => {
+          activeProposal.current = pending;
+          setAgent({ pending });
+        },
+      }),
       warn,
       () => {
         if (active()) {
+          flushReply(record);
           run.current = null;
           setAgent({ step: "" });
         }
@@ -1035,6 +966,7 @@ function useWorkspace(features: FeatureFlags) {
         async () => {
           if (mic.current !== adapter) return;
           const text = scheduler.transcript();
+          let result: Result | undefined;
           const visible = visibleAtStart.current!;
           if (
             features.semanticPreview &&
@@ -1052,7 +984,7 @@ function useWorkspace(features: FeatureFlags) {
                 (scheduler.filtersChanged() ||
                   // 末段条件和结束口令同时到达时，这段还没有单独预览过。
                   (adapter.commanded && scheduler.hasCommandTail())));
-            const result = await scheduler.finalPreview(needsFinal);
+            result = await scheduler.finalPreview(needsFinal);
             if (mic.current !== adapter) return;
             const handled = executedVoiceActions.current.size > 0;
             const changed = scheduler.filtersChanged();
@@ -1063,6 +995,11 @@ function useWorkspace(features: FeatureFlags) {
             if (handled) {
               const card = knowledge.unansweredEmpty();
               const keep = listening.current;
+              const preview = capturePreview(
+                scheduler,
+                confirmedHighlights.current,
+                result,
+              );
               endVoice();
               // 正常定稿只结束录音，保持同一张实录卡和已注册的播放器。
               if (keep) setVoice({ listenItem: keep, overlayKind: "listen" });
@@ -1075,6 +1012,7 @@ function useWorkspace(features: FeatureFlags) {
                   true,
                   adapter.traceId,
                   card.query,
+                  preview,
                 );
               return;
             }
@@ -1092,6 +1030,11 @@ function useWorkspace(features: FeatureFlags) {
             }
           }
           const safe = scheduler.positionSafe();
+          const preview = capturePreview(
+            scheduler,
+            confirmedHighlights.current,
+            result,
+          );
           endVoice();
           if (!safe) {
             const targets = current.current.picks.join(" / ");
@@ -1105,7 +1048,7 @@ function useWorkspace(features: FeatureFlags) {
             if (!adapter.commanded) warn("没有收到清晰的语音，请重试。");
             return;
           }
-          send(text, true, adapter.traceId);
+          send(text, true, adapter.traceId, "", preview);
         },
         fail,
       );
@@ -1136,6 +1079,7 @@ function useWorkspace(features: FeatureFlags) {
     setTask(next);
     setCatalog({ list: undefined, pair: undefined });
     setAgent(idleAgent);
+    traceStore.reset();
     display({
       ...idleView,
       cartOpen: false,
@@ -1165,6 +1109,7 @@ function useWorkspace(features: FeatureFlags) {
         danger: true,
         accept: () => {
           try {
+            cancel();
             forget(mode);
             reset(fresh());
           } catch {
@@ -1180,6 +1125,9 @@ function useWorkspace(features: FeatureFlags) {
     update({ c: {}, page: 1, query: "", compare: false });
     scrollTo(0, 0);
   }
+  const draft =
+    voice.preview ?? (view.input && !voiceActive ? draftList : undefined);
+  const list = draft ?? catalog.list;
   return {
     taskDomain: {
       task,
@@ -1196,11 +1144,14 @@ function useWorkspace(features: FeatureFlags) {
       switchCategory,
       removeHistory,
       ...catalog,
-      list:
-        voice.preview ??
-        (view.input && !voiceActive ? draftList : undefined) ??
-        catalog.list,
-      previewing: !!(voice.preview || (draftList && view.input)),
+      list,
+      previewing: !!draft,
+      relaxationOptions: optionsForResult(
+        task,
+        list,
+        !!draft,
+        agent.relaxations,
+      ),
     },
     viewDomain: { view, display, warn, post, retry },
     voiceDomain: {

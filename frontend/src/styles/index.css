@@ -1,4 +1,5 @@
 @import "./tokens.css";
+@import "./trace.css";
 @layer base {
   *,
   *::before,
@@ -437,6 +438,24 @@ h1 {
 }
 .empty button {
   margin-top: 14px;
+}
+.relaxation-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 14px auto 0;
+  padding-inline: 12px;
+}
+.relaxation-options button {
+  text-align: left;
+  margin: 0;
+  color: var(--km-accent-primary);
+  background: var(--km-accent-soft);
+}
+.relaxation-options small {
+  display: block;
+  margin-top: 3px;
 }
 .topbar[data-catalog="v3"] .logo small {
   padding: 4px 7px;

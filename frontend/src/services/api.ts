@@ -73,8 +73,11 @@ export function api(meta: () => Meta) {
     try {
       const response = await fetch("/api/v1/" + path, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...envelope, ...body }),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Request-Id": envelope.requestId,
+        },
+        body: JSON.stringify({ ...body, ...envelope }),
         signal: combined,
         keepalive: path.endsWith("/cancel"),
       });
@@ -95,23 +98,52 @@ export async function postStream<T>(
   signal: AbortSignal,
   receive: (snapshot: T) => void,
 ) {
+  for await (const { event, data } of eventFrames(
+    path,
+    { ...body, ...envelope },
+    signal,
+  )) {
+    if (event === "done") return;
+    if (event !== "snapshot") continue;
+    let snapshot: unknown;
+    try {
+      snapshot = JSON.parse(data);
+    } catch {
+      throw new ApiError("预览流数据格式错误");
+    }
+    checkEnvelope(snapshot, envelope, true);
+    receive(snapshot as T);
+  }
+}
+
+// 预览和 AG-UI 共用字节解码和取消路径。保留 SSE id，供导购断线续读时去重。
+export async function* eventFrames(
+  path: string,
+  body: Meta,
+  signal: AbortSignal,
+) {
   const response = await fetch("/api/v1/" + path, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      "X-Request-Id": body.requestId,
       Accept: "text/event-stream",
     },
-    body: JSON.stringify({ ...body, ...envelope }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!response.ok) throw await httpError(response);
-  if (!response.body) throw new ApiError("预览流为空");
+  const label = path === "ag-ui/run" ? "导购流" : "预览流";
+  if (!response.body) throw new ApiError(label + "为空");
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  const cancel = () => reader.cancel().catch(() => {});
+  signal.addEventListener("abort", cancel, { once: true });
   let buffer = "";
   try {
     while (!signal.aborted) {
       const { done, value } = await reader.read();
-      if (done) throw new ApiError("预览流提前结束");
+      if (signal.aborted) return;
+      if (done) throw new ApiError(label + "提前结束");
       buffer += value;
       const frames = buffer.split(/\r?\n\r?\n/);
       buffer = frames.pop()!;
@@ -122,31 +154,32 @@ export async function postStream<T>(
           .find((line) => line.startsWith("event:"))
           ?.slice(6)
           .trim();
-        if (event === "done") return;
-        if (event !== "snapshot") continue;
-        const payload = lines
-          .filter((line) => line.startsWith("data:"))
-          .map((line) => line.slice(5))
-          .join("\n");
-        let data: unknown;
-        try {
-          data = JSON.parse(payload);
-        } catch {
-          throw new ApiError("预览流数据格式错误");
-        }
-        checkEnvelope(data, envelope, true);
-        receive(data as T);
+        const id = lines
+          .find((line) => line.startsWith("id:"))
+          ?.slice(3)
+          .trim();
+        const payload = lines.filter((line) => line.startsWith("data:"));
+        if (!event && !payload.length) continue;
+        yield {
+          id: id && /^\d+$/.test(id) ? Number(id) : undefined,
+          event,
+          data: payload.map((line) => line.slice(5)).join("\n"),
+        };
       }
     }
   } finally {
     // 已经关闭的流可能拒绝取消，保留原始的完成结果或解析错误。
-    await reader.cancel().catch(() => {});
+    signal.removeEventListener("abort", cancel);
+    await cancel();
     reader.releaseLock();
   }
 }
 
 export async function features(signal?: AbortSignal): Promise<FeatureFlags> {
-  const response = await fetch("/api/v1/features", { signal });
+  const response = await fetch("/api/v1/features", {
+    headers: { "X-Request-Id": id() },
+    signal,
+  });
   if (!response.ok) throw await httpError(response);
   return response.json();
 }
@@ -166,7 +199,10 @@ export async function lookupKnowledge(
   const cached = lookups.get(key);
   if (cached && cached.expires > Date.now()) return cached.card;
 
-  const response = await fetch("/api/v1/knowledge/lookup?" + key, { signal });
+  const response = await fetch("/api/v1/knowledge/lookup?" + key, {
+    headers: { "X-Request-Id": id() },
+    signal,
+  });
   if (!response.ok) throw await httpError(response);
   const card: KnowledgeCard = await response.json();
   signal?.throwIfAborted();
@@ -206,6 +242,7 @@ async function loadReference(
   signal: AbortSignal,
 ) {
   const response = await fetcher("/api/v1/knowledge/reference?" + key, {
+    headers: { "X-Request-Id": id() },
     signal,
   });
   if (!response.ok) return null;

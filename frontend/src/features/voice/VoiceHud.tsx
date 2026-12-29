@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { transientStore } from "../../app/transientStore";
 import { useTask, useVoice, useView } from "../../app/store";
 import type { Criteria, Highlight, Item } from "../catalog/types";
 import type { VoicePhase } from "../../voice";
@@ -59,7 +66,13 @@ function Transcript({
 }
 
 // 只保留近几秒的电平，不收集音频样本。
-function VoiceTrack({ level, phase }: { level: number; phase: VoicePhase }) {
+function VoiceTrack({ phase }: { phase: VoicePhase }) {
+  const { meter } = transientStore;
+  const { level } = useSyncExternalStore(
+    meter.subscribe,
+    meter.getSnapshot,
+    meter.getSnapshot,
+  );
   const latest = useRef(level);
   const [envelope, setEnvelope] = useState<number[]>(() => Array(96).fill(0));
   const [seconds, setSeconds] = useState(0);
@@ -382,6 +395,49 @@ function VoiceCompareCard() {
   );
 }
 
+function Subtitles({ phase }: { phase: VoicePhase }) {
+  const { voice } = useVoice();
+  const { subtitle } = transientStore;
+  const { final, partial } = useSyncExternalStore(
+    subtitle.subscribe,
+    subtitle.getSnapshot,
+    subtitle.getSnapshot,
+  );
+  const transcript = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = transcript.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [final, partial, voice.highlights, voice.hint, voice.draft]);
+  return (
+    <div className="voice-subtitle" ref={transcript} aria-live="polite">
+      {phase === "connecting" ? (
+        <span className="voice-connecting">
+          正在连接麦克风与识别服务，马上就绪（提前开口会自动缓冲）…
+        </span>
+      ) : (
+        <>
+          {final && (
+            <span className="voice-final">
+              <Transcript
+                text={final}
+                draft={voice.draft ?? {}}
+                locked={voice.locked}
+                highlights={voice.highlights}
+              />
+            </span>
+          )}
+          {final && partial && "，"}
+          <em className="voice-partial">
+            {partial ||
+              (!final && phase === "listening" && "请说出你的选购需求…")}
+            {phase === "listening" && <i aria-hidden="true" />}
+          </em>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function VoiceHud() {
   const {
     voiceActive,
@@ -394,11 +450,6 @@ export function VoiceHud() {
   } = useVoice();
   const listen = voice.overlayKind === "listen" && voice.listenItem;
   const { view } = useView();
-  const transcript = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = transcript.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [voice.final, voice.partial, voice.highlights, voice.hint, voice.draft]);
   useEffect(() => {
     if (
       (!voiceActive && !listen) ||
@@ -440,36 +491,9 @@ export function VoiceHud() {
       data-phase={phase}
       aria-label="语音筛选浮窗"
     >
-      <VoiceTrack level={voice.level} phase={phase} />
+      <VoiceTrack phase={phase} />
       <div className="voice-main">
-        <div className="voice-subtitle" ref={transcript} aria-live="polite">
-          {phase === "connecting" ? (
-            <span className="voice-connecting">
-              正在连接麦克风与识别服务，马上就绪（提前开口会自动缓冲）…
-            </span>
-          ) : (
-            <>
-              {voice.final && (
-                <span className="voice-final">
-                  <Transcript
-                    text={voice.final}
-                    draft={voice.draft ?? {}}
-                    locked={voice.locked}
-                    highlights={voice.highlights}
-                  />
-                </span>
-              )}
-              {voice.final && voice.partial && "，"}
-              <em className="voice-partial">
-                {voice.partial ||
-                  (!voice.final &&
-                    phase === "listening" &&
-                    "请说出你的选购需求…")}
-                {phase === "listening" && <i aria-hidden="true" />}
-              </em>
-            </>
-          )}
-        </div>
+        <Subtitles phase={phase} />
         <button
           type="button"
           className="dock-icon"
