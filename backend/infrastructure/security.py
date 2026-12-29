@@ -85,7 +85,8 @@ class SecurityHeaders:
     def as_dict() -> dict[str, str]:
         return {
             "Content-Security-Policy": (
-                "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
+                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
+                "object-src 'none'; frame-ancestors 'none'; "
                 "base-uri 'self'; form-action 'self'; style-src 'self' 'unsafe-inline'; "
                 "img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:"
             ),

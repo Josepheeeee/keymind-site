@@ -452,6 +452,11 @@ class SecurityTests(unittest.IsolatedAsyncioTestCase):
             response = await client.post("/", headers=origin)
             self.assertEqual(response.status_code, 200)
             self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+            self.assertIn(
+                "script-src 'self' 'wasm-unsafe-eval'",
+                response.headers["Content-Security-Policy"],
+            )
+            self.assertNotIn("'unsafe-eval'", response.headers["Content-Security-Policy"])
             self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")
             self.assertEqual(response.headers["Permissions-Policy"], "microphone=(self)")
             self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
