@@ -1,8 +1,7 @@
 import asyncio
+import inspect
 import json
 import logging
-import time
-from collections import deque
 from contextlib import aclosing, asynccontextmanager, suppress
 from dataclasses import asdict
 from pathlib import Path
@@ -17,6 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from backend.application.catalog import category_label
 from backend.application.guard import sanitize_tool_output
 from backend.domain.catalog import Category, SearchCriteria
+from backend.domain.contracts import MemoryLedger, PreviewHandover
+from backend.infrastructure.security import validate_request
 from backend.infrastructure.semantic_preview import (
     PreviewSnapshot,
     VoiceCommand,
@@ -26,6 +27,8 @@ from backend.infrastructure.semantic_preview import (
 from backend.infrastructure.voice_trace import TRACE_ID
 from backend.infrastructure.warmup import startup_warmup
 from backend.presentation.cache_headers import cache_control_for
+from backend.presentation.http_middleware import install_http_middleware
+from backend.presentation.routes_ops import install_ops_routes
 
 TraceId = Annotated[str, Field(pattern=TRACE_ID)]
 logger = logging.getLogger(__name__)
@@ -91,6 +94,10 @@ class Turn(Meta):
     message: str = Field(min_length=1, max_length=2000)
     pageSnapshot: Page
     cursor: int = Field(default=0, ge=0)
+    memoryLedger: MemoryLedger | None = None
+    previewHandover: PreviewHandover | None = None
+    proposalId: str | None = Field(default=None, max_length=96)
+    payloadHash: str | None = Field(default=None, max_length=64)
 
 
 class Feedback(Meta):
@@ -268,6 +275,9 @@ def create(
     media_review_dir=None,
     semantic_preview=None,
     knowledge=None,
+    rate_limiter=None,
+    telemetry=None,
+    ports=None,
 ):
     active_knowledge = knowledge or (orch.knowledge if orch else None)
 
@@ -283,11 +293,12 @@ def create(
                 await semantic_preview.aclose()
             if active_knowledge is not None:
                 await active_knowledge.aclose()
+            if ports is not None:
+                await ports.aclose()
 
     app = FastAPI(lifespan=lifespan)
     catalog_mode = getattr(catalog, "catalog_mode", "legacy")
     v3_root = Path(media_v3_dir).absolute() if media_v3_dir is not None else None
-    visits = deque()
     media = set() if catalog_mode == "v3" else {
         url
         for v in catalog.by_id.values()
@@ -301,43 +312,26 @@ def create(
     )
 
     def valid_origin(req):
-        return req.headers.get("origin") in (
-            None,
-            "http://" + req.headers.get("host", ""),
-            "https://" + req.headers.get("host", ""),
-        )
+        method = getattr(req, "method", "WEBSOCKET")
+        scheme = getattr(getattr(req, "url", None), "scheme", "ws")
+        return validate_request(req.headers, method=method, scheme=scheme)
 
     if media_review_dir is not None:
         from .media_review_local import install_media_review
 
         install_media_review(app, media_review_dir, valid_origin)
 
-    async def check(request: Request, call_next):
-        if request.method == "POST":
-            # 发布静态站会将未匹配的 POST 变成 405，关闭工作台时统一隐藏入口。
-            if media_review_dir is None and request.scope["path"].startswith(
-                "/api/v1/local/media-review/"
-            ):
-                return JSONResponse({}, 404)
-            if (
-                not valid_origin(request)
-                or request.headers.get("content-type", "").split(";")[0]
-                != "application/json"
-            ):
-                return JSONResponse({}, 403)
-            now = time.monotonic()
-            while visits and visits[0] < now - 60:
-                visits.popleft()
-            if len(visits) >= 480:
-                return JSONResponse({}, 429)
-            visits.append(now)
-        return await call_next(request)
-
-    @app.middleware("http")
-    async def cache_headers(request: Request, call_next):
-        response = await check(request, call_next)
-        response.headers["Cache-Control"] = cache_control_for(request.url.path, response.status_code, request.url.query)
-        return response
+    install_http_middleware(
+        app,
+        media_review_dir=media_review_dir,
+        rate_limiter=rate_limiter,
+    )
+    install_ops_routes(
+        app,
+        catalog=catalog,
+        catalog_mode=catalog_mode,
+        telemetry=telemetry,
+    )
 
     # Starlette 在用户中间件外生成未处理异常的 500 响应，保留其默认正文。
     @app.exception_handler(500)
@@ -464,20 +458,24 @@ def create(
             previous = result = None
             cards = {}
             actions = {}
-            snapshots = (
-                semantic_preview.stream_preview(
-                    r.transcript,
-                    r.criteria,
-                    r.category,
-                    r.locked,
+            if semantic_preview is not None:
+                kwargs = dict(
                     is_final=r.isFinal,
                     confirmed=r.confirmedCriteria,
                     command_offset=r.commandOffset,
                     knowledge_offset=r.knowledgeOffset,
                 )
-                if semantic_preview is not None
-                else offline()
-            )
+                if "session_key" in inspect.signature(semantic_preview.stream_preview).parameters:
+                    kwargs["session_key"] = r.voiceTraceId or r.requestId
+                snapshots = semantic_preview.stream_preview(
+                    r.transcript,
+                    r.criteria,
+                    r.category,
+                    r.locked,
+                    **kwargs,
+                )
+            else:
+                snapshots = offline()
             async with aclosing(snapshots):
                 async for snapshot in snapshots:
                     # 只更新词卡、提示、高亮或等待状态时，沿用同一请求的上次查询。

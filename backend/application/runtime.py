@@ -14,8 +14,8 @@ from .router import Route
 
 @dataclass
 class TurnGuard(SequencingTracker):
-    policy: HarnessPolicy = field(default_factory=HarnessPolicy.default)
-    deadline: TurnDeadline | None = None
+    policy: HarnessPolicy | None = field(default=None, kw_only=True)
+    deadline: TurnDeadline | None = field(default=None, kw_only=True)
 
     def pre(self, role, name, args):
         policy = self.policy

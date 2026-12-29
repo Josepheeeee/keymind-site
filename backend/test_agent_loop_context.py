@@ -234,7 +234,11 @@ class LoopTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(health, run.health.model_dump())
             self.assertEqual(self.store.list_events("session-a", n), run.events)
             self.assertTrue(self.store.get("session-a", n).finished)
-        self.assertEqual(self.metrics.observe_histogram.call_count, 18)
+        context_calls = [
+            call for call in self.metrics.observe_histogram.call_args_list
+            if call.args[0].startswith("context.")
+        ]
+        self.assertEqual(len(context_calls), 18)
         self.model.assert_not_awaited()
         self.assertIsNone(run.guard.session.state)
 

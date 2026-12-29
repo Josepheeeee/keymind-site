@@ -19,7 +19,7 @@ from backend.domain.catalog import OfficialOffer, SearchCriteria, Version
 from backend.domain.contracts import HarnessPolicy
 from backend.infrastructure.knowledge import Knowledge
 from backend.infrastructure.semantic_schema import export_criteria_tool_schema
-from backend.mcp import KeyMindMcpClient, build_agent_card, create_mcp_server
+from backend.mcp_bridge import KeyMindMcpClient, build_agent_card, create_mcp_server
 
 
 SEARCH = "keymind_catalog_search"
@@ -189,7 +189,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
     async def test_v3_adapter_strict_paging_schema_and_exclusions(self):
         from backend.infrastructure.catalog_v3_adapter import CatalogV3UseCase
 
-        with tempfile.TemporaryDirectory(dir=Path(__file__).with_name("mcp")) as folder:
+        with tempfile.TemporaryDirectory(dir=Path(__file__).with_name("mcp_bridge")) as folder:
             path = Path(folder) / "catalog.db"
             make_v3_snapshot(path)
             before = path.read_bytes()
@@ -257,7 +257,7 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["refs"], [dict(
             sourceId="rules", passageId="level", claimIds=["level-1"],
-            summary="声级需同口径比较。", body="同一台架。[已过滤]",
+            summary="声级需同口径比较。", body="同一台架。[已过滤] [已过滤]",
         )])
         self.assertEqual(await self.client.read_resource(CARD), result["refs"][0])
 

@@ -60,7 +60,12 @@ class TurnDelivery:
         self.proposal = create_confirmation(uuid4().hex, kind, payload,
                                             ctx.guard.criteria, ctx.guard.revision)
         ctx.blackboard.proposals.append(self.proposal.model_dump())
-        return {**value, "proposalId": self.proposal.proposalId, "payloadHash": self.proposal.payloadHash}
+        return {
+            **value,
+            "proposalId": self.proposal.proposalId,
+            "payloadHash": self.proposal.payloadHash,
+            "pendingConfirmation": self.proposal.model_dump(),
+        }
 
     async def conclude(self, message, *, synthesize):
         ctx = self.ctx
@@ -72,6 +77,8 @@ class TurnDelivery:
                 deadline=ctx.deadline, cancelled=ctx.cancelled, query=task.semanticQuery,
             )
             board.relaxationOptions.extend(options)
+            if options:
+                self.emit("relaxation.options", [opt.model_dump() for opt in options])
         if not self.fallback and board.passages:
             self.fallback = " ".join(f"{p['summary']} [{s}/{k}]" for (s, k), p in board.passages.items())
         generator = None

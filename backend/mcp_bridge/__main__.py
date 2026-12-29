@@ -1,4 +1,4 @@
-"""从工作树根目录执行 python -m backend.mcp，标准输出仅用于 MCP。"""
+"""从工作树根目录执行 python -m backend.mcp_bridge，标准输出仅用于 MCP。"""
 
 import asyncio
 import os

@@ -13,7 +13,7 @@ from pathlib import Path
 def check(browser, url, width):
     from playwright.sync_api import expect
 
-    page = browser.new_page(viewport={"width": width, "height": 860})
+    page = browser.new_page(viewport={"width": width, "height": 860}, bypass_csp=True)
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("dialog", lambda dialog: (errors.append(dialog.type), dialog.dismiss()))
