@@ -162,7 +162,7 @@ def all_field_names(category: str = "keyboard", v3: bool = True) -> tuple[str, .
     return tuple(registry[category])
 
 
-def export_criteria_tool_schema(v3: bool = True) -> dict:
+def export_criteria_tool_schema(v3: bool = True, *, category: str | None = None) -> dict:
     """导出 catalog_search 参数，排除项和语义查询独立于筛选增量。
 
     合并增量后的预算区间、数量和并列偏好仍由 SearchCriteria 校验。
@@ -173,10 +173,11 @@ def export_criteria_tool_schema(v3: bool = True) -> dict:
     from backend.domain.catalog import SearchCriteria
     from backend.domain.contracts import NegativeExclusion
 
+    categories = (category,) if category is not None else tuple(SCHEMA_REGISTRY)
     specs = {
-        name: SCHEMA_REGISTRY[category][name]
-        for category in SCHEMA_REGISTRY
-        for name in all_field_names(category, v3)
+        name: SCHEMA_REGISTRY[cat][name]
+        for cat in categories
+        for name in all_field_names(cat, v3)
     }
     fields = TypeAdapter(SearchCriteria).json_schema()["properties"]
     changes = {}
@@ -198,24 +199,26 @@ def export_criteria_tool_schema(v3: bool = True) -> dict:
                     value.setdefault("enum", list(spec.choices))
         changes[name] = prop
 
+    properties = {
+        "changes": {
+            "type": "object",
+            "description": "仅传需要修改的筛选条件，可空字段用 null 撤销。",
+            "additionalProperties": False,
+            "properties": changes,
+        },
+        "semanticQuery": {"type": "string", "description": "仅用于 V3 语义召回的型号或听感短语，勿填预算/排序偏好"},
+        "negativeExclusions": {
+            "type": "array",
+            "items": NegativeExclusion.model_json_schema(),
+            "description": "用户明确排除的条件或商品版本",
+        },
+    }
+
     return {
         "type": "object",
         "additionalProperties": False,
         "required": ["changes"],
-        "properties": {
-            "changes": {
-                "type": "object",
-                "description": "仅传需要修改的筛选条件，可空字段用 null 撤销。",
-                "additionalProperties": False,
-                "properties": changes,
-            },
-            "semanticQuery": {"type": "string", "description": "用于语义召回的原话"},
-            "negativeExclusions": {
-                "type": "array",
-                "items": NegativeExclusion.model_json_schema(),
-                "description": "用户明确排除的条件或商品版本",
-            },
-        },
+        "properties": properties,
     }
 
 

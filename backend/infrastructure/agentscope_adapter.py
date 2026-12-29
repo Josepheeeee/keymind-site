@@ -17,8 +17,8 @@ from backend.infrastructure.harness import HarnessToolMiddleware, ToolResilience
 from backend.infrastructure.semantic_schema import export_criteria_tool_schema
 
 
-def search_schema(v3=False):
-    return export_criteria_tool_schema(v3=v3)
+def search_schema(v3=False, category=None):
+    return export_criteria_tool_schema(v3=v3, category=category)
 
 
 class Selection(BaseModel):
@@ -115,7 +115,10 @@ class DispatchContext:
     def _tool(self, role, func, hook):
         v3 = getattr(self.catalog, "catalog_mode", "") == "v3"
         return FunctionTool(
-            func, input_schema=search_schema(v3) if func.__name__ == "catalog_search" else None,
+            func,
+            input_schema=search_schema(v3, category=self.page.category)
+            if func.__name__ == "catalog_search"
+            else None,
             is_concurrency_safe=True, is_read_only=True,
             middlewares=[hook, HarnessToolMiddleware(self.guard, role, self.emit),
                          ToolResilienceMiddleware(self.guard, self.policy.tool_timeout_s)],

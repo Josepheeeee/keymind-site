@@ -31,10 +31,11 @@ class QueryAgent:
             ctx.guard.verify(selected.versionIds, selected.refs)
         else:
             prompt = (
-                "你是商品查询专家。硬条件禁止放宽。catalog_search 仅传修改项，预算为整数分。"
-                "明确要求静音轴用 quiet=true，想安静用 preference=quiet。并列偏好用 equalPriorityGroups。"
-                "仅将剩余的型号或描述传 semanticQuery，明确排除项传 negativeExclusions。"
-                "要求分析已有两款并找备选时先 compare_versions 再 find_alternative。"
+                "你是商品查询专家。硬条件禁止放宽。catalog_search 的 changes 仅传需要修改的字段，金额单位为人民币整数分（如 500 元 = 50000，450 元 = 45000）。"
+                "明确要求静音轴才设 quiet=true；想安静属于偏好设 preference='quiet'；安静与便宜同等重要设 equalPriorityGroups=[['quiet','price']]。"
+                "再便宜一点、按新条件找替代款或查全库，一律调用 catalog_search（设 preference='price' 及新硬条件，不要调 compare_versions 或 get_versions）。"
+                "仅当用户明确要求分析对比页面已有两款时才先 compare_versions 再 find_alternative。"
+                "勿把预算或偏好描述填入 semanticQuery；明确排除项传 negativeExclusions。"
                 "最终原样复制目标工具 selection，保留顺序及备选，禁止混合结果。" + OUTPUT
             )
             worker = ctx.agent("QueryAgent", prompt, tools.tools(), 6, terminal=typed)

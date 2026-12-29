@@ -39,7 +39,9 @@ async def recommend(catalog, category, criteria, *, query="", excluded_ids=(),
     if _legacy_unsupported(criteria):
         excluded_ids = catalog.by_id.keys()
     if query:
-        return catalog._search(category, criteria, 1, True, excluded_ids, query=query)
+        res = catalog._search(category, criteria, 1, True, excluded_ids, query=query)
+        if res["total"] > 0 or any(c.isascii() and c.isalnum() for c in query):
+            return res
     if excluded_ids:
         return catalog.find_alternative(category, criteria, excluded_ids)
     return catalog.recommend(category, criteria)
