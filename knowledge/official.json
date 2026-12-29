@@ -4042,5 +4042,2183 @@
     "supportingSourceIds": [
       "kc-roll"
     ]
+  },
+  {
+    "sourceId": "www.cherry.de-red",
+    "source": "https://www.cherry.de/en-us/product/mx2a-red",
+    "passageId": "switch-red-classic",
+    "category": "轴体",
+    "title": "经典红轴适合拿来做第一次试轴的参照吗？",
+    "keywords": [
+      "经典红轴",
+      "樱桃红轴",
+      "MX Red",
+      "标准红轴",
+      "普通红轴",
+      "原厂红轴"
+    ],
+    "summary": "第一次试轴可以把经典红轴当作参照。以樱桃标准款为例，从开始下压到按到底，手指感觉不到明显的小坎。试完再换别的轴，就容易说清自己想要哪种变化。",
+    "body": "CHERRY MX RED 的标称操作力为 45 cN，预行程 2.0 mm，全程 4.0 mm。先用同一颗键帽慢按，感受手指一路向下时的阻力，再换上茶轴试试有没有中途的提醒。若只想增加下压阻力，可以对照同系列黑轴。其他厂牌的红色轴心未必沿用这些数值，补购时对照全名和代际。",
+    "claimIds": [
+      "switch-red-classic"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "cherry-mx-brown",
+      "cherry-mx-black",
+      "km-version"
+    ]
+  },
+  {
+    "sourceId": "cherry-mx-brown",
+    "source": "https://www.cherry.de/en-us/product/mx2a-brown",
+    "passageId": "switch-brown-classic",
+    "category": "轴体",
+    "title": "茶轴没有咔嗒声，手指还能感到按下去了吗？",
+    "keywords": [
+      "茶轴",
+      "经典茶轴",
+      "樱桃茶轴",
+      "MX Brown",
+      "茶轴手感",
+      "茶轴声音"
+    ],
+    "summary": "经典茶轴会在下压途中给手指一次轻微的阻力变化。越过这道小坎，就能感觉按键往下走了一截。它没有专门的咔嗒声，适合想靠手感确认输入的人试用。",
+    "body": "以 CHERRY MX BROWN 为例，轴心上的凸起让手指感到段落。厂商列出 55 cN 的操作力、2.0 mm 的预行程和 4.0 mm 的全程。试按时先在越过小坎后停一下，再按到底，分辨段落和撞到底的声音。若要在安静环境使用，还得核对有没有额外缓冲，普通茶轴的无点击设计仍会留下敲击声。",
+    "claimIds": [
+      "switch-brown-classic"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "cherry-mx-blue",
+    "source": "https://www.cherry.de/en-us/product/mx2a-blue",
+    "passageId": "switch-blue-classic",
+    "category": "轴体",
+    "title": "青轴轻轻按也会响，哪里发出的声音？",
+    "keywords": [
+      "青轴",
+      "经典青轴",
+      "樱桃青轴",
+      "MX Blue",
+      "青轴声音",
+      "青轴咔嗒声"
+    ],
+    "summary": "经典青轴会用声音和手感一起提醒你按下了键。即使手指在中途收住，没有把键帽按到底，也可能先听到咔嗒声。在共用房间用之前，最好先试一段连续输入。",
+    "body": "CHERRY MX BLUE 的滑块分成两件。按过阻力明显的位置后，白色部件与蓝色轴心发生碰撞，发出点击声。该款标称操作力 60 cN，预行程 2.2 mm，全程 4.0 mm。想判断自己在意哪一种声音，可以慢按到刚响就停，再继续按到底，最后松手。只减轻触底时的撞击，仍会保留中途的点击声。",
+    "claimIds": [
+      "switch-blue-classic"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "cherry-mx-black",
+    "source": "https://www.cherry.de/en-gb/product/mx2a-black",
+    "passageId": "switch-black-heavy",
+    "category": "轴体",
+    "title": "黑轴和红轴都很顺，为什么黑轴更压手？",
+    "keywords": [
+      "黑轴",
+      "樱桃黑轴",
+      "MX Black",
+      "黑轴对比红轴",
+      "经典黑轴",
+      "黑轴费力"
+    ],
+    "summary": "经典黑轴和同系列红轴按下去都没有明显的坎，黑轴的弹簧阻力更大。想要手指搭在键上时多一点支撑，可以试试黑轴，也要试试长按时能否轻松保持。",
+    "body": "标准高度的 CHERRY MX BLACK 和 MX RED 都在标称 2.0 mm 处触发，全程都是 4.0 mm。前者的操作力为 60 cN，后者为 45 cN。两者差在用力大小，换成黑轴仍要按到相同的标称深度。可以用小指按住常用的组合键，再打一段话，观察会不会下意识加重力道。换品牌时要重新核对参数。",
+    "claimIds": [
+      "switch-black-heavy"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "www.cherry.de-red"
+    ]
+  },
+  {
+    "sourceId": "cherry-mx-silver",
+    "source": "https://www.cherry.de/en-gb/product/mx2a-speed-silver",
+    "passageId": "switch-silver-speed",
+    "category": "轴体",
+    "title": "银轴说的快，是少按一段还是更省力？",
+    "keywords": [
+      "银轴",
+      "速度银",
+      "MX Speed Silver",
+      "樱桃银轴",
+      "快银轴",
+      "银轴误触"
+    ],
+    "summary": "樱桃速度银轴的特点是手指往下走很短一段就能输入。它和同系列标准红款的标称操作力相同。习惯把手指搭在方向键上的人，可以先试试会不会无意中触发。",
+    "body": "以 CHERRY MX SPEED SILVER 为例，标称操作力 45 cN，预行程 1.2 mm，全程 3.4 mm。对照 MX RED 的 2.0 mm 预行程，银轴少按 0.8 mm 就能导通。这个差值量的是手指移动的距离，无法直接换成节省了多少毫秒。从导通到画面响应，还受键盘扫描、连接和游戏处理影响。",
+    "claimIds": [
+      "switch-silver-speed"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "www.cherry.de-red",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kc-gateron-tester",
+    "source": "https://www.keychron.com/products/gateron-switch-tester-version-2",
+    "passageId": "switch-light-force",
+    "category": "轴体",
+    "title": "轻压力轴适合手指轻、又怕碰错键的人吗？",
+    "keywords": [
+      "轻压力轴",
+      "轻克数",
+      "轻轴误触",
+      "超轻轴",
+      "轻手选轴",
+      "轻触轴"
+    ],
+    "summary": "轻压力轴需要的力较小，适合想用较小力气完成输入的人试用。要是平常习惯把手指搁在键上，先试试放松手指时会不会碰出字，再决定要不要整把都换。",
+    "body": "在佳达隆 G Pro 3.0 线性款里，双段弹簧白轴的标称操作力为 38 gf，黄轴为 50 gf。两者预行程都标为 2.0±0.6 mm，选轻款并不意味着触发得更浅。实装几颗后先把手放在常用键位，再正常打字，分别检查误触和漏字。不同系列的轻重分档可能不同，比较时还要看公差。",
+    "claimIds": [
+      "switch-light-force"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kc-gateron-tester",
+    "source": "https://www.keychron.com/products/gateron-switch-tester-version-2",
+    "passageId": "switch-mid-force",
+    "category": "轴体",
+    "title": "不知道选多少克，怎样用中等力度的轴作对照？",
+    "keywords": [
+      "中压力轴",
+      "中等压力",
+      "中等力度",
+      "中克数",
+      "中压力线性轴",
+      "中等克数"
+    ],
+    "summary": "拿不准喜欢轻还是重，可以先在同一系列里挑一款力度居中的轴，再向两边各试一档。每次只换一个条件，比较同一段文字里哪款容易碰错、哪款容易漏按。",
+    "body": "例如佳达隆 G Pro 3.0 的红、黄、黑三款线性轴，标称操作力依次是 45、50、60 gf。黄轴处在三者中间，可作为这组试按的起点。用相同键帽和位置轮换，先打一行字，再按几次需要小指够到的键。各款标称值都有公差，实际手感可能接近。换一组候选时，居中的力值也会跟着变。",
+    "claimIds": [
+      "switch-mid-force"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "www.cherry.de-red",
+    "source": "https://www.cherry.de/en-us/product/mx2a-red",
+    "passageId": "switch-full-travel",
+    "category": "轴体",
+    "title": "全行程轴要按满四毫米才会出字吗？",
+    "keywords": [
+      "全行程轴",
+      "全键程",
+      "标准键程",
+      "长行程轴",
+      "4mm行程",
+      "四毫米行程"
+    ],
+    "summary": "全行程轴给手指留了较深的下压空间，按键通常在到底之前就已经输入。喜欢在出字后顺势把键按完，可以试试这种较长的行程，轻打时也可以中途收手。",
+    "body": "用 CHERRY MX RED 作参照，标称全程为 4.0 mm，按下约 2.0 mm 就能导通。上机时慢慢压住一个字母键，看到输入后先停一停，再感受剩下这一段能走多远。全行程是选购时的描述，不同系列标出的终点可能不同。即使两个开关都叫标准高度，也要逐款对照行程表。",
+    "claimIds": [
+      "switch-full-travel"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kc-gateron-tester",
+    "source": "https://www.keychron.com/products/gateron-switch-tester-version-2",
+    "passageId": "switch-force-tolerance",
+    "category": "轴体",
+    "title": "轴上写着 45±15 gf，每颗的操作力都一样吗？",
+    "keywords": [
+      "力度公差",
+      "克数公差",
+      "压力公差",
+      "力值容差",
+      "正负公差",
+      "操作力公差"
+    ],
+    "summary": "轴体规格里的正负号说明同一项参数允许有多大偏差。标着相同克数的两颗轴，实测用力可能不同。看重整包手感一致性时，可以查同批次多颗样本的测量结果。",
+    "body": "以佳达隆 G Pro 3.0 红款为例，表中操作力为 45±15 gf，对应 30 到 60 gf。这个区间描述规格允许的范围，无法告诉你一包中有多少颗接近两端。表中另列预行程 2.0±0.6 mm，这是距离的公差。比较两份测试前，先核对测点、仪器、下压速度、样本数和批次。",
+    "claimIds": [
+      "switch-force-tolerance"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "nist-force",
+    "source": "https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9",
+    "passageId": "switch-unit-gf-cn",
+    "category": "轴体",
+    "title": "轴的 gf 和 cN 怎么换算，45 gf 等于 45 cN 吗？",
+    "keywords": [
+      "gf和cN",
+      "gf转cN",
+      "克力",
+      "厘牛",
+      "力值换算",
+      "克数换算",
+      "压力单位"
+    ],
+    "summary": "轴体表里的 gf 是克力，cN 是厘牛，两者都表示力。把克力数值乘以约 0.981，就能得到厘牛数值。比较两颗轴之前，还要确认两边说的是按到同一阶段时的力。",
+    "body": "按标准换算，1 gf 等于 0.980665 cN，所以 45 gf 约为 44.1 cN，和 45 cN 略有差别。选轴时可以先保留原单位，另列换算值，再对照公差。如果一边给出导通时的力度，另一边写的是按到底的力度，统一单位后也无法直接排轻重。页面只写 g 时，先向厂商确认它代表什么。",
+    "claimIds": [
+      "switch-unit-gf-cn"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "cherry-silent-red",
+    "source": "https://www.cherry.de/en-gb/product/mx2a-silent-red",
+    "passageId": "switch-silent-linear",
+    "category": "轴体",
+    "title": "从普通红款换静音红，按下去的深度也会变吗？",
+    "keywords": [
+      "静音红",
+      "静音红轴",
+      "静音直上直下",
+      "静音线性",
+      "无段落静音轴",
+      "Silent Red"
+    ],
+    "summary": "静音线性轴保留了一路按下去没有明显小坎的手感，同时用缓冲来减轻撞击声。从普通款换过去，即使需要的力差不多，手指按到底的深度也可能有变化。",
+    "body": "以 CHERRY MX SILENT RED 为例，降噪部件做在双组分轴心上。它与普通 MX RED 的标称操作力都是 45 cN，预行程却分别为 1.9 和 2.0 mm，全程分别为 3.7 和 4.0 mm。先比较正常打字时的按压深度，再试试快速松手的声音。其他静音款的缓冲位置和行程要另查。",
+    "claimIds": [
+      "switch-silent-linear"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "www.cherry.de-red"
+    ]
+  },
+  {
+    "sourceId": "cherry-mx-honey",
+    "source": "https://www.cherry.de/en-gb/product/mx2a-honey",
+    "passageId": "switch-silent-tactile",
+    "category": "轴体",
+    "title": "想保留段落感又少些敲击声，有静音段落可选吗？",
+    "keywords": [
+      "静音段落",
+      "静音茶",
+      "消音段落轴",
+      "静音触感轴",
+      "MX2A Honey",
+      "Silent Tactile"
+    ],
+    "summary": "静音段落轴能在下压途中给手指一个提醒，同时减轻敲击时的撞击声。喜欢茶轴的反馈、又希望少些声音，可以试按这类轴，看看缓冲后那道小坎是否仍然清楚。",
+    "body": "例如 CHERRY MX2A HONEY 通过缓冲降低声音，仍保留触发附近的段落反馈。官方标称操作力 45 cN，预行程 1.9 mm，全程 3.7 mm。这个力值不能代替整条曲线。选购时先轻按到刚越过段落，再正常打几行字，分别判断小坎是否容易察觉、触底和松手的声响能否接受。",
+    "claimIds": [
+      "switch-silent-tactile"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-damping-pads",
+    "source": "https://kineticlabs.com/blog/what-makes-a-silent-switch-silent",
+    "passageId": "switch-silent-rail-damping",
+    "category": "轴体",
+    "title": "轴心导轨的消音垫装在上端还是下端，有什么区别？",
+    "keywords": [
+      "导轨消音垫",
+      "半静音轴",
+      "双向消音",
+      "回顶消音",
+      "导轨缓冲垫",
+      "单向消音",
+      "回顶声"
+    ],
+    "summary": "有些轴在轴心两侧的导轨上加了软垫。下端的垫子在按到底时缓冲，上端的垫子在松手弹回时缓冲。看到半静音的说法，先查清楚它处理的是哪一次碰撞。",
+    "body": "看拆解图时，沿轴心的移动方向找两端与外壳相碰的位置。以只给上端加垫的设计为例，松手回顶时有缓冲，按到底时仍可能有明显撞击声。试听时可以把按下和松开分开，先压住停一下，再让键帽弹起。另有轴把缓冲件放在底壳里，只看导轨上有没有软垫可能漏掉这种设计。",
+    "claimIds": [
+      "switch-silent-rail-damping"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kc-gateron-tester",
+    "source": "https://www.keychron.com/products/gateron-switch-tester-version-2",
+    "passageId": "switch-tester-guide",
+    "category": "轴体",
+    "title": "第一次用试轴器，怎么试才知道想买哪一款？",
+    "keywords": [
+      "试轴器",
+      "试轴板",
+      "试轴套装",
+      "试轴盒",
+      "试轴样品",
+      "Switch Tester"
+    ],
+    "summary": "试轴器把多种开关放在一块小支架上，方便你用同一根手指轮流比较。先按手感挑出两三颗，再把候选装到实际要用的键盘上连打一段，最后决定买哪一种。",
+    "body": "例如佳达隆二代试轴器把 35 款轴按 7×5 排在同一个支架上。先对照位置图，挑出几颗候选。比如手头有一套 ABS 键帽，可以用同一排的同款键帽轮流试，减少高度和用料的影响。慢按时找中途的小坎，连点时感受回弹，再记下喜欢的完整型号和力度版本。支架和整把键盘的发声条件不同，试轴器上的音量无法代替装机结果，批量买前还要核对脚位。",
+    "claimIds": [
+      "switch-tester-guide"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "km-version",
+      "www.keychron.com-caps"
+    ]
+  },
+  {
+    "sourceId": "kl-switch-buying",
+    "source": "https://kineticlabs.com/blog/mechanical-keyboard-switches-guide",
+    "passageId": "switch-3pin-vs-5pin",
+    "category": "轴体",
+    "title": "五脚轴比三脚轴多出的两根脚也通电吗？",
+    "keywords": [
+      "三脚轴",
+      "五脚轴",
+      "三脚和五脚",
+      "3针轴",
+      "5针轴",
+      "塑料定位柱",
+      "定位脚",
+      "导电脚",
+      "轴脚数量"
+    ],
+    "summary": "常见 MX 机械轴底下，两根金属脚用来接通电路，中间的塑料柱帮助定位。五脚轴在左右各多一根塑料定位柱，要看电路板有没有给它们留孔。",
+    "body": "把轴翻过来，对着中间粗柱找两侧的小塑料柱，再找两根扁金属脚。三脚和五脚的区别在固定方式，电信号都从金属脚走。没有定位板时，额外的定位柱还能帮助轴体站稳。若电路板缺少对应小孔，优先选原生匹配的版本，别把金属脚当作多余的脚剪掉。孔位对上后还得查轴座能否接纳这款轴。",
+    "claimIds": [
+      "switch-3pin-vs-5pin"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "tg-switch-parts"
+    ]
+  },
+  {
+    "sourceId": "kailh-box-v1",
+    "source": "https://www.kailh.net/products/kailh-box-switch-set",
+    "passageId": "switch-dustproof-wall",
+    "category": "轴体",
+    "title": "十字轴心外面那圈防尘壁，会挡住键帽吗？",
+    "keywords": [
+      "防尘壁轴",
+      "轴心围墙",
+      "防尘围墙",
+      "十字防尘壁",
+      "防尘十字",
+      "防尘壁干涉",
+      "围墙轴",
+      "防尘墙"
+    ],
+    "summary": "有些轴心在十字柱外多了一圈围墙，设计用来挡灰、限制晃动。装键帽时要看底下的安装柱能否伸进围墙里，按到底再松开，确认不会蹭边或卡住。",
+    "body": "例如凯华 BOX V1 在十字接口外有一道方形防尘壁。想沿用旧键帽，可以先找一颗同套备用帽，观察十字槽外的塑料有多厚，周围有没有凸筋。对正轻压，若还没装到正常高度就被顶住，先取下看围墙内侧是否有接触痕迹。外圈形状只能帮你判断哪里可能相碰，防护能力还要查对应料号的测试说明。",
+    "claimIds": [
+      "switch-dustproof-wall"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap",
+      "kl-stem-fit"
+    ]
+  },
+  {
+    "sourceId": "kailh-box",
+    "source": "https://www.kailh.net/blogs/news/kailh-box-switches-buying-guide",
+    "passageId": "switch-box-structure",
+    "category": "轴体",
+    "title": "凯华 BOX 轴里面的小盒子装着什么？",
+    "keywords": [
+      "凯华BOX",
+      "BOX轴",
+      "BOX触点",
+      "内盒",
+      "触片保护盒",
+      "独立触点仓",
+      "凯华方盒",
+      "BOX开关"
+    ],
+    "summary": "凯华 BOX 轴除了十字柱外面的围边，里面还有带盖的小盒子，把金属触片护在其中。看到外面有一圈围边，只能认出轴心外形，还得看内部拆解图。",
+    "body": "看凯华的拆解图，先找轴心，再看底壳一侧。铜触片收在长方形的小盒里，盒子旁有一个小塑料件，把轴心的动作传给触片。这个保护盒和产生咔嗒声的机构各有用途，买 BOX 轴仍要选线性、段落或点击款。若在意灰尘或液体，查具体型号受测的部位，别按外形给整套键盘判断防护等级。",
+    "claimIds": [
+      "switch-box-structure"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kailh-box-v1"
+    ]
+  },
+  {
+    "sourceId": "kl-switch-films",
+    "source": "https://kineticlabs.com/blog/how-to-use-switch-films",
+    "passageId": "switch-stem-wobble",
+    "category": "轴体",
+    "title": "轻推按键会晃，怎么分清是轴心松还是轴壳松？",
+    "keywords": [
+      "轴心晃动",
+      "轴心晃",
+      "轴晃",
+      "轴心旷量",
+      "轴心松动",
+      "键帽晃动",
+      "轴壳松动",
+      "Stem wobble"
+    ],
+    "summary": "按键左右晃，先取下键帽看哪里在动。上盖没动、十字柱在晃，才是轴心和外壳之间的间隙。轴心要能上下滑动，配合太紧也可能让按键发涩。",
+    "body": "找几颗同批备用轴，把底壳固定住，先轻推上盖，看看它会不会相对底壳移动。再扶稳上盖，分别往前后和左右轻推十字柱，比较松开时和按下一半时的活动量。若只有装回某颗键帽才明显晃，换颗同排键帽再试。判断好坏还要看偏按会不会卡、松手能否顺利归位，单看视频里的晃动幅度很难定论。",
+    "claimIds": [
+      "switch-stem-wobble"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-long-pole",
+    "source": "https://kineticlabs.com/blog/long-pole-switches",
+    "passageId": "switch-long-pole",
+    "category": "轴体",
+    "title": "长轴心触底时，先碰到底壳的是中柱还是侧轨？",
+    "keywords": [
+      "长轴心触底",
+      "长杆轴",
+      "长柱轴",
+      "轴心中柱",
+      "中柱触底",
+      "侧轨触底",
+      "长轴杆",
+      "Long pole"
+    ],
+    "summary": "长轴心常把底下那根中柱做长，让柱尖赶在两侧滑轨之前碰到底壳。手指可能更早感到一下集中的撞击，实际哪儿先碰到，还得看底壳的孔有多深。",
+    "body": "看剖面图时，沿着中柱向下找到孔底，再看两侧滑轨下方各有多少空隙。哪一处先把空隙用完，哪一处就限制了下压距离。若中柱先落底，接触面通常更小，触底感可能更干脆。把同一根长轴心换到中央孔更深的底壳，侧轨仍可能先碰底。想拼轴，先查止挡位置和实测行程，不能拿柱长差直接当行程差。",
+    "claimIds": [
+      "switch-long-pole"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "tg-switch-parts"
+    ]
+  },
+  {
+    "sourceId": "gateron-lunar-probe",
+    "source": "https://www.gateron.uk/products/gateron-dual-rail-lunar-probe-linear-switch-set",
+    "passageId": "switch-dual-rail",
+    "category": "轴体",
+    "title": "双轨机械轴偏着按，也能一样顺吗？",
+    "keywords": [
+      "双轨机械轴",
+      "双轨轴",
+      "双轨导向",
+      "双轨轴心",
+      "双导轨",
+      "偏按顺滑",
+      "导轨摩擦",
+      "Dual rail"
+    ],
+    "summary": "双轨机械轴用导轨约束轴心上下移动，设计目标是让偏按时也走得稳。手指从键帽中心移到边缘试按，更容易发现某个方向阻力变大或回弹不顺。",
+    "body": "以佳达隆 Lunar Probe 为例，双轨用来引导轴心运动。看拆解图，可以把轴心侧面的滑动部位和底壳上配合的槽对应起来。试轴时固定键帽和键位，慢按正中，再按四边，比较途中有没有发涩或突然卡住，松手能否回到原高度。配合间隙和润滑也会影响顺滑度，不能只数轨道就断定哪款更稳。",
+    "claimIds": [
+      "switch-dual-rail"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "tg-switch-parts",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "gateron-lunar-probe",
+    "source": "https://www.gateron.uk/products/gateron-dual-rail-lunar-probe-linear-switch-set",
+    "passageId": "switch-light-diffuser",
+    "category": "轴体",
+    "title": "轴上的导光柱和磨砂扩散片，能把字照匀吗？",
+    "keywords": [
+      "导光柱",
+      "导光条",
+      "导光件",
+      "扩散片",
+      "匀光",
+      "轴体透光",
+      "导光轴",
+      "光线扩散",
+      "导光镜"
+    ],
+    "summary": "导光柱把灯光引向键帽，磨砂面或扩散片能把集中的亮点摊开。想让字符整行都看得清，还要让出光位置对上字符，并确认字本身能透光。",
+    "body": "佳达隆 Lunar Probe 的磨砂上盖带有导光柱，灯光从板上的灯珠经过导光件再照向键帽。看商品图时，把透明外壳、专门的导光件和给灯珠留的空位分开找。试灯可固定亮度和颜色，装上同款键帽，看看字符两端是否一样清楚、帽缝有没有刺眼的亮斑。只看拆掉键帽的灯效，判断不了实际读字效果。",
+    "claimIds": [
+      "switch-light-diffuser"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kailh-box-v2",
+    "source": "https://www.kailh.net/products/kailh-box-v2-switch-set",
+    "passageId": "switch-smd-vs-throughhole",
+    "category": "轴体",
+    "title": "轴体写支持 SMD 贴片灯，能装两脚插灯吗？",
+    "keywords": [
+      "贴片灯",
+      "插灯",
+      "SMD灯",
+      "SMD LED",
+      "双脚灯珠",
+      "插脚灯",
+      "灯孔",
+      "轴体灯槽",
+      "直插灯"
+    ],
+    "summary": "贴片灯贴在电路板上，要给灯珠和光线留空间。插灯还有引脚要穿过轴壳接到电路板。只写支持贴片灯时，装插灯前先核对轴壳和板上的孔。",
+    "body": "把灯珠、轴壳、板子三张图放在一起。贴片灯看底壳有没有挡住灯珠，灯珠凸出时还要核对高度。双脚插灯则要看上盖灯槽、底壳穿孔和板上的两个焊孔能否对齐。凯华 BOX V2 在灯槽留了两个小孔，厂家明确列出两种灯都支持。别把灯珠的两根脚算进轴脚数，换成其他代际也要重新查图。",
+    "claimIds": [
+      "switch-smd-vs-throughhole"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "tg-switch-parts"
+    ]
+  },
+  {
+    "sourceId": "tg-switch-parts",
+    "source": "https://www.theremingoat.com/blog/beginners-guide",
+    "passageId": "switch-housing-latch",
+    "category": "轴体",
+    "title": "轴壳侧面的四脚扣和翼扣怎么认，换上盖能通用吗？",
+    "keywords": [
+      "轴壳卡扣",
+      "上盖卡扣",
+      "四脚扣",
+      "四爪扣",
+      "翼扣",
+      "环扣",
+      "轴壳合缝",
+      "换上盖",
+      "Winglatch"
+    ],
+    "summary": "轴壳侧面的卡扣把上盖锁在底壳上。两边各有两根细扣的是四脚扣，侧面像一个宽环的是翼扣。换上盖时要让扣子和底壳的凸台一一对上。",
+    "body": "拿一颗备用轴从侧面看，先数上盖伸下来的扣脚，再看底壳对应位置的凸台有多宽。四根细扣与两侧宽环的受力位置不同，不能靠用力压合来弥补错位。即便扣型相同，也要核对导向口和灯槽。合盖后看四周有没有翘缝，轻按几次检查回弹。这里数的是上盖卡扣，和轴底插进电路板的脚数分开看。",
+    "claimIds": [
+      "switch-housing-latch"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "tg-switch-parts",
+    "source": "https://www.theremingoat.com/blog/beginners-guide",
+    "passageId": "switch-leaf-contact",
+    "category": "轴体",
+    "title": "机械轴里的动片和静片，按下时怎样接通？",
+    "keywords": [
+      "金属触片",
+      "动触片",
+      "静触片",
+      "动片和静片",
+      "触片导通",
+      "接触簧片",
+      "轴体触点",
+      "轴心斜脚"
+    ],
+    "summary": "常见机械轴里有两片金属触片。松手时轴心把触点隔开，按下时斜脚移动，让有弹性的动片靠向静片。触点碰到一起，键盘就能检测到接通。",
+    "body": "沿着轴底的两根金属引脚往上看，分别连着两片触片。静片位置相对固定，动片受轴心侧面斜脚的推压，随按键行程弯曲或放松。两处触点碰到时，轴心下方可能还有空间，所以键盘已经收到信号，手指却能继续往下按。松开后触点分离。这个过程适用于靠金属触点导通的机械轴，磁轴要另看传感器。",
+    "claimIds": [
+      "switch-leaf-contact"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kc-double-click",
+    "source": "https://help-center.keychron.com/en-us/article/33474131840663-what-should-i-do-if-my-keyboard-keys-have-a-double-click-issue-require",
+    "passageId": "switch-double-click",
+    "category": "轴体",
+    "title": "按一下却打出两个字，怎样查是不是轴体双击？",
+    "keywords": [
+      "轴体双击",
+      "单键双击",
+      "按一下出两个",
+      "重复出字",
+      "打出两个字",
+      "一按两下",
+      "误连击",
+      "按键连打",
+      "一按出俩字"
+    ],
+    "summary": "单击一个键却重复出字，先看问题能不能跟着轴走。支持换轴的键盘可先断电，把可疑轴和正常键位上的同款轴互换，再通电分别轻点复测。",
+    "body": "先打开空白文档，短按后完全松开，排除长按本来就会重复输入的情况。若只有一个键常出错，记下键位再做互换。换过去的键开始双击，原键恢复正常，优先换掉可疑轴。故障仍留在同一位置，按厂商指引查固件、消抖设置或联系售后。焊接版别直接拔轴，多键一起异常也要另查连接和整机。",
+    "claimIds": [
+      "switch-double-click"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-hot-swap",
+      "qmk-debounce"
+    ]
+  },
+  {
+    "sourceId": "kailh-box-v1",
+    "source": "https://www.kailh.net/products/kailh-box-switch-set",
+    "passageId": "switch-lifespan-rating",
+    "category": "轴体",
+    "title": "轴体标称八千万次，能算出还能用几年吗？",
+    "keywords": [
+      "轴体寿命",
+      "敲击寿命",
+      "按压寿命",
+      "轴寿命",
+      "耐久次数",
+      "八千万次",
+      "一亿次",
+      "标称寿命",
+      "按键寿命"
+    ],
+    "summary": "标称按压寿命是单颗开关在规定条件下的耐久指标。常用的字母键和偶尔才按的功能键用量不同，用标称次数除以每天打字的总数，算不出保用年限。",
+    "body": "例如凯华 BOX V1 的规格表把操作寿命标为最高八千万次。比较两种轴时，先确认数字针对哪个版本，再看测试负载、按压频率和失效判定。资料只给次数时，不能据此保证用到最后手感都不变。若要估计使用强度，单独记下最常按的那颗键每天按了多少回，质保时长要另查对应版本的销售条款。",
+    "claimIds": [
+      "switch-lifespan-rating"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "km-aftersales"
+    ]
+  },
+  {
+    "sourceId": "kailh-box-v1",
+    "source": "https://www.kailh.net/products/kailh-box-switch-set",
+    "passageId": "switch-ip-dustproof",
+    "category": "轴体",
+    "title": "同系列轴体的防护标识不同，买哪版才能确认防尘？",
+    "keywords": [
+      "轴体防护",
+      "轴体防尘",
+      "轴体防水",
+      "防尘轴",
+      "轴体IP",
+      "IP56",
+      "IP54",
+      "防护标识",
+      "触片防护"
+    ],
+    "summary": "买防尘轴要查具体型号的防护标识和受测部位。同系列的选购指南与单品页若写了不同等级，先核对代际、料号和测试说明，别直接采用较高的那个。",
+    "body": "例如凯华 BOX 系列指南提到 IP54，BOX V1 单品页介绍触片保护时却写了 IP56。两组数字的第一位相同，差别在第二位的进水防护。下单前请商家提供与这批轴对应的规格书，确认标识适用于哪一部分。若资料仍对不上，防护等级先按待核处理。即便单颗轴有标识，也不能推断轴座和键盘接口都能防水。",
+    "claimIds": [
+      "switch-ip-dustproof"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kailh-box",
+      "iec-ip",
+      "km-review"
+    ]
+  },
+  {
+    "sourceId": "kl-pin-repair",
+    "source": "https://kineticlabs.com/blog/how-to-install-hot-swap-switches-keyboard",
+    "passageId": "switch-orientation",
+    "category": "轴体",
+    "title": "装机械轴怎样分正反，能为了透光把轴旋转半圈吗？",
+    "keywords": [
+      "装轴方向",
+      "轴体朝向",
+      "轴装反了",
+      "反装轴",
+      "旋转轴体",
+      "轴脚方向",
+      "轴座朝向",
+      "换轴正反",
+      "轴体反装"
+    ],
+    "summary": "装机械轴先对准轴脚与电路板上的孔，正反方向要看轴座孔位。即使想让灯光更靠近键帽上的字，也别把轴转半圈硬压，金属脚可能会顶在板上。",
+    "body": "按正常打字方向摆好键盘，关机拔线后取下旧轴，记下哪一边是灯槽。再把新轴拿到对应键位上方，逐一核对中央柱、两根金属脚和额外的塑料定位柱。若只有中央柱能对上，检查是否拿反或选错了平台。装好后再试灯光和按键回弹，想改善透光可选字符位置更合适的键帽，别自行改动轴脚。",
+    "claimIds": [
+      "switch-orientation"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-hot-swap",
+      "km-switch",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "kl-stem-fit",
+    "source": "https://kineticlabs.com/blog/keyboard-switches-are-not-going-to-crack-your-keycaps",
+    "passageId": "switch-stem-tolerance",
+    "category": "轴体",
+    "title": "十字柱太紧会撑裂键帽吗，怎样先试松紧？",
+    "keywords": [
+      "十字柱太紧",
+      "十字柱公差",
+      "轴心公差",
+      "轴心太粗",
+      "键帽太紧",
+      "键帽开裂",
+      "撑裂键帽",
+      "十字孔开裂",
+      "装帽松紧"
+    ],
+    "summary": "十字轴心和键帽底下的孔都有尺寸公差。遇到插进去特别费力的组合，先停下，换同套备用键帽试配。单看十字外面有没有围墙，判断不出松紧。",
+    "body": "把同套备用帽对正十字柱，轻压感受阻力。若中途发紧或孔边出现裂纹，就停下来，别拿常用键帽逐颗硬试。可以拿另一颗同批轴和原来合适的轴交叉比较，看看紧的是哪一组。Kinetic Labs 回顾过一批安装柱尺寸偏大的案例。判断自己这批还要看实物与配合尺寸，不能把一次超差套到所有同类轴。",
+    "claimIds": [
+      "switch-stem-tolerance"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "kl-pin-repair",
+    "source": "https://kineticlabs.com/blog/how-to-install-hot-swap-switches-keyboard",
+    "passageId": "switch-bent-pins",
+    "category": "轴体",
+    "title": "拆下来发现轴脚已经折弯，还能用镊子扶正吗？",
+    "keywords": [
+      "金属脚弯了",
+      "轴脚折弯",
+      "弯针修复",
+      "扶正轴脚",
+      "轴脚校直",
+      "引脚弯曲",
+      "轴脚折了",
+      "镊子掰直",
+      "断脚轴"
+    ],
+    "summary": "拆下的机械轴若只有金属脚轻微弯曲，可以用镊子轻轻扶正，再对准孔试装。若脚已断裂、根部松动，或校正后仍有明显阻力，先换备用轴。",
+    "body": "关机拔线，确认键位支持免焊换轴，再把轴取到桌面上。对照正常轴辨认两根金属脚，夹住弯曲处附近，朝弯折的反方向轻轻扶正，再从正面和侧面看直不直。引脚很薄，避免反复来回掰。重新装好再通电试键。若确认完好的备用轴换上也没反应，停止反复插拔，保留故障记录请售后检查轴座。",
+    "claimIds": [
+      "switch-bent-pins"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-hot-swap",
+      "tg-switch-parts",
+      "kc-double-click"
+    ]
+  },
+  {
+    "sourceId": "kl-switch-storage",
+    "source": "https://kineticlabs.com/blog/how-to-store-keycaps-and-switches",
+    "passageId": "switch-storage-care",
+    "category": "轴体",
+    "title": "换下来的备用轴怎么收纳，才不容易积灰、混批？",
+    "keywords": [
+      "轴体收纳",
+      "备用轴收纳",
+      "存放轴体",
+      "轴体保存",
+      "轴体防潮",
+      "轴体收纳盒",
+      "旧轴保存",
+      "零散轴"
+    ],
+    "summary": "备用轴可以装进干燥、带盖的收纳盒，按型号、力度和改装情况分开贴签。装盒时给金属脚留点空间，别把有故障的旧轴和完好的备件混在一起。",
+    "body": "先把零散轴按包装信息分组，标签写清代际、批次、压力档和是否换过弹簧，只有几颗也可以单独分袋。收纳盒按轴体实际大小选，合盖别挤压引脚。确认盒内干燥再盖紧，放在远离水杯和灰尘的地方。下次取用前检查轴脚和外壳，来源记不清的先单放，别凭轴心颜色归到原来那一包。",
+    "claimIds": [
+      "switch-storage-care"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "kc-hot-swap"
+    ]
+  },
+  {
+    "sourceId": "kl-switch-wear",
+    "source": "https://kineticlabs.com/blog/how-long-do-keyboard-switches-actually-last",
+    "passageId": "switch-breakin",
+    "category": "轴体",
+    "title": "新轴按着有点涩，磨合多久才会顺？",
+    "keywords": [
+      "轴体磨合",
+      "新轴磨合",
+      "磨轴",
+      "跑轴",
+      "磨合期",
+      "磨合次数",
+      "新轴发涩",
+      "Break-in"
+    ],
+    "summary": "新轴反复按压后，滑动表面的摩擦和润滑分布可能改变，手感也可能跟着变。没有适合所有轴的磨合次数，想知道有没有改善，可以先留一颗新轴作对照。",
+    "body": "取几颗同批轴正常使用，留一颗不拆不改。过段时间在同一键位换上同样的键帽，轮流慢按，对比发涩的位置、晃动和回弹。期间若又加油或换弹簧，就很难分清变化来自哪里。磨合不一定让每颗轴都更顺，遇到按下卡住、松不开或反复漏字，先检查安装和故障，别指望多敲几万次就能恢复。",
+    "claimIds": [
+      "switch-breakin"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-resin-guide",
+    "source": "https://kineticlabs.com/blog/overview-of-popular-mechanical-keyboard-switch-housing-materials",
+    "passageId": "switch-mat-pom",
+    "category": "轴体",
+    "title": "POM 轴心和全 POM 轴，滑起来有什么差别？",
+    "keywords": [
+      "POM轴心",
+      "全POM轴",
+      "聚甲醛轴心",
+      "POM轴壳",
+      "全聚甲醛",
+      "POM滑动",
+      "全 POM 轴",
+      "POM 轴心"
+    ],
+    "summary": "POM 是聚甲醛，常用来做沿导轨滑动的轴心。全 POM 轴连上盖和底壳也用这种材料。如果担心按着发涩，试试慢按和偏按，看看阻力会不会突然变大。",
+    "body": "轴心在壳内上下滑动，接触面的摩擦会传到手指。POM 常因摩擦较小而用在轴心上，配套的上下壳可以是尼龙。换成全 POM 后，两边接触面的材料组合也变了。轴心本身摩擦较小，出厂时是否另外涂油还得查工艺。拿两颗样轴配上同一颗键帽，慢慢按过中段，再从边角按，区分持续的沙涩感和到底那一下冲击。",
+    "claimIds": [
+      "switch-mat-pom"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-resin-variables",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "uk-sogurt-v2",
+    "source": "https://unikeyboards.com/products/hmx-sogurt-v2-linear-switch-factory-lubed-10pcs",
+    "passageId": "switch-mat-nylon-pa66",
+    "category": "轴体",
+    "title": "PA66 尼龙底壳加了玻纤，还是同一种手感吗？",
+    "keywords": [
+      "PA66底壳",
+      "PA66尼龙",
+      "玻纤尼龙",
+      "玻纤增强",
+      "尼龙底壳",
+      "尼龙轴壳",
+      "加纤底壳",
+      "PA66 尼龙",
+      "PA66 底壳"
+    ],
+    "summary": "PA66 是尼龙的一种，做轴壳时还可能加入玻璃纤维。两款轴都写尼龙底壳，实际配方和壳厚也可能有差别。想比较触底的软硬，先看有没有加纤，再找样轴试按。",
+    "body": "例如 HMX Sogurt V2 把底壳标为 P5，说明用的是加入 30% 玻纤的 PA66，还加厚了壳体。另一款轴若只写 PA66，就先把玻纤含量记作未知，不能自动填成零。比较时找同样的轴心和弹簧，装到同一块板上试按。若壳厚、模具和轴心也变了，听到音调有差别，很难单独算作玻纤带来的变化。",
+    "claimIds": [
+      "switch-mat-nylon-pa66"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-resin-variables"
+    ]
+  },
+  {
+    "sourceId": "uk-sogurt-v2",
+    "source": "https://unikeyboards.com/products/hmx-sogurt-v2-linear-switch-factory-lubed-10pcs",
+    "passageId": "switch-mat-pa12",
+    "category": "轴体",
+    "title": "PA12 上盖和 PA12 底壳，试按时该留意哪一下？",
+    "keywords": [
+      "PA12上盖",
+      "PA12底壳",
+      "尼龙12",
+      "PA12轴壳",
+      "PA12尼龙",
+      "尼龙十二",
+      "PA12 上盖",
+      "PA12 底壳"
+    ],
+    "summary": "PA12 也叫尼龙 12。用在上盖时，可以多听松手弹回的声音。用在底壳时，可以多留意按到底的那一下。要找出差别，先弄清轴心在行程两端分别碰到哪里。",
+    "body": "按下普通机械轴再松手时，轴心向上返回，碰到上盖的那一下可能很清楚。按到底时，轴心的中柱或两侧滑脚可能先碰到底壳。以 HMX Sogurt V2 为例，它用 PA12 做上盖，底壳另有配方。试轴时用手指带着键帽缓慢回位，再松手让它自己弹回，比较多出来的声音。有软垫或其他限位时，先看实际接触位置。",
+    "claimIds": [
+      "switch-mat-pa12"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "kl-franken"
+    ]
+  },
+  {
+    "sourceId": "kl-resin-guide",
+    "source": "https://kineticlabs.com/blog/overview-of-popular-mechanical-keyboard-switch-housing-materials",
+    "passageId": "switch-mat-pc",
+    "category": "轴体",
+    "title": "透明轴盖就是纯 PC 吗，回弹声一定更脆吗？",
+    "keywords": [
+      "PC上盖",
+      "透明轴盖",
+      "聚碳酸酯轴壳",
+      "透明上盖",
+      "PC轴壳",
+      "透明轴壳",
+      "PC混料",
+      "PC 上盖",
+      "PC 轴壳"
+    ],
+    "summary": "PC 是聚碳酸酯，透明轴盖里很常见。透亮的外观只能说明光能穿过，无法确定配方。想知道回弹声会不会偏脆，还得查上盖有没有混用其他材料，再听实物。",
+    "body": "常见的一种搭配是 PC 上盖配尼龙底壳，轴心向上弹回与向下触底时，碰到的是两种材料。也有轴把 PC 和其他塑料混在同一个上盖里。比较时先看分件用料表，再在同一把键盘上换轴，按到底后停一停，松手单听回弹声。碰撞面形状、配方和润滑不同，写着 PC 的两颗轴也可能一颗清脆、一颗偏闷。",
+    "claimIds": [
+      "switch-mat-pc"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-resin-variables",
+      "kl-franken"
+    ]
+  },
+  {
+    "sourceId": "kl-resin-guide",
+    "source": "https://kineticlabs.com/blog/overview-of-popular-mechanical-keyboard-switch-housing-materials",
+    "passageId": "switch-mat-upe",
+    "category": "轴体",
+    "title": "UPE 混料和 UHMWPE 轴心都能减少摩擦吗？",
+    "keywords": [
+      "UPE轴心",
+      "UHMWPE轴心",
+      "超高分子量聚乙烯",
+      "UPE混料",
+      "UPE混合",
+      "UPE改性",
+      "聚乙烯轴心",
+      "UPE 混料",
+      "UHMWPE 轴心"
+    ],
+    "summary": "超高分子量聚乙烯常写作 UHMWPE，可用于减少滑动摩擦。看到 UPE 混料，要确认它是加在轴心里，还是掺在上盖里。两者影响的接触面不同，比例也未必公开。",
+    "body": "例如 Hippo 的轴心用 UHMWPE，Penguin 则在上盖混用了这种材料和 PC。前者可以重点试试慢按时有没有沙涩感，后者还可以比较轴心回到顶部那一下的声音。若商家只标“含 UPE”，不能据此认定整颗轴心都是纯料。选购时再确认有没有润滑，用同一颗键帽试按几颗，免得把润滑差异当成材料的效果。",
+    "claimIds": [
+      "switch-mat-upe"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "uk-bunny-notes",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "akko-green-fog",
+    "source": "https://en.akkogear.com/blog-akko-monsgeek-green-fog-switches-heavy-linear-switches/",
+    "passageId": "switch-mat-pok",
+    "category": "轴体",
+    "title": "POK 聚酮轴心能看出一颗轴按起来有多重吗？",
+    "keywords": [
+      "POK轴心",
+      "POK上盖",
+      "聚酮轴心",
+      "聚酮轴",
+      "POK材料",
+      "POK手感",
+      "POK 轴心",
+      "POK 上盖"
+    ],
+    "summary": "POK 是聚酮的缩写。轴心用聚酮，描述的是滑动部件的材料。按下去有多顶手，还得看弹簧和整颗轴的受力情况。一颗轴完全可以滑起来很顺，同时按到底很费力。",
+    "body": "Akko 的 Green Fog 采用 POK 轴心、PC 上盖和 PA66 底壳，属于偏重的线性轴。换到 Dracula，上盖和轴心都标了 POK。想要省力，先查同一测点的力值，再慢慢按下去分辨两种感觉。手指一路都要出力，和中途有一段蹭手发涩，原因可能不同。挑中滑动手感后，还要试试连续打字会不会累。",
+    "claimIds": [
+      "switch-mat-pok"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "akko-pok",
+      "uk-bunny-notes",
+      "kl-spring-guide"
+    ]
+  },
+  {
+    "sourceId": "uk-sogurt-v2",
+    "source": "https://unikeyboards.com/products/hmx-sogurt-v2-linear-switch-factory-lubed-10pcs",
+    "passageId": "switch-mat-ly",
+    "category": "轴体",
+    "title": "LY 和改性 LY 轴心，能直接按同一种配方买散轴吗？",
+    "keywords": [
+      "LY轴心",
+      "改性LY",
+      "LY混料",
+      "LY配方",
+      "LY材质",
+      "LY加UPE",
+      "改性 LY",
+      "LY 轴心"
+    ],
+    "summary": "LY 在轴体规格里常用作混合材料的名称，单凭这两个字母看不出完整配方。补买散轴时要留意是否标了改性、添加物和版本，最好再拿原轴做一次并排试按。",
+    "body": "以 HMX Sogurt V2 为例，轴心一栏只写了 LY，另列上盖和底壳用料。UniKeys 的 BSUN Bunny 线性轴拆解文章则注明轴心使用加入 UPE 的改性 LY。两款的名称有重合，不能据此给前者补上同样的添加物或比例。补轴时核对包装上的全名和后缀，换到同一键位慢按，再听触底声，差别明显就先别整批混装。",
+    "claimIds": [
+      "switch-mat-ly"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "uk-bunny-notes",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kpr-bamboo",
+    "source": "https://kprepublic.com/products/everglide-bamboo-green-tactile-switch-4pin-5pin-rgb-62g-force-mx-clone-switch-for-mechanical-keyboard-50m-like-holy-panda",
+    "passageId": "switch-mat-pbt",
+    "category": "轴体",
+    "title": "PBT 也能做轴壳，怎么和键帽的用料分开看？",
+    "keywords": [
+      "PBT轴壳",
+      "PBT底壳",
+      "PBT上盖",
+      "PBT轴体",
+      "PBT上下壳",
+      "轴壳PBT",
+      "PBT 上下壳",
+      "PBT 轴壳"
+    ],
+    "summary": "PBT 除了做键帽，也能做机械轴的上盖和底壳。敲字时手指摸到的是键帽，轴壳在它下面。想知道表面会不会打油，要看键帽那一栏，光看轴壳材料无法判断。",
+    "body": "例如 Everglide 的 Bamboo Green 标着上下壳用 PBT，里面滑动的轴心用 POM。识别英文参数时，先找上盖和底壳对应的 housing，再找轴心对应的 stem。如果装的是 ABS 键帽，手指经常摩擦的仍是 ABS 表面，换轴壳无法解决键帽打油的问题。如果想比较这类轴壳的敲击声，保留原来的键帽，换同一键位的轴来听，别同时换掉两件。",
+    "claimIds": [
+      "switch-mat-pbt"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "www.keychron.com-caps",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kailh-deep-sea",
+    "source": "https://www.kailh.net/products/kailh-deep-sea-silent-box-switch-set",
+    "passageId": "switch-mat-tpe-silicone",
+    "category": "轴体",
+    "title": "静音轴里的 TPE 软胶和硅胶是同一种垫吗？",
+    "keywords": [
+      "TPE软胶",
+      "TPE缓冲",
+      "硅胶缓冲",
+      "硅胶消音垫",
+      "硅胶减震",
+      "TPE消音",
+      "静音胶垫",
+      "TPE 软胶"
+    ],
+    "summary": "热塑性弹性体（TPE）和硅胶都能做轴里的缓冲件，不能看见软垫就当成同一种材料。实际按到底有多软，取决于哪一面先碰到垫片、垫片能压多少，松手时也值得单独试。",
+    "body": "凯华 Deep Sea Silent Box 用独立的 TPE 软胶件缓和下压和回弹时的撞击。Kinetic Labs 的 Gecko 则在 POM 轴心旁注明有硅胶减震件。选购时可以先轻压到触底，体会末端有没有缓冲，再完全松手听回弹声。两款轴的垫片形状和安装位置也可能不同，不能只靠胶料名称判断哪一款更安静。",
+    "claimIds": [
+      "switch-mat-tpe-silicone"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-gecko",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-spring-guide",
+    "source": "https://kineticlabs.com/blog/introduction-to-keyboard-switch-springs",
+    "passageId": "switch-spring-single",
+    "category": "轴体",
+    "title": "普通单段弹簧越按越重，为什么还叫线性？",
+    "keywords": [
+      "等距弹簧",
+      "单段簧",
+      "单段线性弹簧",
+      "等距绕线",
+      "弹簧刚度",
+      "每毫米加力"
+    ],
+    "summary": "普通等距单段簧往下压时，每多压一小段，增加的力大致相同。手指越往下按越费力也很正常。这里说的线性，是力度随位移均匀增加，按完全程仍然会有轻重变化。",
+    "body": "找一张等距圆柱簧的力程图，在正常工作范围里先看压下 1 mm 增加多少力，再看继续压下 1 mm 增加多少力。两次增加的力相近，就符合近似线性的表现。换了线径或有效圈数，每毫米增加的力也可能不同。装进轴里还得算上弹片与轴心之间的作用力，段落轴即使用单段簧，经过凸起时仍能感觉到阻力先升后降。",
+    "claimIds": [
+      "switch-spring-single"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-franken"
+    ]
+  },
+  {
+    "sourceId": "ck-ws-springs",
+    "source": "https://cannonkeys.com/products/ws-switch-springs",
+    "passageId": "switch-spring-dual",
+    "category": "轴体",
+    "title": "双段、三段弹簧会让手指感觉到两三个台阶吗？",
+    "keywords": [
+      "双段簧",
+      "三段簧",
+      "三段弹簧",
+      "多段簧",
+      "双段和三段",
+      "两段弹簧",
+      "分段绕线"
+    ],
+    "summary": "双段、三段说的是弹簧分段绕制的方式，常能看到疏密不同的线圈。换成三段簧，手指未必能摸到三个台阶。想找按到一半突然变轻的感觉，要看整颗轴的段落设计。",
+    "body": "在 CannonKeys 列出的三款弹簧中，同样标着 63.5g，WS 的 CL635 是单段，DL635 是双段，TL635 是三段。段数增加，不代表标称力值也跟着增大。下单前先确认这组数字量在行程哪里，没标测点就别当成触发力。喜欢清楚的段落感，可以找下压曲线有明显峰谷的轴试按，轴心凸脚与弹片的配合会直接影响那一下阻力变化。",
+    "claimIds": [
+      "switch-spring-dual"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-spring-guide",
+      "kl-franken"
+    ]
+  },
+  {
+    "sourceId": "kl-spring-guide",
+    "source": "https://kineticlabs.com/blog/introduction-to-keyboard-switch-springs",
+    "passageId": "switch-spring-progressive",
+    "category": "轴体",
+    "title": "渐进弹簧为什么前面轻、越接近底部越顶手？",
+    "keywords": [
+      "渐进弹簧",
+      "渐进簧",
+      "渐进式弹簧",
+      "变节距弹簧",
+      "非线性弹簧",
+      "渐进力",
+      "后段增力"
+    ],
+    "summary": "渐进弹簧的特点是越往下压，同样一小段距离要多加的力越大。喜欢轻轻起按、又希望到底前有更多支撑，可以找这种曲线试试，刚按下有多轻还要看初始力。",
+    "body": "有些弹簧把部分线圈绕得更密。密圈压到互相贴合后，剩下能继续变形的圈数变少，再压就更费力。看整轴曲线时，比较前后两段相同距离内增加的力，后段明显更陡才说明增力更快。如果轴心已触底，密圈还没并拢，实际手感可能很接近普通弹簧。商品名写着多段，也要确认变化落在可用行程内。",
+    "claimIds": [
+      "switch-spring-progressive"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-spring-guide",
+    "source": "https://kineticlabs.com/blog/introduction-to-keyboard-switch-springs",
+    "passageId": "switch-spring-length",
+    "category": "轴体",
+    "title": "弹簧标的 20 mm 是哪段长度，换短行程轴还能照搬克数吗？",
+    "keywords": [
+      "弹簧自由长度",
+      "弹簧原长",
+      "簧长",
+      "20mm弹簧",
+      "短行程换簧",
+      "装簧高度",
+      "自由簧长"
+    ],
+    "summary": "买弹簧时，先确认标注的是没受力时的自由长度，还是装入轴壳后的长度。即便换入同一根弹簧，轴心停下来的位置不同，压缩量和触到底时的阻力也可能不同。",
+    "body": "比如 HMX Sogurt V2 把单段簧标为 20 mm，这个数字描述弹簧本身，键帽不会跟着走这么远。以同一根簧为例，如果两颗轴装好后的起始高度相同，其中一颗因中柱较长而提前触底，弹簧就少压了一截。挑替换簧先查外径和轴款是否匹配，再比较实际行程下的力值。只知道自由长度，仍算不出按到底要多少力。",
+    "claimIds": [
+      "switch-spring-length"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "uk-sogurt-v2",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-spring-guide",
+    "source": "https://kineticlabs.com/blog/introduction-to-keyboard-switch-springs",
+    "passageId": "switch-spring-coating",
+    "category": "轴体",
+    "title": "镀金弹簧比普通钢簧更有劲、杂音更少吗？",
+    "keywords": [
+      "镀金弹簧",
+      "镀金簧",
+      "弹簧镀层",
+      "金色弹簧",
+      "弹簧防锈",
+      "不锈钢弹簧"
+    ],
+    "summary": "弹簧外面镀金，可以起到防锈作用，里面仍可能是不锈钢。金色外观分不出弹力大小，也看不出有没有润滑。买替换簧时，先查规格和用料，再单独听有没有金属余音。",
+    "body": "例如 Bamboo Green 的弹簧标注为镀金不锈钢，前半句讲表面处理，后半句讲基材。要比较同系列两包弹簧，先看适用轴款，再对照同一压缩位置的力值、线径和圈数。若在意杂音，可以用相同轴壳和键帽，试着把原簧换成同规格的镀金簧。润滑情况不同也会影响听感，别把所有差异都归给镀层。",
+    "claimIds": [
+      "switch-spring-coating"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kpr-bamboo",
+      "kl-spring-oil"
+    ]
+  },
+  {
+    "sourceId": "kl-spring-oil",
+    "source": "https://kineticlabs.com/blog/how-to-bag-lube-springs-with-krytox-105-oil",
+    "passageId": "switch-spring-ping",
+    "category": "轴体",
+    "title": "松手后弹簧嗡地响一下，换重簧能解决吗？",
+    "keywords": [
+      "润簧消音",
+      "弹簧余音",
+      "弹簧嗡响",
+      "弹簧共鸣",
+      "弹簧振铃",
+      "spring ping",
+      "弹簧金属尾音"
+    ],
+    "summary": "松开按键后还拖着一小段金属尾音，可以先排查弹簧。直接换重簧会连按键力度一起改变，未必解决响声。能拆轴时，先用同规格的好弹簧做对照，再考虑单独润簧。",
+    "body": "选一个普通字母键，在安静环境里听几次，记下是按下还是松手后有尾音。确认允许拆轴后，只换同规格弹簧，保留原轴心和壳体，再到原位复测。若余音随原簧转移，可以尝试给取下的弹簧薄薄润一层，表面稍有光泽即可。若换簧后仍响，再查弹片或键盘其他部件，别往装好的轴里继续滴油。",
+    "claimIds": [
+      "switch-spring-ping"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-spring-guide",
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-switch-films",
+    "source": "https://kineticlabs.com/blog/how-to-use-switch-films",
+    "passageId": "switch-film-basics",
+    "category": "轴体",
+    "title": "轴间纸夹在哪里，怎样试出一颗轴需不需要加？",
+    "keywords": [
+      "轴间纸",
+      "轴间膜",
+      "轴膜",
+      "夹轴纸",
+      "加膜稳轴",
+      "轴盖松动",
+      "Switch film"
+    ],
+    "summary": "轴间纸是夹在轴体上盖与底壳之间的薄片，用来填补两半壳体之间的空隙。如果晃的是中间活动的轴心，而上盖始终很稳，给壳体加膜通常帮不上多少忙。",
+    "body": "先固定底壳，轻推上盖，看看接缝两侧是否错动。同一包里多试几颗，若上盖普遍稳固，就可以先省下开轴这一步。确实有间隙时，拆开一颗样轴，把薄片平放在上下壳的接合面，留出轴心和导轨活动的空间。合上卡扣后再和原轴对照，检查晃动有没有减小、按键能不能顺畅弹回。贴在电路板上的轴下垫填不到这道缝。",
+    "claimIds": [
+      "switch-film-basics"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-switch-films",
+    "source": "https://kineticlabs.com/blog/how-to-use-switch-films",
+    "passageId": "switch-film-material",
+    "category": "轴体",
+    "title": "PC 片和泡棉轴间纸，厚度该怎么挑？",
+    "keywords": [
+      "轴间纸厚度",
+      "PC轴间纸",
+      "泡棉轴间纸",
+      "轴间纸材质",
+      "轴膜厚度",
+      "轴间纸太厚",
+      "Poron轴膜"
+    ],
+    "summary": "挑轴间纸先看轴壳缝隙，再选材料和厚度。硬塑料片和泡棉受压后的厚度可能不同。先拿一颗轴试装，若上盖扣不实或轴心回不来，就先拆掉检查，别硬压。",
+    "body": "同样叫轴间纸，Kinetic Labs 指南列出的 PC 片有 0.125 mm 和 0.150 mm 等规格，泡棉片也有 0.300 mm 的款式。缝隙小可以先试薄片，松动明显才考虑更厚或可压缩的材料。把薄片平放在底壳上，开口对齐，两条导轨都要露出来。合盖后逐边检查卡扣，再慢按几次确认没有卡滞，合适了再批量装。",
+    "claimIds": [
+      "switch-film-material"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch"
+    ]
+  },
+  {
+    "sourceId": "kl-spring-oil",
+    "source": "https://kineticlabs.com/blog/how-to-bag-lube-springs-with-krytox-105-oil",
+    "passageId": "switch-lube-grease-vs-oil",
+    "category": "轴体",
+    "title": "润轴用油还是脂，105 和 205g0 能互换吗？",
+    "keywords": [
+      "润轴油",
+      "润轴脂",
+      "油润和脂润",
+      "105油",
+      "205g0",
+      "润滑油和润滑脂",
+      "袋润弹簧"
+    ],
+    "summary": "润滑油容易流动，适合让一批拆下来的弹簧均匀沾上一层薄油。润滑脂更稠，可以用小刷子控制涂在哪一面。选哪一种，先看准备润的部件和想保留的手感。",
+    "body": "以 Krytox 为例，105 是油，205g0 是脂。袋润弹簧时，把取下的弹簧放进干净的专用袋，少量加油后封口摇匀，分开缠住的弹簧，检查有没有积油。若是处理机械轴的塑料滑面，可以用细刷把适用的脂薄薄摊开。两种材料的流动性不同，别照搬用量，更别把整颗轴放进袋子里一起摇。",
+    "claimIds": [
+      "switch-lube-grease-vs-oil"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-205g0",
+      "kl-lube-guide"
+    ]
+  },
+  {
+    "sourceId": "kl-lube-tips",
+    "source": "https://kineticlabs.com/blog/essential-tips-for-lubing-keyboard-switches",
+    "passageId": "switch-lube-parts",
+    "category": "轴体",
+    "title": "第一次手润线性轴，刷子应该碰哪些地方？",
+    "keywords": [
+      "手润线性轴",
+      "润轴部位",
+      "润导轨",
+      "轴心滑面",
+      "导轨薄润",
+      "润轴步骤",
+      "轴心两侧"
+    ],
+    "summary": "手润普通线性轴，可以先找轴心两侧滑过底壳导轨的地方。用细刷在摩擦面上薄薄抹匀，装回试按后再决定是否补润。电气触点要保持干净，别让油脂沾上去。",
+    "body": "拆开一颗允许手润的样轴，先记住轴心朝向和弹簧位置。对照轴心两侧凸出的滑面与底壳里的两条轨道，看看原来是否已经有润滑。刷尖取一点脂，在调色盘上抹去多余的量，再沿滑动方向轻刷。表面略有光泽、没有成团白痕就可以先装回。检查卡扣后试按并测试输入，若仍有摩擦感，再定位具体位置。",
+    "claimIds": [
+      "switch-lube-parts"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-205g0",
+      "kl-lube-guide"
+    ]
+  },
+  {
+    "sourceId": "kl-lube-guide",
+    "source": "https://kineticlabs.com/blog/ultimate-guide-to-lubing-mechanical-keyboard-switches",
+    "passageId": "switch-lube-tactile-caution",
+    "category": "轴体",
+    "title": "段落轴手润后，怎么保住原来那一下凸起感？",
+    "keywords": [
+      "段落轴手润",
+      "润段落轴",
+      "段落变弱",
+      "段落感变淡",
+      "轴心凸脚",
+      "段落脚",
+      "凸脚润滑"
+    ],
+    "summary": "段落轴的轴心前面有凸脚，按下时它会推过弹片，让手指感到阻力先大后小。想保住原来的段落，第一次手润可以先避开凸脚与弹片接触的地方，只处理两侧滑面。",
+    "body": "先留一颗原轴做参照，慢慢按过阻力最高的位置，记住越过凸起后手指往下落的感觉。另一颗先薄润两侧导轨，装回后用同一颗键帽比较。若把凸脚一并涂上较多润滑剂，原本清晰的段落可能变淡。要是同时换了弹簧，也会改变手感，建议分两步试。不要为了恢复段落去掰弹片，装回后还要确认每次按键都能响应。",
+    "claimIds": [
+      "switch-lube-tactile-caution"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-franken",
+      "kl-spring-guide"
+    ]
+  },
+  {
+    "sourceId": "kl-lube-tips",
+    "source": "https://kineticlabs.com/blog/essential-tips-for-lubing-keyboard-switches",
+    "passageId": "switch-lube-overlube",
+    "category": "轴体",
+    "title": "润完轴发黏、回弹拖沓，怎么判断是不是油脂多了？",
+    "keywords": [
+      "过润",
+      "润滑过量",
+      "轴体油多",
+      "润完发黏",
+      "润完回弹慢",
+      "润轴太多",
+      "积脂",
+      "黏滞感"
+    ],
+    "summary": "润完轴反而有黏滞感，可以先和没动过的同款轴对照。若导轨有明显积脂，先停下来处理这一颗。回弹慢也可能是弹簧没坐正或壳体没扣好，不宜继续加油。",
+    "body": "先检查卡扣和轴心方向，再看两侧滑面有没有成团的白色油脂。以 205g0 为例，薄润后应当只有均匀的光泽。若能按厂家说明拆洗，可以用干净的小刷带走多余的脂，重新装好后慢按、连按，检查能否顺利回位。出现漏键时还要考虑触点受到影响，先停用这颗轴并更换或联系售后，别靠继续补润来试错。",
+    "claimIds": [
+      "switch-lube-overlube"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-205g0",
+      "kl-lube-guide"
+    ]
+  },
+  {
+    "sourceId": "uk-sogurt-v2",
+    "source": "https://unikeyboards.com/products/hmx-sogurt-v2-linear-switch-factory-lubed-10pcs",
+    "passageId": "switch-factory-lube-consistency",
+    "category": "轴体",
+    "title": "一包厂润轴里有几颗偏涩，怎样抽查一致性？",
+    "keywords": [
+      "厂润一致性",
+      "厂润不均",
+      "漏润",
+      "厂润抽检",
+      "厂润偏涩",
+      "润滑不均",
+      "干膜润滑"
+    ],
+    "summary": "同一包厂润轴里有几颗偏涩，可以把它们和顺滑的样轴交替装在同一个键位试按。若差别一直跟着轴走，先把这几颗挑出来，再核对厂商承诺润了哪些部位。",
+    "body": "比如 HMX Sogurt V2 在轴心凸脚和滑面薄涂 205g0，弹簧和弹片则用干膜处理。有些位置看不到油脂，本来就符合工艺。抽查时保留相同键帽，分别正按、偏按和松手，记录摩擦感或余音能否重复出现。异常集中在少数几颗时，先留包装和对比记录，确认售后条件再拆轴，别直接整包补油。",
+    "claimIds": [
+      "switch-factory-lube-consistency"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "km-aftersales"
+    ]
+  },
+  {
+    "sourceId": "kl-opener",
+    "source": "https://kineticlabs.com/blog/lubing-keyboard-switches-tips-techniques",
+    "passageId": "switch-opener-tools",
+    "category": "轴体",
+    "title": "开轴器和拔轴器有什么区别，开轴时用哪一面？",
+    "keywords": [
+      "开轴器",
+      "开轴工具",
+      "双面开轴器",
+      "四爪开轴",
+      "两爪开轴",
+      "拆轴盖",
+      "Switch opener"
+    ],
+    "summary": "拔轴器把轴从键盘上取下来，开轴器用来分开轴体的上盖和底壳。选开轴器时，先看两侧卡扣的数量和宽度。工具齿对不准就停手，硬压容易把卡扣撑坏。",
+    "body": "先确认轴体允许拆解，焊接轴不能直接从板上硬拔。以常见双面开轴器为例，四个小齿的一面配合 MX 式卡扣，两个宽齿的一面适合部分凯华式卡扣。把取下的轴摆正，让工具齿贴着卡扣均匀受力，松开后扶住上盖，防止弹簧跳出。碰到特殊轴壳时先查工具适配表，不能只凭品牌选开轴器。",
+    "claimIds": [
+      "switch-opener-tools"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-lube-guide",
+      "kl-spring-guide",
+      "kc-hot-swap"
+    ]
+  },
+  {
+    "sourceId": "woot-accuracy",
+    "source": "https://wooting.io/post/hall-effect-vs-tmr-pause-the-funeral",
+    "passageId": "he-vs-tmr",
+    "category": "轴体",
+    "title": "霍尔和 TMR 怎么测按键深度，哪种更准？",
+    "keywords": [
+      "霍尔对比TMR",
+      "霍尔和TMR区别",
+      "霍尔与磁阻",
+      "磁感应原理",
+      "磁阻和霍尔",
+      "霍尔电压",
+      "传感器灵敏度",
+      "磁阻变化",
+      "霍尔和 TMR",
+      "霍尔与TMR"
+    ],
+    "summary": "手指按下时，轴里的磁铁跟着移动。霍尔元件把磁场变化变成电压变化，TMR 元件的电阻则会改变。要比谁读得准，还得看整把键盘的测试。",
+    "body": "想知道两把键盘能否分清很小的位移，可以在相同按压深度下，分别看读数离实际位置多远、重复按时有多大偏差。传感器装在磁铁正下方还是偏在一侧，接收到的磁场就可能不同。厂商标的灵敏度描述元件对磁场变化的反应，实际位置还要由固件换算。单比灵敏度，推不出哪把键盘定位更准。",
+    "claimIds": [
+      "he-vs-tmr"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-q1-he"
+    ]
+  },
+  {
+    "sourceId": "akko-temp",
+    "source": "https://en.akkogear.com/product/mod007b-pc-santorini-mechanical-keyboard/",
+    "passageId": "he-temp-drift",
+    "category": "轴体",
+    "title": "磁轴从冷处搬进暖房，为什么按得一样深却反应不同？",
+    "keywords": [
+      "磁轴温漂",
+      "霍尔温漂",
+      "温差误触",
+      "气温变化",
+      "磁轴温度变化",
+      "升温漂移",
+      "运输温差"
+    ],
+    "summary": "磁轴键盘经历较大温差后，同样的按键位置可能被读成不同深度，这种随温度变化的偏移叫温漂。先等键盘适应室温，再按对应型号的说明检查和校准。",
+    "body": "例如 Akko 提醒，MOD007B PC Santorini 运输途中遇到温度和环境变化，霍尔感应可能受影响。厂商建议首次使用时检查固件，并进入驱动逐键校准。该型号还有自动校准，手动操作主要用于首次使用、重置或更新之后。排查时固定同一键位和触发设置，记下室温稳定前后的表现。一次误触还不足以判断是温漂。",
+    "claimIds": [
+      "he-temp-drift"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-accuracy"
+    ]
+  },
+  {
+    "sourceId": "kc-q1-he",
+    "source": "https://www.keychron.com/products/keychron-q1-he-qmk-wireless-custom-keyboard",
+    "passageId": "he-dual-rail-magnet",
+    "category": "轴体",
+    "title": "双轨磁轴是不是靠两颗传感器测位置？",
+    "keywords": [
+      "双轨磁轴",
+      "磁轴双轨",
+      "双导轨磁轴",
+      "双轨磁感应",
+      "双传感器",
+      "Double-Rail Magnetic",
+      "双轨磁力轴"
+    ],
+    "summary": "双轨磁轴的两条轨道负责引导轴心上下移动。测按键深度靠的是磁铁和键盘上的传感器。想知道斜着按会不会晃，可以试试从键帽边缘按下再松开。",
+    "body": "以 Keychron Q1 HE 所列的佳达隆双轨磁轴为例，厂商把双轨和预润滑放在一起介绍，用来说明运动稳定性和顺滑度，另列每颗键的磁场传感器。试用时可先从正中慢按，再换到四角，感受侧向晃动和回弹是否一致。双轨这个名称不能用来数磁铁或传感器，也不能说明可调触发的最小步进。",
+    "claimIds": [
+      "he-dual-rail-magnet"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-accuracy"
+    ]
+  },
+  {
+    "sourceId": "akko-he-bottom",
+    "source": "https://en.akkogear.com/why-do-magnetic-switch-keyboards-sound-high-pitched/",
+    "passageId": "he-open-vs-closed-bottom",
+    "category": "轴体",
+    "title": "封底磁轴一定比开底磁轴更闷、更短吗？",
+    "keywords": [
+      "封底磁轴",
+      "开底磁轴",
+      "磁轴封底",
+      "磁轴开底",
+      "全封底",
+      "开放底壳",
+      "磁轴底孔",
+      "closed bottom"
+    ],
+    "summary": "开底和封底说的是磁轴底壳有没有留出开口。底壳形状会影响按到底的声音，封底也能保留较长的行程。想换出更低沉的听感，最好先在同一把键盘上试听。",
+    "body": "轴心碰到底部时，底壳内部空间和振动传递方式会影响声音。部分开底轴听起来较空，换成封底后也未必更安静。以 Wooting 的 Lekker Tikken 为例，厂商在封闭底壳的同时保留了 4 mm 行程。比较时保持键盘、键帽和敲击力度一致，分开听触底和回弹，再查同条件下的整机声级。",
+    "claimIds": [
+      "he-open-vs-closed-bottom"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-spring"
+    ]
+  },
+  {
+    "sourceId": "mg-magnetic-guide",
+    "source": "https://www.monsgeek.com/monsgeek-magnetic-switches-knowledge-base/",
+    "passageId": "he-compatible-list",
+    "category": "轴体",
+    "title": "驱动里找不到新买的磁轴，能选个名字相近的吗？",
+    "keywords": [
+      "磁轴型号选择",
+      "磁轴驱动选项",
+      "驱动选轴",
+      "第三方磁轴",
+      "磁轴白名单",
+      "磁轴名单",
+      "磁轴型号不在列表",
+      "磁轴档案"
+    ],
+    "summary": "磁轴键盘的驱动让你选轴款时，要对上实物的完整型号。列表里找不到，先查键盘版本、官方支持范围和驱动更新说明，别选个名字相近的就直接开用。",
+    "body": "例如 MonsGeek 的 M1 V5 TMR 支持部分第三方磁轴，换好后要在驱动中选对应的轴款，再做校准。另一个例子是 Keychron Q1 HE，页面指定佳达隆双轨磁轴，并明确排除了同品牌的磁玉和 KS-20。查表时从键盘型号点进去，逐项核对轴款和例外说明。没有列出的组合，应向厂商核实后再买。",
+    "claimIds": [
+      "he-compatible-list"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-q1-he"
+    ]
+  },
+  {
+    "sourceId": "mg-magmech-guide",
+    "source": "https://www.monsgeek.com/blog/magmech-switch-between-magnetic-switches-and-mechanical-switches-freely/",
+    "passageId": "he-mech-hybrid",
+    "category": "轴体",
+    "title": "只留 WASD 用磁轴，其余换机械轴要看什么？",
+    "keywords": [
+      "磁轴机械轴混装",
+      "磁机混装",
+      "磁机双兼容",
+      "磁机双模轴座",
+      "混合轴座",
+      "WASD磁轴",
+      "机械轴和磁轴混用",
+      "双兼容轴座",
+      "磁轴混装",
+      "WASD 用磁轴"
+    ],
+    "summary": "只想让移动键用磁轴、其余键用机械轴，要选明确支持这两类轴同时安装的版本。先查哪些键位能混装，再核对机械轴脚数和厂商列出的例外。",
+    "body": "MonsGeek 举过在 WASD 或方向键用磁轴、其余用机械轴的例子。按其资料，FUN60 Ultra 的 TMR 版支持三脚和五脚机械轴，另列高特半高轴不适用，同名的霍尔版则不支持机械轴。选购时要把型号后缀一并对上。换成普通触点轴的按键，不能指望它继续报告磁轴那样的连续按压深度。",
+    "claimIds": [
+      "he-mech-hybrid"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "mg-magnetic-guide"
+    ]
+  },
+  {
+    "sourceId": "woot-lekker-pack",
+    "source": "https://wooting.io/product/lekker-spring-packs",
+    "passageId": "he-spring-swap",
+    "category": "轴体",
+    "title": "磁轴换弹簧，克数相同就能用普通机械轴弹簧吗？",
+    "keywords": [
+      "磁轴换弹簧",
+      "磁轴弹簧",
+      "磁轴换簧",
+      "无磁弹簧",
+      "Lekker弹簧",
+      "磁轴弹簧包",
+      "磁轴改压力"
+    ],
+    "summary": "给磁轴换弹簧，要先确认弹簧能套上轴心、材料符合原厂要求。再看起始和按到底各要多大力。即使标着相同克数，两套弹簧也未必能互换。",
+    "body": "以 Wooting 的 Lekker 弹簧包为例，配套弹簧用无磁材料，轴心比一些普通轴更宽，跨系列使用要单独确认。表中 L45 从起始的 30 gf 到触底的 45 gf，L60 则从 40 gf 到 60 gf。想减轻刚按下的阻力，重点看前一个数。备好匹配的开轴器，先换一颗，装回键帽后确认能正常回弹再继续。",
+    "claimIds": [
+      "he-spring-swap"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-spring"
+    ]
+  },
+  {
+    "sourceId": "mg-magnetic-guide",
+    "source": "https://www.monsgeek.com/monsgeek-magnetic-switches-knowledge-base/",
+    "passageId": "he-lube-caution",
+    "category": "轴体",
+    "title": "磁轴已经润过，还要拆开补润吗？",
+    "keywords": [
+      "磁轴润滑",
+      "磁轴补润",
+      "手润磁轴",
+      "磁轴手润",
+      "磁轴厂润",
+      "润磁轴",
+      "磁轴加油"
+    ],
+    "summary": "磁轴的轴心和弹簧也会活动，有些出厂时已经薄薄润过。想改善摩擦感，可以先试一颗。碰到按键深度读数异常，先查适配和校准，加油解决不了这类问题。",
+    "body": "先慢慢按下再松开，分清是手指感觉到摩擦，还是驱动里显示的位置不对。MonsGeek 的说明提到，所列磁轴的轴心已有薄润，可按喜好处理轴心和弹簧，进一步改善的幅度可能有限。确需补润时按该轴说明操作，保留一颗原样对照，用相同键帽比较顺滑度和回弹。若仍有漏键，回到驱动检查轴款与校准结果。",
+    "claimIds": [
+      "he-lube-caution"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "help.wooting.io-hall"
+    ]
+  },
+  {
+    "sourceId": "razer-tartarus",
+    "source": "https://www.razer.com/newsroom/product-news/experience-superior-control-with-every-keystroke-on-the-razer-tartarus-pro",
+    "passageId": "optical-analog",
+    "category": "轴体",
+    "title": "模拟光轴怎样做到浅按慢走、深按加速？",
+    "keywords": [
+      "模拟光轴",
+      "模拟光学轴",
+      "模拟光学开关",
+      "透光量",
+      "光轴测深",
+      "光轴模拟输入",
+      "Analog Optical"
+    ],
+    "summary": "模拟光轴能按透过的光有多少来判断按键深度。把这个深度映射成手柄摇杆的偏移量，手指就能一点点控制速度。使用前先确认游戏是否支持手柄输入。",
+    "body": "雷蛇 Tartarus Pro 的红外光会穿过轴心，传感器根据收到的光量判断按下多深。设置成摇杆输入后，轻按可以只给一小段偏移，继续往下按，偏移量也能跟着增大。若只是把按键设成到某个深度才输入字母，电脑收到的仍是普通按键指令。购买前要看产品是否明确支持模拟量输出，普通光轴未必有这项功能。",
+    "claimIds": [
+      "optical-analog"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "www.razer.com-optical"
+    ]
+  },
+  {
+    "sourceId": "www.keychron.com-low",
+    "source": "https://www.keychron.com/blogs/news/switch-keycap-compatibility-check",
+    "passageId": "optical-compat",
+    "category": "轴体",
+    "title": "都是靠光触发，换矮光轴还要分哪种光路吗？",
+    "keywords": [
+      "光轴兼容",
+      "光轴互换",
+      "换光轴",
+      "矮光轴",
+      "光轴热插拔",
+      "光轴轴座",
+      "挡光式",
+      "通光式"
+    ],
+    "summary": "换光轴要对上键盘的光路设计。有的按下时遮住光，有的按下时让光通过。即便两颗轴一样矮，也得查清键盘支持哪个光轴系列，能否单独更换。",
+    "body": "Keychron 对其矮光轴的说明是，按下时轴心挡住光，键盘收到信号。雷蛇介绍的一款光轴则在按下时让光束穿过轴心。买备件先找键盘的完整版本，核对检测方式，再查适用型号。比如 K3 Max 的可换轴机械版用的是矮机械轴，厂商明确排除矮光轴。即使两类轴在同一页出售，也要分开选。",
+    "claimIds": [
+      "optical-compat"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kc-roll",
+      "www.razer.com-optical"
+    ]
+  },
+  {
+    "sourceId": "www.razer.com-optical",
+    "source": "https://www.razer.com/razer-optical-switch",
+    "passageId": "optical-debounce",
+    "category": "轴体",
+    "title": "光轴标零消抖，按下到电脑收到信号还要等吗？",
+    "keywords": [
+      "光轴消抖",
+      "光轴去抖",
+      "零消抖",
+      "零去抖",
+      "无消抖延迟",
+      "光轴延迟",
+      "Zero Debounce"
+    ],
+    "summary": "光轴靠光路变化识别按键，可以省去等待金属触点稳定的时间。键盘仍要读出按键、处理信号、把结果送给电脑，所以标着零消抖也不能当作整机零延迟。",
+    "body": "机械触点刚碰在一起时可能反复弹开，键盘可以用程序把这些变化合成一次输入。雷蛇所说的光轴零消抖延迟，针对的是光学触发避开的这段触点抖动。比较两把键盘时，还要看内部扫描、固件处理和向电脑上报的时间。先确认测试从手指开始移动还是从键盘认出按键算起，起点不同的延迟数字不能直接排高低。",
+    "claimIds": [
+      "optical-debounce"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "woot-scan",
+      "qmk-debounce"
+    ]
+  },
+  {
+    "sourceId": "cherry-inductive",
+    "source": "https://www.cherry.de/en-us/product/mx-multipoint-black",
+    "passageId": "inductive-compat",
+    "category": "轴体",
+    "title": "电感轴能用 MX 键帽，也能插进普通 MX 轴座吗？",
+    "keywords": [
+      "电感轴兼容",
+      "电感轴换轴",
+      "电感轴座",
+      "电感轴键帽",
+      "电感轴适配",
+      "电感轴电路板",
+      "电感轴改装",
+      "电感轴插座"
+    ],
+    "summary": "某款电感轴能套上普通十字键帽，只说明顶部接口合适。电路板还得有配套的感应线圈和读取电路。普通触点轴座即使留得出空间，也读不出这种轴的按压深度。",
+    "body": "比如 CHERRY MX MULTIPOINT BLACK 明确支持常规 MX 键帽。要把这颗轴装进现有套件，还得查套件说明有没有列出该电感轴系列。只标三脚、五脚机械轴的板子，原本接收的是触点通断信号，换上这颗轴不会凭空多出感应线圈。装配前分别核对键帽接口、轴体安装位置和电路板支持范围，别靠硬压试装来判断。",
+    "claimIds": [
+      "inductive-compat"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "www.keychron.com-low"
+    ]
+  },
+  {
+    "sourceId": "topre",
+    "source": "https://realforce.co.jp/en/features/",
+    "passageId": "ec-dome-weight",
+    "category": "轴体",
+    "title": "静电容胶碗选 30 克、45 克，还是分区配重？",
+    "keywords": [
+      "胶碗克数",
+      "静电容克数",
+      "分区配重",
+      "分区压力",
+      "静电容分区",
+      "胶碗力度",
+      "静电容30克",
+      "静电容45克"
+    ],
+    "summary": "静电容键盘有全键同样轻重的版本，也有让小指负责的按键更轻的分区版。挑胶碗力度时，可以分别用食指和小指按常用键，再试试放松手指会不会误按。",
+    "body": "Topre 按键的主要阻力来自胶碗。REALFORCE 的说明列有统一 30 克、统一 45 克及分区配重的版本。分区示例里，食指常按的键为 45 克，小指常按的键为 30 克。这里的克数表示按键力度。常用快捷键的人可以连续试按小指区和字母区，看看换指时力道是否自然，具体分区要对照该版本的压力图。",
+    "claimIds": [
+      "ec-dome-weight"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "hhkb-topre-guide"
+    ]
+  },
+  {
+    "sourceId": "hhkb-topre-guide",
+    "source": "https://hhkeyboard.us/blog/topre-switches",
+    "passageId": "ec-conical-spring",
+    "category": "轴体",
+    "title": "静电容胶碗下面的锥形弹簧也管按键轻重吗？",
+    "keywords": [
+      "锥形弹簧",
+      "锥簧",
+      "圆锥弹簧",
+      "宝塔弹簧",
+      "静电容弹簧",
+      "胶碗弹簧",
+      "电容锥簧"
+    ],
+    "summary": "在 Topre 静电容按键里，锥形弹簧参与位置检测，手指感到的主要阻力来自包住它的胶碗。想换一种轻重，先看胶碗的力度规格和适配范围。",
+    "body": "从上往下看，按键的滑块压在胶碗上，碗内有锥形弹簧，下面是电路板。按下时弹簧跟着压缩，电路板测到的电容随之变化，越过设定值就算一次输入。试按时手指感到先有阻力、接着往下落，主要来自胶碗变形。选替换件时要分别看弹簧和胶碗，不能照普通机械轴换簧的思路按弹簧克数挑手感。",
+    "claimIds": [
+      "ec-conical-spring"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "topre"
+    ]
+  },
+  {
+    "sourceId": "des-rings",
+    "source": "https://deskeys.io/products/silencing-ring-for-topre-keyboards",
+    "passageId": "ec-silencing-ring",
+    "category": "轴体",
+    "title": "静电容消音环越厚越好，还是会缩短键程？",
+    "keywords": [
+      "静电容消音环",
+      "静电容静音环",
+      "Topre消音环",
+      "滑块消音环",
+      "消音环厚度",
+      "消音圈",
+      "DES环",
+      "消音环行程"
+    ],
+    "summary": "静电容消音环垫在滑块处，用来缓和碰撞声。加厚后可能占用一部分上下移动的空间。挑选时先查滑块的版本，再对照装好消音环后还能保留多少键程。",
+    "body": "以 Deskeys 的普通款为例，原装滑块配 0.4 mm 的 4 号环，比配 0.3 mm 的 3 号环更占行程。换成该厂的 DES 滑块，配 3 号环标称保留 4.0 mm，配 5 号环则为 3.8 mm。可见不能拿原始键程直接减去环厚。上述普通款不适用于 REALFORCE RGB，买之前要确认对应版本。",
+    "claimIds": [
+      "ec-silencing-ring"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "des-sliders"
+    ]
+  },
+  {
+    "sourceId": "des-sliders",
+    "source": "https://deskeys.io/products/des-sliders",
+    "passageId": "ec-sliders-keycaps",
+    "category": "轴体",
+    "title": "静电容键盘想换 MX 键帽，滑块要买几种？",
+    "keywords": [
+      "静电容滑块",
+      "静电容换键帽",
+      "MX转换滑块",
+      "静电容十字滑块",
+      "Topre换键帽",
+      "DES滑块",
+      "静电容转MX"
+    ],
+    "summary": "想给静电容键盘装十字键帽，先查原滑块的接口。需要换成兼容 MX 的滑块时，字母键、加宽键和空格键可能各用不同配件，别照着总键数买一整包同款。",
+    "body": "Deskeys 的转换配件把普通 1u 滑块、加宽的 2u 滑块和空格稳定件分开列出，其中 1u 指一颗标准字母键的宽度。核对键盘型号后，照着配件表逐项数，再看目标键帽套装有没有对应宽度和安装位置。该款滑块不支持 REALFORCE RGB。即便字母键能换，也要单独试按长键两端，确认能顺畅回位。",
+    "claimIds": [
+      "ec-sliders-keycaps"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "hhkb-topre-guide"
+    ]
+  },
+  {
+    "sourceId": "hhkb-topre-guide",
+    "source": "https://hhkeyboard.us/blog/topre-switches",
+    "passageId": "ec-vs-mech",
+    "category": "轴体",
+    "title": "习惯茶轴的段落感，换静电容会一样吗？",
+    "keywords": [
+      "静电容和机械轴",
+      "静电容对比机械轴",
+      "静电容和茶轴",
+      "茶轴换静电容",
+      "静电容段落感",
+      "胶碗段落",
+      "静电容手感"
+    ],
+    "summary": "茶轴和一些静电容按键都能让手指感觉到中途阻力变化。茶轴的反馈来自轴内机械部件，Topre 静电容的反馈主要来自胶碗变形，越过那道坎的感觉可能很不同。",
+    "body": "挑替代品时，可以先拿熟悉的茶轴慢按一次，记下阻力从哪里开始、越过最高点后手指还会往下走多远。再用同一根手指试静电容，比较胶碗压下去和弹回时的支撑感。两者都能给出段落反馈，手感最明显的位置也未必就是输入点。还要核对具体系列，比如 HHKB Studio 用线性机械轴，不能只凭品牌判断。",
+    "claimIds": [
+      "ec-vs-mech"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "topre",
+      "cherry-mx-brown"
+    ]
+  },
+  {
+    "sourceId": "keebio-choc",
+    "source": "https://blog.keeb.io/low-profile-keycap-options-what-works-with-what/",
+    "passageId": "lp-choc-v1",
+    "category": "轴体",
+    "title": "凯华 Choc V1 的双孔轴心要配哪种键帽？",
+    "keywords": [
+      "Choc V1",
+      "Choc一代",
+      "凯华巧克力一代",
+      "Choc V1键帽",
+      "双孔矮轴",
+      "双插脚键帽",
+      "MBK键帽"
+    ],
+    "summary": "凯华 Choc V1 矮轴用两处插孔连接键帽，配套键帽底下伸出两只小脚。买之前先看键帽背面的照片，确认是双脚款，再核对空格和其他加宽键有没有对应尺寸。",
+    "body": "例如 Keebio 指南里的 MBK 键帽专为 Choc V1 设计，不能直接套到 Choc V2 或普通 MX 的十字柱上。这类键帽以单个字母键宽度的 1u 为主，也有少量加宽规格。给分体键盘配帽时，可先数好拇指区宽键的数量，再核对每颗键的宽度与相邻键距。只看套装总颗数，可能漏掉最难配的几颗。",
+    "claimIds": [
+      "lp-choc-v1"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "keebio-choc",
+    "source": "https://blog.keeb.io/low-profile-keycap-options-what-works-with-what/",
+    "passageId": "lp-choc-v2",
+    "category": "轴体",
+    "title": "凯华 Choc V2 换成十字轴心，旧矮键帽能沿用吗？",
+    "keywords": [
+      "Choc V2",
+      "Choc二代",
+      "凯华巧克力二代",
+      "Choc V2键帽",
+      "十字矮轴",
+      "凯华矮轴二代",
+      "Choc换代"
+    ],
+    "summary": "凯华 Choc V2 用的是兼容 MX 的十字轴心，原先配 Choc V1 的双脚键帽不能直接沿用。想保留薄键盘的高度，可以先找标明支持这代轴的十字矮键帽。",
+    "body": "看商品图时，先把轴心顶部和键帽底部的形状对起来。找到十字接口后，再核对键帽的外缘宽度和底沿高度，试按到最深处，看会不会蹭到相邻键或定位板。若还打算从一代换到二代，要另查原键盘的电路板和定位板支持哪些轴。顶部能装同一类键帽，不能说明底部也能装进同一个轴座。",
+    "claimIds": [
+      "lp-choc-v2"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kailh-choc-v2",
+      "km-cap"
+    ]
+  },
+  {
+    "sourceId": "cherry-lp-red",
+    "source": "https://www.cherry.de/en-gb/product/mx-low-profile-2-0-red",
+    "passageId": "lp-mx-low",
+    "category": "轴体",
+    "title": "CHERRY MX Low Profile 矮红轴比标准红轴更轻吗？",
+    "keywords": [
+      "MX Low Profile",
+      "MX矮红轴",
+      "樱桃矮红轴",
+      "CHERRY矮轴",
+      "MX LP Red",
+      "矮红轴和标准红轴"
+    ],
+    "summary": "CHERRY 的 MX 矮红轴和标准红轴都标着 45 cN 操作力，矮红轴在更浅的位置就能触发。手指移动的距离变短了，触发那一刻所需的力却可以相同。",
+    "body": "看 CHERRY 的两张规格表，MX LOW PROFILE RGB RED 的预行程是 1.2 mm，按到底为 3.2 mm，标准 MX RED 分别是 2.0 mm 和 4.0 mm。两款都是线性轴，矮版从原位按到输入点少走 0.8 mm。两者标称操作力相同，也不能据此断定起始力、触底力或整段按压感受都一样。",
+    "claimIds": [
+      "lp-mx-low"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "www.cherry.de-red"
+    ]
+  },
+  {
+    "sourceId": "kailh-choc-v2",
+    "source": "https://www.kailh.net/products/kailh-choc-v2-low-profile-switch-set",
+    "passageId": "lp-travel-feel",
+    "category": "轴体",
+    "title": "矮轴键程一样短，为什么有的按着还有一道坎？",
+    "keywords": [
+      "矮轴键程",
+      "矮轴手感",
+      "矮轴段落",
+      "矮轴触底",
+      "矮轴行程",
+      "短键程手感",
+      "矮轴连打"
+    ],
+    "summary": "矮轴的键程说明手指能按下多远。中途有没有一道坎、按下时会不会咔嗒响，还要看具体款式。习惯浅按的人可以先慢按找反馈，再连打一段看是否总会触底。",
+    "body": "凯华 Choc V2 的红、茶、青三款都标了 1.3±0.3 mm 的预行程和 3.2±0.25 mm 的总行程。红款是线性手感，茶款有段落，青款还有咔嗒声。即使标称距离相同，手指遇到的阻力变化也有区别。挑选时可在同一把键盘上换着试，分别感受中途的阻力和按到底的冲击，再判断自己更在意哪一段。",
+    "claimIds": [
+      "lp-travel-feel"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "cherry-sx",
+    "source": "https://www.cherry.de/en-us/company/cherry-technologies/scissor-technology",
+    "passageId": "scissor-vs-mech",
+    "category": "轴体",
+    "title": "剪刀脚和矮机械轴都很薄，按下去靠什么回弹？",
+    "keywords": [
+      "剪刀脚",
+      "剪刀式按键",
+      "剪刀脚和矮轴",
+      "剪刀脚回弹",
+      "X形支架",
+      "剪刀结构",
+      "笔记本键盘手感",
+      "剪刀键盘"
+    ],
+    "summary": "常见剪刀脚用交叉支架扶住键帽，靠下面的胶碗把按键顶回来。矮机械轴则可以用轴心和弹簧完成这套动作。喜欢笔记本手感，试按时别漏掉键帽边角。",
+    "body": "以 CHERRY SX 为例，按在键帽边缘时，剪刀机构引导键帽下移，把压力分散到下面的硅胶碗。松手后，胶碗恢复形状，把按键推回原位。同品牌的 MX 矮红轴由外壳引导轴心，内部装有螺旋弹簧。挑薄键盘可以先从边角轻按，再从中间连点，比较稳定感和回弹。要换配件时也得分清这两种按键。",
+    "claimIds": [
+      "scissor-vs-mech"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "cherry-lp-red"
+    ]
+  },
+  {
+    "sourceId": "logi-membrane",
+    "source": "https://www.logitech.com/en-us/discover/a/mechanical-membrane-keyboards",
+    "passageId": "membrane-dome",
+    "category": "轴体",
+    "title": "薄膜键盘的胶碗怎么把按键传给电脑？",
+    "keywords": [
+      "薄膜键盘",
+      "薄膜按键",
+      "薄膜开关",
+      "薄膜胶碗",
+      "橡胶碗",
+      "导电薄膜",
+      "薄膜触点",
+      "橡胶圆顶"
+    ],
+    "summary": "常见薄膜键盘靠橡胶碗给手指反馈，按下后让上下两层薄膜上的导电线路接通，键盘就认出这次输入。有的静电容键盘也有胶碗，单看胶碗分不出触发方式。",
+    "body": "看拆解图时，可以找上下两张带线路的薄膜和中间的隔离层。平时两层线路分开，按下时对应位置接通。Topre 静电容按键同样用胶碗提供阻力，下面的电路却靠电容变化识别按键。想修一颗失灵的键，先核对键盘的检测方式和可换件清单，别看到胶碗就买同样外形的配件，也别直接按独立机械轴来换。",
+    "claimIds": [
+      "membrane-dome"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "hhkb-topre-guide"
+    ]
   }
 ]

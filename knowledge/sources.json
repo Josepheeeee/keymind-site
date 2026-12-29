@@ -1358,5 +1358,495 @@
     "verificationStatus": "verified",
     "notes": "解释数字含义，不替代整机的具体测试条件和适用范围。",
     "url": "https://www.iec.ch/ip-ratings"
+  },
+  {
+    "sourceId": "cherry-mx-brown",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MX2A BROWN 由轴心凸起提供触感，无点击机构。标称操作力 55 cN，预行程 2.0 mm，全程 4.0 mm。",
+    "verificationStatus": "verified",
+    "notes": "对应标准高度茶轴。无专门点击声仍可能有触底和回顶声。",
+    "url": "https://www.cherry.de/en-us/product/mx2a-brown"
+  },
+  {
+    "sourceId": "cherry-mx-blue",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MX BLUE 的两件式滑块经过段落后发出点击声，标称操作力 60 cN、预行程 2.2 mm、全程 4.0 mm。",
+    "verificationStatus": "verified",
+    "notes": "仅依据 MX2A BLUE 的声学和触觉设计，不推断整机声级。",
+    "url": "https://www.cherry.de/en-us/product/mx2a-blue"
+  },
+  {
+    "sourceId": "cherry-mx-black",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MX BLACK 是弹簧阻力较大的线性款，标称操作力 60 cN，预行程 2.0 mm，全程 4.0 mm。",
+    "verificationStatus": "verified",
+    "notes": "比较限标准高度 MX2A BLACK，不含静音黑等同色变体。",
+    "url": "https://www.cherry.de/en-gb/product/mx2a-black"
+  },
+  {
+    "sourceId": "cherry-mx-silver",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MX SPEED SILVER 为标准高度线性轴，操作力 45 cN，预行程 1.2 mm，全程 3.4 mm。",
+    "verificationStatus": "verified",
+    "notes": "只采用机械规格。厂商的速度宣传不作整机延迟测试结果。",
+    "url": "https://www.cherry.de/en-gb/product/mx2a-speed-silver"
+  },
+  {
+    "sourceId": "cherry-silent-red",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MX SILENT RED 采用双组分降噪轴心，线性手感，操作力 45 cN，预行程 1.9 mm，全程 3.7 mm。",
+    "verificationStatus": "verified",
+    "notes": "仅指本款静音红，阻尼效果仍需结合同版键盘验证。",
+    "url": "https://www.cherry.de/en-gb/product/mx2a-silent-red"
+  },
+  {
+    "sourceId": "cherry-mx-honey",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MX2A HONEY 兼有段落反馈和降噪缓冲，标称操作力 45 cN，预行程 1.9 mm，全程 3.7 mm。",
+    "verificationStatus": "verified",
+    "notes": "按 Highlights 栏核对标称值，不把操作力当成峰值。",
+    "url": "https://www.cherry.de/en-gb/product/mx2a-honey"
+  },
+  {
+    "sourceId": "kc-gateron-tester",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "二代试轴器在 7×5 支架上放置 35 款轴。表列 G Pro 3.0 双段白、红、黄、黑的操作力分别为 38、45、50、60 gf，公差均为 ±15 gf，预行程均为 2.0±0.6 mm。",
+    "verificationStatus": "verified",
+    "notes": "对照表同时列出手感、行程、预润和脚位。数值限表内对应版本，不划定通用轻重档位。",
+    "url": "https://www.keychron.com/products/gateron-switch-tester-version-2"
+  },
+  {
+    "sourceId": "nist-force",
+    "sourceType": "official_doc",
+    "publisher": "NIST",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "《国际单位制使用指南》附录 B.9 的力换算表给出 1 kgf 等于 9.80665 N，据此可得 1 gf 等于 0.980665 cN。",
+    "verificationStatus": "verified",
+    "notes": "仅支持单位换算。商品只写 g 时仍须确认含义及测点。",
+    "url": "https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b9"
+  },
+  {
+    "sourceId": "kl-damping-pads",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "导轨缓冲垫可分担轴心上下两端的撞击，文中另举仅在回顶端缓冲的半静音设计。软垫对触底感的影响因型号而异。",
+    "verificationStatus": "verified",
+    "notes": "仅用于辨别缓冲位置和方向，个人听感不能替代整机测量。",
+    "url": "https://kineticlabs.com/blog/what-makes-a-silent-switch-silent"
+  },
+  {
+    "sourceId": "kl-switch-buying",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "常规三脚和五脚轴都有两根金属触脚，五脚版另有两个塑料定位柱。文中分别解释段落位置、预行程、复位点与回差，并区分拔轴和开轴工具。",
+    "verificationStatus": "verified",
+    "notes": "取用结构、适配和测点定义，不采用主观排名或商品报价。",
+    "url": "https://kineticlabs.com/blog/mechanical-keyboard-switches-guide"
+  },
+  {
+    "sourceId": "kailh-box-v1",
+    "sourceType": "official_doc",
+    "publisher": "Kailh",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "BOX V1 有方形防尘壁和独立保护触片的内盒，支持贴片灯。该产品页标注 IP56，操作寿命最高八千万次。",
+    "verificationStatus": "verified",
+    "notes": "仅指所列 BOX V1。选购指南的系列防护描述与产品页不同，具体防护以对应料号和测试资料复核，不外推到整机。",
+    "url": "https://www.kailh.net/products/kailh-box-switch-set"
+  },
+  {
+    "sourceId": "kailh-box-v2",
+    "sourceType": "official_doc",
+    "publisher": "Kailh",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "BOX V2 为五脚，灯槽上有两个小孔，厂家列明支持双脚 LED 和贴片 LED。",
+    "verificationStatus": "verified",
+    "notes": "只说明该代轴壳的灯位设计，实际还要匹配灯珠外形和电路板。",
+    "url": "https://www.kailh.net/products/kailh-box-v2-switch-set"
+  },
+  {
+    "sourceId": "tg-switch-parts",
+    "sourceType": "authoritative_wiki",
+    "publisher": "ThereminGoat",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "拆解图区分上盖的四脚卡扣和环扣、插灯引脚通道、轴心两侧滑轨、拨动触片的斜脚、底壳中央导向孔及左右塑料定位柱。金属触片在按键过程中接通或断开。",
+    "verificationStatus": "verified",
+    "notes": "图解采用文中所示 MX 类结构，其他平台及具体型号以各自拆解和图纸为准。",
+    "url": "https://www.theremingoat.com/blog/beginners-guide"
+  },
+  {
+    "sourceId": "kl-long-pole",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "常规 MX 类轴可由侧轨止挡，若中央柱先碰到底壳，则接触面积、触底感和行程都可能改变。底壳深度也影响结果，长轴心没有统一的长度门槛。",
+    "verificationStatus": "verified",
+    "notes": "机制图解和样轴对照，仅说明差异来源，不预测个别装机的声级。",
+    "url": "https://kineticlabs.com/blog/long-pole-switches"
+  },
+  {
+    "sourceId": "gateron-lunar-probe",
+    "sourceType": "official_doc",
+    "publisher": "GATERON UK",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Lunar Probe 线性机械轴用双轨为轴心导向，磨砂上盖内设导光柱以分散灯光，标注支持 SMD。",
+    "verificationStatus": "verified",
+    "notes": "仅用于说明该款的导向和导光设计，稳定性与均匀度仍需同条件实装比较。",
+    "url": "https://www.gateron.uk/products/gateron-dual-rail-lunar-probe-linear-switch-set"
+  },
+  {
+    "sourceId": "kc-double-click",
+    "sourceType": "official_doc",
+    "publisher": "Keychron",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "热插拔键盘可将疑似故障轴与正常键位的轴互换，检查异常跟着轴走还是留在原键位。后续排查包括固件、受支持的消抖设置和联系支持。",
+    "verificationStatus": "verified",
+    "notes": "仅采用适合用户的排查步骤。换轴前先断电，具体操作和保修按对应机型说明。",
+    "url": "https://help-center.keychron.com/en-us/article/33474131840663-what-should-i-do-if-my-keyboard-keys-have-a-double-click-issue-require"
+  },
+  {
+    "sourceId": "kl-stem-fit",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "文章回溯某批十字安装柱超出约定尺寸的个案，提醒不能按轴心外形推定普遍风险，建议用同套备用键帽先试配。",
+    "verificationStatus": "verified",
+    "notes": "用于说明配合尺寸及试装方法，不据此断定其他批次合格或存在缺陷。",
+    "url": "https://kineticlabs.com/blog/keyboard-switches-are-not-going-to-crack-your-keycaps"
+  },
+  {
+    "sourceId": "kl-pin-repair",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "按 PCB 孔位决定轴体朝向。若压入阻力过大，先检查金属脚，轻微弯折可用镊子轻轻校正后复测，严重损坏可能无法修复。",
+    "verificationStatus": "verified",
+    "notes": "针对可由用户换轴的机械键盘，不适用于带电操作、焊接轴或轴座维修。",
+    "url": "https://kineticlabs.com/blog/how-to-install-hot-swap-switches-keyboard"
+  },
+  {
+    "sourceId": "kl-switch-storage",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "机械轴收纳盒可用密封盖隔绝灰尘和潮气，用标签区分不同弹簧力度与规格，能容纳的数量随轴体尺寸变化。",
+    "verificationStatus": "verified",
+    "notes": "采用收纳和分类思路，不保证任意容器的防护效果或固定容量。",
+    "url": "https://kineticlabs.com/blog/how-to-store-keycaps-and-switches"
+  },
+  {
+    "sourceId": "kl-switch-wear",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "反复按压可能改变轴心与轴壳间的摩擦、润滑分布及晃动。作者报告了样轴使用前后的变化，也提示体验判断存在主观因素。",
+    "verificationStatus": "verified",
+    "notes": "个人试验仅用于解释磨合现象，不设定通用次数或承诺改善。",
+    "url": "https://kineticlabs.com/blog/how-long-do-keyboard-switches-actually-last"
+  },
+  {
+    "sourceId": "kl-resin-guide",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "低摩擦的 POM 常做轴心，透明轴壳常见 PC。Hippo 采用 UHMWPE 轴心，Penguin 上盖为 UHMWPE 与 PC 混用。",
+    "verificationStatus": "verified",
+    "notes": "材料和搭配可供辨识，文中顺滑程度与音色属于作者体验。",
+    "url": "https://kineticlabs.com/blog/overview-of-popular-mechanical-keyboard-switch-housing-materials"
+  },
+  {
+    "sourceId": "kl-resin-variables",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs / ThereminGoat",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "文中区分聚甲醛、聚酰胺和聚碳酸酯。以全 POM 轴与混用不同塑料的轴为例，说明牌号、混合比例和模具都会影响敲击表现。",
+    "verificationStatus": "verified",
+    "notes": "依据材料名称推不出唯一手感或声级。",
+    "url": "https://kineticlabs.com/blog/switch-materials-are-a-bit-complicated"
+  },
+  {
+    "sourceId": "uk-sogurt-v2",
+    "sourceType": "official_doc",
+    "publisher": "UniKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "HMX Sogurt V2 使用 LY 轴心、PA12 上盖、含 30% 玻纤的 PA66 系 P5 加厚底壳及 20 mm 加长单段簧。轴心滑面与凸脚薄涂 205g0，弹簧与弹片使用干膜。",
+    "verificationStatus": "verified",
+    "notes": "只采用该版本公开的部件搭配、工艺及标称规格。",
+    "url": "https://unikeyboards.com/products/hmx-sogurt-v2-linear-switch-factory-lubed-10pcs"
+  },
+  {
+    "sourceId": "uk-bunny-notes",
+    "sourceType": "authoritative_wiki",
+    "publisher": "UniKeys / Vere",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "文中将 BSUN Bunny 的轴心列为添加 UPE 的改性 LY，说明 LY 为专有混料，作者无法确认完整配方。对照轴的 POK 指聚酮。",
+    "verificationStatus": "verified",
+    "notes": "仅引用部件标注和配方披露边界，排除作者对混合比例的猜测与主观听感。",
+    "url": "https://unikeyboards.com/blogs/unikeys-switch-reviews/bsun-bunny-linear-review-by-vere"
+  },
+  {
+    "sourceId": "akko-green-fog",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Akko 与 MonsGeek 的 Green Fog 为线性轴，轴心标为 POK，上盖 PC，底壳 PA66。",
+    "verificationStatus": "verified",
+    "notes": "仅采用列出的部件规格，不将宣传音色外推到其他组合。",
+    "url": "https://en.akkogear.com/blog-akko-monsgeek-green-fog-switches-heavy-linear-switches/"
+  },
+  {
+    "sourceId": "kpr-bamboo",
+    "sourceType": "official_doc",
+    "publisher": "KPrepublic",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Everglide Bamboo Green 参数明确区分 POM 轴心、PBT 上下壳和镀金不锈钢弹簧。",
+    "verificationStatus": "verified",
+    "notes": "只引用分件材质，页面列出多组力值，不据此比较压力。",
+    "url": "https://kprepublic.com/products/everglide-bamboo-green-tactile-switch-4pin-5pin-rgb-62g-force-mx-clone-switch-for-mechanical-keyboard-50m-like-holy-panda"
+  },
+  {
+    "sourceId": "kailh-deep-sea",
+    "sourceType": "official_doc",
+    "publisher": "Kailh",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Deep Sea Silent Box 用独立的 TPE 软胶缓冲件，分别缓和下压和回弹的撞击声。",
+    "verificationStatus": "verified",
+    "notes": "只采用缓冲设计，不采信跨场景的声级类比。",
+    "url": "https://www.kailh.net/products/kailh-deep-sea-silent-box-switch-set"
+  },
+  {
+    "sourceId": "kl-gecko",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Gecko 静音线性轴在轴心一栏分别列出 POM 和用于减震的硅胶件。",
+    "verificationStatus": "verified",
+    "notes": "限该款轴的组合，不能外推到整机噪声。",
+    "url": "https://kineticlabs.com/switches/kinetic/gecko-silent-linear-switches"
+  },
+  {
+    "sourceId": "kl-spring-guide",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "等距圆柱簧工作时力度近似匀增。长簧的预压和变节距弹簧密圈并拢会改变力程关系。文中还说明镀金防锈用途、弹簧尺寸适配和润簧处理金属余音。",
+    "verificationStatus": "verified",
+    "notes": "区分自由长度、触发与触底力，弹簧名称不能替代整轴曲线或适配表。",
+    "url": "https://kineticlabs.com/blog/introduction-to-keyboard-switch-springs"
+  },
+  {
+    "sourceId": "ck-ws-springs",
+    "sourceType": "official_doc",
+    "publisher": "CannonKeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "WS 弹簧中 CL635、DL635 和 TL635 分别为单段、双段和三段，三款均列 63.5g。",
+    "verificationStatus": "verified",
+    "notes": "仅按页面原样比较标称值，不推定具体力的测点。",
+    "url": "https://cannonkeys.com/products/ws-switch-springs"
+  },
+  {
+    "sourceId": "kl-switch-films",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "轴间纸填补上下壳间隙。指南区分轴心与上盖的晃动，建议多颗抽检，列举 0.125 至 0.200 mm 的 PC 片及 0.300 mm 的泡棉片，并要求安装时避开导轨。",
+    "verificationStatus": "verified",
+    "notes": "仅为选材与装配示例，具体厚度取决于轴壳间隙和卡扣。",
+    "url": "https://kineticlabs.com/blog/how-to-use-switch-films"
+  },
+  {
+    "sourceId": "kl-spring-oil",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Krytox 105 油流动性高，袋润弹簧较容易铺薄，可尝试缓解弹簧余音。摇匀后检查表面光泽，避免积块。",
+    "verificationStatus": "verified",
+    "notes": "只用于已拆下的弹簧，剂量与批量有关。",
+    "url": "https://kineticlabs.com/blog/how-to-bag-lube-springs-with-krytox-105-oil"
+  },
+  {
+    "sourceId": "kl-205g0",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "205g0 是脂状润滑剂。示范包括轴心滑面和底壳润滑，建议先试少数几颗，均匀薄涂，检查有无白色堆积。",
+    "verificationStatus": "verified",
+    "notes": "只作具体润滑剂和工具使用示例。",
+    "url": "https://kineticlabs.com/blog/how-to-use-krytox-205-grade-0"
+  },
+  {
+    "sourceId": "kl-lube-guide",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "介绍开轴、底壳导轨和轴心润滑、装回及逐键测试。给凸脚上润滑剂可能削弱段落，过量还可能妨碍触点工作。",
+    "verificationStatus": "verified",
+    "notes": "适用可拆机械轴，按厂商保修条件和实际零件调整。",
+    "url": "https://kineticlabs.com/blog/ultimate-guide-to-lubing-mechanical-keyboard-switches"
+  },
+  {
+    "sourceId": "kl-lube-tips",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "润滑应优先放在轴心滑面与底壳导轨等相互摩擦处，涂抹过量或涂满内部会带来黏滞、发软的感觉。",
+    "verificationStatus": "verified",
+    "notes": "用于判断试润结果，不凭手感判定电气故障。",
+    "url": "https://kineticlabs.com/blog/essential-tips-for-lubing-keyboard-switches"
+  },
+  {
+    "sourceId": "kl-opener",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "示范双面开轴器用四个撬齿对准 Cherry MX 式卡扣，两个宽齿用于 Kailh 式卡扣，取下上盖时需留意弹簧。",
+    "verificationStatus": "verified",
+    "notes": "限示范的卡扣样式，先核对具体轴款和工具适配。",
+    "url": "https://kineticlabs.com/blog/lubing-keyboard-switches-tips-techniques"
+  },
+  {
+    "sourceId": "kl-franken",
+    "sourceType": "official_doc",
+    "publisher": "Kinetic Labs",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "上盖与底壳可以选用不同塑料，分别影响回弹到顶和触底的声音。段落感还取决于轴心凸脚形状和弹片的位置、角度。",
+    "verificationStatus": "verified",
+    "notes": "拆分说明部件作用，不凭相似外观推定跨型号混装可行。",
+    "url": "https://kineticlabs.com/blog/intro-to-franken-switches-keyboards"
+  },
+  {
+    "sourceId": "mg-magnetic-guide",
+    "sourceType": "official_doc",
+    "publisher": "MonsGeek",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "M1 V5 TMR 等机型换支持的磁轴后可在驱动中选择对应轴款并校准。资料区分 FUN60 Ultra 的 TMR 和霍尔版对机械轴的支持。所述磁轴已薄润轴心，按需再处理轴心和弹簧。",
+    "verificationStatus": "verified",
+    "notes": "仅适用于文中机型和对应驱动版本，换轴名单以当前机型为准。",
+    "url": "https://www.monsgeek.com/monsgeek-magnetic-switches-knowledge-base/"
+  },
+  {
+    "sourceId": "mg-magmech-guide",
+    "sourceType": "official_doc",
+    "publisher": "MonsGeek",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "文中举例将磁轴装在方向键或 WASD，其余装机械轴。FUN60 Ultra TMR 和 M1 V5 TMR 支持三脚和五脚机械轴，另列高特半高轴不受支持。",
+    "verificationStatus": "verified",
+    "notes": "仅说明列出型号的混装范围，不能按传感器名称推定其他键盘支持。",
+    "url": "https://www.monsgeek.com/blog/magmech-switch-between-magnetic-switches-and-mechanical-switches-freely/"
+  },
+  {
+    "sourceId": "woot-lekker-pack",
+    "sourceType": "official_doc",
+    "publisher": "Wooting",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Lekker 弹簧包采用无磁线性弹簧，较宽轴心限制跨系列适用性。表列 L45 起始力与触底力为 30 和 45 gf，L60 为 40 和 60 gf。",
+    "verificationStatus": "verified",
+    "notes": "对应这套替换弹簧的标称值，不能按尾号推算其他轴的力度。",
+    "url": "https://wooting.io/product/lekker-spring-packs"
+  },
+  {
+    "sourceId": "akko-he-bottom",
+    "sourceType": "official_doc",
+    "publisher": "Akko",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "磁轴的底部开口和腔体会影响触底音色。封底设计可改变振动传播，听感也受行程、用料、键帽与整机装配影响。",
+    "verificationStatus": "verified",
+    "notes": "讨论结构与听感，不作整机声级或降噪幅度承诺。",
+    "url": "https://en.akkogear.com/why-do-magnetic-switch-keyboards-sound-high-pitched/"
+  },
+  {
+    "sourceId": "hhkb-topre-guide",
+    "sourceType": "official_doc",
+    "publisher": "HHKB",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Topre 的滑块下压胶碗，碗内锥形弹簧压缩，电路板感知电容变化。胶碗提供主要阻力，文中也对比了常规机械触点轴，并指出 HHKB Studio 用线性 MX 轴。",
+    "verificationStatus": "verified",
+    "notes": "单独的 Topre 开关专题，涉及其他系列时仅采用文中指明的型号。",
+    "url": "https://hhkeyboard.us/blog/topre-switches"
+  },
+  {
+    "sourceId": "des-rings",
+    "sourceType": "official_doc",
+    "publisher": "Deskeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "标准款 Topre 消音环按厚度分档。原装滑块配 0.4 mm 的 4 号环比 0.3 mm 的 3 号环更占行程，页面排除 REALFORCE RGB。",
+    "verificationStatus": "verified",
+    "notes": "仅指该款消音环，不能把环厚直接当成行程损失。",
+    "url": "https://deskeys.io/products/silencing-ring-for-topre-keyboards"
+  },
+  {
+    "sourceId": "des-sliders",
+    "sourceType": "official_doc",
+    "publisher": "Deskeys",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "DES 滑块用于安装 MX 键帽，分 1u、2u 和空格稳定件等规格，不适用于 REALFORCE RGB。配 3、5、7 号环时分别标注 4.0、3.8、3.6 mm 行程。",
+    "verificationStatus": "verified",
+    "notes": "按该款滑块及配件组合核对，其他滑块不套用这些数值。",
+    "url": "https://deskeys.io/products/des-sliders"
+  },
+  {
+    "sourceId": "keebio-choc",
+    "sourceType": "official_doc",
+    "publisher": "Keebio",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Kailh Choc V1 使用双插脚键帽，MBK 系列主要是 1u，另有部分加宽规格。Choc V2 使用兼容 MX 的十字接口。",
+    "verificationStatus": "verified",
+    "notes": "仅说明键帽适配，轴脚、键距和大键配件还需另查。",
+    "url": "https://blog.keeb.io/low-profile-keycap-options-what-works-with-what/"
+  },
+  {
+    "sourceId": "kailh-choc-v2",
+    "sourceType": "official_doc",
+    "publisher": "Kailh",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "Choc V2 规格表列红、茶、青三款，分别为线性、段落和有声段落。三款预行程均为 1.3±0.3 mm，总行程均为 3.2±0.25 mm。",
+    "verificationStatus": "verified",
+    "notes": "仅取该页面三款的机械规格，不能推及其他代际或衍生轴。",
+    "url": "https://www.kailh.net/products/kailh-choc-v2-low-profile-switch-set"
+  },
+  {
+    "sourceId": "cherry-lp-red",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "MX LOW PROFILE RGB RED 为线性机械轴，含轴心、弹簧和触点。标称操作力 45 cN，预行程 1.2 mm，总行程 3.2 mm，轴高比标准款降低约 35%。",
+    "verificationStatus": "verified",
+    "notes": "适用于页面所列矮红轴，轴高变化比例不能换算为整机高度降幅。",
+    "url": "https://www.cherry.de/en-gb/product/mx-low-profile-2-0-red"
+  },
+  {
+    "sourceId": "cherry-sx",
+    "sourceType": "official_doc",
+    "publisher": "CHERRY",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "SX 剪刀机构位于较小的硅胶碗上方，负责引导键帽和分散按压力。按下胶碗闭合触点，松开时由胶碗推回。",
+    "verificationStatus": "verified",
+    "notes": "描述 CHERRY SX 的实现，不能推定所有超薄按键采用相同方案。",
+    "url": "https://www.cherry.de/en-us/company/cherry-technologies/scissor-technology"
+  },
+  {
+    "sourceId": "logi-membrane",
+    "sourceType": "official_doc",
+    "publisher": "Logitech",
+    "verifiedAt": "2026-12-29",
+    "evidenceExcerpt": "典型薄膜键盘在上下导电层之间设隔离层，按下使两层导电线路接通，键下的橡胶碗提供触感。键帽和维修件常有专用设计。",
+    "verificationStatus": "verified",
+    "notes": "解释文中典型薄膜构造，不能根据胶碗外形判断检测方式。",
+    "url": "https://www.logitech.com/en-us/discover/a/mechanical-membrane-keyboards"
   }
 ]

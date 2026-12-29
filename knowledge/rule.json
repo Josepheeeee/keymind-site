@@ -1512,5 +1512,331 @@
     "supportingSourceIds": [
       "km-version"
     ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-heavy-force",
+    "category": "轴体",
+    "title": "手重就该买重压力轴吗，长按时要试什么？",
+    "keywords": [
+      "重压力轴",
+      "重手选轴",
+      "重克数",
+      "大克数",
+      "重手打字",
+      "重轴长按"
+    ],
+    "summary": "重手打字可以先分清两个习惯。手指搭着就容易出字，适合试试起步更有支撑的轴。每下都用力敲到底，则要比较后半程的阻力，顺便试试一直按住会不会累。",
+    "body": "看两条下压曲线时，先找刚开始移动时的力，再看导通后到触底前这一段的变化。同样标着重压力，可能一颗起步就紧，另一颗在末段才明显加重。把候选轴分别装到常用字母和修饰键上，试一次短促点按，再用小指按住组合键。若商家只列一个克数，先问它对应哪个位置，不能据此推断整段阻力。",
+    "claimIds": [
+      "switch-heavy-force"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-reset-hysteresis",
+    "category": "轴体",
+    "title": "同一个键要松到哪里才能再按，回差怎么看？",
+    "keywords": [
+      "回差",
+      "复位点",
+      "触发复位差",
+      "断开点",
+      "复位行程",
+      "hysteresis"
+    ],
+    "summary": "有的机械轴按下到某处会输入，松手时却要退过这个位置才算放开。两个位置之间的距离叫回差。连续点同一个键时，手指得先把键抬过复位点。",
+    "body": "看固定触发的机械轴曲线，先确认横轴从按键原位起算。假设下压到 2.0 mm 时接通，回升到距原位 1.6 mm 时断开，两点相差 0.4 mm。如果先按到 4.0 mm 的底部，回到断开点就得抬起 2.4 mm。回差只量两个点之间的距离。会随移动改变阈值的快速触发模式要另看设置。",
+    "claimIds": [
+      "switch-reset-hysteresis"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "wooting.io-rt",
+      "kl-switch-buying"
+    ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-early-bottomout",
+    "category": "轴体",
+    "title": "提前触底和提前触发是同一回事吗？",
+    "keywords": [
+      "提前触底",
+      "短触底",
+      "提早触底",
+      "触底提前",
+      "提前触发",
+      "触发后行程"
+    ],
+    "summary": "提前触底说的是手指较早就按到了底，提前触发说的是键盘较早认出了输入。想让按下去的最后一段短一些，可以用全程减去预行程，看看触发后还剩多少距离。",
+    "body": "把两颗固定触发的轴放在一起，假设它们都在下压 2.0 mm 时导通，一颗按到 3.5 mm 就停，另一颗到 4.0 mm 才停。前者在输入后还可下压 1.5 mm，后者能再走 2.0 mm。两者的输入位置相同。比较时要对齐起点和测量条件，若只列最大行程，算出的差值也不能当作单颗实测。",
+    "claimIds": [
+      "switch-early-bottomout"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-tactile-bump-pos",
+    "category": "轴体",
+    "title": "段落的起点、峰值和出字位置怎么对照？",
+    "keywords": [
+      "段落起点",
+      "段落峰位置",
+      "段落起止",
+      "段落靠前",
+      "中段段落",
+      "后段段落",
+      "段落和触发"
+    ],
+    "summary": "段落开始的位置决定手指先向下走多远才遇到明显阻力。越过这道坎之前，局部阻力最大的位置叫段落峰。键盘认出输入的地方是导通点。想确认越过小坎时有没有出字，要把这几个位置对起来看。",
+    "body": "先沿下压曲线找阻力开始明显增加的地方，再找局部最高点和紧跟着的低点，分别读出横轴上的毫米数。把导通标记放到同一条横轴上，就能看出输入发生在爬坡时还是越峰后。要是图上只有力度变化，没有导通标记，可以装机慢按观察出字时机，别把图上最高点直接当成电气触发点。",
+    "claimIds": [
+      "switch-tactile-bump-pos"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-switch-buying"
+    ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-return-tactile",
+    "category": "轴体",
+    "title": "松键时又感觉到一道坎，会多打一个字吗？",
+    "keywords": [
+      "回程过坎",
+      "回弹段落",
+      "松手段落",
+      "回程阻力",
+      "二次段落感",
+      "松键有段落"
+    ],
+    "summary": "段落轴往回弹时，手指可能再感觉到一次阻力变化。这是回程的手感。判断键盘有没有多输入一次，要看实际出现了几个字符，光凭指尖的两次反馈分辨不出。",
+    "body": "找一张标明移动方向的曲线，沿回程从底部往原位读，观察阻力变化和电路断开分别在哪里。再打开按键测试工具，短按一次，慢慢松回原位，核对按下和释放记录。若只有一次按下和一次释放，松手时的过坎感就不代表重复输入。长按会遇到系统自动重复，排查时先用短按验证。",
+    "claimIds": [
+      "switch-return-tactile"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-bottomout-feel",
+    "category": "轴体",
+    "title": "触底软硬能从最后的克数看出来吗？",
+    "keywords": [
+      "触底软硬",
+      "软触底",
+      "硬触底",
+      "触底手感",
+      "触底缓冲",
+      "触底生硬",
+      "硬触底和软触底",
+      "软硬触底"
+    ],
+    "summary": "触底软硬说的是手指抵达行程尽头时，感觉突然停住，还是还有一点缓冲。想找按到底不硌手的轴，除了末段需要的力，还要看哪里先碰到底、接触处有没有软垫。",
+    "body": "先看轴体剖面，找到下压时最先碰到壳体的部位，确认缓冲件装在下端还是只在松手时起作用。再把候选轴放到同一把键盘、同一键位上，用相同键帽分别轻按和正常敲击。即使标称触底力相近，有无软垫也可能改变最后一下的感觉。换到更容易弯曲的安装板上，手指感到的缓冲还可能来自整机。",
+    "claimIds": [
+      "switch-bottomout-feel"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-damping-pads",
+      "km-board"
+    ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-office-pick",
+    "category": "轴体",
+    "title": "办公室选轴，怎么兼顾轻声输入和按键确认感？",
+    "keywords": [
+      "办公选轴",
+      "办公室选轴",
+      "码字选轴",
+      "办公用轴",
+      "安静办公轴",
+      "会议打字"
+    ],
+    "summary": "在办公室选轴，可以先试一颗带缓冲的线性轴和一颗带缓冲的段落轴。前者按下时一路顺畅，后者靠指尖的小坎提醒你。两种都要试试连续输入时会不会习惯性重敲。",
+    "body": "如果经常一边开会一边记笔记，先排除专门发出点击声的款式。用平常的速度打同一段话，试试只靠手指的反馈能不能确认输入，再听松手回弹时有没有突出的声响。有些人更喜欢顺滑，有些人摸到段落就愿意收力。最后用实际办公的键盘复听，比较声级时要核对整机配置和测量距离。",
+    "claimIds": [
+      "switch-office-pick"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "cherry-silent-red",
+      "cherry-mx-honey",
+      "km-review"
+    ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-gaming-pick",
+    "category": "轴体",
+    "title": "游戏选轴，点按、长按和连按要分别试什么？",
+    "keywords": [
+      "游戏选轴",
+      "打游戏用什么轴",
+      "游戏用轴",
+      "电竞选轴",
+      "走位误触",
+      "游戏轴推荐"
+    ],
+    "summary": "打游戏选轴，可以照着最常用的动作来试。点一下技能键，看会不会误放。一直按住前进键，试试手指累不累。反复轻点同一个键，再看松开多少才能接上下一次。",
+    "body": "在相同键盘和游戏设置下，用候选轴轮换同一个键位。手指一碰就误放技能，可以对照起始阻力和触发深度。长按吃力时，比较保持按下所需的力。连点漏掉第二次，则先查固定触发轴的复位点。若打算靠快速触发缩短抬指距离，还要核对键盘和固件是否支持，单换短行程机械轴无法开启这项功能。",
+    "claimIds": [
+      "switch-gaming-pick"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "wooting.io-rt",
+      "km-board",
+      "kl-switch-buying"
+    ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-plate-cutout",
+    "category": "轴体",
+    "title": "轴脚能对上，为什么轴壳还卡在定位板开孔里？",
+    "keywords": [
+      "定位板开孔",
+      "轴孔尺寸",
+      "定位板轴孔",
+      "开孔过紧",
+      "轴孔太松",
+      "轴体卡板",
+      "轴装不平",
+      "轴壳尺寸"
+    ],
+    "summary": "有定位板的键盘装轴时，轴壳要嵌进板上的开孔，下方的轴脚也要插进电路板。若轴壳卡在半路，先查开孔大小、板厚和卡位，别靠按压键帽把轴硬塞进去。",
+    "body": "对照轴壳外形图和定位板图纸，用毫米核对开孔宽度、长度和四角形状，再看锁住板边的卡位能否完全扣上。断电后可取一颗确认兼容的轴比对，观察四边是否平齐。若换几颗轴都在同一处歪斜，先检查孔边和板子是否对齐。商家只写支持五脚时，仍要查对应轴壳的实装记录，孔位不能代替外形尺寸。",
+    "claimIds": [
+      "switch-plate-cutout"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "kl-switch-buying",
+      "kc-hot-swap"
+    ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-factory-batch",
+    "category": "轴体",
+    "title": "补买同款轴，怎么对照新旧批次的手感？",
+    "keywords": [
+      "轴体批次",
+      "新旧批次",
+      "补买同款轴",
+      "轴体抽检",
+      "批次差异",
+      "同批轴",
+      "留样对比",
+      "轴体一致性"
+    ],
+    "summary": "补买同款轴，留一颗没改过的旧样，和新到的几颗轮流装在同一键位上试。先比刚按下时的阻力、回弹和晃动，再看差异只出在个别轴，还是多颗都能感觉到。",
+    "body": "先拍下两批包装上的料号、生产批号和压力档，记清旧样使用多久、有没有拆润。尽量选未用过的留样，保持键帽和键盘不变，逐颗比较。若实测力度，还要对齐单位、按压速度、测量位置和样本数。旧样已磨合或只试过新包里的一颗时，先把观察到的差别记下来，暂时别归因于整批改模。",
+    "claimIds": [
+      "switch-factory-batch"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-version",
+      "kl-switch-films",
+      "kl-switch-wear"
+    ]
+  },
+  {
+    "sourceId": "km-switch",
+    "source": "docs/商品详细参数采集规范.md#§5.1",
+    "passageId": "switch-oem-manufacturers",
+    "category": "轴体",
+    "title": "两个品牌的定制轴由同一家代工，能当平替买吗？",
+    "keywords": [
+      "轴体代工",
+      "代工厂",
+      "同厂轴",
+      "同厂平替",
+      "轴体设计方",
+      "公模轴",
+      "定制轴代工",
+      "轴厂",
+      "OEM轴"
+    ],
+    "summary": "买定制轴时，品牌、负责设计的一方和生产轴体的工厂可能各有分工。即使来自同一家代工厂，也要对照模具、用料、弹簧和压力曲线再判断像不像。",
+    "body": "先看品牌的产品页和包装，分别找谁推出、谁设计、谁生产。只公布品牌时，别凭外壳颜色或相似的标记猜工厂。想买手感相近的替代款，可以把两份规格并排放好，从轴心、导轨和触底位置比到弹簧、润滑和同版曲线。即使工厂相同，品牌定制的细节也可能不同，最好拿几颗装在自己的键盘上再决定。",
+    "claimIds": [
+      "switch-oem-manufacturers"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-review"
+    ]
+  },
+  {
+    "sourceId": "km-version",
+    "source": "docs/商品详细参数采集规范.md#§1 版本如何拆分",
+    "passageId": "switch-bulk-vs-box",
+    "category": "轴体",
+    "title": "同款轴的散装和盒装，买之前怎么核对货品？",
+    "keywords": [
+      "散装轴",
+      "盒装轴",
+      "散装和盒装",
+      "拆盒分装",
+      "分装轴",
+      "原盒轴",
+      "散装避坑",
+      "整盒轴"
+    ],
+    "summary": "散装和盒装先看卖家交付哪一版、多少颗，能不能提供原包装标签。想补几颗轴，散装便于按需挑数量，但仅凭有没有盒子，判断不了轴的真伪和品质。",
+    "body": "问清散装是原厂散装还是店家拆盒分装，请卖家提供对应的料号、代际、力度档和来源凭证。若写着混批，确认能否按同一批次发货。对照盒装清单看看有没有附带配件，少件和到手坏轴分别怎么处理。收货时先核数量，抽查金属脚是否压弯、外壳有无损伤，保留标签和照片再装机。",
+    "claimIds": [
+      "switch-bulk-vs-box"
+    ],
+    "status": "published",
+    "revoked": false,
+    "simulated": false,
+    "supportingSourceIds": [
+      "km-switch",
+      "km-aftersales",
+      "km-review"
+    ]
   }
 ]

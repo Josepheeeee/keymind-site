@@ -224,3 +224,99 @@ page	passageId	question
 键盘	-	企业抬头的发票能补开吗？
 键帽	-	店铺券能和平台满减叠加吗？
 键盘	-	显卡风扇停转时怎么查看显存温度？
+轴体	switch-red-classic	第一次买机械键盘，经典红轴按起来中间有道坎吗
+轴体	switch-brown-classic	茶轴没听到咔嗒声，打字时还能摸到段落吗
+轴体	switch-blue-classic	青轴的咔嗒声从哪里来，没按到底也会响吗
+轴体	switch-black-heavy	樱桃黑轴比同系列的红色款更难按，键程也更长吗
+轴体	switch-silver-speed	樱桃银轴触发更早，是预行程更短还是操作力更小
+轴体	switch-light-force	轻手打字想试轻压力轴，怎么知道会不会老碰错键
+轴体	switch-mid-force	想从中等力度开始试，同系列的黄轴算中压力轴吗
+轴体	switch-heavy-force	我打字手重，买大克数的重压力轴还要试长按吗
+轴体	switch-reset-hysteresis	机械轴回差只有零点几毫米，按到底后抬这么多就能连点吗
+轴体	switch-early-bottomout	短轴程写着提前触底，也会跟着提前触发吗
+轴体	switch-full-travel	全行程轴是不是每次都要压满四毫米才有输入
+轴体	switch-tactile-bump-pos	段落靠前的轴，过了段落峰就一定出字了吗
+轴体	switch-return-tactile	段落轴松手又有一次回弹段落，算按了两次吗
+轴体	switch-force-tolerance	轴的力度公差写着正负十五克力，一包里最轻和最重的肯定差这么多吗
+轴体	switch-unit-gf-cn	克力和厘牛怎么换算，45 gf 的轴相当于多少 cN
+轴体	switch-bottomout-feel	硬触底和软触底只看触底力的大小就能分出来吗
+轴体	switch-silent-linear	把普通红款换成静音红之后，为什么按到底感觉变浅了
+轴体	switch-silent-tactile	想要茶轴那种小坎又怕响，静音段落会把反馈也消掉吗
+轴体	switch-silent-rail-damping	半静音轴只有上面的导轨消音垫，按到底还会响吗
+轴体	switch-office-pick	办公室选轴想安静又想知道按没按到，选哪种手感
+轴体	switch-gaming-pick	游戏选轴时长按走位和连续点技能，应该分别试什么
+轴体	switch-tester-guide	刚买的试轴器有好几十颗，该按什么顺序试轴
+轴体	switch-3pin-vs-5pin	五脚轴比三脚轴多出来的两根塑料定位柱有什么用
+轴体	switch-dustproof-wall	带防尘壁的轴心围墙会不会顶到旧键帽
+轴体	switch-box-structure	凯华 BOX 轴的内盒里放的是触片还是发声机构
+轴体	switch-stem-wobble	键帽推一下就左右摇，怎么区分轴心晃动和轴壳松动
+轴体	switch-long-pole	长杆轴一定是中柱触底吗，换个深底壳手感会变吗
+轴体	switch-dual-rail	双轨机械轴按键帽边缘也顺吗，买前怎么试
+轴体	switch-light-diffuser	轴上有导光柱和扩散片，能让整行字符亮得均匀吗
+轴体	switch-smd-vs-throughhole	写着支持 SMD 贴片灯的机械轴还能装双脚插灯吗
+轴体	switch-housing-latch	自己换上盖，怎么分清四脚扣和翼扣
+轴体	switch-leaf-contact	轴心斜脚怎么让两块金属触片接通
+轴体	switch-double-click	老是按一下出两个字，换颗轴能判断哪里坏了吗
+轴体	switch-lifespan-rating	轴体寿命标八千万次，用每天打字总数能算出用几年吗
+轴体	switch-ip-dustproof	防尘轴的介绍一处写 IP54 一处写 IP56，该认哪个
+轴体	switch-plate-cutout	定位板开孔太紧，轴脚明明对得上却装不平怎么办
+轴体	switch-orientation	换轴正反看哪里，为了让字更亮能把轴体反装吗
+轴体	switch-stem-tolerance	十字柱公差会撑裂键帽吗，装帽太紧怎么试
+轴体	switch-factory-batch	想补买同款轴，怎么抽检新旧批次的手感差异
+轴体	switch-oem-manufacturers	两款定制轴找的同一家代工厂，手感就会一样吗
+轴体	switch-bulk-vs-box	买散装轴和盒装轴要核对哪些信息，拆盒分装靠谱吗
+轴体	switch-bent-pins	金属脚弯了能用镊子掰直吗，什么情况要换备用轴
+轴体	switch-storage-care	多余的备用轴收纳需要防潮吗，怎么存才不会混批
+轴体	switch-breakin	新轴发涩要磨合多少次，跑轴一定能变顺吗
+轴体	switch-mat-pom	全 POM 轴和只用 POM 轴心的轴，哪个慢按更顺滑
+轴体	switch-mat-nylon-pa66	PA66 尼龙底壳写了玻纤增强，和普通尼龙底壳怎么比
+轴体	switch-mat-pa12	PA12 上盖和 PA12 底壳对回弹声的影响一样吗
+轴体	switch-mat-pc	透明轴盖一定是纯 PC 上盖吗，松手时会更脆吗
+轴体	switch-mat-upe	UPE 混料上盖和 UHMWPE 轴心按起来都很滑吗
+轴体	switch-mat-pok	POK 聚酮轴心按起来顺，长时间打字也一定省力吗
+轴体	switch-mat-ly	改性 LY 轴心和普通 LY 的配方相同吗，能混着补轴吗
+轴体	switch-mat-pbt	散轴规格写 PBT 上下壳，跟手指摸到的键帽打油有关吗
+轴体	switch-mat-tpe-silicone	静音轴用 TPE 软胶还是硅胶缓冲，哪个触底更软
+轴体	switch-spring-single	等距单段簧为什么越按越重，线性不该是每毫米都一样轻吗
+轴体	switch-spring-dual	双段和三段弹簧区别在哪，三段簧会有三个台阶吗
+轴体	switch-spring-progressive	变节距的渐进弹簧怎么从曲线看出后段增力
+轴体	switch-spring-length	20mm 弹簧的自由长度就等于键程吗，换到短行程轴里还一样重吗
+轴体	switch-spring-coating	金色弹簧是镀金防锈吗，镀金簧回弹会更有劲吗
+轴体	switch-spring-ping	松手有弹簧金属尾音，单独润簧消音还是直接换重簧
+轴体	switch-film-basics	轴间纸是贴在轴下面还是夹进外壳里，什么时候需要加
+轴体	switch-film-material	泡棉轴间纸和 PC 轴间纸厚度怎么挑，盖子扣不上怎么办
+轴体	switch-lube-grease-vs-oil	润轴油和润轴脂怎么选，袋润弹簧用 105 油还是 205g0
+轴体	switch-lube-parts	手润线性轴先润导轨还是轴心两侧，哪些地方别刷
+轴体	switch-lube-tactile-caution	段落轴手润时轴心凸脚也要刷吗，怕段落感变淡
+轴体	switch-lube-overlube	润完发黏还有积脂，轴体过润怎么处理
+轴体	switch-factory-lube-consistency	同一包轴有几颗偏涩，厂润不均还是漏润怎么抽检
+轴体	switch-opener-tools	双面开轴器用四爪还是两爪，能拿拔轴器代替吗
+轴体	he-vs-tmr	霍尔和 TMR 测位置有什么区别，传感器灵敏度越高越准吗
+轴体	he-temp-drift	运输温差大，出现磁轴温漂要怎么处理
+轴体	he-dual-rail-magnet	双轨磁轴是双传感器在测按键吗
+轴体	he-open-vs-closed-bottom	封底磁轴和开底磁轴比，键程一定更短、声音更闷吗
+轴体	he-compatible-list	换了第三方磁轴，驱动选轴时找不到对应型号怎么办
+轴体	he-mech-hybrid	只在 WASD 用磁轴，其余换成五脚机械轴，怎么确认能混装
+轴体	he-spring-swap	磁轴换弹簧能直接买同克数的普通弹簧吗
+轴体	he-lube-caution	磁轴厂润过了还有必要自己补润吗
+轴体	optical-analog	模拟光轴怎么靠透光量分辨轻按和深按
+轴体	optical-compat	矮光轴有挡光式和通光式，能直接互换吗
+轴体	optical-debounce	光轴零消抖是不是连按下到电脑响应的延迟也没了
+轴体	inductive-compat	电感轴键帽是MX十字口，普通机械轴座也能装吗
+轴体	ec-dome-weight	静电容分区配重和全键 45 克比，小指按的键会轻一些吗
+轴体	ec-conical-spring	静电容里的锥形弹簧和胶碗分别负责什么
+轴体	ec-silencing-ring	静电容消音环厚度怎么选，会缩短多少键程
+轴体	ec-sliders-keycaps	静电容换键帽要买十字滑块，空格也买同款吗
+轴体	ec-vs-mech	茶轴换静电容，胶碗段落感和原来一样吗
+轴体	lp-choc-v1	凯华 Choc 一代双孔矮轴能用 MBK 键帽吗
+轴体	lp-choc-v2	Choc 二代是十字矮轴，一代的双脚键帽还能接着用吗
+轴体	lp-mx-low	樱桃矮红轴和标准红轴比，手指按下去更省力吗
+轴体	lp-travel-feel	矮轴键程一样，为什么有的矮轴手感带段落
+轴体	scissor-vs-mech	剪刀脚和矮轴都很薄，剪刀脚也靠弹簧回弹吗
+轴体	membrane-dome	薄膜键盘有橡胶碗，怎么靠导电薄膜识别按键
+轴体	-	ZVX941Q 这款轴按下去要多少克？
+轴体	-	NXK782P 的轴能装在我的键盘上吗？
+轴体	-	昨天的订单能改收件地址吗？
+轴体	-	我这单轴体能寄到香港吗？
+轴体	-	退货签收后几天退款？
+轴体	-	投影仪的梯形校正在哪开？
