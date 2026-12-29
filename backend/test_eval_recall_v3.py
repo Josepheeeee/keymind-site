@@ -278,3 +278,83 @@ class CardTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(row["top10"], first["tracks"][name]["top10"])
             self.assertIsNone(row["degrade_reason"])
             self.assertEqual(len(row["checks"]), 2)
+
+    async def test_incremental_reuse_skips_unchanged_and_shortcircuits_new_rejection(self):
+        first = await bench._case(self.engine, self.snapshot, self.case, end_to_end=False)
+        stats = bench.Counter()
+        with (patch.object(self.engine.index.encoder, "encode", side_effect=AssertionError("不应重复编码")),
+              patch.object(self.engine.reranker, "rank", side_effect=AssertionError("不应重复重排"))):
+            reused = await bench._case(
+                self.engine, self.snapshot, self.case, end_to_end=False,
+                baseline_case=first, reuse_stats=stats,
+            )
+        self.assertEqual(stats["reused_all"], 1)
+        self.assertEqual(reused["tracks"]["B3+R"]["top10"], first["tracks"]["B3+R"]["top10"])
+        self.assertEqual(reused["tracks"]["B3+R"]["cache"], "reused")
+
+        # 仅重算 B3+R 时，复用 B0..B3，只触发一次重排。
+        rerank_calls = []
+        orig_rank = self.engine.reranker.rank
+
+        async def spy_rank(q, docs, top_n):
+            rerank_calls.append(len(docs))
+            return await orig_rank(q, docs, top_n)
+
+        stats2 = bench.Counter()
+        with patch.object(self.engine.reranker, "rank", side_effect=spy_rank):
+            re_r = await bench._case(
+                self.engine, self.snapshot, self.case, end_to_end=False,
+                baseline_case=first, recompute_rerank=True, reuse_stats=stats2,
+            )
+        self.assertEqual(stats2["reused_with_rerank"], 1)
+        self.assertEqual(len(rerank_calls), 1)
+        self.assertEqual(re_r["tracks"]["B1"]["cache"], "reused")
+
+        # 新被联合拒答拦截的空池在复用模式下直接置空且不调远程。
+        impossible = dict(self.case, expected_hard_constraints={"price_fen": {"max": 100}},
+                          relevant_versions=[], expect_reject=True)
+        fake_baseline = dict(first, plan={"hard_constraints": {"price_fen": {"max": 100}}, "soft_query_facets": ["清脆"]})
+        stats3 = bench.Counter()
+        with (patch.object(self.engine.index.encoder, "encode", side_effect=AssertionError("拒答不应编码")),
+              patch.object(self.engine.reranker, "rank", side_effect=AssertionError("拒答不应重排"))):
+            rejected = await bench._case(
+                self.engine, self.snapshot, impossible, end_to_end=False,
+                baseline_case=fake_baseline, reuse_stats=stats3,
+            )
+        self.assertEqual(stats3["rejected_shortcircuit"], 1)
+        for label in bench.TRACKS:
+            self.assertEqual(rejected["tracks"][label]["top10"], [])
+
+        # hard_constraints 变化时必须重算全部 5 路。
+        changed_baseline = dict(first, plan={"hard_constraints": {"connectivity": "wired_only"}})
+        stats4 = bench.Counter()
+        recomputed = await bench._case(
+            self.engine, self.snapshot, self.case, end_to_end=False,
+            baseline_case=changed_baseline, reuse_stats=stats4,
+        )
+        self.assertEqual(stats4["recomputed"], 1)
+        self.assertEqual(recomputed["tracks"]["B3+R"]["cache"], "memory")
+
+    async def test_cached_reranker_hits_on_identical_digest_and_hides_raw_text(self):
+        calls = []
+
+        class StubRanker:
+            model = "stub-rerank-v1"
+
+            async def rank(self, query, docs, top_n):
+                calls.append((query, tuple(docs), top_n))
+                return list(reversed(range(len(docs))))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache_file = Path(tmp) / "rerank_cache.sqlite3"
+            cached = bench._CachedReranker(StubRanker(), cache_file)
+            first = await cached.rank("静音办公", ["文档A", "文档B"], 2)
+            second = await cached.rank("静音办公", ["文档A", "文档B"], 2)
+            third = await cached.rank("静音办公", ["文档A", "文档C"], 2)
+            self.assertEqual(first, [1, 0])
+            self.assertEqual(second, [1, 0])
+            self.assertEqual(third, [1, 0])
+            self.assertEqual((cached.hits, cached.misses, len(calls)), (1, 2, 2))
+            raw = cache_file.read_bytes()
+            self.assertNotIn("静音办公".encode(), raw)
+            self.assertNotIn("文档A".encode(), raw)

@@ -17,6 +17,7 @@ from backend.experimental_v3.ingest import ingest_product
 from backend.experimental_v3.normalize import Normalizer
 from backend.experimental_v3.recall import (
     AttributeSchemaRetriever, ProductRecallEngine, QueryParser, QueryPlan,
+    compact_rerank_doc,
 )
 from backend.experimental_v3.schema import Field, KEYBOARD_SCHEMA, create_schema, register_schema
 from backend.experimental_v3.store import save_model, save_version
@@ -724,6 +725,67 @@ class RecallTests(CatalogCase):
         self.assertEqual(result.results[0]["switch_name_norm"], "紫薇轴")
         self.assertAlmostEqual(result.results[1]["scores"]["vector"], 2 ** -0.5)
         self.assertEqual(calls, ["mock", "mock"])
+
+    async def test_compact_rerank_doc_is_category_agnostic_bounded_and_deduplicated(self):
+        structured = (
+            "mouse 示例 轻量化无线鼠标 白色版\n"
+            "最高分辨率 (dpi_max): 26000dpi\n"
+            "重量 (weight_g): 52g\n"
+            "握法 (grip_style): 抓握"
+        )
+        filler = "\n".join(f"补充参数{i}: 常规数值{i}，细节描述文本重复占用空间" for i in range(120))
+        longtail = (
+            filler
+            + "\n[pros]\n微动清脆跟手，趴握抓握都稳\n微动清脆跟手，趴握抓握都稳\n"
+            + "[competitor_or_noise]\n竞品毒蝰外壳更滑不推荐\n"
+            + "[battery]\n满电连续办公可用两周不断联\n"
+        )
+        compact = compact_rerank_doc(structured, longtail, "微动清脆 续航", max_chars=500)
+        self.assertLessEqual(len(compact), 500)
+        self.assertTrue(compact.startswith("mouse 示例 轻量化无线鼠标 白色版"))
+        self.assertIn("52g", compact)
+        self.assertIn("微动清脆跟手", compact)
+        self.assertEqual(compact.count("微动清脆跟手"), 1)
+        self.assertNotIn("竞品毒蝰", compact)
+
+    async def test_configurable_rerank_window_and_compact_payload(self):
+        for i in range(15):
+            long_quote = "重复评测长段描述" * 200
+            self.ingest(
+                f"BIG{i}", "399", "无线",
+                block("甲", spec("价格", "399元"), spec("连接方式", "无线"),
+                      spec("长尾备注", f"清脆麻将音 {long_quote}")),
+            )
+        engine = self.engine(rerank_top_k=10, rerank_max_chars=500)
+        result = await engine.recall("500以内，无线，麻将音", "keyboard", mode="hybrid_rerank", top_k=10)
+        self.assertFalse(result.degraded)
+        self.assertEqual(len(self.ranker.calls[-1][1]), 10)
+        self.assertEqual(self.ranker.calls[-1][2], 10)
+        self.assertTrue(all(len(doc) <= 500 for doc in self.ranker.calls[-1][1]))
+        with self.assertRaises(ValueError):
+            self.engine(rerank_top_k=0)
+        with self.assertRaises(ValueError):
+            self.engine(rerank_max_chars=-1)
+
+    async def test_bm25_caches_doc_tokens_without_changing_scores(self):
+        from backend.experimental_v3 import recall as recall_mod
+
+        engine = self.engine()
+        plan = QueryPlan("500以内，无线，麻将音", "keyboard", {"price_fen": {"max": 50000}}, ["麻将音"])
+        first = engine.recall_sync(plan, mode="bm25", top_k=10)
+        calls = []
+        orig = recall_mod.tokens
+
+        def spy(text):
+            calls.append(text)
+            return orig(text)
+
+        with patch.object(recall_mod, "tokens", side_effect=spy):
+            second = engine.recall_sync(plan, mode="bm25", top_k=10)
+        self.assertEqual([r["version_id"] for r in first.results], [r["version_id"] for r in second.results])
+        self.assertEqual([r["scores"]["bm25"] for r in first.results], [r["scores"]["bm25"] for r in second.results])
+        # 第二次仅对查询词及解释摘录分词，不再对完整搜索文档分词。
+        self.assertFalse(any("keyboard 示例" in text for text in calls))
 
 
 CATALOG = Path(__file__).resolve().parents[1] / ".local/experimental_v3/catalog_v3.db"

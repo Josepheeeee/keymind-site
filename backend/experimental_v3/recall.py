@@ -2,9 +2,10 @@
 
 import asyncio
 import json
+import re
 import sqlite3
 import time
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from contextlib import closing
 from dataclasses import dataclass, field
 from itertools import combinations
@@ -19,7 +20,14 @@ from backend.infrastructure.retrieval import Embeddings, Reranker, rrf_fuse, tok
 from .normalize import compact
 from .query import AttributeSchemaRetriever, QueryParser, QueryPlan
 
-__all__ = ["AttributeSchemaRetriever", "QueryParser", "QueryPlan", "ProductRecallEngine", "RecallResponse"]
+__all__ = [
+    "AttributeSchemaRetriever",
+    "QueryParser",
+    "QueryPlan",
+    "ProductRecallEngine",
+    "RecallResponse",
+    "compact_rerank_doc",
+]
 
 _LOCAL = Path(__file__).resolve().parents[2] / ".local/experimental_v3"
 _MODES = ("rule", "bm25", "vector", "hybrid", "hybrid_rerank")
@@ -50,14 +58,113 @@ class RecallResponse:
     results: list[dict]
 
 
+@dataclass(frozen=True)
+class _DocEntry:
+    structured: str
+    longtail: str
+    full: str
+    digest: str
+    tokens: tuple[str, ...]
+
+
 @dataclass
 class _Candidate:
     card: dict
     missing: list[str]
     attributes: list[dict]
     doc: str = ""
+    structured: str = ""
+    longtail: str = ""
     digest: str = ""
+    doc_tokens: tuple[str, ...] = ()
     scores: dict = field(default_factory=lambda: dict.fromkeys(("bm25", "vector", "rrf", "rerank", "final")))
+
+
+_CANONICAL_SUFFIX = re.compile(r"\s*\([a-z0-9_]+\)\s*:")
+_FACET_HEADER = re.compile(r"^\[([a-zA-Z0-9_]+)\]$")
+
+
+def compact_rerank_doc(structured: str, longtail: str, query_text: str = "", *, max_chars: int = 500) -> str:
+    """构造品类无关的紧凑重排文本：保留身份头、核心规范参数与按查询相关的去重评价片段。"""
+    if max_chars <= 0:
+        return "\n".join(part for part in (structured, longtail) if part).strip()
+
+    s_lines = [line.strip() for line in (structured or "").splitlines() if line.strip()]
+    header = s_lines[0] if s_lines else ""
+    core_items = [_CANONICAL_SUFFIX.sub(":", line, count=1).replace(": ", ":") for line in s_lines[1:]]
+
+    # 从长尾与口碑中提取去重片段，跳过噪声区块；按查询词命中优先，其次保留口碑评价。
+    snippets: list[tuple[bool, str, int]] = []
+    seen: set[str] = set()
+    facet = None
+    for idx, raw in enumerate((longtail or "").splitlines()):
+        line = raw.strip()
+        if not line:
+            continue
+        if match := _FACET_HEADER.match(line):
+            facet = match.group(1)
+            continue
+        if facet == "competitor_or_noise":
+            continue
+        norm = " ".join(line.split())
+        if norm in seen:
+            continue
+        seen.add(norm)
+        snippets.append((facet is not None, norm, idx))
+
+    parts: list[str] = []
+    used = 0
+    if header:
+        head = header[:max_chars]
+        parts.append(head)
+        used = len(head)
+
+    if core_items and used + 2 < max_chars:
+        # 核心规范参数上限约占预算一半，避免宽表挤掉评价片段。
+        core_budget = max_chars - used - 1 if not snippets else min(max_chars - used - 1, max(120, int(max_chars * 0.52)))
+        core_buf: list[str] = []
+        core_len = 0
+        for item in core_items:
+            sep = 1 if core_buf else 0
+            if core_len + sep + len(item) > core_budget:
+                if not core_buf and core_budget >= 16:
+                    core_buf.append(item[:core_budget])
+                    core_len = len(core_buf[0])
+                break
+            core_buf.append(item)
+            core_len += sep + len(item)
+        if core_buf:
+            core_line = "；".join(core_buf)
+            parts.append(core_line)
+            used += 1 + len(core_line)
+
+    if snippets and used + 2 < max_chars:
+        query_terms = set(tokens(query_text)) if query_text else set()
+        if query_terms:
+            ranked = sorted(
+                snippets,
+                key=lambda item: (
+                    -len(query_terms.intersection(tokens(item[1]))),
+                    0 if item[0] else 1,
+                    item[2],
+                ),
+            )
+        else:
+            ranked = sorted(snippets, key=lambda item: (0 if item[0] else 1, item[2]))
+        for _, snippet, _ in ranked:
+            remaining = max_chars - used - 1
+            if remaining < 12:
+                break
+            piece = snippet if len(snippet) <= remaining else snippet[:remaining].rstrip()
+            if not piece:
+                continue
+            parts.append(piece)
+            used += 1 + len(piece)
+
+    result = "\n".join(parts)
+    if not result:
+        return (structured or longtail or "")[:max_chars]
+    return result[:max_chars]
 
 
 def _constraints(raw):
@@ -250,12 +357,25 @@ def _explain(db, item, terms):
                 matched_evidence=dict(attributes=item.attributes, narratives=snippets))
 
 
-def _lexical(pool, text):
-    corpus = [tokens(item.doc) for item in pool.values()]
+def _lexical(pool, text, bm25_cache=None):
+    corpus = [item.doc_tokens or tuple(tokens(item.doc)) for item in pool.values()]
     query = tokens(text)
     terms = set(query)
     # 小池中高频词 IDF 可能为负，两篇中各自独有的词 IDF 为零。同分看实际命中量。
-    scores = BM25Okapi(corpus, epsilon=0).get_scores(query) if any(corpus) else [0.] * len(pool)
+    if any(corpus):
+        cache_key = tuple((key, item.digest) for key, item in pool.items()) if bm25_cache is not None else None
+        index = bm25_cache.get(cache_key) if cache_key is not None else None
+        if index is None:
+            index = BM25Okapi(corpus, epsilon=0)
+            if cache_key is not None:
+                bm25_cache[cache_key] = index
+                if len(bm25_cache) > 16:
+                    bm25_cache.popitem(last=False)
+        else:
+            bm25_cache.move_to_end(cache_key)
+        scores = index.get_scores(query)
+    else:
+        scores = [0.] * len(pool)
     overlap = {}
     for (key, item), words, score in zip(pool.items(), corpus, scores, strict=True):
         item.scores["bm25"] = float(score)
@@ -369,7 +489,12 @@ class ProductRecallEngine:
                  encoder: Encoder | None = None, reranker: Ranker | None = None,
                  model_name: str | None = None, cache_path=_LOCAL / "embeddings_cache.sqlite3",
                  parser: QueryParser | None = None, live=False, lenient_unknown_pass=True,
-                 joint_feasibility: bool = False, vector_timeout=30., rerank_timeout=1.5):
+                 joint_feasibility: bool = False, vector_timeout=30., rerank_timeout=1.5,
+                 rerank_top_k: int = 20, rerank_max_chars: int = 500):
+        if type(rerank_top_k) is not int or rerank_top_k < 1:
+            raise ValueError("rerank_top_k 必须为正整数")
+        if type(rerank_max_chars) is not int or rerank_max_chars < 0:
+            raise ValueError("rerank_max_chars 必须为非负整数")
         self._owns_db = not isinstance(db, sqlite3.Connection)
         self.db = sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True) if self._owns_db else db
         self._owned = []
@@ -391,6 +516,11 @@ class ProductRecallEngine:
         self.joint_feasibility = joint_feasibility
         self.vector_timeout = vector_timeout
         self.rerank_timeout = rerank_timeout
+        self.rerank_top_k = rerank_top_k
+        self.rerank_max_chars = rerank_max_chars
+        self._category_docs: dict[str, dict[str, _DocEntry]] = {}
+        self._doc_by_digest: dict[str, _DocEntry] = {}
+        self._bm25_cache: OrderedDict[tuple, BM25Okapi] = OrderedDict()
 
     async def aclose(self):
         if self._owns_db:
@@ -398,20 +528,79 @@ class ProductRecallEngine:
         for client in self._owned:
             await client.aclose()
 
+    def _load_category_docs(self, category: str) -> dict[str, _DocEntry]:
+        cached = self._category_docs.get(category)
+        if cached is not None:
+            return cached
+        entries: dict[str, _DocEntry] = {}
+        for key, structured, longtail, full, digest in self.db.execute("""
+                SELECT version_id,doc_structured_text,doc_longtail_text,doc_full_text,doc_sha256
+                FROM version_search_docs JOIN product_versions USING(version_id)
+                WHERE category=?""", (category,)):
+            entry = self._doc_by_digest.get(digest)
+            if entry is None:
+                entry = _DocEntry(structured or "", longtail or "", full or "", digest or "",
+                                  tuple(tokens(full or "")))
+                if digest:
+                    self._doc_by_digest[digest] = entry
+            entries[key] = entry
+        self._category_docs[category] = entries
+        return entries
+
+    def _populate_docs(self, category: str, pool: dict[str, _Candidate]):
+        if self._owns_db:
+            entries = self._load_category_docs(category)
+            for key, item in pool.items():
+                if entry := entries.get(key):
+                    item.doc = entry.full
+                    item.structured = entry.structured
+                    item.longtail = entry.longtail
+                    item.digest = entry.digest
+                    item.doc_tokens = entry.tokens
+            return
+        missing: list[str] = []
+        for key, digest in self.db.execute("""
+                SELECT version_id,doc_sha256 FROM version_search_docs
+                WHERE version_id IN (SELECT value FROM json_each(?))""", (json.dumps(list(pool)),)):
+            entry = self._doc_by_digest.get(digest)
+            if entry is None:
+                missing.append(key)
+            else:
+                item = pool[key]
+                item.doc = entry.full
+                item.structured = entry.structured
+                item.longtail = entry.longtail
+                item.digest = entry.digest
+                item.doc_tokens = entry.tokens
+        if not missing:
+            return
+        for key, structured, longtail, full, digest in self.db.execute("""
+                SELECT version_id,doc_structured_text,doc_longtail_text,doc_full_text,doc_sha256
+                FROM version_search_docs
+                WHERE version_id IN (SELECT value FROM json_each(?))""", (json.dumps(missing),)):
+            entry = self._doc_by_digest.get(digest)
+            if entry is None:
+                entry = _DocEntry(structured or "", longtail or "", full or "", digest or "",
+                                  tuple(tokens(full or "")))
+                if digest:
+                    self._doc_by_digest[digest] = entry
+            item = pool[key]
+            item.doc = entry.full
+            item.structured = entry.structured
+            item.longtail = entry.longtail
+            item.digest = entry.digest
+            item.doc_tokens = entry.tokens
+
     def _prepare(self, plan, mode, lenient_unknown_pass, joint_feasibility):
         lenient = self.lenient if lenient_unknown_pass is None else lenient_unknown_pass
         joint = self.joint_feasibility if joint_feasibility is None else joint_feasibility
         checked, pool = _filter(self.db, plan, lenient, joint)
         text = " ".join(plan.soft_query_facets).strip() or plan.raw_query
         if pool and mode != "rule":
-            for key, doc, digest in self.db.execute("""
-                    SELECT version_id,doc_full_text,doc_sha256 FROM version_search_docs
-                    WHERE version_id IN (SELECT value FROM json_each(?))""", (json.dumps(list(pool)),)):
-                pool[key].doc, pool[key].digest = doc, digest
+            self._populate_docs(plan.category, pool)
         return checked, pool, text
 
-    @staticmethod
-    def _semantic_order(pool, text, mode):
+    def _semantic_order(self, pool, text, mode):
         if not pool or mode == "rule":
             return list(pool)
 
@@ -420,7 +609,7 @@ class ProductRecallEngine:
 
         if mode == "vector":
             return sorted(pool, key=vector, reverse=True)
-        overlap = _lexical(pool, text)
+        overlap = _lexical(pool, text, self._bm25_cache)
 
         def lexical(key):
             return pool[key].scores["bm25"], overlap[key]
@@ -485,10 +674,15 @@ class ProductRecallEngine:
         order = self._order(pool, text, "bm25" if reason else mode)
         # 稳定分层，先分配重排名额，重排后仍只允许同一缺失数内部换位。
         if order and mode == "hybrid_rerank" and not reason:
-            head = order[:20]
+            head = order[:self.rerank_top_k]
+            documents = [
+                compact_rerank_doc(pool[k].structured, pool[k].longtail, text, max_chars=self.rerank_max_chars)
+                if self.rerank_max_chars > 0 else pool[k].doc
+                for k in head
+            ]
             try:
                 async with asyncio.timeout(self.rerank_timeout):
-                    indices = await _rerank(self.reranker, text, [pool[k].doc for k in head])
+                    indices = await _rerank(self.reranker, text, documents)
                 reranked = [head[i] for i in indices]
                 _ordinal_scores(reranked, pool, "rerank")
                 order[:len(head)] = sorted(reranked, key=lambda key: len(pool[key].missing))

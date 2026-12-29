@@ -22,7 +22,7 @@ from backend.infrastructure.retrieval import Embeddings, Reranker, tokens
 from evals.product_recall import check_ood_leakage as ood
 
 from .query import QueryPlan
-from .recall import ProductRecallEngine
+from .recall import ProductRecallEngine, _rerank
 
 
 TRACKS = {"B0": "rule", "B1": "bm25", "B2": "vector", "B3": "hybrid", "B3+R": "hybrid_rerank"}
@@ -87,6 +87,59 @@ class _MeasuredEncoder:
         return await self.client.encode(texts)
 
 
+class _CachedReranker:
+    """评测层可选重排盘缓存：以 (model, query_sha256, docs_sha256, top_n) 为键，仅缓存已验成功的排列。"""
+
+    def __init__(self, ranker, cache_path: Path):
+        self.ranker = ranker
+        self.model = getattr(ranker, "model", None) or getattr(ranker, "model_name", None) or type(ranker).__name__
+        self.path = Path(cache_path)
+        self.hits = 0
+        self.misses = 0
+
+    @staticmethod
+    def _key(query: str, documents: list[str], top_n: int) -> tuple[str, str]:
+        q_hash = hashlib.sha256(query.encode("utf-8")).hexdigest()
+        doc_digests = [hashlib.sha256(doc.encode("utf-8")).hexdigest() for doc in documents]
+        d_hash = hashlib.sha256(json.dumps({"top_n": top_n, "docs": doc_digests}, separators=(",", ":")).encode("utf-8")).hexdigest()
+        return q_hash, d_hash
+
+    def _lookup(self, q_hash: str, d_hash: str) -> list[int] | None:
+        if not self.path.exists():
+            return None
+        with closing(sqlite3.connect(self.path)) as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS rerank_cache(
+                model TEXT, query_sha256 TEXT, docs_sha256 TEXT, order_json TEXT NOT NULL,
+                PRIMARY KEY(model,query_sha256,docs_sha256))""")
+            row = db.execute(
+                "SELECT order_json FROM rerank_cache WHERE model=? AND query_sha256=? AND docs_sha256=?",
+                (self.model, q_hash, d_hash),
+            ).fetchone()
+            return json.loads(row[0]) if row else None
+
+    def _store(self, q_hash: str, d_hash: str, order: list[int]) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS rerank_cache(
+                model TEXT, query_sha256 TEXT, docs_sha256 TEXT, order_json TEXT NOT NULL,
+                PRIMARY KEY(model,query_sha256,docs_sha256))""")
+            db.execute(
+                "INSERT OR REPLACE INTO rerank_cache VALUES (?,?,?,?)",
+                (self.model, q_hash, d_hash, json.dumps(order, separators=(",", ":"))),
+            )
+
+    async def rank(self, query: str, documents: list[str], top_n: int) -> list[int]:
+        q_hash, d_hash = self._key(query, documents, top_n)
+        cached = await asyncio.to_thread(self._lookup, q_hash, d_hash)
+        if cached is not None:
+            self.hits += 1
+            return cached
+        self.misses += 1
+        order = await _rerank(self.ranker, query, documents)
+        await asyncio.to_thread(self._store, q_hash, d_hash, order)
+        return order
+
+
 def ranking_metrics(ranked: list[str], grades: dict[str, int]) -> dict:
     """单题多正例 Recall，MRR 截至第十位，重复卡只在首次出现处计分。"""
     if not grades:
@@ -143,7 +196,27 @@ def inspect_card(snapshot, case, card, actual_constraints=None):
                 actual_needs_warning=bool(actual or lenient), actual_annotated=complete(actual))
 
 
-async def _case(engine, snapshot, case, end_to_end, live_encoder=None):
+def _load_baseline(path: Path | None) -> dict[str, dict]:
+    if path is None:
+        return {}
+    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    cases = payload.get("cases")
+    if not isinstance(cases, list):
+        raise ValueError(f"基线报告缺少 cases 列表：{path}")
+    return {row["case_id"]: row for row in cases if isinstance(row, dict) and "case_id" in row}
+
+
+def _reusable_track(row: dict, elapsed_delta: float = 0.0) -> dict:
+    copied = dict(row)
+    copied["cache"] = "reused"
+    if elapsed_delta:
+        copied["latency_ms"] = float(copied.get("latency_ms", 0.0)) + elapsed_delta
+    return copied
+
+
+async def _case(engine, snapshot, case, end_to_end, live_encoder=None, *,
+                baseline_case: dict | None = None, recompute_rerank: bool = False,
+                reuse_stats: Counter | None = None):
     query, expected = case["query"], case["expected_hard_constraints"]
     elapsed = 0.
     if end_to_end:
@@ -152,8 +225,62 @@ async def _case(engine, snapshot, case, end_to_end, live_encoder=None):
         elapsed = (time.perf_counter() - start) * 1000
     else:
         plan = QueryPlan(query, "keyboard", expected, [query])
-    tracks = {}
     grades = {row["version_id"]: row["grade"] for row in case["relevant_versions"]}
+
+    if baseline_case is not None:
+        prev_plan = baseline_case.get("plan") or {}
+        same_constraints = prev_plan.get("hard_constraints") == plan.hard_constraints
+        if same_constraints:
+            b0 = await engine.recall(plan, mode="rule", top_k=10)
+            if not b0.results:
+                # 联合拒答新拦截的空池，无需再调用向量或重排。
+                tracks = {
+                    label: dict(
+                        top10=[], checks=[], latency_ms=b0.latency_ms + elapsed,
+                        degrade_reason=None, cache=None, checked=b0.checked,
+                        confirmed=b0.hard_matched_total, unknown=b0.unknown_passed_total,
+                        **ranking_metrics([], grades),
+                    )
+                    for label in TRACKS
+                }
+                if reuse_stats is not None:
+                    reuse_stats["rejected_shortcircuit"] += 1
+                return dict(case, plan=asdict(plan), parser_ms=elapsed, tracks=tracks,
+                            parser_exact=plan.hard_constraints == expected if end_to_end else None)
+            prev_tracks = baseline_case.get("tracks") or {}
+            if set(TRACKS).issubset(prev_tracks):
+                if not recompute_rerank:
+                    tracks = {label: _reusable_track(prev_tracks[label]) for label in TRACKS}
+                    if reuse_stats is not None:
+                        reuse_stats["reused_all"] += 1
+                    return dict(case, plan=asdict(plan), parser_ms=elapsed, tracks=tracks,
+                                parser_exact=plan.hard_constraints == expected if end_to_end else None)
+                tracks = {label: _reusable_track(prev_tracks[label]) for label in TRACKS if label != "B3+R"}
+                if live_encoder:
+                    live_encoder.calls = 0
+                response = await engine.recall(plan, mode="hybrid_rerank", top_k=10)
+                cache = None
+                if response.results:
+                    if not live_encoder:
+                        cache = "memory"
+                    elif not (response.degrade_reason or "").startswith("vector_"):
+                        cache = "cold" if live_encoder.calls > 1 else "disk"
+                top10 = [card["version_id"] for card in response.results]
+                checks = [inspect_card(snapshot, case, card, plan.hard_constraints) for card in response.results]
+                tracks["B3+R"] = dict(
+                    top10=top10, checks=checks, latency_ms=response.latency_ms + elapsed,
+                    degrade_reason=response.degrade_reason, cache=cache, checked=response.checked,
+                    confirmed=response.hard_matched_total, unknown=response.unknown_passed_total,
+                    **ranking_metrics(top10, grades),
+                )
+                if reuse_stats is not None:
+                    reuse_stats["reused_with_rerank"] += 1
+                return dict(case, plan=asdict(plan), parser_ms=elapsed, tracks=tracks,
+                            parser_exact=plan.hard_constraints == expected if end_to_end else None)
+
+    if reuse_stats is not None:
+        reuse_stats["recomputed"] += 1
+    tracks = {}
     for label, mode in TRACKS.items():
         if live_encoder:
             live_encoder.calls = 0
@@ -197,7 +324,7 @@ def summarize(cases, label):
         metrics[prefix + "annotated"] = annotated
         metrics[prefix + "annotation_rate"] = annotated / len(unknown) if unknown else None
     cache = {}
-    for state in ("cold", "disk", "memory"):
+    for state in ("cold", "disk", "memory", "reused"):
         selected = [r for r in rows if r["cache"] == state]
         if selected:
             cache[state] = dict(count=len(selected), **_timings(selected))
@@ -214,21 +341,42 @@ def _connect(path):
     return sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
 
 
-async def _batch(path, cases, end_to_end, encoder):
-    engine = ProductRecallEngine(path, encoder=encoder, reranker=OfflineReranker(),
-                                 cache_path=None, joint_feasibility=True)
+async def _batch(path, cases, end_to_end, encoder, *, rerank_top_k=10, rerank_max_chars=500,
+                 baseline=None, recompute_rerank=False, rerank_cache=None):
+    ranker = OfflineReranker()
+    if rerank_cache is not None:
+        ranker = _CachedReranker(ranker, rerank_cache)
+    engine = ProductRecallEngine(path, encoder=encoder, reranker=ranker,
+                                 cache_path=None, joint_feasibility=True,
+                                 rerank_top_k=rerank_top_k, rerank_max_chars=rerank_max_chars)
     try:
         snapshot = ood.Snapshot(engine.db)
-        return [await _case(engine, snapshot, case, end_to_end) for case in cases]
+        baseline = baseline or {}
+        return [
+            await _case(
+                engine, snapshot, case, end_to_end,
+                baseline_case=baseline.get(case["case_id"]),
+                recompute_rerank=recompute_rerank,
+            )
+            for case in cases
+        ]
     finally:
         await engine.aclose()
 
 
 def _offline_batch(args):
-    return asyncio.run(_batch(*args))
+    path, cases, end_to_end, encoder, rerank_top_k, rerank_max_chars, baseline, recompute_rerank, rerank_cache = args
+    return asyncio.run(
+        _batch(
+            path, cases, end_to_end, encoder,
+            rerank_top_k=rerank_top_k, rerank_max_chars=rerank_max_chars,
+            baseline=baseline, recompute_rerank=recompute_rerank, rerank_cache=rerank_cache,
+        )
+    )
 
 
-async def _live(path, cases, end_to_end, metadata):
+async def _live(path, cases, end_to_end, metadata, *, rerank_top_k=10, rerank_max_chars=500,
+                baseline=None, recompute_rerank=False, rerank_cache=None):
     load_config()
     async with AsyncExitStack() as stack:
         client = Embeddings.configured()
@@ -242,20 +390,42 @@ async def _live(path, cases, end_to_end, metadata):
         if not ranker:
             raise ValueError("缺少真实重排配置，未进行真实评测")
         stack.push_async_callback(ranker.aclose)
+        effective_ranker = _CachedReranker(ranker, rerank_cache) if rerank_cache is not None else ranker
         encoder = _MeasuredEncoder(client)
-        engine = ProductRecallEngine(path, live=True, encoder=encoder, reranker=ranker,
-                                     cache_path=LOCAL / "embeddings_cache.sqlite3", joint_feasibility=True)
+        engine = ProductRecallEngine(path, live=True, encoder=encoder, reranker=effective_ranker,
+                                     cache_path=LOCAL / "embeddings_cache.sqlite3", joint_feasibility=True,
+                                     rerank_top_k=rerank_top_k, rerank_max_chars=rerank_max_chars)
         stack.push_async_callback(engine.aclose)
         preview = engine.parser.preview
         metadata.update(encoder=client.model, reranker=ranker.model,
+                        rerank_top_k=rerank_top_k, rerank_max_chars=rerank_max_chars,
+                        rerank_cache=str(rerank_cache) if rerank_cache is not None else None,
                         parser=preview.model if end_to_end and preview.key and preview.model else None)
         snapshot = ood.Snapshot(engine.db)
-        return [await _case(engine, snapshot, case, end_to_end, encoder) for case in cases]
+        baseline = baseline or {}
+        reuse_stats = Counter()
+        rows = [
+            await _case(
+                engine, snapshot, case, end_to_end, encoder,
+                baseline_case=baseline.get(case["case_id"]),
+                recompute_rerank=recompute_rerank,
+                reuse_stats=reuse_stats,
+            )
+            for case in cases
+        ]
+        if baseline:
+            metadata["reuse"] = dict(reuse_stats)
+        if isinstance(effective_ranker, _CachedReranker):
+            metadata["rerank_cache_stats"] = dict(hits=effective_ranker.hits, misses=effective_ranker.misses)
+        return rows
 
 
-def evaluate(path, split="all", *, live=False, end_to_end=False, workers=3):
+def evaluate(path, split="all", *, live=False, end_to_end=False, workers=3,
+             rerank_top_k=10, rerank_max_chars=500, reuse_from: Path | None = None,
+             recompute_rerank: bool = False, rerank_cache: Path | None = None):
     """预检整个冻结集。按题并行时每进程保留独立只读连接，同一题五路串行。"""
     splits = ("dev", "blind_test") if split == "all" else (split,)
+    baseline = _load_baseline(reuse_from)
     with closing(_connect(path)) as db:
         audit = ood.audit(db)
         cases = []
@@ -269,6 +439,10 @@ def evaluate(path, split="all", *, live=False, end_to_end=False, workers=3):
                         engine_sha256_lf=audit["engine_sha256_lf"],
                         engine_matches_frozen_stage2a=audit["engine_matches_frozen_stage2a"],
                         plan="end_to_end_parse" if end_to_end else "use_expected_plan",
+                        rerank_top_k=rerank_top_k, rerank_max_chars=rerank_max_chars,
+                        reuse_from=str(reuse_from) if reuse_from else None,
+                        recompute_rerank=bool(recompute_rerank),
+                        rerank_cache=str(rerank_cache) if rerank_cache else None,
                         workers=1 if live else workers)
         if not live:
             start = time.perf_counter()
@@ -279,11 +453,27 @@ def evaluate(path, split="all", *, live=False, end_to_end=False, workers=3):
                             reranker="OfflineReranker (weighted overlap)",
                             fit_ms=(time.perf_counter() - start) * 1000)
     if live:
-        results = asyncio.run(_live(path, cases, end_to_end, metadata))
+        results = asyncio.run(
+            _live(
+                path, cases, end_to_end, metadata,
+                rerank_top_k=rerank_top_k, rerank_max_chars=rerank_max_chars,
+                baseline=baseline, recompute_rerank=recompute_rerank, rerank_cache=rerank_cache,
+            )
+        )
     elif workers == 1:
-        results = asyncio.run(_batch(path, cases, end_to_end, encoder))
+        results = asyncio.run(
+            _batch(
+                path, cases, end_to_end, encoder,
+                rerank_top_k=rerank_top_k, rerank_max_chars=rerank_max_chars,
+                baseline=baseline, recompute_rerank=recompute_rerank, rerank_cache=rerank_cache,
+            )
+        )
     else:
-        batches = [(path, cases[i::workers], end_to_end, encoder) for i in range(workers)]
+        batches = [
+            (path, cases[i::workers], end_to_end, encoder, rerank_top_k, rerank_max_chars,
+             baseline, recompute_rerank, rerank_cache)
+            for i in range(workers)
+        ]
         with ProcessPoolExecutor(max_workers=workers) as executor:
             by_id = {r["case_id"]: r for batch in executor.map(_offline_batch, batches) for r in batch}
         results = [by_id[c["case_id"]] for c in cases]
@@ -330,18 +520,32 @@ def main(argv=None):
     plans.add_argument("--use-expected-plan", action="store_false", dest="end_to_end_parse")
     parser.set_defaults(live=False, end_to_end_parse=False)
     parser.add_argument("--workers", type=int, default=3, help="离线并发进程数，单路计时可设为 1")
+    parser.add_argument("--rerank-top-k", type=int, default=10, help="送入重排的头部候选数（默认 10）")
+    parser.add_argument("--rerank-max-chars", type=int, default=500, help="单篇重排文本字符上限（0 表示不截断，默认 500）")
+    parser.add_argument("--reuse-from", type=Path, default=None,
+                        help="按 (case_id, hard_constraints) 复用既有基线 JSON，仅重跑条件变化题与新联合拒答拦截")
+    parser.add_argument("--recompute-rerank", action="store_true",
+                        help="配合 --reuse-from 复用 B0..B3，仅重算 B3+R 重排轨道")
+    parser.add_argument("--rerank-cache", type=Path, default=None,
+                        help="可选评测层重排 SQLite 缓存路径（默认关闭；测真实延迟时切勿开启）")
     parser.add_argument("--output", type=Path, default=os.getenv("KEYMIND_EVAL_OUTPUT") or None,
                         help="写入新 JSON 文件，含逐题计划、Top-10 和逐卡核验。也可设 KEYMIND_EVAL_OUTPUT")
     args = parser.parse_args(argv)
     if args.workers < 1:
         parser.error("--workers 必须为正数")
+    if args.rerank_top_k < 1:
+        parser.error("--rerank-top-k 必须为正数")
+    if args.rerank_max_chars < 0:
+        parser.error("--rerank-max-chars 必须为非负整数")
     if args.output and args.output.exists():
         parser.error("--output 已存在，请指定新文件")
     print("真实接口模式" if args.live else "离线替身 OfflineEncoder + OfflineReranker，不调用外部接口",
           "端到端解析" if args.end_to_end_parse else "标注硬条件", flush=True)
     try:
         report = evaluate(args.db, args.split, live=args.live, end_to_end=args.end_to_end_parse,
-                          workers=args.workers)
+                          workers=args.workers, rerank_top_k=args.rerank_top_k,
+                          rerank_max_chars=args.rerank_max_chars, reuse_from=args.reuse_from,
+                          recompute_rerank=args.recompute_rerank, rerank_cache=args.rerank_cache)
         _report(report)
         if args.output:
             with args.output.open("x", encoding="utf8") as out:
