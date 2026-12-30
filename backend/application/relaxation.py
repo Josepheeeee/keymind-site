@@ -50,6 +50,19 @@ async def _count(catalog, category, candidate, **options):
     return (await recommend(catalog, category, candidate, **options))["total"]
 
 
+def _json_criteria(candidate: SearchCriteria) -> dict:
+    def norm(value):
+        if isinstance(value, tuple):
+            return [norm(item) for item in value]
+        if isinstance(value, list):
+            return [norm(item) for item in value]
+        if isinstance(value, dict):
+            return {k: norm(v) for k, v in value.items()}
+        return value
+
+    return norm(asdict(candidate))
+
+
 async def probe_relaxations(catalog, category, criteria: SearchCriteria, *, excluded_ids=(),
                             deadline=None, cancelled=None, locked=(), query="", total=0
                             ) -> list[RelaxationOption]:
@@ -64,7 +77,7 @@ async def probe_relaxations(catalog, category, criteria: SearchCriteria, *, excl
         _check(deadline, cancelled)
         if count > 0:
             options.append(RelaxationOption(
-                dimension=key, label=label, relaxedCriteria=asdict(candidate),
+                dimension=key, label=label, relaxedCriteria=_json_criteria(candidate),
                 matchCount=count, deltaSummary=f"{label}可匹配 {count} 款",
             ))
     return sorted(options, key=lambda option: -option.matchCount)[:3]
