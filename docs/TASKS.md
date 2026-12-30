@@ -4,13 +4,17 @@
 
 ---
 
+## 2026-12-30 Wave 3 前端（本机，未发布）
+
+- [x] 导购轨迹入口、手动筛选 / 导购 / 语音定稿零匹配放宽与 [E22 双宽度 CDP 基准](experiments/E22_engineering_benchmark/frontend_perf.md)。前端按接口返回的建议展示，语音中间帧不展示，收尾时禁用。
+
 ## 2026-12-29 发布前清理与知识库扩充（本机，未发布）
 
 - [x] **全量工程化多分支重构（Wave 0 + Wave 1 六分支 + Wave 2 集成）**。在独立集成分支 `agent_engineering_optimization_checklist` 完成九大工程维度与五项 JD 补缺落地（详见 [ADR-001](adr/ADR-001-agent-engineering-multi-branch-review.md)）：Wave 0 公共契约与 7 类端口协议；Wave 1 正交并行交付编排/DAG/去尾跳/三层上下文压缩/记忆水合/默认 `GroundedSynthesizer`（含强锚定回退）、统一 Harness/修复注入误截断/三态熔断/语音前缀折叠/单飞取消/OTel+Prometheus/Replay CLI、标准 MCP Server & Client（`backend/mcp_bridge`）与 `/.well-known/agent.json`、前端高频瞬态状态解耦（100 次语音电平更新下列表/对比/详情重渲染 0 次）/`ErrorBoundary`/轨迹条/放宽卡/RUM/CDP 性能脚本、Redis 运行态适配器/异步队列/Docker+Grafana 栈/V3 SQLite 索引审计/混合压测（20 并发 323.3 QPS、P95 143.3 ms）与本地故障演练（3/3 通过，LLM 500 熔断 MTTR 2.82 ms、Redis 重启 MTTR 0.015 ms、快照回滚 MTTR 11.67 ms）、五维评测运行器与三段式防烧错门禁/6 类轨迹归因/混合 Judge/Badcase 回流飞轮/V3 Checkpoint DAG。Wave 2 完成 `api.py`（净减 2 行，拆出 `http_middleware.py` 与 `routes_ops.py`）、`composition.py` 与 `.github/workflows/ci.yml` 接线；后端+EvalOps 回归、Node 229/229、Prettier/`tsc`/`vite build`、Docker Compose 校验及 Chrome 1440/390 双视口 E2E（词卡位移 0.00 px）全部通过（未推送远端、未发布）。
 - [x] **Wave 1-1 导购编排与上下文**。接入确定性直查、类型化专家派发、跨轮记忆、确认复核、单项澄清与零命中试算。V3 异步查询支持取消，重排文本上限 350 字符。[离线用例](../backend/test_agent_loop_context.py)覆盖快照恢复、跨轮预算、证据冲突、幻觉回退和 SQLite 中断。浏览器账本往返、线上模型时延及发布待后续验证。
 - [x] **RAG 知识库易读性重写与深度百科扩充（78 → 398 张正式卡）**。在分支 `codex/rag-knowledge-300` 按风格 A（`summary` 60–95 字白话直出、`body` 120–200 字展开机理/选购与边界）全量重写 78 张存量正式卡，并分批新增 320 张正式卡至 **398 张**（[rule.json](../knowledge/rule.json) 76、[official.json](../knowledge/official.json) 276 正式 + 1 草稿 `capacitive`、[community.json](../knowledge/community.json) 46；品类覆盖键盘 172 / 轴体 124 / 键帽 102），[来源台账](../knowledge/sources.json)扩充至 230 条（外部链接均已实测访问原文核验，零未引用、零重复 URL），[题集](../knowledge/eval.tsv)扩充至 437 题（401 正例 + 36 拒答）。独立复跑 `knowledge_build`（398）、`unittest backend.test_retrieval`（20/20）、离线 `knowledge_eval`（RRF Top-1 **99.0% (397/401)**、Top-2/Top-3 **100%**、拒答 **100% (36/36)**；RRF+重排 Top-3 **100%**）及真实云端 `--live --rerank`（`text-embedding-v4` + `gte-rerank-v2`：RRF Top-1 **99.3% (398/401)**、RRF+重排 Top-1 **99.5% (399/401)**、Top-2/Top-3 **100%**、拒答 **88.9% (32/36)**、降级 0，398 卡向量预热 3.91 s）；前端 36 项参数/标签术语在词法、离线向量、真实向量与真实重排四路下均 **36/36 (100%)** 命中。本机已刷新 `.local/knowledge.json` 与 `.local/sample.db`，尚未推送远端或发布。
 - [x] **J 移除临时实录筛选和麦克风回听工具**。按[维护手册](上线与维护.md#测试录音与上线前清理)扫描后端及前端源码，临时标记为零。Chrome 在 1440 和 390 px 下恢复带旧筛选的任务，首次请求保留预算且不含 `hasAudio`。V3 默认和重置后均为 1,129 个版本。关闭留存后 `voiceLog=false`，[回听接口测试](../backend/test_phase3.py)覆盖留存开启和关闭时均返回 404。
-- [ ] **【待决策】语音输入路径是否补齐“零匹配一键放宽”与“执行轨迹”**（2026-12-29 线上实测记录）。当前实时语音预览走 `/api/v1/catalog/preview(/stream)`（[semantic_preview.py](../backend/infrastructure/semantic_preview.py)），不走 `/api/v1/ag-ui/run`：（1）语音筛选归零时未试算和展示 [RelaxationBanner](../frontend/src/features/catalog/RelaxationBanner.tsx) 一键放宽选项；（2）语音交互中不显示 [AgentTraceStrip](../frontend/src/features/voice/AgentTraceStrip.tsx) 执行轨迹（当前仅在导购浮窗 [AgentDrawer](../frontend/src/features/agent/AgentDrawer.tsx) 中展示）。待后续权衡：零匹配一键放宽是否仅在停录定稿（`isFinal=true`）时按需触发以保流式低延迟，以及语音场景是否需要轻量化轨迹提示或维持现有极简语音条。
+- [ ] **【待决策】语音输入是否展示执行轨迹**（2026-12-29 线上实测记录）。语音预览走 `/api/v1/catalog/preview(/stream)`，目前仅在导购浮窗展示执行轨迹。语音定稿放宽的前端接线见 Wave 3，服务端试算与线上验证另行跟进。
 
 ## 2026-12-28 语义预览回归（本机，未发布）
 

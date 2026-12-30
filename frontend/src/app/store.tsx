@@ -90,6 +90,7 @@ type ViewUI = {
 };
 type VoiceDraft = {
   preview?: Result;
+  previewFinal?: boolean;
   knowledgeCard?: KnowledgeCard | null;
   compareCard?: { actionKey: string; result: Result } | null;
   listenItem?: Item | null;
@@ -344,6 +345,7 @@ function useWorkspace(features: FeatureFlags) {
           locked: [...scheduler.locked],
           pulse,
           preview: result,
+          previewFinal: isFinal && !result.semanticPending,
           highlights: marks,
           semanticPending: result.semanticPending ?? false,
         };
@@ -606,6 +608,7 @@ function useWorkspace(features: FeatureFlags) {
     if (voiceActive) {
       setVoice({
         draft: scheduler.manual(changes),
+        previewFinal: false,
         locked: [...scheduler.locked],
         pulse: [],
       });
@@ -619,7 +622,12 @@ function useWorkspace(features: FeatureFlags) {
     invalidateProposal();
     const draft = scheduler.undo();
     if (draft) {
-      setVoice({ draft, locked: [...scheduler.locked], pulse: [] });
+      setVoice({
+        draft,
+        previewFinal: false,
+        locked: [...scheduler.locked],
+        pulse: [],
+      });
       void scheduler.refresh();
     }
   }
@@ -723,6 +731,17 @@ function useWorkspace(features: FeatureFlags) {
       return warn(result.hint);
     }
     scheduler.criteriaRevision++;
+    // 停录后的目录重查可能只返回商品，沿用同一条件与搜索词的定稿建议。
+    setAgent({
+      relaxations:
+        result.total === 0 && result.relaxationOptions?.length
+          ? {
+              criteria: result.criteria,
+              query: current.current.query,
+              options: result.relaxationOptions,
+            }
+          : undefined,
+    });
     setCatalog({ list: result });
     update({ c: result.criteria, page: 1, compare: false });
     scrollTo(0, 0);

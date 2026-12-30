@@ -175,24 +175,25 @@ export function CatalogGrid() {
       ) : !list.total ? (
         <div className="empty panel">
           <p>没有符合全部条件的商品，请放宽筛选条件。</p>
-          {list.total === 0 && (browseReady || previewing) && (
-            <RelaxationBanner
-              options={relaxationOptions.filter((option) =>
-                relaxationChanges(option, list.criteria, criteria),
-              )}
-              disabled={voice.phase === "finishing"}
-              onApply={(option) => {
-                const changes = relaxationChanges(
-                  option,
-                  list.criteria,
-                  criteria,
-                );
-                if (!changes) return;
-                if (previewing && !voiceActive) display({ input: "" });
-                manual(changes);
-              }}
-            />
-          )}
+          {list.total === 0 &&
+            (voiceActive ? voice.previewFinal : browseReady || previewing) && (
+              <RelaxationBanner
+                options={relaxationOptions.filter((option) =>
+                  relaxationChanges(option, list.criteria, criteria),
+                )}
+                disabled={voice.phase === "finishing"}
+                onApply={(option) => {
+                  const changes = relaxationChanges(
+                    option,
+                    list.criteria,
+                    criteria,
+                  );
+                  if (!changes) return;
+                  if (previewing && !voiceActive) display({ input: "" });
+                  manual(changes);
+                }}
+              />
+            )}
           <button onClick={defaults}>恢复默认</button>
         </div>
       ) : (

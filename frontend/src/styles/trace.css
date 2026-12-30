@@ -10,8 +10,14 @@
   grid-auto-flow: column;
   place-content: center;
   width: 106px;
-  height: 40px;
-  border-radius: var(--km-radius-sm);
+  height: 32px;
+  box-sizing: border-box;
+  border: var(--km-line);
+  border-radius: 999px;
+  background: var(--km-bg-elevated);
+  color: var(--km-accent-primary);
+  font-weight: 600;
+  cursor: pointer;
   white-space: nowrap;
 }
 .agent-trace summary::-webkit-details-marker {
@@ -19,8 +25,12 @@
 }
 .agent-trace[open] summary,
 .agent-trace summary:hover {
-  color: var(--km-accent-primary);
+  border-color: var(--km-accent-border);
   background: var(--km-accent-soft);
+}
+.agent-trace summary:focus-visible {
+  outline: 2px solid var(--km-focus-ring);
+  outline-offset: 2px;
 }
 .trace-panel {
   position: absolute;

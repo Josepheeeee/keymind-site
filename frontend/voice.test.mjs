@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Skydive, SpeechAdapter, finishCommand } from "./src/voice.ts";
+import { relaxationChanges } from "./src/features/catalog/relaxation.ts";
 import { transcriptMarks } from "./src/features/voice/transcript.ts";
 import { isFilter, resolveCommand } from "./src/app/commands.ts";
 import * as api from "./src/services/api.ts";
@@ -94,6 +95,42 @@ function streamingProbe() {
     scheduler.frame({ segmentId, revision: ++revision, text, isFinal });
   return { scheduler, calls, seen, frame };
 }
+
+test("语音定稿放宽后锁定变更并丢弃上一修订的迟到快照", async () => {
+  const { scheduler, calls, seen, frame } = streamingProbe();
+  frame("五百以内，要静音", true);
+  const first = calls[0];
+  const option = {
+    dimension: "quiet",
+    label: "不限静音",
+    matchCount: 1,
+    deltaSummary: "保留预算",
+    relaxedCriteria: { maxFen: 50000 },
+  };
+  const empty = {
+    total: 0,
+    criteria: { quiet: true, maxFen: 50000 },
+    relaxationOptions: [option],
+  };
+  first.emit(empty);
+  const revision = scheduler.criteriaRevision;
+  scheduler.manual(relaxationChanges(option, empty.criteria, scheduler.active));
+  const refreshed = scheduler.refresh();
+  const next = calls[1];
+  assert.equal(first.signal.aborted, true);
+  assert.equal(next.isFinal, true);
+  assert.equal(next.rev.criteriaRevision, revision + 1);
+  assert.deepEqual(next.locked, ["quiet"]);
+  assert.deepEqual(next.confirmed, { quiet: null, maxFen: 50000 });
+  const match = { total: 1, criteria: next.confirmed };
+  next.emit(match);
+  first.emit(empty);
+  first.resolve(empty);
+  next.resolve();
+  await refreshed;
+  assert.deepEqual(seen, [empty, match]);
+  assert.equal(await scheduler.finalPreview(), match);
+});
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 

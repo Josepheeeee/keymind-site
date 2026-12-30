@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
-import { createElement } from "react";
+import { optionsForResult } from "./src/app/agentTurn.ts";
+import { Children, createElement, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { createTraceStore, traceStore } from "./src/app/traceStore.ts";
@@ -12,7 +13,7 @@ import { api, postStream } from "./src/services/api.ts";
 import { createRum } from "./src/services/rum.ts";
 
 // 和 store_races.test.mjs 一样，在内存中加载真实组件，不写构建产物。
-function component(path) {
+function component(path, mocks = {}) {
   const file = new URL("./src/" + path + ".tsx", import.meta.url);
   const require = createRequire(file);
   const { outputText } = ts.transpileModule(readFileSync(file, "utf8"), {
@@ -24,8 +25,10 @@ function component(path) {
     },
   });
   const exports = {};
-  new Function("exports", "require", outputText)(exports, (name) =>
-    require(name.startsWith(".") ? name + ".ts" : name),
+  new Function("exports", "require", outputText)(
+    exports,
+    (name) =>
+      mocks[name] ?? require(name.startsWith(".") ? name + ".ts" : name),
   );
   return exports;
 }
@@ -69,6 +72,82 @@ test("RelaxationBanner 只展示服务端给出的建议和匹配数，空列表
   });
   banner.props.children[0].props.onClick();
   assert.equal(applied, option);
+});
+
+// 用真实网格入口和按钮回调检查三种数据来源，仅替换上下文和无关子树。
+function findBanner(node) {
+  if (!isValidElement(node)) return;
+  if (node.type === RelaxationBanner) return RelaxationBanner(node.props);
+  for (const child of Children.toArray(node.props.children)) {
+    const banner = findBanner(child);
+    if (banner) return banner;
+  }
+}
+
+function zeroMatch(path, voice = {}, options = [option]) {
+  const criteria = { quiet: true, maxFen: 50000 };
+  const task = { category: "keyboard", c: criteria, query: "K" };
+  const previewing = path === "voice";
+  const list = {
+    total: 0,
+    criteria,
+    relaxationOptions: path === "agent" || path === "confirmed" ? [] : options,
+  };
+  const suggestions = { criteria, query: task.query, options: [option] };
+  const changes = [];
+  const { CatalogGrid } = component("features/catalog/CatalogGrid", {
+    "../../app/store": {
+      useTask: () => ({
+        task,
+        criteria,
+        list,
+        features: {},
+        previewing,
+        browseReady: !previewing,
+        relaxationOptions: optionsForResult(
+          task,
+          list,
+          previewing,
+          path === "manual" ? undefined : suggestions,
+        ),
+        manual: (patch) => changes.push(patch),
+      }),
+      useVoice: () => ({ voiceActive: previewing, voice }),
+      useView: () => ({ view: {} }),
+    },
+    "./RelaxationBanner": { RelaxationBanner },
+    "./ProductCard": {},
+    "./FilterRail": {},
+    "./ActiveFilterChips": {},
+    "../compare/CompareMatrix": {},
+  });
+  return { banner: findBanner(CatalogGrid()), changes };
+}
+
+for (const path of ["manual", "voice", "confirmed", "agent"]) {
+  test("零匹配点击放宽仅清除静音，保留预算 · " + path, () => {
+    const { banner, changes } = zeroMatch(path, {
+      phase: "listening",
+      previewFinal: true,
+    });
+    assert.deepEqual(changes, []);
+    const [button] = banner.props.children;
+    assert.equal(button.props.disabled, false);
+    button.props.onClick();
+    assert.deepEqual(changes, [{ quiet: null }]);
+  });
+}
+test("语音中间帧与缺建议帧不借用导购选项，收尾时禁用点击", () => {
+  assert.equal(zeroMatch("voice", { previewFinal: false }).banner, undefined);
+  assert.equal(
+    zeroMatch("voice", { previewFinal: true }, []).banner,
+    undefined,
+  );
+  const { banner } = zeroMatch("voice", {
+    previewFinal: true,
+    phase: "finishing",
+  });
+  assert.equal(banner.props.children[0].props.disabled, true);
 });
 
 test("AgentTraceStrip 初始折叠，核验的证据与版本去重，不展示上轮内容", (t) => {
