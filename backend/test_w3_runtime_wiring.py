@@ -110,7 +110,7 @@ class RuntimeTests(unittest.TestCase):
 
     def test_probe_budget(self):
         async def slow(*args, deadline, **kwargs):
-            self.assertLessEqual(deadline.remaining(), 0.3)
+            self.assertLessEqual(deadline.remaining(), 0.8)
             await asyncio.sleep(5)
 
         with TestClient(self.app) as client, patch("backend.presentation.catalog_options.probe_relaxations",

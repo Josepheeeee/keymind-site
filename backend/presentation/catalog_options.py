@@ -17,6 +17,9 @@ class _BrowseCounts:
         return self.catalog.browse(category, criteria, 1, query)["total"]
 
 
+_PROBE_BUDGET_S = 0.8
+
+
 async def attach_options(catalog, request, criteria, result):
     if result.get("total") != 0 or not getattr(request, "isFinal", True):
         return
@@ -29,10 +32,10 @@ async def attach_options(catalog, request, criteria, result):
         probe = partial(probe_relaxations, catalog)
     result["relaxationOptions"] = []
     try:
-        async with asyncio.timeout(0.3):
+        async with asyncio.timeout(_PROBE_BUDGET_S):
             options = await probe(
                 request.category, criteria, query=request.query,
-                locked=getattr(request, "locked", ()), deadline=TurnDeadline.from_budget(0.3),
+                locked=getattr(request, "locked", ()), deadline=TurnDeadline.from_budget(_PROBE_BUDGET_S),
             )
             result["relaxationOptions"] = [item.model_dump(mode="json") for item in options]
     except Exception:
