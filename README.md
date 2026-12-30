@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/FastAPI-0.168-435e43?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI" />
   <img src="https://img.shields.io/badge/AgentScope-2.0.13-4a5549?style=flat-square&logoColor=white" alt="AgentScope 2.x" />
   <img src="https://img.shields.io/badge/Protocol-AG--UI_SSE_%2B_WS-60695e?style=flat-square" alt="AG-UI + WS" />
-  <img src="https://img.shields.io/badge/Status-v2.0_基线_%2B_V3_台账本机预览_(未公开上线)-79491b?style=flat-square" alt="v2.0 基线 + V3 本机预览" />
+  <img src="https://img.shields.io/badge/Status-V3_台账预览站_(双Worker%2BRedis)_·_正式核价V09待完成-79491b?style=flat-square" alt="V3 台账预览站 (双Worker+Redis) · 正式核价V09待完成" />
 </p>
 
 <p>
@@ -126,7 +126,7 @@ AI 导购不占用固定侧栏挤压商品网格，而是以悬浮工作区叠�
 </div>
 
 - **`QueryAgent`（商品查询子智能体）**：负责口语条件归一化，只能调用确定性查询引擎（整数分 `Money` 计算、官方参考价、整包取整、同级偏好并排取舍、双列对比与同类备选）。
-- **`RAGAgent`（知识问答子智能体）**：负责术语、声级测试规范、配列尺寸、键帽工艺与核价规则解释。基于 `knowledge/` 结构化知识库（已登记 **52** 个来源、**78** 条已发布词卡与 1 条受限草稿），采用 **`title/aliases/body` 全文倒排 + 共享加权 RRF + 向量缓存（4 并发批量编码与连接池复用）+ 可选 Rerank 融合召回**，支持跨品类联动检索，严格只读且强制回查 `sourceId` / `passageId` 出处。
+- **`RAGAgent`（知识问答子智能体）**：负责术语、声级测试规范、配列尺寸、键帽工艺与核价规则解释。基于 `knowledge/` 结构化知识库（398 张已核验词卡），采用 **`title/aliases/body` 全文倒排 + 共享加权 RRF + 向量缓存（4 并发批量编码与连接池复用）+ 可选 Rerank 融合召回**，支持跨品类联动检索，严格只读且强制回查 `sourceId` / `passageId` 出处。
 - **统一 Harness 三段式护栏**：`Pre-Call`（权限/顺序硬拦截）→ `In-Call`（超时/熔断/改口即时取消）→ `Post-Call`（Schema 校验、`LoopDetector`、L3 注入过滤与服务端 ID/价格/出处强核验）。
 
 ---
@@ -172,19 +172,38 @@ AI 导购不占用固定侧栏挤压商品网格，而是以悬浮工作区叠�
 ---
 
 <a id="result"></a>
+## 工程化架构与核心亮点
+
+Wave 0 定义公共契约，Wave 1 按九个工程维度并行开发，Wave 2 集成，Wave 3 接通运行时并在真实台账上验证。分支取舍及集成问题见 [ADR-001](docs/adr/ADR-001-agent-engineering-multi-branch-review.md)。
+
+- **编排与 Loop**。确定性前置路由直接处理“怎么用”等请求，复杂任务按显式 DAG 调度。终止工具返回后省去最后一次模型调用，层次化 Deadline 树把取消与超时传到 SQLite，打断执行中的查询。
+- **多 Agent、上下文与记忆**。专家按类型化契约交付结果，默认 `GroundedSynthesizer` 将回答锚定到已核验事实。三层上下文压缩配合 KV Prefix Cache，`MemoryLedger` 在断线后恢复约束，漏斗状态机推进选购。手动筛选、导购、语音定稿零匹配时均可一键放宽。
+- **统一 Harness 与安全**。调用前、中、后分层防注入，配合三级 Redis 限流、全站每日费用熔断和生产 Fail-Closed。全局日志脱敏，OTel 与 Prometheus 记录链路和指标，脱敏 `TurnCassette` 支持离线回放。
+- **标准协议与分布式基建**。基于 `mcp 2.4.1` 提供[只读 Server](backend/mcp_bridge/server.py) 与 [Client](backend/mcp_bridge/client.py)，通过 `/.well-known/agent.json` 公布 A2A 能力。Redis 6.0/7.x 覆盖全部运行态端口与异步反馈队列，Docker Compose 可启动可观测栈。
+- **EvalOps 与实测基准**。[E22 工程基准总报告](docs/experiments/E22_engineering_benchmark/REPORT.md)记录五维离线 **90/90**、真模型 **8/10**（计划 12 例，累计 3 个降级轮次后停跑）。三项红线均为 0，KV 前缀命中率 **96.04%**，花费 **¥0.01984**。两例失败分别涉及漏澄清和引用结构错误。ECS 浏览与健康检查混合负载 **160/160** 返回 200，吞吐 **38.4 QPS**。
+
+在仓库根目录激活虚拟环境后按需单独运行。MCP 使用 stdio，回放路径替换为已有脱敏文件。
+
+```bash
+python -m backend.mcp_bridge
+python -m backend.harness_replay path/to/cassette.json
+python -m deploy.loadtest.mixed_load --in-process --concurrency 20
+python -m evals.suite_runner --mode offline
+```
+
 ## 工程验证与当前边界
 
 ### 当前进度
 
 - **核心索引与规划入口**：[产品任务清单](docs/TASKS.md) · [通用台账与近似召回设计](docs/technical/12-通用商品台账与泛化近似召回设计.md) · [真实照片/3D/新版卡片设计](docs/technical/13-真实商品照片3D建模与新版卡片交互设计.md) · [商品检索索引与缺口](docs/research/2026-12-24/README.md) · [视频批采 V3 方案](docs/technical/11-商品视频批量采集方案.md)
-- **知识库与混合 RAG**：[知识库台账与评测](knowledge/README.md)已登记 **52** 个来源（51 条 `verified`，1 条 `blocked_or_403` 待核），导出 **78** 条已发布词卡（规则 23 + 技术百科 45 + 社区用语 10）。在 **94 题**评测集（含 61 题跨品类正例、13 题拒答负例）上：
+- **知识库与混合 RAG**：[知识库](knowledge/README.md)已扩充到 398 张核验词卡，E22 真模型评测使用此版本。以下保留扩充前 78 张词卡、94 题的历史对照。
   - 离线词法替身（`OfflineVectors / OfflineRank`）：加权 RRF 与 RRF+Rerank 均达 **Top-3 81/81（100.0%）与拒答 13/13（100.0%）**；
   - 真实百炼 `text-embedding-v4` 全量检索（连接池复用 + 4 并发批量编码优化后）：78 条词卡冷启动编码由 `32.06s` 降至 **`3.33s`**，94 题全量检索 **`P50 378.9 ms / P95 799.6 ms`**，**Top-1 81/81、拒答 13/13、降级 0**。
 - **实时语音与 E19 v2 语义预览**：[E18 四模型对照](docs/experiments/E18/README.md)选定百炼 `qwen-audio-3.1-asr-flash-streaming`（断句 300 ms，未指定提供商时默认本地离线 Zipformer）；[E19 v2 杭州 ECS 万字段流式对照](docs/experiments/E19/REPORT.md)中，`deepseek-flash` 流式 `hybrid` 达到整例 **40/43（93.0%）**、实际条件 **41/43（95.3%）**、零代码鼠标 **7/7**、Schema Recall@20 **43/43**（召回 P50 `0.75 ms`）、首语义 P50 **`467.9 ms`**、定稿 P50 **`523.9 ms`**、0 错误（真人端到端改口 P95 与 3 分钟满时长仍待实测）。
 - **V3 真实商品实验台账、媒体与 E20 离线盲测**：
   - 已从视频采集原料落库 **184 款键盘型号 / 1,129 张独立版本卡**（`.local/experimental_v3/catalog_v3.db`，其中 **153 张**绑定 **436 段**同版实录 WAV），T1–T6 已完成本机审阅提交（十款真库试点 7 款白底实拍 + 3 款 AgX 3D 影棚），T6.5 搜图补源进行中；
   - [E20 四维 OOD 离线盲测](docs/experiments/E20/REPORT.md)已通过防泄漏审计（`146/146`），标注硬条件下 6,750 张返回卡零硬违规、零证据污染，但**离线词法替身下泛化排序与端到端解析未达标**（待在预览机执行真实向量/重排 `--live` 五路评测）；
-  - 全品类采集清单已覆盖 **167 品牌/工作室、1,088 条型号**，但通过 **V09 官网核价完整终验**的正式首发版本仍为 **0 款**（尚未公开上线）。
+  - 全品类采集清单已覆盖 **167 品牌/工作室、1,088 条型号**，但通过 **V09 官网核价完整终验**的正式首发版本仍为 **0 款**（正式发布待 V09）。
 
 ### 本机验证基线与 CI 入口
 
@@ -194,13 +213,13 @@ AI 导购不占用固定侧栏挤压商品网格，而是以悬浮工作区叠�
 | **Node 离线单测** | 静态目录筛选、语音状态机、指令消费水位、持久化隔离、播放器与 V3 目录/3D 单测 | `node --test tests/*.test.js frontend/*.test.mjs` |
 | **后端与实验离线单测** | 领域核价、Harness、AG-UI/双专家、RRF 检索、E19 语义预览、V3 建库/召回/媒体/3D、Phase 4 发布门禁、E18/E19 与视频采集流水线 | `python -m unittest discover -s backend -p "test_*.py"`<br>`python -m unittest discover -s docs/experiments/E19 -p "test_*.py"`<br>`python -m unittest discover -s pipelines/video_intake -p "test_*.py"` |
 | **双宽度 Chrome 端到端回归** | 1440×860 与 390×860 模拟库全流程回归 + **V3 1,129 版本真库回归**（标签科普筛选、3D 详情/试听、24 参数只看差异、实时语音对比卡） | `python -m backend.test_browser`<br>`python -m backend.test_browser_v3` |
-| **知识库与商品召回评测** | 94 题 RAG 离线/`--live` 评测；E20 OOD 防泄漏审计与五路对照 | `python -m backend.knowledge_eval`<br>`python -m evals.product_recall.check_ood_leakage` |
+| **知识库与商品召回评测** | RAG 离线/`--live` 评测；E20 OOD 防泄漏审计与五路对照 | `python -m backend.knowledge_eval`<br>`python -m evals.product_recall.check_ood_leakage` |
 | **真模型与云端冒烟（显式触发）** | DeepSeek Flash 四项场景（V03/V05/V06/V07）、DashScope `text-embedding-v4` 与百炼流式收音 | `backend/smoke_live.py` / `backend/smoke_cloud.py`<br>（详见 [CI/CD 工作流](.github/workflows/ci.yml)） |
 
 ### 当前阶段边界声明（如实披露）
 
 > - **工程基线与 V3 本机预览已就绪**：v2.0 前后端模块化架构（React 19 + Tailwind CSS v4 + Three.js + FastAPI + AgentScope 2.x + AG-UI + Skydive/E19 实时语音试听/对比/词卡 + Phase 4 发布门禁 + GitHub Actions 离线 CI）及 V3 真实键盘台账只读预览均已通过本机离线与双宽度浏览器回归。
-> - **尚未公开上线**：默认启动内置 **1000 款模拟键盘与样例词卡**供联调；V3 台账采用视频口述参考价供本机与预览验证；**真实官网 V09 终验商品快照、预览机整包替换、E20 真向量评测、真人多轮语音与 3 分钟上限实测及公网发布**仍待最终验收与用户授权（见 [产品任务](docs/TASKS.md) 与 [上线与维护](docs/上线与维护.md)）。
+> - **V3 已部署至阿里云 2C2G ECS 预览环境**。本机默认使用模拟目录。预览站展示视频口述参考价，正式发布仍需全量官网核价与同版媒体终验（V09）、真人验收及发布授权。E20 真向量评测和真人多轮语音、3 分钟上限实测仍待完成，见[产品任务](docs/TASKS.md)与[上线与维护](docs/上线与维护.md)。
 
 ---
 
@@ -304,7 +323,7 @@ keymind-site/
 │   └── *.test.mjs                         语音状态机、指令解析、持久化、3D 与 V3 目录离线测试
 ├── knowledge/                             结构化键盘领域知识库与 94 题评测集
 │   ├── sources.json                       52 条可追溯来源台账（verified / blocked_or_403 状态）
-│   ├── rule.json / official.json / community.json  站内规则、技术百科与社区主观用语词卡（78 条已发布）
+│   ├── rule.json / official.json / community.json  站内规则、技术百科与社区主观用语词卡（398 张已核验）
 │   ├── eval.tsv                           94 题跨品类正例与拒答负例回归题集
 │   └── README.md                          词卡登记、复核与评测说明
 ├── evals/
@@ -316,7 +335,7 @@ keymind-site/
 │   ├── assets/                            README 对比图、语音流图、实机 GIF 与 V3 高清截图
 │   ├── technical/                         01–13b 架构/召回/采音/3D 专题文档 + SVG 总体架构图
 │   ├── adr/                               架构决策记录（双修订号、手选隔离、语义 Design Tokens）
-│   ├── experiments/                       E18 语音对照、E19 流式语义预览、E20 OOD 盲测报告与脚本
+│   ├── experiments/                       E18 语音对照、E19 流式语义预览、E20 OOD 盲测与 E22 工程基准
 │   ├── research/2026-12-24/               1,088 款全品类商品检索台账与缺口清单（CSV）
 │   ├── archive/                           旧版文档、视频采集 V1/V2 与历史实验（E01–E17）归档
 │   ├── *-catalog-checklist.csv            全量/键盘/轴体/键帽采集核验清单
