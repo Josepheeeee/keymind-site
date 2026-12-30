@@ -1,5 +1,7 @@
 """会话排序、运行端口与单轮生命周期。HTTP 和模型实现均在外层装配。"""
 import asyncio
+import logging
+import os
 import time
 
 from backend.domain.contracts import (
@@ -118,6 +120,10 @@ class Orchestrator:
 
     async def execute(self, run):
         r, g = run.request, run.guard
+        directory = os.getenv("KEYMIND_RECORD_CASSETTE_DIR")
+        if directory:
+            g.recording = []
+            initial_ledger = run.ledger
         run.emit("RUN_STARTED", {})
         ctx = None
         try:
@@ -180,3 +186,13 @@ class Orchestrator:
                     record_health(run.health, self.telemetry)
                 except Exception as exc:
                     g.diagnose("MainAgent", "telemetry", "记录", exc)
+            if directory:
+                calls, g.recording = g.recording, None
+                if (g.failed or run.status in {"unverified", "failed", "degraded"}
+                        or os.getenv("KEYMIND_RECORD_CASSETTE_ALL") == "1"):
+                    try:
+                        from backend.infrastructure.replay import record_turn
+
+                        await asyncio.to_thread(record_turn, directory, run, initial_ledger, calls)
+                    except Exception:
+                        logging.getLogger(__name__).warning("本轮脱敏回放保存失败")

@@ -8,7 +8,7 @@ from pathlib import Path
 from string import ascii_lowercase, digits
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -26,7 +26,9 @@ from backend.infrastructure.semantic_preview import (
 )
 from backend.infrastructure.voice_trace import TRACE_ID
 from backend.infrastructure.warmup import startup_warmup
+from backend.presentation.background_jobs import consume_feedback, enqueue_feedback
 from backend.presentation.cache_headers import cache_control_for
+from backend.presentation.catalog_options import attach_options
 from backend.presentation.http_middleware import install_http_middleware
 from backend.presentation.routes_ops import install_ops_routes
 
@@ -284,7 +286,7 @@ def create(
     @asynccontextmanager
     async def lifespan(app):
         try:
-            async with startup_warmup(
+            async with consume_feedback(ports, telemetry), startup_warmup(
                 asr=speech, knowledge=active_knowledge, semantic=semantic_preview
             ):
                 yield
@@ -417,8 +419,11 @@ def create(
         return sanitize_tool_output(evidence)
 
     @app.post("/api/v1/catalog/browse")
-    def browse(r: Browse):
-        return r.envelope() | catalog.browse(r.category, r.criteria, r.page, r.query)
+    async def browse(r: Browse):
+        rows = await asyncio.to_thread(catalog.browse, r.category, r.criteria, r.page, r.query)
+        result = r.envelope() | rows
+        await attach_options(catalog, r, r.criteria, result)
+        return result
 
     def rule_snapshot(r):
         if semantic_preview is not None:
@@ -434,8 +439,7 @@ def create(
         if traces and r.voiceTraceId and (trace := traces.lookup(r)):
             trace.preview(r, result)
 
-    @app.post("/api/v1/catalog/preview")
-    def fast(r: Preview):
+    def preview_page(r):
         snapshot = rule_snapshot(r)
         result = (
             r.envelope()
@@ -446,6 +450,12 @@ def create(
                 "highlights": snapshot.highlights,
             }
         )
+        return snapshot.criteria, result
+
+    @app.post("/api/v1/catalog/preview")
+    async def fast(r: Preview):
+        criteria, result = await asyncio.to_thread(preview_page, r)
+        await attach_options(catalog, r, criteria, result)
         record_preview(r, result)
         return result
 
@@ -514,6 +524,8 @@ def create(
                         if span:
                             card = card | {"spanStart": span[0], "spanEnd": span[1]}
                         result["knowledgeCard"] = card
+                    if r.isFinal and not snapshot.semanticPending:
+                        await attach_options(catalog, r, snapshot.criteria, result)
                     data = json.dumps(result, ensure_ascii=False)
                     yield f"event: snapshot\ndata: {data}\n\n"
             if result is not None:
@@ -537,10 +549,13 @@ def create(
         return r.envelope() | catalog.get_versions(r.versionIds, r.criteria)
 
     @app.post("/api/v1/feedback")
-    def report(r: Feedback):
+    def report(r: Feedback, tasks: BackgroundTasks):
         if r.versionId not in catalog.by_id:
             raise HTTPException(403)
-        return r.envelope() | feedback(r.submissionId, r.versionId, r.kind, r.detail)
+        result = feedback(r.submissionId, r.versionId, r.kind, r.detail)
+        if ports is not None:
+            tasks.add_task(enqueue_feedback, ports.queue, r, catalog.revision)
+        return r.envelope() | result
 
     @app.post("/api/v1/voice/ticket")
     async def ticket(r: Meta):

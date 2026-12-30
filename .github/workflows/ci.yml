@@ -214,14 +214,21 @@ jobs:
       - name: Run preflight & canary budget-guarded check
         env:
           KEYMIND_API_KEY: ${{ secrets.KEYMIND_API_KEY }}
+          KEYMIND_EVAL_GATEWAY: ${{ secrets.KEYMIND_EVAL_GATEWAY || vars.KEYMIND_EVAL_GATEWAY }}
+          KEYMIND_EVAL_TOKEN: ${{ secrets.KEYMIND_EVAL_TOKEN }}
+          KEYMIND_MODEL: ${{ vars.KEYMIND_MODEL }}
+          KEYMIND_CATALOG_REVISION: ${{ vars.KEYMIND_CATALOG_REVISION }}
           NO_PROXY: 127.0.0.1,localhost
         run: |
           python -m evals.suite_runner --mode dry-run
-          if [ -z "$KEYMIND_API_KEY" ]; then
-            echo "未配置 KEYMIND_API_KEY，跳过付费金丝雀检查。"
-            exit 0
+          if [ -n "$KEYMIND_API_KEY" ] && [ -n "$KEYMIND_EVAL_GATEWAY" ]; then
+            python -m evals.suite_runner --mode canary --live --gateway "$KEYMIND_EVAL_GATEWAY" \
+              --model-id "${KEYMIND_MODEL:-deepseek-flash}" --catalog-revision "${KEYMIND_CATALOG_REVISION:-ci-nightly}" \
+              --input-per-million 2 --output-per-million 3 --budget-rmb 5 --max-degraded 2
+          else
+            echo "未配置网关或密钥，执行离线评测。"
+            python -m evals.suite_runner --mode offline
           fi
-          python -m evals.suite_runner --mode offline
 
   manual-smoke:
     name: Manual Live / Cloud Model Smoke

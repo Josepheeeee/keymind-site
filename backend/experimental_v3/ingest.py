@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
+from .intake_sanitize import sanitize_intake
 from .normalize import Normalizer, compact, layout_numpad, raw_attribute, silent_switch
 from .schema import KEYBOARD_SCHEMA, create_schema, register_schema
 from .store import save_model, save_version
@@ -187,7 +188,27 @@ def _narratives(data: dict, cards: list[Variant], segments, blocked):
     return by_card
 
 
-def ingest_product(db: sqlite3.Connection, data: dict, normalizer: Normalizer, updated_at: str) -> Counter:
+def _sanitize_rows(rows, group, stats):
+    # 只送检待写入的外部文本，保持版本绑定、证据编号及归一化结果不变。
+    inputs = []
+    for row in rows:
+        if group == "narratives":
+            keys = ("text", "quote")
+        elif row["attr_tier"] == "long_tail_raw":
+            keys = ("raw_key", "value_raw", "unit", "source_quote")
+        else:
+            keys = ("source_quote",)
+        inputs.append({k: row[k] for k in keys if k in row})
+    cleaned, findings = sanitize_intake({group: inputs})
+    if stats is not None:
+        stats["sanitizedFields"] += len({issue["field"] for issue in findings})
+        stats["findingCount"] += len(findings)
+        stats["categories"].update(issue["kind"] for issue in findings)
+    return [row | fields for row, fields in zip(rows, cleaned[group], strict=True)]
+
+
+def ingest_product(db: sqlite3.Connection, data: dict, normalizer: Normalizer, updated_at: str,
+                   *, sanitized=None) -> Counter:
     """v3.2 键盘适配器。其他品类可直接复用 schema 和 store。"""
     if data.get("category") != "键盘" or not _has_content(data):
         return Counter()
@@ -212,8 +233,8 @@ def ingest_product(db: sqlite3.Connection, data: dict, normalizer: Normalizer, u
                      label=card.label, switch_name_norm=card.switch or None,
                      exclude_shared=frozenset({"connectivity"}) if single_mode else frozenset(),
                      raw_keys=card.raw_keys, clips=card.clips,
-                     attributes=attributes + flags,
-                     narratives=narratives[card.version_id])
+                     attributes=_sanitize_rows(attributes, "longTailSpecs", sanitized) + flags,
+                     narratives=_sanitize_rows(narratives[card.version_id], "narratives", sanitized))
     return counts
 
 
@@ -263,10 +284,12 @@ def build_catalog(source: Path | str, output: Path | str) -> dict:
             create_schema(db)
             register_schema(db, "keyboard", KEYBOARD_SCHEMA)
             normalizer = Normalizer(db, "keyboard")
+            sanitized = dict(sanitizedFields=0, findingCount=0, categories=Counter())
             for path in files:
                 data = json.loads(path.read_text(encoding="utf-8-sig"))
-                counts.update(ingest_product(db, data, normalizer, updated_at))
+                counts.update(ingest_product(db, data, normalizer, updated_at, sanitized=sanitized))
             report = _report(db, counts)
+            report["sanitized"] = sanitized
             if db.execute("PRAGMA foreign_key_check").fetchone():
                 raise ValueError("实验台账外键检查失败")
         snapshot.replace(output)
