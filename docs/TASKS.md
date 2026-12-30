@@ -4,7 +4,9 @@
 
 ---
 
-## 2026-12-30 Wave 3 收口接线与实证基准（本机，未发布）
+## 2026-12-30 Wave 3 收口接线与实证基准（本机与 ECS 预览，正式发布待 V09）
+
+- [x] 汇总 [E22 工程基准总报告](experiments/E22_engineering_benchmark/REPORT.md)，同步 README 与 [Nginx 模板](../deploy/nginx/keymind.conf)。预览站公开只读能力清单，公网访问指标返回 404，Prometheus 通过回环采集。
 
 - [x] **Wave 3 前端与性能铁证**：导购轨迹入口升级为带焦点提示的胶囊按钮，打通手动筛选 / 导购 / 语音定稿三路零匹配一键放宽（语音中间帧不展示、收尾时禁用），并完成 [E22 双宽度 CDP 基准](experiments/E22_engineering_benchmark/frontend_perf.md)（1440/390 下 10 Hz 电平更新时网格/对比/详情重渲染均 100→0 次）。
 - [x] **Wave 3 后端运行时接线**：接通反馈异步审计队列（含 Redis 6.0 Lua 原子兼容）、V3 入库 `sanitize_intake` 清洗、可选 `KEYMIND_RECORD_CASSETTE_DIR` 脱敏录制回放、手动浏览与语音定稿 300 ms 限时零命中放宽试算及 CI 夜间金丝雀门禁。见 [运行时测试](../backend/test_w3_runtime_wiring.py)。
