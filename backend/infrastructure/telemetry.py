@@ -9,6 +9,7 @@ from backend.domain.ports import Labels, TelemetrySink
 
 _COUNTERS = {
     "keymind_harness_reject_total": ("护栏拒绝次数", ("reason",)),
+    "keymind_queue_jobs_total": ("后台任务数", ("kind", "status")),
     "keymind_fallback_total": ("降级次数", ("reason",)),
     "keymind_llm_tokens_total": ("模型用量", ("direction",)),
     "keymind_audio_backpressure_total": ("音频队列高水位等待次数", ()),

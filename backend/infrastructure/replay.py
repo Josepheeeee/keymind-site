@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal
+from uuid import uuid4
 
 from agentscope.message import ToolResultState
 from pydantic import (
@@ -48,6 +49,7 @@ class ToolStub(BaseModel):
     tool: str = Field(validation_alias=AliasChoices("tool", "name"))
     args: dict[str, JsonValue] = Field(default_factory=dict)
     output: dict[str, JsonValue] = Field(validation_alias=AliasChoices("output", "result"))
+    toolError: bool = False
     delivery: dict[str, JsonValue] | None = None
     selection: dict[str, JsonValue] | None = None
 
@@ -85,6 +87,7 @@ class TurnCassette(BaseModel):
     memoryLedger: MemoryLedger = Field(default_factory=MemoryLedger)
     userMessage: str
     toolStubs: list[ToolStub]
+    recordedTurnStatus: str | None = None
     expectedStatus: str
     expectedVersionIds: list[str] = Field(default_factory=list)
     expectedPassageIds: list[str] = Field(default_factory=list)
@@ -108,6 +111,43 @@ class TurnCassette(BaseModel):
         return cls.model_validate_json(path.read_bytes())
 
 
+def record_turn(directory, run, ledger, calls):
+    """按实际完成顺序保存工具输入、返回和核验结果。非工具失败单独标注。"""
+    stubs, versions, passages = [], {}, {}
+    rejects, status = 0, "ok"
+    for role, name, args, raw, delivery, outcome in calls:
+        try:
+            output = json.loads(raw) if raw else {}
+        except ValueError:
+            output = {}
+        if not isinstance(output, dict):
+            output = {}
+        stubs.append(dict(role=role, tool=name, args=args, output=output, delivery=delivery,
+                          toolError=raw is None))
+        if outcome is None:
+            rejects += 1
+            continue
+        status = outcome
+        for item in output.get("items", []):
+            versions[item["versionId"]] = None
+        for ref in output.get("refs", []):
+            passages[ref["passageId"]] = None
+
+    request = run.request
+    page = request.pageSnapshot.model_dump(mode="json")
+    page.update(viewActionRevision=run.guard.view, criteriaRevision=run.guard.criteria)
+    cassette = TurnCassette.model_validate(dict(
+        cassetteId=uuid4().hex, catalogRevision=run.guard.revision, pageSnapshot=page,
+        memoryLedger=ledger, userMessage=request.message, toolStubs=stubs,
+        recordedTurnStatus=run.status, expectedStatus="unverified" if rejects else status,
+        expectedVersionIds=list(versions), expectedPassageIds=list(passages),
+        expectedHarnessRejects=rejects,
+    ))
+    root = Path(directory)
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    cassette.save(root / f"{cassette.cassetteId}.json")
+
+
 @dataclass
 class ReplayResult:
     diff: dict
@@ -125,6 +165,9 @@ async def _mock_call(guard, stub, page):
     resilience = ToolResilienceMiddleware(guard)
 
     async def execute(**kwargs):
+        if stub.toolError:
+            yield chunk(stub.output, True)
+            return
         result = chunk(stub.output)
         if stub.tool == "task_dispatch":
             delivery = stub.delivery if stub.delivery is not None else stub.output

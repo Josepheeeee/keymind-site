@@ -21,12 +21,18 @@ from backend.knowledge_build import build
 class OfflineVectors:
     def __init__(self, docs):
         self.vocab = sorted({w for d in docs for w in tokens(d) if len(w) > 1})
+        self.positions = {word: i for i, word in enumerate(self.vocab)}
 
     async def encode(self, texts):
         result = []
         for text in texts:
-            words = Counter(tokens(text))
-            result.append([float(words[w]) for w in self.vocab] + [0.01])
+            # 保持原词表顺序和末尾常量，避免每篇文档逐个查找全部缺失词。
+            vector = [0.0] * (len(self.vocab) + 1)
+            for word, count in Counter(tokens(text)).items():
+                if (index := self.positions.get(word)) is not None:
+                    vector[index] = float(count)
+            vector[-1] = 0.01
+            result.append(vector)
         return result
 
 

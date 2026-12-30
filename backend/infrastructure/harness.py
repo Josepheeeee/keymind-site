@@ -230,6 +230,8 @@ class HarnessToolMiddleware(ToolMiddlewareBase):
 
     async def on_tool_call(self, tool, input_kwargs, next_handler):
         g = self.guard
+        recording = getattr(g, "recording", None)
+        raw = delivery = None
         stage = "权限与顺序"
         target = input_kwargs.get("agent")
         role = target if target in ("QueryAgent", "RAGAgent") else self.role
@@ -241,7 +243,8 @@ class HarnessToolMiddleware(ToolMiddlewareBase):
             if len(results) != 1 or results[0].state != ToolResultState.SUCCESS:
                 raise VerificationError("工具未返回成功结果")
             stage = "输出结构"
-            data = json.loads(results[0].content[0].text)
+            raw = results[0].content[0].text
+            data = json.loads(raw)
             out = Output.model_validate(data)
             ids = [v.versionId for v in out.items]
             refs = [(r.sourceId, r.passageId) for r in out.refs]
@@ -334,9 +337,14 @@ class HarnessToolMiddleware(ToolMiddlewareBase):
             data.pop("baseline", None)
             if self.role == "QueryAgent":
                 data["selection"] = {"versionIds": ids, "refs": []}
-            yield chunk(sanitize_tool_output(data))
+            reply = chunk(sanitize_tool_output(data))
+            if recording is not None:
+                recording.append((self.role, tool.name, input_kwargs, raw, delivery, data["status"]))
+            yield reply
         except Exception as exc:
             g.current()
+            if recording is not None:
+                recording.append((self.role, tool.name, input_kwargs, raw, delivery, None))
             g.failed.add(role)
             with suppress(Exception):
                 g.telemetry.inc_counter("keymind_harness_reject_total", {"reason": stage})

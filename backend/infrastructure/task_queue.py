@@ -28,6 +28,13 @@ def _redis_io(operation):
     return call
 
 
+_MOVE = """
+local id = redis.call('LPOP', KEYS[1])
+if id then redis.call('RPUSH', KEYS[2], id) end
+return id
+"""
+
+
 class RedisAsyncQueue:
     """传入 redis.asyncio 客户端。两条列表只移动 ID，原始负载保留到确认。"""
 
@@ -35,6 +42,7 @@ class RedisAsyncQueue:
         if not math.isfinite(block_s) or block_s < 0:
             raise ValueError("队列等待时间无效")
         self._client = client
+        self._legacy = False
         self._block_s = block_s
         self._pending = prefix + ":pending"
         self._processing = prefix + ":processing"
@@ -58,12 +66,7 @@ class RedisAsyncQueue:
 
     @_redis_io
     async def dequeue(self) -> QueueJob | None:
-        if self._block_s:
-            job_id = await self._client.blmove(
-                self._pending, self._processing, self._block_s, "LEFT", "RIGHT"
-            )
-        else:
-            job_id = await self._client.lmove(self._pending, self._processing, "LEFT", "RIGHT")
+        job_id = await self._move()
         if job_id is None:
             return None
         if isinstance(job_id, bytes):
@@ -72,6 +75,28 @@ class RedisAsyncQueue:
         if data is None:
             raise KeyError(job_id)
         return QueueJob(**json.loads(data))
+
+    async def _move(self):
+        from redis.exceptions import ResponseError
+
+        keys = self._pending, self._processing
+        if not self._legacy:
+            try:
+                if self._block_s:
+                    return await self._client.blmove(*keys, self._block_s, "LEFT", "RIGHT")
+                return await self._client.lmove(*keys, "LEFT", "RIGHT")
+            except ResponseError as exc:
+                if "unknown command" not in str(exc).lower():
+                    raise
+                self._legacy = True
+        loop = asyncio.get_running_loop()
+        end = loop.time() + self._block_s
+        while True:
+            job_id = await self._client.eval(_MOVE, 2, *keys)
+            remaining = end - loop.time()
+            if job_id is not None or remaining <= 0:
+                return job_id
+            await asyncio.sleep(min(0.05, remaining))
 
     async def ack(self, job_id: str) -> None:
         await self._finish(job_id, None)
@@ -107,7 +132,19 @@ class RedisAsyncQueue:
     async def recover_processing(self) -> int:
         """仅在所有消费者停止后执行。崩溃时未确认的任务按原顺序回到队首。"""
         count = 0
-        while await self._client.lmove(self._processing, self._pending, "RIGHT", "LEFT") is not None:
+        from redis.exceptions import ResponseError
+
+        keys = self._processing, self._pending
+        while not self._legacy:
+            try:
+                if await self._client.lmove(*keys, "RIGHT", "LEFT") is None:
+                    return count
+                count += 1
+            except ResponseError as exc:
+                if "unknown command" not in str(exc).lower():
+                    raise
+                self._legacy = True
+        while await self._client.rpoplpush(*keys) is not None:
             count += 1
         return count
 

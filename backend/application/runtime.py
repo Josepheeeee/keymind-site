@@ -14,6 +14,7 @@ from .router import Route
 
 @dataclass
 class TurnGuard(SequencingTracker):
+    recording: list | None = field(default=None, kw_only=True, repr=False)
     policy: HarnessPolicy | None = field(default=None, kw_only=True)
     deadline: TurnDeadline | None = field(default=None, kw_only=True)
 
