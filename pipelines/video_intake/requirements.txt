@@ -1,5 +1,15 @@
-numpy
-onnxruntime
+# 仅供专用运行环境使用。离线单测在 Python 3.11 标准库下运行。
+yt-dlp
+playwright
+bilibili-api-python
+httpx
 imageio-ffmpeg
-sherpa-onnx
+# 抖音下载顺序为认证直链 → f2 单作品模式 → yt-dlp。
+f2
+# 小红书下载顺序为认证直链 → 可选 XHS-Downloader → yt-dlp。
+# 单独准备 XHS-Downloader，用 KEYMIND_XHS_DOWNLOADER 指向可执行文件或将 xhs-downloader 加入 PATH。
+# 按驱动另装匹配的 CUDA PyTorch / torchaudio，模型需在联网准备阶段下载。
+funasr
+modelscope
 rapidocr-onnxruntime
+# 可选 CPU 回退需要 sherpa-onnx、numpy 和本地 SenseVoice int8 / Silero VAD。

@@ -1,0 +1,788 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KeyMind · 键音复核台</title>
+<style>
+  :root {
+    --ink: #182a26;
+    --muted: #586b64;
+    --line: #d9e0dc;
+    --accent: #135b49;
+    --tint: #e3f2e9;
+    --mint: #9af2bf;
+    --mono: "Cascadia Mono", Consolas, monospace;
+    color: var(--ink);
+    background: #f2f4f1;
+    font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  body, h1, h2, h3, p { margin: 0; }
+  body { overflow-wrap: anywhere; }
+  button, input { font: inherit; color: inherit; }
+  button, a {
+    border: 0; background: none; text-decoration: none; cursor: pointer; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border-radius: 8px; color: inherit; min-height: 34px;
+  }
+  button:hover, a:hover { background: #152e2410; }
+  button:disabled { opacity: .6; cursor: default; }
+  :focus-visible { outline: 3px solid #e28e44; outline-offset: 2px; }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8;
+        stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .row, .between { display: flex; align-items: center; gap: 10px; }
+  .between { justify-content: space-between; }
+  .wrap { flex-wrap: wrap; }
+  .small { font-size: 12px; color: var(--muted); }
+  .num { font: 13px/1.5 var(--mono); font-variant-numeric: tabular-nums; }
+  .outline { border: 1px solid var(--line); padding: 0 12px; font-size: 13px; font-weight: 600; }
+  header { background: #fff; border-bottom: 1px solid var(--line); }
+  .bar, .shell { max-width: 1500px; padding: 0 3vw; margin: auto; }
+  .bar { min-height: 74px; }
+  .brand { font: bold 22px/1.2 system-ui, sans-serif; letter-spacing: -.8px; }
+  .brand svg { width: 34px; height: 34px; color: var(--mint); background: var(--accent);
+               border-radius: 10px; padding: 4px; stroke-width: 2.2; }
+  h1 { font-size: 16px; border-left: 1px solid var(--line); padding-left: 16px; margin-left: 6px; }
+  .local { color: var(--accent); font-size: 12px; }
+  .local::before { content: ""; display: inline-block; background: #209867;
+                   width: 7px; height: 7px; border-radius: 50%; margin: 0 6px 1px; }
+  #statSummary { color: var(--muted); font-size: 13px; margin-right: 10px; }
+  .shell {
+    margin-block: 22px; display: grid; grid-template-columns: clamp(286px,23vw,334px) 1fr;
+    gap: 20px; align-items: start;
+  }
+  aside, .card {
+    border-radius: 16px; background: #fff; border: 1px solid var(--line);
+    box-shadow: 0 2px 4px #19281b04;
+  }
+  aside { position: sticky; top: 16px; display: flex; flex-direction: column;
+          max-height: calc(100dvh - 118px); overflow: hidden; }
+  .rail-controls { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
+  h3 { font-size: 15px; }
+  #resultCount { margin-left: 7px; }
+  #btnReset { color: var(--accent); font-size: 13px; padding-inline: 6px; }
+  .search { padding-inline: 10px; border: 1px solid var(--line); background: #f7f9f7;
+            border-radius: 9px; color: var(--muted); }
+  .search:focus-within { border-color: var(--accent); background: #fff; }
+  #searchBox { background: none; width: 100%; height: 40px; border: 0; outline: 0; color: var(--ink); }
+  #searchBox::placeholder { font-size: 13px; }
+  .seg { display: flex; border-radius: 9px; background: #eef1ee; padding: 3px; }
+  .seg button { min-height: 30px; padding: 0 10px; font-size: 13px; color: var(--muted); }
+  .seg .active { color: var(--accent); background: white; font-weight: bold; box-shadow: 0 1px 4px #152a201c; }
+  .toggle { cursor: pointer; font-size: 13px; gap: 6px; }
+  .toggle input { margin: 0; accent-color: var(--accent); height: 15px; width: 15px; }
+  #modelList, #clipList { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c5d4cc transparent; padding: 8px; }
+  .model-item, .clip-row {
+    display: grid; width: 100%; text-align: left; justify-content: stretch; gap: 5px;
+    padding: 13px; border-radius: 10px; border: 1px solid transparent;
+  }
+  .model-item { content-visibility: auto; contain-intrinsic-size: auto 50px; }
+  .model-item + .model-item, .clip-row + .clip-row { margin-top: 3px; }
+  .model-item strong { font-size: 15px; }
+  .model-item.active, .clip-row.active {
+    background: var(--tint); color: #104c3d; border-color: #b5d7c6;
+    box-shadow: inset 3px 0 var(--accent);
+  }
+  .badge { font: bold 11px/1.65 var(--mono); color: var(--accent); background: #c9ead8;
+           padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+  .card { padding: clamp(16px, 1.7vw, 26px); }
+  main { display: grid; gap: 16px; }
+  .empty { display: grid; place-items: center; gap: 12px; padding: 54px 16px;
+           color: var(--muted); text-align: center; }
+  .tag { padding: 2px 8px; font-size: 12px; background: var(--tint); color: var(--accent); border-radius: 6px; }
+  h2 { margin: 6px 0 18px; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.25; letter-spacing: -.6px; }
+  #variants { margin-bottom: 20px; }
+  .keycap-tab {
+    padding: 8px 15px; min-height: 40px; border: 1px solid #ced9d3; border-radius: 9px;
+    font-weight: bold; background: linear-gradient(white, #f5f7f4); box-shadow: 0 3px 0 #cdd7d2;
+  }
+  .keycap-tab:hover { border-color: var(--accent); }
+  .keycap-tab:active { transform: translateY(2px); box-shadow: none; }
+  .keycap-tab.pending { color: #8b5415; background: #fff5e6; }
+  .keycap-tab.active { background: var(--accent); border-color: #134737; color: #fff; box-shadow: 0 3px 0 #0b3a2e; }
+  .keycap-tab .num { font-size: 12px; opacity: .85; }
+  #studio { display: grid; grid-template-columns: 1fr minmax(258px, 32%); gap: 16px; }
+  .stage { display: flex; flex-direction: column; color: #f2fff6; background: #102723;
+           border-radius: 14px; overflow: hidden; }
+  .stage button:hover, .stage a:hover { background: #ffffff19; }
+  .stage-head, .tools { padding: 12px 16px; background: #18342f; font-size: 12px; }
+  .stage-head button, .tools button, .tools a { padding: 0 9px; border: 1px solid #ffffff30; }
+  .stage-head .active, #btnLoop.active { background: #c3ffda19; border-color: #8adeed65; color: var(--mint); }
+  #format { color: #c3d6cd; font-size: 12px; }
+  .screen { display: grid; align-content: center; flex: 1; background: #0d201d; }
+  .screen video, .screen iframe { width: 100%; aspect-ratio: 16/9; background: #000; border: 0; display: block; }
+  #wavePanel { padding: 20px 20px 16px; background: radial-gradient(ellipse at top, #1c4037, transparent 84%); }
+  #wave {
+    width: 100%; height: clamp(120px, 12vw, 182px); display: block; cursor: crosshair;
+    background: linear-gradient(#bdfcd70b 1px,transparent 1px), linear-gradient(90deg,#bdfcd70b 1px,transparent 1px);
+    background-size: 20px 20px; touch-action: pan-y;
+  }
+  .transport { margin-top: 14px; }
+  .transport button { width: 34px; height: 36px; }
+  .transport .play, .transport .play:hover {
+    background: var(--mint); color: #0e392c; width: 46px; height: 46px; border-radius: 50%;
+  }
+  .play svg { width: 22px; height: 22px; fill: currentColor; stroke-width: 1; }
+  #clock { font-size: 13px; color: #d4eee0; }
+  #volume { width: clamp(70px, 9vw, 120px); accent-color: var(--mint); cursor: pointer; }
+  #cutLine { padding: 0 16px 16px; }
+  #btnCutMp4 { width: 100%; min-height: 42px; font-size: 13px; color: #e6fff2;
+               border: 1px solid #97c8b24d; background: #26453e; }
+  #btnCutMp4:hover { background: #31584d; }
+  #btnCutMp4:disabled { cursor: progress; }
+  .tools { gap: 8px; color: #d9e7df; }
+  #origin { flex: 1; }
+  .notice { font-size: 13px; padding: 10px 16px; color: #813b19; background: #fff1db; }
+  .clip-panel { background: #f8faf7; border: 1px solid var(--line); border-radius: 14px;
+                display: flex; flex-direction: column; max-height: 458px; }
+  .panel-head { padding: 16px 16px 6px; }
+  .clip-row { gap: 6px; padding: 12px; background: white; border-color: #e1e8e3; }
+  .clip-row:hover { border-color: #91b5a3; }
+  .clip-row .num { font-size: 12px; }
+  .clip-row strong { font: bold 14px var(--mono); }
+  .clip-row .take { color: var(--accent); font-weight: bold; }
+  .clip-row .small { gap: 4px; }
+  #clipInfo { margin-top: 14px; }
+  kbd { border: 1px solid var(--line); background: #f9fbf9; border-radius: 4px; padding: 2px 5px; }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .notes section + section { padding-left: 20px; border-left: 1px solid var(--line); }
+  .notes h3 { margin-bottom: 10px; }
+  .notes p { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .notes b { color: var(--ink); font-weight: 500; }
+  @media (max-width: 1150px) {
+    .bar, .shell { padding-inline: 16px; }
+    #studio { grid-template-columns: 1fr; }
+    #clipList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .clip-row + .clip-row { margin-top: 0; }
+    .clip-panel { max-height: 282px; }
+    .local, .shortcuts { display: none; }
+    .notes { grid-template-columns: 1fr; gap: 14px; }
+    .notes section + section { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  }
+  @media (max-width: 800px) {
+    .bar { padding-block: 12px; flex-wrap: wrap; }
+    .brand { font-size: 19px; }
+    .stats { flex: 1 0 100%; }
+    #statSummary { font-size: 12px; margin-right: 0; }
+    .shell { grid-template-columns: 1fr; gap: 12px; margin: 12px auto; }
+    aside { position: static; max-height: 320px; }
+    .rail-controls { padding: 8px 14px 12px; gap: 8px; }
+    #modelList { max-height: 166px; }
+    #searchBox { font-size: 16px; }
+    .model-item { padding: 9px 12px; }
+    #wavePanel { padding: 15px; }
+    #btnRefresh { padding: 0 8px; flex-shrink: 0; }
+    .stage-head, .tools { padding: 10px 12px; }
+  }
+  @media (max-width: 560px) {
+    .bar, .shell { padding-inline: 10px; }
+    .card { padding: 14px; }
+    .keycap-tab { padding: 8px 12px; }
+    #clipList { grid-template-columns: 1fr; }
+    #origin { flex-basis: 100%; }
+    .transport, .transport .row { gap: 5px; }
+    #clock { font-size: 12px; }
+    #volume { display: none; }
+  }
+  @media (max-height: 540px) { aside { position: static; max-height: 320px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar between">
+    <div class="row">
+      <div class="brand row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 10v4"/></svg>KeyMind</div>
+      <h1>键音复核台</h1><span class="local">本地</span>
+    </div>
+    <div class="stats between">
+      <span id="statSummary" role="status">读取目录中…</span>
+      <button class="outline" id="btnRefresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>刷新目录</button>
+    </div>
+  </div>
+</header>
+<div class="shell">
+  <aside aria-label="型号库">
+    <div class="rail-controls">
+      <div class="between">
+        <div class="row"><h3>型号库</h3><span class="small" id="resultCount" aria-live="polite"></span></div>
+        <button id="btnReset">重置筛选</button>
+      </div>
+      <label class="row search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
+        <input id="searchBox" type="search" aria-label="搜索型号、品牌、KM 编号或轴体" placeholder="型号、品牌、KM 编号或轴体">
+      </label>
+      <div class="between wrap">
+        <div class="seg" role="group" aria-label="品类">
+          <button data-cat="all">全部</button><button data-cat="键盘">键盘</button><button data-cat="轴体">轴体</button>
+        </div>
+        <label class="row toggle"><input type="checkbox" id="onlyWithClips" checked>仅可试听</label>
+      </div>
+    </div>
+    <div id="modelList"></div>
+  </aside>
+
+  <main id="mainPane">
+    <div class="card empty" id="empty">
+      <p id="emptyText">正在读取本地采集数据…</p>
+      <button id="recover" class="outline" hidden>恢复默认</button>
+    </div>
+    <section class="card" id="product" hidden>
+      <div class="between wrap">
+        <div class="row"><span class="num" id="kmId"></span><span class="tag" id="category"></span></div>
+        <span id="counts" class="small"></span>
+      </div>
+      <h2 id="name"></h2>
+      <div id="variants" class="row wrap" role="group"></div>
+      <p id="noClips" class="empty" hidden>这款商品暂时没有可试听的本地 WAV。</p>
+      <div id="studio">
+        <div class="stage">
+          <div class="between wrap stage-head">
+            <div class="row">
+              <button data-mode="wav" id="modeWav">无损 WAV</button>
+              <button data-mode="video" id="modeVideo">本地 MP4</button>
+            </div>
+            <span class="num" id="format"></span>
+          </div>
+          <div class="screen">
+            <video id="videoPlayer" preload="metadata" playsinline controls hidden></video>
+            <div id="embed" hidden></div>
+            <div id="wavePanel">
+              <audio id="wavPlayer" preload="none"></audio>
+              <canvas id="wave" aria-label="实时频谱，点击可跳转播放位置"></canvas>
+              <div class="between transport">
+                <div class="row">
+                  <button id="prev" aria-label="上一段"><svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L9 12l10 7z"/></svg></button>
+                  <button id="btnPlayWav" class="play" aria-label="播放无损 WAV">
+                    <svg viewBox="0 0 24 24"><path id="playIcon" d="M6 3v18l15-9z"/></svg>
+                  </button>
+                  <button id="next" aria-label="下一段"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
+                </div>
+                <span id="clock" class="num"></span>
+                <input type="range" min="0" max="1" step="0.01" value="1" id="volume" aria-label="播放音量">
+              </div>
+            </div>
+          </div>
+          <div id="cutLine"><button id="btnCutMp4">生成并播放本段视频 (MP4)</button></div>
+          <div class="row wrap tools">
+            <span id="origin" class="num"></span>
+            <button id="btnLoop" aria-pressed="true" class="active">循环播放</button>
+            <button id="btnBiliEmbed" data-mode="bili">内嵌原片</button>
+            <a id="biliLink" target="_blank" rel="noreferrer noopener">B 站原片 ↗</a>
+          </div>
+          <p id="notice" class="notice" role="status" hidden></p>
+        </div>
+        <div class="clip-panel">
+          <div class="panel-head between"><h3>试听片段</h3><span class="small" id="clipCount"></span></div>
+          <div id="clipList"></div>
+        </div>
+      </div>
+      <div class="between wrap small" id="clipInfo">
+        <span id="evidence"></span>
+        <span class="shortcuts"><kbd>空格</kbd> 播放 / 暂停　<kbd>←</kbd> <kbd>→</kbd> 切换片段</span>
+      </div>
+    </section>
+    <div class="card notes" id="notes" hidden>
+      <section><h3>共用参数</h3><div id="specs"></div></section>
+      <section><h3>版本与听感</h3><div id="impressions"></div></section>
+      <section><h3>评测摘录</h3><div id="feedback"></div></section>
+    </div>
+  </main>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const audio = $("wavPlayer"), video = $("videoPlayer"), canvas = $("wave");
+const search = $("searchBox"), playable = $("onlyWithClips");
+let catalog, product, group, clip, mode, category = "all";
+let selection = 0;
+const cutting = new Set();
+const sourceNames = new Map(Object.entries({
+  ocr: "OCR 定位", chapter: "章节定位", specs: "规格时间定位", subtitle: "字幕定位",
+  specs_backfill: "规格回填", video_metadata: "视频信息", none: "待复听"
+}));
+
+// 采集内容始终作为纯文本，链接与媒体地址使用服务端按白名单构造的字段。
+function node(tag, className, ...children) {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.append(...children);
+  return el;
+}
+
+function active(button, on) {
+  button.classList.toggle("active", on);
+  button.setAttribute("aria-pressed", String(on));
+}
+
+function message(text = "") {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
+}
+
+function stamp(seconds) {
+  const pad = n => String(Math.floor(n)).padStart(2, "0");
+  const ticks = Math.round(seconds * 100);
+  return pad(ticks / 6000) + ":" + pad(ticks / 100 % 60) + (ticks % 100 ? "." + pad(ticks % 100) : "");
+}
+
+function timeRange(item) {
+  return stamp(item.start_sec) + " – " + stamp(item.end_sec);
+}
+
+function unit(p) {
+  return p.category === "轴体" ? "搭载整机" : "轴体";
+}
+
+function updateStats() {
+  const c = catalog;
+  $("statSummary").textContent =
+    `${c.products_with_clips}/${c.total_products} 款可听 · ${c.total_clips} 段 WAV · ${c.total_cached_videos} 段 MP4`;
+}
+
+function modelButton(p) {
+  const title = node("span", "between", node("strong", "", p.brand + " " + p.model));
+  if (p.cached_video_count) title.append(node("span", "badge", "MP4 ×" + p.cached_video_count));
+  const info = node("span", "between small",
+    node("span", "num", p.product_id),
+    `${p.category} · ${p.variant_count} 组${unit(p)} · ${p.clip_count} 段`);
+  const button = node("button", "model-item", title, info);
+  active(button, product === p);
+  button.onclick = () => {
+    const previous = $("modelList").querySelector(".active");
+    if (previous) active(previous, false);
+    active(button, true);
+    showProduct(p);
+  };
+  return button;
+}
+
+function normalize(value) {
+  return value.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+}
+
+function applyFilters(reset = false) {
+  for (const b of document.querySelectorAll("[data-cat]")) active(b, b.dataset.cat === category);
+  if (!catalog) return;
+  const q = normalize(search.value);
+  const list = catalog.products.filter(p =>
+    (category === "all" || p.category === category) && (!playable.checked || p.clip_count) &&
+    (!q || p.search.includes(q)));
+  const chosen = !reset && list.includes(product) ? product : list[0];
+  if (chosen !== product || reset) showProduct(chosen);
+  $("resultCount").textContent = list.length + " 款";
+  const rail = $("modelList");
+  rail.replaceChildren(...list.map(modelButton));
+  rail.scrollTop = 0;
+  if (!list.length) {
+    $("empty").hidden = false;
+    const empty = !catalog.products.length;
+    $("emptyText").textContent = empty ? "暂无商品，请在生成派生数据后刷新目录。"
+      : "没有匹配的型号，请调整搜索词或筛选条件。";
+    $("recover").textContent = !catalog.products_with_clips ? "查看全部型号" : "恢复默认";
+    $("recover").hidden = empty;
+  }
+}
+
+function resetFilters() {
+  category = "all";
+  playable.checked = true;
+  search.value = "";
+  applyFilters(true);
+}
+
+function showNotes(specs) {
+  function notes(id, rows) {
+    $(id).replaceChildren(...(rows.length ? rows : [["", "暂无记录"]]).map(
+      ([label, value]) => node("p", "", node("b", "", label), " ", value)));
+  }
+  notes("specs", specs.shared.map(s => [s.field, s.values.join(" / ")]));
+  notes("impressions", specs.variants.slice(0, 6).map(v => [
+    [v.switch_name, v.color_name].filter(Boolean).join(" / "),
+    [...v.sound_impressions, ...v.price_clues, ...v.highlights.slice(0, 1)].join(" · ")
+  ]));
+  notes("feedback", [...specs.pros.slice(0, 3).map(s => ["优点", s]),
+                     ...specs.cons.slice(0, 3).map(s => ["不足", s])]);
+}
+
+function showProduct(p, previousUrl) {
+  product = p;
+  $("empty").hidden = !!p;
+  $("product").hidden = $("notes").hidden = !p;
+  if (!p) {
+    choose(null, null, false);
+    return;
+  }
+  $("kmId").textContent = p.product_id;
+  $("category").textContent = p.category;
+  $("name").textContent = (p.brand + " " + p.model).trim() || p.product_id;
+  $("counts").textContent = `${p.source_count} 条来源 · ${p.clip_count} 段录音`;
+  showNotes(p.specs);
+  const groups = p.clips_by_variant;
+  $("variants").setAttribute("aria-label", unit(p));
+  $("variants").replaceChildren(node("span", "small", unit(p)), ...groups.map(g => {
+    const tab = node("button", "keycap-tab", g.variant_label, node("span", "num", g.clip_count + " 段"));
+    tab.classList.toggle("pending", g.attribution_status !== "attributed" || g.variant_label === "未标明搭载整机");
+    tab.onclick = () => choose(g, g.clips[0], true);
+    return tab;
+  }));
+  $("variants").hidden = $("studio").hidden = $("clipInfo").hidden = !groups.length;
+  $("noClips").hidden = !!groups.length;
+  const selected = groups.find(g => g.clips.some(c => c.wav_url === previousUrl)) || groups[0];
+  choose(selected, selected?.clips.find(c => c.wav_url === previousUrl) || selected?.clips[0], false);
+}
+
+function renderClips() {
+  $("clipCount").textContent = `${group.clips.indexOf(clip) + 1} / ${group.clip_count}`;
+  $("clipList").replaceChildren(...group.clips.map((c, i) => {
+    const meta = node("span", "between small wrap",
+      node("span", "num", c.source_id), c.has_video ? node("span", "badge", "MP4") : "WAV");
+    const times = node("span", "between wrap",
+      node("strong", "", timeRange(c)), node("span", "num take", c.duration_sec.toFixed(1) + " s"));
+    const button = node("button", "clip-row", times, meta);
+    button.onclick = () => choose(group, c, true);
+    active(button, c === clip);
+    return button;
+  }));
+}
+
+function choose(g, item, autoplay) {
+  const changed = g !== group;
+  group = g;
+  clip = item;
+  if (!clip) {
+    stopMedia();
+    return;
+  }
+  $("variants").querySelectorAll("button").forEach((button, i) => {
+    active(button, product.clips_by_variant[i] === group);
+  });
+  $("evidence").textContent = [
+    sourceNames.get(clip.attribution_source) || "待复听",
+    clip.needs_attribution ? "合集归属待核对" : "",
+    "切片评分 " + clip.score.toFixed(1), clip.source_id
+  ].filter(Boolean).join(" · ");
+  $("prev").disabled = $("next").disabled = group.clips.length === 1;
+  renderClips();
+  if (changed) $("clipList").scrollTop = 0;
+  setMode(clip.has_video ? "video" : "wav", autoplay);
+}
+
+function step(delta) {
+  if (!clip || group.clips.length < 2) return;
+  const clips = group.clips;
+  const index = (clips.indexOf(clip) + delta + clips.length) % clips.length;
+  choose(group, clips[index], true);
+  const list = $("clipList"), current = list.querySelector(".active");
+  const rect = current.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+  if (rect.top < bounds.top) list.scrollTop += rect.top - bounds.top;
+  if (rect.bottom > bounds.bottom) list.scrollTop += rect.bottom - bounds.bottom;
+}
+
+// 复用同一对媒体元素。暂停、换片和退出页面时一并释放播放与绘制任务。
+let context, analyser, spectrum, frame, waveform, waveRequest;
+const paint = canvas.getContext("2d");
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function connectAudio() {
+  if (!window.AudioContext || reducedMotion.matches) return;
+  if (!context) {
+    context = new AudioContext();
+    analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    spectrum = new Uint8Array(analyser.frequencyBinCount);
+    context.createMediaElementSource(audio).connect(analyser).connect(context.destination);
+  }
+  if (context.state === "suspended") context.resume().catch(() => message("请再次点击播放以启用声音。"));
+}
+
+function draw() {
+  if (!clip || mode !== "wav") return;
+  const w = canvas.width, h = canvas.height;
+  const duration = audio.duration || clip.duration_sec;
+  const progress = audio.currentTime / duration || 0;
+  $("clock").textContent = audio.currentTime.toFixed(2) + " / " + duration.toFixed(2) + " s";
+  paint.clearRect(0, 0, w, h);
+  const live = analyser && !audio.paused && !reducedMotion.matches;
+  if (live) analyser.getByteFrequencyData(spectrum);
+  const count = waveform?.length || 96;
+  const gap = w / count;
+  for (let i = 0; i < count; i++) {
+    const amplitude = live ? spectrum[i] / 255 : waveform?.[i] || 0;
+    const height = Math.max(h * .018, amplitude * h * .92);
+    paint.fillStyle = i / count < progress ? "#a5ffca" : "#5ca78e";
+    paint.fillRect(i * gap, (h - height) / 2, gap * .65, height);
+  }
+  paint.fillStyle = "#ffbb70";
+  paint.fillRect(progress * (w - 2), 0, 2, h);
+}
+
+function animate() {
+  cancelAnimationFrame(frame);
+  draw();
+  if (!audio.paused && mode === "wav" && !reducedMotion.matches && !document.hidden) {
+    frame = requestAnimationFrame(animate);
+  }
+}
+
+new ResizeObserver(() => {
+  canvas.width = canvas.clientWidth * devicePixelRatio;
+  canvas.height = canvas.clientHeight * devicePixelRatio;
+  draw();
+}).observe(canvas);
+
+// 静止时显示该 WAV 的真实峰值包络。解码失败不影响原生播放。
+let decoder;
+async function loadWaveform(item) {
+  const request = waveRequest = new AbortController();
+  try {
+    decoder ??= new OfflineAudioContext(1, 1, 24000);
+    const response = await fetch(item.wav_url, { signal: request.signal });
+    if (!response.ok) return;
+    const decoded = await decoder.decodeAudioData(await response.arrayBuffer());
+    if (request.signal.aborted) return;
+    const samples = decoded.getChannelData(0);
+    waveform = new Float32Array(96);
+    let peak = .001;
+    for (let i = 0; i < samples.length; i++) {
+      const bin = Math.floor(i * waveform.length / samples.length);
+      waveform[bin] = Math.max(waveform[bin], Math.abs(samples[i]));
+      peak = Math.max(peak, waveform[bin]);
+    }
+    waveform = waveform.map(x => x / peak);
+    draw();
+  } catch { /* 取消切片或浏览器不支持预解码，保留播放时的实时频谱。 */ }
+}
+
+function updatePlay() {
+  $("playIcon").setAttribute("d", audio.paused ? "M6 3v18l15-9z" : "M6 4h4v16H6zM14 4h4v16h-4z");
+  $("btnPlayWav").setAttribute("aria-label", audio.paused ? "播放无损 WAV" : "暂停");
+  animate();
+}
+
+audio.onpause = audio.onplay = updatePlay;
+audio.ontimeupdate = draw;
+document.addEventListener("visibilitychange", animate);
+
+function stopMedia() {
+  selection++;
+  waveRequest?.abort();
+  waveform = null;
+  cancelAnimationFrame(frame);
+  for (const player of [video, audio]) {
+    player.pause();
+    if (player.hasAttribute("src")) {
+      player.removeAttribute("src");
+      player.load();
+    }
+  }
+  $("embed").replaceChildren();
+  message();
+}
+
+function currentPlayer() {
+  if (!clip || mode === "bili") return null;
+  return mode === "video" ? video : audio;
+}
+
+function togglePlay() {
+  const player = currentPlayer();
+  if (!player) return;
+  if (!player.paused) {
+    player.pause();
+    return;
+  }
+  message();
+  const id = selection;
+  if (player === audio) {
+    try { connectAudio(); } catch { /* 频谱不可用时仍允许原生音频播放。 */ }
+  }
+  player.play().catch(error => {
+    if (id === selection && error.name !== "AbortError") {
+      message(error.name === "NotAllowedError" ? "浏览器限制自动播放，请点播放按钮。"
+        : "片段无法播放，请刷新目录或切换到无损 WAV。");
+    }
+  });
+}
+
+function updateCut() {
+  const busy = cutting.has(clip.wav_url);
+  $("cutLine").hidden = !clip.bili_url || clip.has_video || mode !== "wav";
+  $("btnCutMp4").disabled = busy;
+  $("btnCutMp4").textContent = busy ? "正在截取画面并合成 MP4… 可继续试听" : "生成并播放本段视频 (MP4)";
+  $("modeVideo").hidden = !clip.has_video;
+}
+
+function setMode(next, autoplay) {
+  stopMedia();
+  mode = next;
+  video.hidden = mode !== "video";
+  $("wavePanel").hidden = mode !== "wav";
+  $("embed").hidden = mode !== "bili";
+  $("btnLoop").hidden = mode === "bili";
+  $("btnBiliEmbed").hidden = $("biliLink").hidden = !clip.bili_url;
+  $("biliLink").href = clip.bili_url;
+  $("origin").textContent = timeRange(clip);
+  for (const button of document.querySelectorAll("[data-mode]")) active(button, mode === button.dataset.mode);
+  updateCut();
+  if (mode === "bili") {
+    $("format").textContent = "B 站原片";
+    const frame = document.createElement("iframe");
+    frame.title = "B 站原片";
+    frame.referrerPolicy = "no-referrer";
+    frame.allowFullscreen = true;
+    frame.src = "https://player.bilibili.com/player.html?" + new URLSearchParams({
+      bvid: clip.source_id, page: 1, t: Math.floor(clip.start_sec), danmaku: 0, autoplay: 0
+    });
+    $("embed").append(frame);
+    return;
+  }
+  if (mode === "wav") {
+    $("format").textContent = [clip.sample_rate ? clip.sample_rate / 1000 + " kHz" : "",
+      clip.channels ? clip.channels + " 声道" : ""].filter(Boolean).join(" · ");
+    audio.src = clip.wav_url;
+    loadWaveform(clip);
+    updatePlay();
+  } else {
+    $("format").textContent = "H.264 · AAC";
+    video.src = clip.video_url;
+  }
+  if (autoplay) togglePlay();
+}
+
+// 一段合集可关联多个型号。同步所有副本，切勿让旧请求改变新的播放选择。
+function markCached(url) {
+  const cached = new Set();
+  for (const p of catalog.products) {
+    p.cached_video_count = 0;
+    for (const g of p.clips_by_variant) {
+      for (const c of g.clips) {
+        if (c.wav_url === url) c.has_video = true;
+        if (c.has_video) cached.add(c.wav_url);
+      }
+      g.cached_video_count = g.clips.filter(c => c.has_video).length;
+      p.cached_video_count += g.cached_video_count;
+    }
+  }
+  catalog.total_cached_videos = cached.size;
+  updateStats();
+  const top = $("modelList").scrollTop;
+  applyFilters();
+  $("modelList").scrollTop = top;
+}
+
+async function generateVideo() {
+  const { platform, source_id, file, wav_url } = clip;
+  if (cutting.has(wav_url)) return;
+  const id = selection;
+  cutting.add(wav_url);
+  updateCut();
+  message();
+  try {
+    const response = await fetch("/api/ensure-video", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ platform, source_id, file })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.ok) {
+      if (id === selection) message((data.error || "生成失败") + "。仍可试听 WAV。");
+      return;
+    }
+    markCached(wav_url);
+    if (clip) renderClips();
+    if (id === selection) setMode("video", true);
+  } catch {
+    if (id === selection) message("未能连接本地服务，请检查服务后重试。");
+  } finally {
+    cutting.delete(wav_url);
+    if (clip) updateCut();
+  }
+}
+
+async function loadCatalog() {
+  $("btnRefresh").disabled = true;
+  try {
+    const response = await fetch("/api/catalog");
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    for (const p of data.products) {
+      p.search = normalize([p.product_id, p.brand, p.model,
+        ...p.specs.variants.map(v => v.switch_name),
+        ...p.clips_by_variant.flatMap(g => [g.variant_label, ...g.clips.map(c => c.attributed_switch)])
+      ].join(" "));
+    }
+    catalog = data;
+    updateStats();
+    const refreshed = data.products.find(p => p.product_id === product?.product_id);
+    if (refreshed) showProduct(refreshed, clip?.wav_url);
+    applyFilters();
+  } catch {
+    $("statSummary").textContent = "目录读取失败，请重试";
+    if (!catalog) $("emptyText").textContent = "无法读取本地目录，请检查服务后刷新。";
+  } finally {
+    $("btnRefresh").disabled = false;
+  }
+}
+
+for (const b of document.querySelectorAll("[data-cat]")) {
+  b.onclick = () => { category = b.dataset.cat; applyFilters(); };
+}
+for (const b of document.querySelectorAll("[data-mode]")) {
+  b.onclick = () => setMode(b.dataset.mode, true);
+}
+search.oninput = playable.onchange = () => applyFilters();
+$("btnReset").onclick = resetFilters;
+$("recover").onclick = () => {
+  resetFilters();
+  if (!catalog.products_with_clips) {
+    playable.checked = false;
+    applyFilters();
+  }
+};
+$("btnRefresh").onclick = loadCatalog;
+$("btnCutMp4").onclick = generateVideo;
+$("btnPlayWav").onclick = togglePlay;
+$("volume").oninput = e => {
+  video.muted = audio.muted = false;
+  video.volume = audio.volume = Number(e.target.value);
+};
+video.onvolumechange = () => {
+  audio.volume = video.volume;
+  audio.muted = video.muted;
+  $("volume").value = video.muted ? 0 : video.volume;
+};
+video.onerror = () => {
+  if (currentPlayer() === video && video.error) message("视频加载失败，可切换至无损 WAV 或刷新目录。");
+};
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+video.loop = audio.loop = true;
+$("btnLoop").onclick = () => {
+  video.loop = audio.loop = !audio.loop;
+  active($("btnLoop"), audio.loop);
+};
+canvas.onclick = e => {
+  audio.currentTime = e.offsetX / canvas.clientWidth * (audio.duration || clip.duration_sec);
+  if (audio.paused) togglePlay();
+};
+document.addEventListener("keydown", e => {
+  if (!clip || e.altKey || e.metaKey || e.ctrlKey || e.isComposing ||
+      e.target.closest("input, textarea, select, a, [contenteditable]")) return;
+  if (e.code === "Space" && currentPlayer() && !e.target.closest("button")) {
+    e.preventDefault();
+    if (!e.repeat) togglePlay();
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault();
+    step(e.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+window.addEventListener("pagehide", () => {
+  stopMedia();
+  context?.close();
+});
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
+loadCatalog();
+</script>
+</body>
+</html>

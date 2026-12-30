@@ -139,11 +139,21 @@
 - [ ] 先选 3–5 款覆盖键盘、轴体、键帽的真实小样，按版本收集官方价、同版图片、站内录音、实测 dBA、适用曲线与审核摘录。按[维护手册](上线与维护.md)在本机准备 `frozen.json`、`evidence.json` 和 `knowledge.json`。
 - [ ] 运行 `python -m backend.release check .local/intake/frozen.json .local/intake/evidence.json .local/intake/knowledge.json`，再用独立副本制造缺价、错版录音和虚构样本，验证 V09 逐项阻断并定位版本。
 
-**[商品视频采集 V3](technical/11-商品视频批量采集方案.md) 已完成跨平台原料解耦方案定稿（仅文档，待带独显的 Windows 新机落地）；旧版 V2 方案与复验记录已归档至 [video_intake_v2](archive/video_intake_v2/README.md)。**
+**[商品视频采集 V3.2](technical/11-商品视频批量采集方案.md)**　B 站为默认主平台，抖音和小红书为可选补漏平台。全量未放行。
 
-- [ ] **V3 第 0 步与环境就绪（新机）**：将现行 `pipelines/video_intake/` 代码归档至 `docs/archive/video_intake_v2/code/`（测试改 `.disabled` 隔离），在 Windows + CUDA 独显环境安装 `yt-dlp`、`playwright`、`bilibili-api-python`、`funasr`/`modelscope`、`rapidocr-onnxruntime` 并完成专用浏览器目录（`.local/intake/v3/profile`）三平台登录。
-- [ ] **V3 阶段一编码与 14 款固定试点全覆盖放行**：按 [11-商品视频批量采集方案](technical/11-商品视频批量采集方案.md) 实现可插拔三平台搜源（B 站优先 + 抖音 + 小红书）、`yt-dlp` 原始音轨保留（合集/归属不明按需 360p OCR）、GPU FunASR 统一时间线 SRT、不中断故障记账（`issues.jsonl`）、平台级自动熔断与两遍自动增量补跑（Pass 1 → 冷却 → Pass 2 → `issue_summary.json`）。先跑通原 14 款固定试点，确认三平台均成功落盘且 **14/14 全覆盖**（每款尽量 5–8 条，零命中须排除管线缺陷）后再放行全量。
-- [ ] **V3 全量 976 款两遍采集与阶段二/三衔接**：小样本门禁通过后启动 976 款全量两遍采集（中途不中断、两遍跑完后按 `issue_summary.json` 集中排障），完成后转入阶段二（离线切打字音与筛选）和阶段三（离线参数抽取 + 官网核验 + V09 门禁）。
+- [x] 归档 [V2 代码](archive/video_intake_v2/code/) 与[复验记录](archive/video_intake_v2/README.md)。保留原始文件，旧测试以 `.disabled` 隔离。
+- [x] 完成 [V3.1 阶段一代码](../pipelines/video_intake/)和[离线测试](../pipelines/video_intake/tests/)，覆盖三平台响应解析、型号排异、分桶配额、共享合集、原始音轨与字幕、VAD/BGM、按需 OCR、SQLite WAL、双队列、熔断与增量补采。
+- [x] 在 Windows 仓库外配置 `$HOME\.venv_intake`、CUDA 12.6 版 PyTorch 与 torchaudio、[运行依赖](../pipelines/video_intake/requirements.txt)和 Playwright Chromium。`E:\keymind_intake_v3\models\` 三套模型的 31 个文件通过大小与 SHA-256 校验。RTX 3070 Ti 上已验证本地转写、静音与纯音处理，FFmpeg 解码、抽帧、RapidOCR 和 `--check-env` 通过。
+- [x] 三平台均已导出登录文件。`--check-env` 只核对登录标记，在线会话按需验证。
+- [x] V3.2 默认只采 B 站，新增 `--platforms`、品牌与型号排异、教程噪声过滤、同款标题去重、轴体和配色线索。默认目标为评测 4 条、打字音 5 条，单款上限 10 条，试听优先补新轴。清理混合旧库，复用 42 条合格原料。中断后修复 8 条过期元数据，67 条离线验证通过。
+- [x] 完成[固定 14 款 B 站试点](technical/11-商品视频批量采集方案.md)，两遍后覆盖 13 款，45 条评测、27 条打字音，3 款两桶达标。KM0515 手搜找到了另列为 KM0516 的旧名素材，不能判定客观无片。重跑 KM0001 新增 0 条，前后 `--verify` 均为 72 条、0 个问题。两套 Python 测试各 134 项和 Node 搜索 10 项通过。
+- [x] 完成[阶段二、三独立派生和并发调度](technical/11-商品视频批量采集方案.md)。72 条原料中 53 条产出 142 段原采样率双声道 WAV，19 条无合适片段。DeepSeek 提取 41 条、跳过 31 条，两阶段均无失败。含 KM0001 调试累计 203,001 tokens，估算 0.43820152 元。重复运行切片 0 段、调用 0 次。318 个原料文件未变，校验 72 条、0 个问题。两套 Python 测试各 171 项和 Node 搜索 10 项通过。
+- [x] 拆分[音轨下载与 FFmpeg 校验线程池](technical/11-商品视频批量采集方案.md)。`--download-workers` 默认 3，可选 1–4，B 站搜索与详情仍单线程间隔 3–6 秒。在途任务预留分桶、标题和轴体线索，满额停查，失败释放。离线覆盖并发、熔断、补缺、共享合集与 OCR 收尾。全量提速幅度未实测。
+- [x] 完成[打字音分轴与搭载整机复验](technical/11-商品视频批量采集方案.md)。只补 3 条 360p RapidOCR，F87 Pro 分出 3 轴，F108 分出 4 轴。14 款试点重切后共 141 段，112 段已定轴（OCR 13、规格回填 20），多轴待定位 3 段，未标轴 26 段。冰魄轴和磁玉轴按搭载整机分组。复用全部 41 条提取，新增模型调用 0 次，原音轨和字幕未变。
+- [x] 完成[商品级断点续跑与熔断恢复](technical/11-商品视频批量采集方案.md)。离线验证按下载记录和平台检查点跳过商品、保留完整派生报告、跨批复用搜索结果、风控降速、原词重试和达到上限后保存进度。未联网复跑全量。
+- [x] 完成[B 站高清短片与单遍续跑](technical/11-商品视频批量采集方案.md)。离线验证打字音画质升级、评测多角度选段、批末串行预切、分遍检查点和独立搜索限速。真实片源画质、选段效果与风控频率待联网复验。
+- [ ] 全量放行前确认 KM0515 与 KM0516 的旧名和版本映射，复核 KM0949 第二遍触发风控后的试听缺口，复听 4 条低人声占比评测和 KM0031 的 79 字短字幕。按 `derived/index/pilot_inspection.md` 检查键音、版本、字幕错词与多来源冲突，核对费用后再决定是否放行。本轮未运行全量。
+- [ ] 试点放行后，以全量 976 款为分母，两遍自动采集并集中补漏后有效覆盖率目标为 **≥ 85%**（至少 830 款各有 1 条合格原料）。剩余客观无片或停产款逐款留档原因，不阻断转入阶段二、三。采集覆盖率不等于通过 V09 首发门禁。
 
 <details>
 <summary>已归档的 V2 历史进度与 2026-12-25 实测留档（详见 docs/archive/video_intake_v2/README.md）</summary>
