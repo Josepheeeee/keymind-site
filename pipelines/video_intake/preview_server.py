@@ -1,6 +1,7 @@
-"""仅回环地址可用的键音复核台。按需或批量为本地 WAV 缓存对应的 B 站短视频。"""
+"""仅回环地址可用的键音与高清视频复核台。"""
 import argparse
-from collections import deque
+import base64
+from collections import Counter, defaultdict, deque
 from concurrent.futures import Future
 from contextlib import ExitStack, suppress
 import hashlib
@@ -32,6 +33,8 @@ _DEFAULT_IDLE_ROUNDS = 12
 _CUTS: dict[Path, Future] = {}
 _CUT_GUARD = Lock()
 _META_GUARD = Lock()
+_REVIEW_GUARD = Lock()
+_REVIEW_STATUSES = ("approved", "flagged", "rejected")
 VIDEO_QUALITIES = ("480p", "1080p", "best")
 _QUALITY_RANK = {"480p": 1, "1080p": 2, "best": 3}
 _TYPING_QUALITY_PRESETS = {
@@ -63,6 +66,20 @@ def _validate_media(platform, source_id, filename, kind):
     pattern = r"clip_[0-9]{2,4}\.wav" if kind == "wav" else r"clip_[0-9]{2,4}\.mp4"
     if not isinstance(filename, str) or not re.fullmatch(pattern, filename):
         raise ValueError("非法片段名称")
+
+
+def _validate_showcase(platform, source_id, filename):
+    if platform != "bilibili":
+        raise ValueError("非法展示来源")
+    _validate_source(platform, source_id)
+    if not isinstance(filename, str) or not re.fullmatch(r"showcase_[0-9]{2,4}\.mp4", filename):
+        raise ValueError("非法展示片段名称")
+
+
+def _showcase_path(config, platform, source_id, filename):
+    _validate_showcase(platform, source_id, filename)
+    path = config.derived_dir / "showcase_clips" / platform / source_id / filename
+    return _checked_path(config, path)
 
 
 def _media_path(config, kind, platform, source_id, filename):
@@ -98,12 +115,24 @@ def _read_json(path):
         return {}
 
 
+def _catalog_json(config, path):
+    try:
+        return _read_json(_checked_path(config, path))
+    except (OSError, RuntimeError, ValueError):
+        return {}
+
+
 def _rows(items):
     return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
 
 
 def _text(value, fallback=""):
     return value if isinstance(value, str) and value else fallback
+
+
+def _clean_text(value):
+    # 过滤控制字符和 JSON 转义产生的孤立代理码，避免写入无效 UTF-8。
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\ud800-\udfff]", "", _text(value)).strip()
 
 
 def _number(value, fallback=0):
@@ -115,14 +144,27 @@ def _number(value, fallback=0):
 def _enrich_clip(config, clip):
     platform, source_id, filename = (clip.get(key) for key in ("platform", "source_id", "file"))
     try:
-        wav = _media_path(config, "wav", platform, source_id, filename)
-    except ValueError:
+        wav = _checked_path(config, _media_path(config, "wav", platform, source_id, filename))
+    except (OSError, RuntimeError, ValueError):
         return None
     audio = _nonempty(wav)
     if not audio:
         return None
     mp4 = _media_path(config, "video", platform, source_id, wav.with_suffix(".mp4").name)
+    # 未切视频的 WAV 占多数，先检查缓存是否存在，避免逐个解析不存在的多级路径。
     video = _nonempty(mp4)
+    has_video = bool(video and video.st_mtime_ns >= audio.st_mtime_ns)
+    if has_video:
+        try:
+            _checked_path(config, mp4)
+        except (OSError, RuntimeError, ValueError):
+            has_video = False
+    quality = ""
+    if has_video and platform == "bilibili":
+        try:
+            quality = _recorded_quality(_video_meta_path(config, source_id), mp4.name)
+        except (OSError, RuntimeError, ValueError):
+            quality = "480p"
     start = _number(clip.get("start_sec"))
     end = _number(clip.get("end_sec"))
     return {
@@ -141,10 +183,162 @@ def _enrich_clip(config, clip):
         "needs_attribution": bool(clip.get("needs_attribution")),
         "wav_url": f"/media/wav/{platform}/{source_id}/{filename}",
         "video_url": f"/media/video/{platform}/{source_id}/{mp4.name}",
-        "has_video": bool(video and video.st_mtime_ns >= audio.st_mtime_ns),
+        "has_video": has_video, "video_quality": quality,
         "bili_url": (f"https://www.bilibili.com/video/{source_id}?p=1&t={max(0, int(start))}"
                      if platform == "bilibili" else ""),
     }
+
+
+def _showcase_clip(config, source_id, manifest, row):
+    filename = row.get("file")
+    info = _nonempty(_showcase_path(config, "bilibili", source_id, filename))
+    if not info:
+        return None
+    start, end = _number(row.get("start_sec")), _number(row.get("end_sec"))
+    quality = row.get("quality", manifest.get("quality", "1080p"))
+    angle = row.get("angle")
+    keywords = row.get("keywords")
+    return {
+        "platform": "bilibili", "source_id": source_id, "file": filename,
+        "angle": angle if angle in ("appearance", "teardown", "detail") else "detail",
+        "source": "chapter" if row.get("source") == "chapter" else "subtitle",
+        "label": _clean_text(row.get("label")),
+        "keywords": [s for word in keywords if (s := _clean_text(word))][:6] if isinstance(keywords, list) else [],
+        "start_sec": start, "end_sec": end,
+        "duration_sec": _number(row.get("duration_sec"), max(0, end - start)),
+        "quality": quality if quality in VIDEO_QUALITIES else "480p",
+        "size_kb": round(info.st_size / 1024, 1),
+        "video_url": f"/media/showcase/bilibili/{source_id}/{filename}",
+        "bili_url": f"https://www.bilibili.com/video/{source_id}?p=1&t={max(0, int(start))}",
+    }
+
+
+def _showcase_index(config):
+    # 一次扫描，分别按 BV 和清单内商品编号建索引。目录名与清单不符时跳过该来源。
+    by_source = {}
+    by_product = defaultdict(set)
+    base = config.derived_dir / "showcase_clips" / "bilibili"
+    try:
+        _checked_path(config, base)
+        directories = list(base.iterdir())
+    except (OSError, RuntimeError, ValueError):
+        return by_source, by_product
+    for directory in directories:
+        source_id = directory.name
+        try:
+            _validate_source("bilibili", source_id)
+        except ValueError:
+            continue
+        manifest = _catalog_json(config, directory / "showcase_clips.json")
+        if (manifest.get("platform", "bilibili") != "bilibili"
+                or manifest.get("source_id", source_id) != source_id):
+            continue
+        clips = {}
+        for row in _rows(manifest.get("clips")):
+            with suppress(OSError, RuntimeError, ValueError):
+                if clip := _showcase_clip(config, source_id, manifest, row):
+                    clips.setdefault(clip["file"], clip)
+        if not clips:
+            continue
+        by_source[source_id] = list(clips.values())
+        ids = manifest.get("product_ids")
+        if isinstance(ids, list):
+            for product_id in ids:
+                if isinstance(product_id, str):
+                    by_product[product_id].add(source_id)
+    return by_source, by_product
+
+
+def _review_key(kind, platform, source_id, filename):
+    if kind == "typing":
+        _validate_media(platform, source_id, filename, "wav")
+    elif kind == "showcase":
+        _validate_showcase(platform, source_id, filename)
+    else:
+        raise ValueError("非法复核类型")
+    return f"{kind}:{platform}:{source_id}:{filename}"
+
+
+def _review_path(config):
+    return _checked_path(config, config.derived_dir / "index" / "preview_reviews.json")
+
+
+def _review_note(value):
+    return _clean_text(value)[:200].rstrip()
+
+
+def _read_reviews(path):
+    # 只在文件尚不存在时从空台账开始。读取失败或整份损坏时禁止用新记录覆盖旧文件。
+    try:
+        data = json.loads(path.read_bytes())
+    except FileNotFoundError:
+        return {}
+    except ValueError as exc:
+        raise RuntimeError("复核台账无法解析") from exc
+    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("reviews"), dict):
+        raise RuntimeError("复核台账格式无效")
+    reviews = {}
+    for key, entry in data["reviews"].items():
+        parts = key.split(":")
+        if len(parts) != 4 or not isinstance(entry, dict):
+            continue
+        try:
+            _review_key(*parts)
+        except ValueError:
+            continue
+        status = entry.get("status", "")
+        note = _review_note(entry.get("note"))
+        if status not in ("", *_REVIEW_STATUSES) or not (status or note):
+            continue
+        stamp = _text(entry.get("updated_at"))
+        if not re.fullmatch(r"[0-9T:+.Z-]{1,40}", stamp):
+            stamp = ""
+        reviews[key] = {"status": status, "note": note, "updated_at": stamp}
+    return reviews
+
+
+def _review_snapshot(config):
+    with _REVIEW_GUARD:
+        return _read_reviews(_review_path(config))
+
+
+def _save_review(config, body):
+    key = _review_key(body["kind"], *_clip_key(body))
+    status = body["status"]
+    if status not in ("", *_REVIEW_STATUSES):
+        raise ValueError("非法复核状态")
+    note = _review_note(body.get("note"))
+    with _REVIEW_GUARD:
+        path = _review_path(config)
+        _checked_path(config, config.derived_dir / "index" / "preview_reviews.json.tmp")
+        reviews = _read_reviews(path)
+        entry = {"status": status, "note": note, "updated_at": now()}
+        if status or note:
+            reviews[key] = entry
+        else:
+            reviews.pop(key, None)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_json(path, {"version": 1, "reviews": reviews})
+    return {"ok": True, "key": key, **entry}
+
+
+def _attach_reviews(groups, showcases, reviews):
+    reviewed = {}
+    typing = (c for group in groups for c in group["clips"])
+    for kind, clips in (("typing", typing), ("showcase", showcases)):
+        for clip in clips:
+            key = _review_key(kind, *_clip_key(clip))
+            entry = reviews.get(key, {})
+            clip["review_note"] = entry.get("note", "")
+            clip["review_status"] = entry.get("status", "")
+            if clip["review_status"]:
+                reviewed[key] = clip["review_status"]
+    return reviewed
+
+
+def _review_counts(reviewed):
+    counts = Counter(reviewed.values())
+    return {status: counts[status] for status in _REVIEW_STATUSES}
 
 
 def _compact_specs(product):
@@ -188,14 +382,25 @@ def load_preview_catalog(config: IntakeConfig, *, product_ids=None) -> dict:
     selected = set(product_ids) if product_ids is not None else None
     # 合集可能关联多款。组内按商品展示，全库按实际片段计数。
     videos = {}
+    showcase_urls = set()
+    by_source, by_product = _showcase_index(config)
+    reviewed = {}
+    review_error = ""
     try:
-        paths = sorted((config.derived_dir / "products").glob("KM*.json"))
-    except OSError:
+        reviews = _review_snapshot(config)
+    except (OSError, RuntimeError, ValueError):
+        reviews = {}
+        review_error = "复核台账无法读取，标记和计数暂不可用，请检查本地文件。"
+    try:
+        directory = config.derived_dir / "products"
+        _checked_path(config, directory)
+        paths = sorted(directory.glob("KM*.json"))
+    except (OSError, RuntimeError, ValueError):
         paths = []
     for path in paths:
         if selected is not None and path.stem not in selected:
             continue
-        data = _read_json(path)
+        data = _catalog_json(config, path)
         if not data or data.get("product_id", path.stem) != path.stem:
             continue
         groups = []
@@ -203,34 +408,54 @@ def load_preview_catalog(config: IntakeConfig, *, product_ids=None) -> dict:
             clips = [c for row in _rows(group.get("clips")) if (c := _enrich_clip(config, row))]
             if not clips:
                 continue
-            videos.update((c["wav_url"], c["has_video"]) for c in clips)
+            videos.update((c["wav_url"], c) for c in clips)
             groups.append({
                 "variant_type": _text(group.get("variant_type"), "switch"),
                 "variant_label": _text(group.get("variant_label"), "未标明"),
                 "attribution_status": _text(group.get("attribution_status"), "unattributed"),
                 "clip_count": len(clips),
                 "cached_video_count": sum(c["has_video"] for c in clips),
+                "hd_video_count": sum(c["video_quality"] in ("1080p", "best") for c in clips),
                 "clips": clips,
             })
+        raw_sources = data.get("sources")
+        sources = _rows(raw_sources)
+        if isinstance(raw_sources, list):
+            sources.extend({"source_id": s} for s in raw_sources if isinstance(s, str))
+        source_ids = {_text(s.get("source_id")) for s in sources if s.get("platform", "bilibili") == "bilibili"}
+        source_ids.update(by_product.get(path.stem, ()))
+        showcases = sorted((c for source in source_ids for c in by_source.get(source, ())),
+                           key=lambda c: (c["source_id"], c["start_sec"], c["file"]))
+        showcase_urls.update(c["video_url"] for c in showcases)
+        product_reviews = _attach_reviews(groups, showcases, reviews)
+        reviewed.update(product_reviews)
         items.append({
             "product_id": path.stem,
             "brand": _text(data.get("brand")), "model": _text(data.get("model")),
             "category": _text(data.get("category"), "键盘"),
-            "source_count": len(_rows(data.get("sources"))),
+            "source_count": len(sources),
             "clip_count": sum(g["clip_count"] for g in groups),
             "variant_count": sum(g["attribution_status"] == "attributed"
                                  and g["variant_label"] != "未标明搭载整机" for g in groups),
             "cached_video_count": sum(g["cached_video_count"] for g in groups),
+            "hd_video_count": sum(g["hd_video_count"] for g in groups),
             "clips_by_variant": groups,
+            "showcase_count": len(showcases), "showcase_clips": showcases,
+            "review_counts": _review_counts(product_reviews),
             "specs": _compact_specs(data),
         })
 
-    summary = _read_json(config.derived_dir / "index" / "derived_summary.json")
+    summary = _catalog_json(config, config.derived_dir / "index" / "derived_summary.json")
     return {
         "total_products": len(items),
         "products_with_clips": sum(p["clip_count"] > 0 for p in items),
         "total_clips": len(videos),
-        "total_cached_videos": sum(videos.values()),
+        "total_cached_videos": sum(c["has_video"] for c in videos.values()),
+        "total_hd_videos": sum(c["video_quality"] in ("1080p", "best") for c in videos.values()),
+        "products_with_showcase": sum(p["showcase_count"] > 0 for p in items),
+        "total_showcase_clips": len(showcase_urls),
+        "review_summary": {"reviewed": len(reviewed), **_review_counts(reviewed)},
+        **({"review_error": review_error} if review_error else {}),
         "cost_cny": _number(summary.get("cost_cny"), None),
         "products": items,
     }
@@ -580,12 +805,40 @@ def _byte_range(header, size):
 
 
 def _request_fields(pairs):
-    # 只接受三个不重复的字符串字段，避免 JSON 默认的同名覆盖和非标准数值。
     data = dict(pairs)
-    if (len(pairs) != 3 or data.keys() != {"platform", "source_id", "file"}
-            or not all(isinstance(value, str) for value in data.values())):
+    if len(data) != len(pairs):
         raise ValueError
     return data
+
+
+def _parse_request(raw, review):
+    body = json.loads(raw.decode("utf-8"), object_pairs_hook=_request_fields)
+    required = {"platform", "source_id", "file"}
+    if review:
+        required.update(("kind", "status"))
+        optional = {"note"}
+    else:
+        optional = {"quality", "upgrade_quality"}
+    if not isinstance(body, dict) or not required <= body.keys() <= required | optional:
+        raise ValueError
+    for key, value in body.items():
+        if type(value) is not (bool if key == "upgrade_quality" else str):
+            raise ValueError
+    if "quality" in body:
+        _validate_quality(body["quality"])
+    return body
+
+
+def _ui_policy(body):
+    # HTML 解析时换行统一为 LF。只允许随页面发送的脚本和样式，不放行任意内联内容。
+    def digest(tag):
+        content = body.split(b"<" + tag + b">", 1)[1].split(b"</" + tag + b">", 1)[0]
+        sha = hashlib.sha256(content.replace(b"\r\n", b"\n")).digest()
+        return "'sha256-" + base64.b64encode(sha).decode("ascii") + "'"
+
+    return ("default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; "
+            f"script-src {digest(b'script')}; style-src {digest(b'style')}; "
+            "connect-src 'self'; media-src 'self'; frame-src https://player.bilibili.com")
 
 
 def make_handler(config: IntakeConfig, *, quality: str = "480p", upgrade_quality: bool = False):
@@ -614,6 +867,7 @@ def make_handler(config: IntakeConfig, *, quality: str = "480p", upgrade_quality
             host = self.headers.get("Host", "").lower()
             origin = self.headers.get("Origin")
             if (host not in allowed or len(self.headers.get_all("Host")) != 1
+                    or len(self.headers.get_all("Origin", [])) > 1
                     or (origin is not None and origin.lower() != f"http://{host}")):
                 self._reject(HTTPStatus.FORBIDDEN, "仅允许本机同源请求")
                 return False
@@ -628,21 +882,22 @@ def make_handler(config: IntakeConfig, *, quality: str = "480p", upgrade_quality
             self.send_header("Cache-Control", "no-store")
             super().end_headers()
 
-        def _send_bytes(self, body, content_type, status=HTTPStatus.OK):
+        def _send_bytes(self, body, content_type, status=HTTPStatus.OK, *, attachment=None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
+            if attachment:
+                self.send_header("Content-Disposition", f'attachment; filename="{attachment}"')
             if content_type.startswith("text/html"):
-                self.send_header("Content-Security-Policy", "default-src 'none'; base-uri 'none'; "
-                                 "script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
-                                 "media-src 'self'; frame-src https://player.bilibili.com; frame-ancestors 'none'")
+                self.send_header("Content-Security-Policy", _ui_policy(body))
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
 
-        def _send_json(self, payload, status=HTTPStatus.OK):
+        def _send_json(self, payload, status=HTTPStatus.OK, *, attachment=None):
             raw = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-            self._send_bytes(raw.encode("utf-8", "replace"), "application/json; charset=utf-8", status)
+            self._send_bytes(raw.encode("utf-8", "replace"), "application/json; charset=utf-8", status,
+                             attachment=attachment)
 
         def _error(self, status, message):
             self._send_json({"ok": False, "error": message}, status)
@@ -706,13 +961,26 @@ def make_handler(config: IntakeConfig, *, quality: str = "480p", upgrade_quality
                     self._send_bytes(_UI_PATH.read_bytes(), "text/html; charset=utf-8")
                 elif route == "/api/catalog":
                     self._send_json(load_preview_catalog(config))
+                elif route == "/api/reviews/export":
+                    try:
+                        reviews = _review_snapshot(config)
+                    except (OSError, RuntimeError, ValueError):
+                        self._error(HTTPStatus.INTERNAL_SERVER_ERROR, "无法读取复核台账，请检查本地文件")
+                        return
+                    self._send_json({"version": 1, "exported_at": now(), "reviews": reviews},
+                                    attachment="keymind_preview_reviews.json")
                 elif route.startswith("/media/"):
                     # 媒体 URL 所有字段均为 ASCII 白名单，不解码或归一化任何分隔符。
                     kind, platform, source_id, filename = route[7:].split("/")
-                    if kind not in ("wav", "video"):
+                    if kind == "showcase":
+                        path = _showcase_path(config, platform, source_id, filename)
+                        if not _nonempty(path):
+                            raise FileNotFoundError
+                    elif kind in ("wav", "video"):
+                        path = _checked_path(config, _media_path(config, kind, platform, source_id, filename))
+                    else:
                         raise ValueError
-                    path = _media_path(config, kind, platform, source_id, filename)
-                    self._send_media(_checked_path(config, path), kind)
+                    self._send_media(path, kind)
                 else:
                     self._error(HTTPStatus.NOT_FOUND, "未找到资源")
             except (ValueError, RuntimeError):
@@ -725,29 +993,39 @@ def make_handler(config: IntakeConfig, *, quality: str = "480p", upgrade_quality
         def do_POST(self):
             if not self._local_request():
                 return
-            if self.path.partition("?")[0] != "/api/ensure-video":
+            route = self.path.partition("?")[0]
+            if route not in ("/api/ensure-video", "/api/review"):
                 self._reject(HTTPStatus.NOT_FOUND, "未找到接口")
                 return
+            review = route == "/api/review"
             try:
                 lengths = self.headers.get_all("Content-Length", [])
+                # 旧切片客户端可省略类型。复核写入必须明确声明 JSON。
+                types = self.headers.get_all("Content-Type", [])
                 if ("Transfer-Encoding" in self.headers or len(lengths) != 1
                         or not re.fullmatch(r"[0-9]{1,4}", lengths[0]) or not 0 < int(lengths[0]) <= 8192
-                        or ("Content-Type" in self.headers and self.headers.get_content_type() != "application/json")):
+                        or len(types) > 1
+                        or ((review or types) and self.headers.get_content_type() != "application/json")):
                     raise ValueError
                 raw = self.rfile.read(int(lengths[0]))
-                body = json.loads(raw.decode("utf-8"), object_pairs_hook=_request_fields)
-                if len(raw) != int(lengths[0]) or not isinstance(body, dict):
+                if len(raw) != int(lengths[0]):
                     raise ValueError
-                result = ensure_video_clip(config, body["platform"], body["source_id"], body["file"],
-                                           quality=quality, upgrade_quality=upgrade_quality, implicit_480p=True)
+                body = _parse_request(raw, review)
+                if review:
+                    result = _save_review(config, body)
+                else:
+                    result = ensure_video_clip(config, *_clip_key(body), quality=body.get("quality", quality),
+                                               upgrade_quality=body.get("upgrade_quality", upgrade_quality),
+                                               implicit_480p="quality" not in body)
             except (ValueError, RecursionError):
-                self._reject(HTTPStatus.BAD_REQUEST, "请提供有效的 B 站片段参数和 JSON 请求体")
+                self._reject(HTTPStatus.BAD_REQUEST, "请提供有效的片段参数和 JSON 请求体")
             except FileNotFoundError:
                 self._error(HTTPStatus.NOT_FOUND, "找不到对应的 WAV 或切片清单")
             except _CutError as exc:
                 self._error(HTTPStatus.INTERNAL_SERVER_ERROR, str(exc))
             except Exception:
-                self._error(HTTPStatus.INTERNAL_SERVER_ERROR, "无法生成视频，请检查本地环境后重试")
+                message = "无法保存复核，请检查本地台账" if review else "无法生成视频，请检查本地环境后重试"
+                self._error(HTTPStatus.INTERNAL_SERVER_ERROR, message)
             else:
                 self._send_json(result)
 

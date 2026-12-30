@@ -1,4 +1,5 @@
 """本地键音与短视频复核服务。仅访问临时采集目录、回环 HTTP 和命令替身。"""
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stderr, redirect_stdout
 import hashlib
@@ -25,11 +26,28 @@ MP4 = b"ftypmp42" + bytes(range(32))
 WAV_URL = "/media/wav/bilibili/BV1test123/clip_01.wav"
 MP4_URL = "/media/video/bilibili/BV1test123/clip_01.mp4"
 ENSURE = "/api/ensure-video"
+SHOWCASE = dict(CLIP, file="showcase_01.mp4")
+SHOWCASE_URL = "/media/showcase/bilibili/BV1test123/showcase_01.mp4"
+REVIEW = "/api/review"
+EXPORT = "/api/reviews/export"
+TYPING_REVIEW = dict(CLIP, kind="typing", status="approved")
+SHOWCASE_REVIEW = dict(SHOWCASE, kind="showcase", status="flagged")
 
 
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+
+def link_directory(link, target):
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) != 1314:
+            raise
+        # Windows 非开发者模式下普通账户可创建目录联接，仍走真实的路径解析。
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
 
 
 def command_target(cmd, options):
@@ -49,6 +67,8 @@ class PreviewServerTests(unittest.TestCase):
         self.products = derived / "products"
         self.wav = self.config.clips_dir("bilibili", CLIP["source_id"]) / CLIP["file"]
         self.mp4 = derived / "video_clips" / "bilibili" / CLIP["source_id"] / "clip_01.mp4"
+        self.showcase = derived / "showcase_clips" / "bilibili" / SHOWCASE["source_id"]
+        self.ledger = derived / "index" / "preview_reviews.json"
         self.manifest = self.wav.with_name("clips.json")
         clip = dict(CLIP, start_sec=12.5, end_sec=17.0, duration_sec=4.5, sample_rate=44100,
                     channels=2, score=91.2, attributed_switch="雪顶可可",
@@ -69,6 +89,7 @@ class PreviewServerTests(unittest.TestCase):
         # 即使有人把 subprocess.run 提前绑定为默认参数，也不能真的启动命令。
         self.enterContext(patch.object(subprocess, "Popen", side_effect=AssertionError("禁止外部命令")))
         server = self.enterContext(ThreadingHTTPServer(("127.0.0.1", 0), preview.make_handler(self.config)))
+        self.server = server
         self.port = server.server_port
         thread = Thread(target=server.serve_forever, args=(0.01,), daemon=True)
         thread.start()
@@ -375,6 +396,329 @@ class PreviewServerTests(unittest.TestCase):
                     self.assertNotIn(secret, str(result) + logs.getvalue())
                 self.assertFalse(self.mp4.exists())
                 self.assertFalse(list(self.mp4.parent.glob("*")))
+
+    def test_preview_csp_matches_inline_assets(self):
+        status, headers, html = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        policy = headers["Content-Security-Policy"]
+        for directive in ("default-src 'none'", "frame-ancestors 'none'", "connect-src 'self'", "media-src 'self'"):
+            self.assertIn(directive, policy)
+        self.assertNotIn("unsafe-inline", policy)
+        self.assertNotIn(b"innerHTML", html)
+        for tag in ("script", "style"):
+            content = html.split(f"<{tag}>".encode())[1].split(f"</{tag}>".encode())[0]
+            digest = hashlib.sha256(content.replace(b"\r\n", b"\n")).digest()
+            self.assertIn(f"{tag}-src 'sha256-{base64.b64encode(digest).decode()}'", policy)
+
+    def test_catalog_quality_and_unique_hd_videos(self):
+        self.mp4.parent.mkdir(parents=True)
+        self.mp4.write_bytes(MP4)
+        extra = [dict(CLIP, file=f"clip_{i:02}.wav") for i in (2, 3, 4)]
+        for item in extra:
+            self.wav.with_name(item["file"]).write_bytes(WAV)
+        for name in ("clip_02.mp4", "clip_03.mp4"):
+            self.mp4.with_name(name).write_bytes(MP4)
+        write_json(self.products / "KM0002.json", {"clips_by_variant": [self.group, {"clips": extra}]})
+        meta = self.mp4.with_name("video_clips_meta.json")
+        for state in ("legacy", "corrupt"):
+            with self.subTest(state=state):
+                if state == "corrupt":
+                    meta.write_bytes(b"{")
+                catalog = preview.load_preview_catalog(self.config)
+                self.assertEqual(catalog["total_hd_videos"], 0)
+                clip = catalog["products"][0]["clips_by_variant"][0]["clips"][0]
+                self.assertEqual(clip["video_quality"], "480p")
+
+        write_json(meta, {"clips": {"clip_01.mp4": {"quality": "1080p"}, "clip_02.mp4": {"quality": "best"},
+                                    "clip_03.mp4": {"quality": "bad"}, "clip_04.mp4": {"quality": "1080p"}}})
+        catalog = json.loads(self.request("GET", "/api/catalog")[2])
+        self.assertEqual((catalog["total_cached_videos"], catalog["total_hd_videos"]), (3, 2))
+        first, second = catalog["products"]
+        self.assertEqual((first["hd_video_count"], second["hd_video_count"]), (1, 2))
+        groups = second["clips_by_variant"]
+        self.assertEqual([g["hd_video_count"] for g in groups], [1, 1])
+        self.assertEqual([c["video_quality"] for g in groups for c in g["clips"]],
+                         ["1080p", "best", "480p", ""])
+
+    def test_quality_handles_unreadable_meta_and_other_platforms(self):
+        self.mp4.parent.mkdir(parents=True)
+        self.mp4.write_bytes(MP4)
+        for exc in (OSError, RuntimeError, ValueError):
+            with self.subTest(exc=exc), patch.object(preview, "_video_meta_path", side_effect=exc):
+                self.assertEqual(preview._enrich_clip(self.config, CLIP)["video_quality"], "480p")
+        other = dict(CLIP, platform="douyin", source_id="123")
+        for folder, filename, data in (("clips", "clip_01.wav", WAV), ("video_clips", "clip_01.mp4", MP4)):
+            directory = self.config.derived_dir / folder / "douyin" / "123"
+            directory.mkdir(parents=True)
+            (directory / filename).write_bytes(data)
+        self.assertEqual(preview._enrich_clip(self.config, other)["video_quality"], "")
+
+    def test_ensure_explicit_quality_and_upgrade(self):
+        meta = self.mp4.with_name("video_clips_meta.json")
+        self.assertEqual(self.post(dict(CLIP, quality="480p"))["quality"], "480p")
+        self.assertEqual(json.loads(meta.read_bytes())["clips"][self.mp4.name]["quality"], "480p")
+        hd = dict(CLIP, quality="1080p")
+        self.assertEqual(self.post(hd)["quality"], "480p")
+        result = self.post(dict(hd, upgrade_quality=True))
+        self.assertEqual((result["cached"], result["quality"]), (False, "1080p"))
+        self.assertEqual(json.loads(meta.read_bytes())["clips"][self.mp4.name]["quality"], "1080p")
+        self.assertEqual(self.run.call_count, 4)
+
+    def test_ensure_respects_server_defaults_and_explicit_overrides(self):
+        self.server.RequestHandlerClass = preview.make_handler(self.config, quality="1080p", upgrade_quality=True)
+        cases = (
+            ({}, ("1080p", True, True)),
+            ({"upgrade_quality": False}, ("1080p", False, True)),
+            ({"quality": "480p"}, ("480p", True, False)),
+            ({"quality": "best", "upgrade_quality": False}, ("best", False, False)),
+        )
+        with patch.object(preview, "ensure_video_clip", wraps=preview.ensure_video_clip) as cut:
+            for overrides, expected in cases:
+                with self.subTest(overrides=overrides):
+                    self.post(dict(CLIP, **overrides))
+                    kwargs = cut.call_args.kwargs
+                    actual = kwargs["quality"], kwargs["upgrade_quality"], kwargs["implicit_480p"]
+                    self.assertEqual(actual, expected)
+
+    def test_ensure_rejects_bad_optional_fields(self):
+        for field, values in (("quality", ("4k", "", None, [], 1080)), ("upgrade_quality", (1, 0, "true", [], None))):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    self.post({**CLIP, field: value}, 400)
+        self.post(dict(CLIP, quality="1080p", upgrade_quality=True, extra=""), 400)
+        self.post(b'{"quality":"best",' + json.dumps(dict(CLIP, quality="1080p"))[1:].encode(), 400)
+        self.run.assert_not_called()
+
+    def write_showcase(self, *clips, product_ids=(), directory=None):
+        directory = directory or self.showcase
+        write_json(directory / "showcase_clips.json", {
+            "platform": "bilibili", "source_id": directory.name, "product_ids": product_ids,
+            "quality": "1080p", "clips": clips or [{"file": SHOWCASE["file"]}],
+        })
+        (directory / SHOWCASE["file"]).write_bytes(MP4)
+
+    def test_showcase_matches_product_or_source_and_deduplicates(self):
+        # 第一款仅 sources 命中，第二款仅 product_ids 命中，第三款两处都命中。
+        write_json(self.products / "KM0002.json", {"product_id": "KM0002"})
+        source = {"platform": "bilibili", "source_id": CLIP["source_id"]}
+        write_json(self.products / "KM0003.json", {"sources": [source]})
+        write_json(self.products / "KM0004.json", {"product_id": "KM0004"})
+        chapter = dict(file=SHOWCASE["file"], angle="appearance", source="chapter", label="配色与涂层",
+                       keywords=["配色", "涂层"], start_sec=57.24, end_sec=69.24, duration_sec=12, quality="1080p")
+        earlier = dict(file="showcase_02.mp4", start_sec=10, end_sec=22, angle="teardown", source="subtitle")
+        self.write_showcase(chapter, earlier, chapter, product_ids=["KM0002", "KM0003"])
+        (self.showcase / earlier["file"]).write_bytes(MP4)
+        (self.showcase / chapter["file"]).write_bytes(b"x" * 2048)
+        self.write_showcase(directory=self.showcase.with_name("BVother"), product_ids=["KM0002"])
+        data = json.loads(self.request("GET", "/api/catalog")[2])
+        self.assertEqual((data["products_with_showcase"], data["total_showcase_clips"]), (3, 3))
+        self.assertEqual([p["showcase_count"] for p in data["products"]], [2, 3, 2, 0])
+        for product in data["products"][:3]:
+            first, second = product["showcase_clips"][:2]
+            self.assertEqual((first["file"], first["angle"]), (earlier["file"], "teardown"))
+            self.assertEqual({k: second[k] for k in chapter}, chapter)
+            self.assertEqual((second["platform"], second["source_id"], second["size_kb"]),
+                             ("bilibili", "BV1test123", 2))
+            self.assertEqual(second["video_url"], SHOWCASE_URL)
+            self.assertEqual(second["bili_url"], "https://www.bilibili.com/video/BV1test123?p=1&t=57")
+            self.assertEqual((second["review_status"], second["review_note"]), ("", ""))
+        selected = preview.load_preview_catalog(self.config, product_ids=["KM0001"])
+        self.assertEqual((selected["products_with_showcase"], selected["total_showcase_clips"]), (1, 2))
+
+    def test_showcase_skips_partial_manifests_and_unusable_files(self):
+        self.assertEqual(preview.load_preview_catalog(self.config)["total_showcase_clips"], 0)
+        fallback = dict(file=SHOWCASE["file"], quality="4k", angle="invalid", source="invalid",
+                        keywords=[None, "", 1, *"ABCDEFG"])
+        self.write_showcase(None, {"file": []}, {"file": "showcase_02.mp4"}, {"file": "showcase_03.mp4"},
+                            {"file": "../showcase_01.mp4"}, fallback)
+        (self.showcase / "showcase_02.mp4").touch()
+        for name, content in (("BVbad", b'{"clips":'), ("BVempty", b"[]"), ("BVpartial", b'{"clips":1}')):
+            directory = self.showcase.with_name(name)
+            directory.mkdir()
+            (directory / "showcase_clips.json").write_bytes(content)
+        self.write_showcase(directory=self.showcase.with_name("notBV"), product_ids=["KM0001"])
+        data = preview.load_preview_catalog(self.config)
+        self.assertEqual(data["total_showcase_clips"], 1)
+        item, = data["products"][0]["showcase_clips"]
+        self.assertEqual((item["angle"], item["source"], item["quality"]), ("detail", "subtitle", "480p"))
+        self.assertEqual(item["keywords"], list("ABCDEF"))
+        self.run.assert_not_called()
+
+    def test_showcase_get_head_and_ranges(self):
+        self.write_showcase()
+        size = len(MP4)
+        for method in ("GET", "HEAD"):
+            for spec, start, end in (("", 0, size - 1), ("2-7", 2, 7),
+                                     ("10-", 10, size - 1), ("-4", size - 4, size - 1)):
+                with self.subTest(method=method, spec=spec):
+                    options = {"Range": "bytes=" + spec} if spec else {}
+                    status, headers, body = self.request(method, SHOWCASE_URL, **options)
+                    self.assertEqual(status, 206 if spec else 200)
+                    self.assertEqual(headers["Content-Type"], "video/mp4")
+                    self.assertEqual(headers["Accept-Ranges"], "bytes")
+                    self.assertEqual(int(headers["Content-Length"]), end - start + 1)
+                    if spec:
+                        self.assertEqual(headers["Content-Range"], f"bytes {start}-{end}/{size}")
+                    self.assertEqual(body, MP4[start:end + 1] if method == "GET" else b"")
+            for invalid in (f"{size}-", "4-1", "-0", "0-1,4-5"):
+                with self.subTest(method=method, invalid=invalid):
+                    status, headers, body = self.request(method, SHOWCASE_URL, Range=f"bytes={invalid}")
+                    self.assertEqual((status, headers["Content-Range"], body), (416, f"bytes */{size}", b""))
+
+    def test_showcase_rejects_invalid_media_paths(self):
+        self.write_showcase()
+        for method in ("GET", "HEAD"):
+            for bad in ("clip_01.mp4", "showcase_1.mp4", "showcase_00001.mp4", "showcase_%30%31.mp4",
+                        "showcase_01.wav", "../showcase_01.mp4", "%2e%2e%5cshowcase_01.mp4"):
+                with self.subTest(method=method, bad=bad):
+                    self.assertEqual(self.request(method, SHOWCASE_URL.replace(SHOWCASE["file"], bad))[0], 400)
+            for old, new in (("bilibili", "douyin"), ("BV1test123", "notBV"), ("BV1test123", "..")):
+                self.assertEqual(self.request(method, SHOWCASE_URL.replace(old, new))[0], 400)
+            self.assertEqual(self.request(method, SHOWCASE_URL.replace("_01.", "_0002."))[0], 404)
+        self.run.assert_not_called()
+
+    def test_showcase_rejects_linked_source_directory(self):
+        outside = Path(self.enterContext(tempfile.TemporaryDirectory())) / SHOWCASE["source_id"]
+        self.write_showcase(directory=outside, product_ids=["KM0001"])
+        self.showcase.parent.mkdir(parents=True)
+        link_directory(self.showcase, outside)
+        self.assertEqual(preview.load_preview_catalog(self.config)["total_showcase_clips"], 0)
+        for method in ("GET", "HEAD"):
+            self.assertIn(self.request(method, SHOWCASE_URL)[0], (400, 404))
+
+    def review(self, payload, expected=200, **headers):
+        raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        headers.setdefault("Content-Type", "application/json; charset=utf-8")
+        status, _, body = self.request("POST", REVIEW, raw, **headers)
+        self.assertEqual(status, expected, body)
+        result = json.loads(body)
+        self.assertEqual(result["ok"], expected == 200)
+        if expected == 200:
+            payload = json.loads(raw)
+            key = "{kind}:{platform}:{source_id}:{file}".format(**payload)
+            self.assertEqual((result["key"], result["status"]), (key, payload["status"]))
+            self.assertTrue(result["updated_at"])
+        return result
+
+    def test_review_create_update_and_clear_both_kinds_across_reloads(self):
+        self.write_showcase(product_ids=["KM0002"])
+        write_json(self.products / "KM0002.json", {"clips_by_variant": [self.group, self.group]})
+        clip = preview.load_preview_catalog(self.config)["products"][0]["clips_by_variant"][0]["clips"][0]
+        self.assertEqual((clip["review_status"], clip["review_note"]), ("", ""))
+        with patch.object(preview, "atomic_json", wraps=atomic_json) as write:
+            typing = self.review(dict(TYPING_REVIEW, note=" \t音\x00色\n清晰\x7f "),
+                                 Origin=f"http://127.0.0.1:{self.port}")
+            showcase = self.review(SHOWCASE_REVIEW)
+            self.assertEqual(write.call_count, 2)
+            self.assertEqual(write.call_args.args[0], self.ledger)
+        self.assertEqual((typing["note"], showcase["note"]), ("音色清晰", ""))
+        reviews = json.loads(self.ledger.read_bytes())["reviews"]
+        self.assertEqual(set(reviews), {typing["key"], showcase["key"]})
+        self.assertEqual(reviews[typing["key"]]["updated_at"], typing["updated_at"])
+        self.assertFalse(self.ledger.with_name("preview_reviews.json.tmp").exists())
+        catalog = preview.load_preview_catalog(IntakeConfig(root=self.config.root))
+        counts = {"approved": 1, "flagged": 1, "rejected": 0}
+        self.assertEqual(catalog["review_summary"], dict(counts, reviewed=2))
+        for product in catalog["products"]:
+            self.assertEqual(product["review_counts"], counts)
+            for group in product["clips_by_variant"]:
+                clip, = group["clips"]
+                self.assertEqual((clip["review_status"], clip["review_note"]), ("approved", "音色清晰"))
+            self.assertEqual(product["showcase_clips"][0]["review_status"], "flagged")
+
+        self.review(dict(TYPING_REVIEW, status="rejected"))
+        result = self.review(dict(SHOWCASE_REVIEW, status="", note="轴" * 201))
+        self.assertEqual(result["note"], "轴" * 200)
+        catalog = json.loads(self.request("GET", "/api/catalog")[2])
+        self.assertEqual(catalog["review_summary"], {"reviewed": 1, "approved": 0, "flagged": 0, "rejected": 1})
+        self.assertEqual(catalog["products"][0]["showcase_clips"][0]["review_note"], result["note"])
+        for review in (SHOWCASE_REVIEW, TYPING_REVIEW):
+            self.review(dict(review, status="", note=" \n"))
+        self.assertEqual(json.loads(self.ledger.read_bytes())["reviews"], {})
+        self.assertEqual(preview.load_preview_catalog(self.config)["review_summary"]["reviewed"], 0)
+        self.run.assert_not_called()
+
+    def test_review_validates_json_schema_and_loopback_headers_before_writing(self):
+        raw = json.dumps(TYPING_REVIEW).encode()
+        for invalid in (None, [], {}, b"\xff", b"{", raw.ljust(8193), b'{"status":"flagged",' + raw[1:],
+                        dict(TYPING_REVIEW, kind="audio"), dict(TYPING_REVIEW, status="ok"),
+                        dict(TYPING_REVIEW, file="clip_01.mp4"), dict(TYPING_REVIEW, platform="unknown"),
+                        dict(TYPING_REVIEW, note=[]), dict(TYPING_REVIEW, extra=""),
+                        dict(SHOWCASE_REVIEW, platform="douyin"), dict(SHOWCASE_REVIEW, source_id=".."),
+                        dict(SHOWCASE_REVIEW, file="showcase_０１.mp4"),
+                        dict(SHOWCASE_REVIEW, file="../showcase_01.mp4")):
+            with self.subTest(invalid=str(invalid)[:140]):
+                self.review(invalid, 400)
+        for field in TYPING_REVIEW:
+            with self.subTest(field=field):
+                self.review({k: v for k, v in TYPING_REVIEW.items() if k != field}, 400)
+                self.review({**TYPING_REVIEW, field: None}, 400)
+        self.review(raw, 400, **{"Content-Type": "text/plain"})
+        self.assertEqual(self.request("POST", REVIEW, raw)[0], 400)
+        for headers in ({"Host": "foreign.example"}, {"Origin": "https://foreign.example"}, {"Origin": "null"}):
+            self.review(raw, 403, **headers)
+        self.assertFalse(self.ledger.exists())
+        self.review(raw.ljust(8192))
+
+    def test_review_concurrent_writes_preserve_both_records(self):
+        self.write_showcase()
+        barrier = Barrier(2, timeout=3)
+
+        def submit(payload):
+            barrier.wait()
+            return self.review(payload)["key"]
+
+        with ThreadPoolExecutor(2) as pool:
+            keys = set(pool.map(submit, (TYPING_REVIEW, SHOWCASE_REVIEW)))
+        self.assertEqual(set(json.loads(self.ledger.read_bytes())["reviews"]), keys)
+        self.assertEqual(preview.load_preview_catalog(self.config)["review_summary"]["reviewed"], 2)
+
+    def test_review_export_sanitizes_entries_and_uses_attachment_headers(self):
+        self.assertEqual(json.loads(self.request("GET", EXPORT)[2])["reviews"], {})
+        self.assertFalse(self.ledger.exists())
+        key = self.review(TYPING_REVIEW)["key"]
+        data = json.loads(self.ledger.read_bytes())
+        entry = data["reviews"][key]
+        entry.update(note="\x00 复听\n ", extra="PRIVATE")
+        data["reviews"].update({"bad": entry, "typing:bilibili:../:clip_02.wav": entry,
+                                "typing:bilibili:BVother:clip_03.wav": dict(entry, status="invalid")})
+        write_json(self.ledger, data)
+        status, headers, body = self.request("GET", EXPORT)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get_content_type(), "application/json")
+        self.assertEqual(headers["Content-Disposition"], 'attachment; filename="keymind_preview_reviews.json"')
+        exported = json.loads(body)
+        self.assertEqual(exported["version"], 1)
+        self.assertTrue(exported["exported_at"])
+        self.assertEqual(exported["reviews"], {key: {"status": "approved", "note": "复听",
+                                                    "updated_at": entry["updated_at"]}})
+        self.assertEqual(self.request("GET", EXPORT, Host="foreign.example")[0], 403)
+
+    def test_review_failed_replace_or_corrupt_ledger_does_not_overwrite_data(self):
+        self.review(TYPING_REVIEW)
+        original = self.ledger.read_bytes()
+        with patch.object(os, "replace", side_effect=OSError("PRIVATE")):
+            result = self.review(dict(TYPING_REVIEW, status="rejected"), 500)
+            self.assertNotIn("PRIVATE", str(result))
+        self.assertEqual(self.ledger.read_bytes(), original)
+        self.ledger.write_bytes(b'{"version":1,"reviews":')
+        catalog = preview.load_preview_catalog(self.config)
+        self.assertEqual(catalog["total_clips"], 1)
+        self.assertTrue(catalog["review_error"])
+        self.assertEqual(self.request("GET", EXPORT)[0], 500)
+        self.review(TYPING_REVIEW, 500)
+        self.assertEqual(self.ledger.read_bytes(), b'{"version":1,"reviews":')
+
+    def test_review_rejects_linked_index_directory(self):
+        outside = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        write_json(outside / "derived_summary.json", {"cost_cny": 999})
+        link_directory(self.ledger.parent, outside)
+        catalog = preview.load_preview_catalog(self.config)
+        self.assertIsNone(catalog["cost_cny"])
+        self.assertTrue(catalog["review_error"])
+        status, _, _ = self.request("POST", REVIEW, json.dumps(TYPING_REVIEW), **{"Content-Type": "application/json"})
+        self.assertIn(status, (400, 500))
+        self.assertEqual(list(outside.iterdir()), [outside / "derived_summary.json"])
 
 
 class PrecutTests(unittest.TestCase):

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>KeyMind · 键音复核台</title>
+<title>KeyMind · 键音与高清视频复核台</title>
 <style>
   :root {
     --ink: #182a26;
@@ -14,7 +14,7 @@
     --mint: #9af2bf;
     --mono: "Cascadia Mono", Consolas, monospace;
     color: var(--ink);
-    background: #f2f4f1;
+    background: #f5f5ef;
     font: 14px/1.55 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
   }
   * { box-sizing: border-box; min-width: 0; }
@@ -38,9 +38,13 @@
   .small { font-size: 12px; color: var(--muted); }
   .num { font: 13px/1.5 var(--mono); font-variant-numeric: tabular-nums; }
   .outline { border: 1px solid var(--line); padding: 0 12px; font-size: 13px; font-weight: 600; }
-  header { background: #fff; border-bottom: 1px solid var(--line); }
+  header { background: #fffefa; border-bottom: 1px solid var(--line); }
   .bar, .shell { max-width: 1500px; padding: 0 3vw; margin: auto; }
-  .bar { min-height: 74px; }
+  .bar { min-height: 74px; padding-block: 12px; }
+  .identity, .actions { flex-shrink: 0; }
+  .actions { gap: 8px; }
+  .primary { background: var(--accent); border-color: var(--accent); color: white; }
+  .primary:hover { background: #0c4638; }
   .brand { font: bold 22px/1.2 system-ui, sans-serif; letter-spacing: -.8px; }
   .brand svg { width: 34px; height: 34px; color: var(--mint); background: var(--accent);
                border-radius: 10px; padding: 4px; stroke-width: 2.2; }
@@ -48,13 +52,15 @@
   .local { color: var(--accent); font-size: 12px; }
   .local::before { content: ""; display: inline-block; background: #209867;
                    width: 7px; height: 7px; border-radius: 50%; margin: 0 6px 1px; }
-  #statSummary { color: var(--muted); font-size: 13px; margin-right: 10px; }
+  #statSummary { color: var(--muted); font-size: 13px; text-wrap: balance; text-align: center; }
+  #statSummary span { white-space: nowrap; display: inline-block; }
+  #ledgerWarning { text-align: center; }
   .shell {
     margin-block: 22px; display: grid; grid-template-columns: clamp(286px,23vw,334px) 1fr;
     gap: 20px; align-items: start;
   }
   aside, .card {
-    border-radius: 16px; background: #fff; border: 1px solid var(--line);
+    border-radius: 16px; background: #fffefa; border: 1px solid var(--line);
     box-shadow: 0 2px 4px #19281b04;
   }
   aside { position: sticky; top: 16px; display: flex; flex-direction: column;
@@ -73,27 +79,41 @@
   .seg .active { color: var(--accent); background: white; font-weight: bold; box-shadow: 0 1px 4px #152a201c; }
   .toggle { cursor: pointer; font-size: 13px; gap: 6px; }
   .toggle input { margin: 0; accent-color: var(--accent); height: 15px; width: 15px; }
+  .pills, .badges { gap: 5px; }
+  .pills button { min-height: 27px; padding: 2px 9px; font-size: 12px;
+                  border-radius: 20px; color: var(--muted); border: 1px solid var(--line); }
+  .pills .active { color: white; background: var(--accent); border-color: var(--accent); }
   #modelList, #clipList { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c5d4cc transparent; padding: 8px; }
   .model-item, .clip-row {
     display: grid; width: 100%; text-align: left; justify-content: stretch; gap: 5px;
     padding: 13px; border-radius: 10px; border: 1px solid transparent;
   }
-  .model-item { content-visibility: auto; contain-intrinsic-size: auto 50px; }
+  .model-item { content-visibility: auto; contain-intrinsic-size: auto 94px; }
   .model-item + .model-item, .clip-row + .clip-row { margin-top: 3px; }
   .model-item strong { font-size: 15px; }
   .model-item.active, .clip-row.active {
     background: var(--tint); color: #104c3d; border-color: #b5d7c6;
     box-shadow: inset 3px 0 var(--accent);
   }
-  .badge { font: bold 11px/1.65 var(--mono); color: var(--accent); background: #c9ead8;
-           padding: 0 6px; border-radius: 4px; white-space: nowrap; }
+  .badges:empty { display: none; }
+  .badge { font-size: 11px; line-height: 1.8; font-weight: 600; color: var(--accent); background: #d1edde;
+           padding: 0 6px; border-radius: 5px; white-space: nowrap; }
+  .badge.showcase { color: #12576f; background: #daeff7; }
+  .badge.neutral { background: #ebefeb; color: #4b6056; }
+  .badge.flagged, .review-btn.flagged.active { background: #ffebbf; color: #78470c; }
+  .badge.rejected, .review-btn.rejected.active { background: #ffe1db; color: #983f31; }
   .card { padding: clamp(16px, 1.7vw, 26px); }
   main { display: grid; gap: 16px; }
   .empty { display: grid; place-items: center; gap: 12px; padding: 54px 16px;
            color: var(--muted); text-align: center; }
   .tag { padding: 2px 8px; font-size: 12px; background: var(--tint); color: var(--accent); border-radius: 6px; }
-  h2 { margin: 6px 0 18px; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.25; letter-spacing: -.6px; }
-  #variants { margin-bottom: 20px; }
+  h2 { margin: 6px 0 12px; font-size: clamp(24px, 2.3vw, 34px); line-height: 1.25; letter-spacing: -.6px; }
+  #views { border-bottom: 1px solid var(--line); margin-bottom: 14px; gap: 20px; }
+  #views button { color: var(--muted); border-radius: 0; font-size: 14px; gap: 5px; padding: 6px 0 9px;
+                  border-bottom: 3px solid transparent; margin-bottom: -1px; }
+  #views .active { color: var(--accent); border-color: currentColor; font-weight: bold; }
+  #views button:disabled { background: none; }
+  #variants { margin-bottom: 16px; }
   .keycap-tab {
     padding: 8px 15px; min-height: 40px; border: 1px solid #ced9d3; border-radius: 9px;
     font-weight: bold; background: linear-gradient(white, #f5f7f4); box-shadow: 0 3px 0 #cdd7d2;
@@ -103,7 +123,7 @@
   .keycap-tab.pending { color: #8b5415; background: #fff5e6; }
   .keycap-tab.active { background: var(--accent); border-color: #134737; color: #fff; box-shadow: 0 3px 0 #0b3a2e; }
   .keycap-tab .num { font-size: 12px; opacity: .85; }
-  #studio { display: grid; grid-template-columns: 1fr minmax(258px, 32%); gap: 16px; }
+  #studio { display: grid; grid-template-columns: 1fr minmax(235px, 32%); gap: 12px 16px; }
   .stage { display: flex; flex-direction: column; color: #f2fff6; background: #102723;
            border-radius: 14px; overflow: hidden; }
   .stage button:hover, .stage a:hover { background: #ffffff19; }
@@ -127,25 +147,43 @@
   .play svg { width: 22px; height: 22px; fill: currentColor; stroke-width: 1; }
   #clock { font-size: 13px; color: #d4eee0; }
   #volume { width: clamp(70px, 9vw, 120px); accent-color: var(--mint); cursor: pointer; }
-  #cutLine { padding: 0 16px 16px; }
+  #cutLine { padding: 10px 16px; }
   #btnCutMp4 { width: 100%; min-height: 42px; font-size: 13px; color: #e6fff2;
                border: 1px solid #97c8b24d; background: #26453e; }
   #btnCutMp4:hover { background: #31584d; }
+  #btnCutMp4.upgrade { min-height: 34px; color: var(--mint); background: transparent; }
+  #btnCutMp4.upgrade:hover { background: #ffffff19; }
   #btnCutMp4:disabled { cursor: progress; }
   .tools { gap: 8px; color: #d9e7df; }
   #origin { flex: 1; }
   .notice { font-size: 13px; padding: 10px 16px; color: #813b19; background: #fff1db; }
-  .clip-panel { background: #f8faf7; border: 1px solid var(--line); border-radius: 14px;
-                display: flex; flex-direction: column; max-height: 458px; }
+  .clip-panel { background: #f6f7f2; border: 1px solid var(--line); border-radius: 14px;
+                display: flex; flex-direction: column; grid-column: 2; grid-row: 1 / 3; }
+  /* 双栏时由播放器与复核栏决定高度，长片单只在右栏滚动。 */
+  @media (min-width: 981px) { .clip-panel { contain: size; } }
+  #clipList { min-height: 0; flex: 1; }
   .panel-head { padding: 16px 16px 6px; }
   .clip-row { gap: 6px; padding: 12px; background: white; border-color: #e1e8e3; }
   .clip-row:hover { border-color: #91b5a3; }
   .clip-row .num { font-size: 12px; }
   .clip-row strong { font: bold 14px var(--mono); }
+  .clip-row .clip-label { font-weight: 600; }
   .clip-row .take { color: var(--accent); font-weight: bold; }
   .clip-row .small { gap: 4px; }
   #clipInfo { margin-top: 14px; }
-  kbd { border: 1px solid var(--line); background: #f9fbf9; border-radius: 4px; padding: 2px 5px; }
+  kbd { border: 1px solid var(--line); background: #f9fbf9; border-radius: 4px; padding: 1px 4px;
+        font: 12px/1.2 var(--mono); color: var(--muted); }
+  #reviewBar { display: grid; gap: 9px; align-content: start; }
+  .review-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .review-btn { border: 1px solid var(--line); padding: 5px 0; font-size: 13px; font-weight: bold; }
+  .review-btn.approved { color: var(--accent); }
+  .review-btn.flagged { color: #89520f; }
+  .review-btn.rejected { color: #a94838; }
+  .review-btn.approved.active { background: var(--accent); color: #fff; }
+  .review-btn.active { border-color: currentColor; }
+  #reviewNote { padding: 7px 11px; flex: 1; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; }
+  #reviewHint { color: var(--accent); }
+  #reviewHint.error { color: #a94838; }
   .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
   .notes section + section { padding-left: 20px; border-left: 1px solid var(--line); }
   .notes h3 { margin-bottom: 10px; }
@@ -153,31 +191,47 @@
   .notes b { color: var(--ink); font-weight: 500; }
   @media (max-width: 1150px) {
     .bar, .shell { padding-inline: 16px; }
-    #studio { grid-template-columns: 1fr; }
-    #clipList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-    .clip-row + .clip-row { margin-top: 0; }
-    .clip-panel { max-height: 282px; }
+    .shell { grid-template-columns: 262px 1fr; gap: 14px; }
+    .rail-controls, .stage-head, .tools { padding: 10px 12px; gap: 8px; }
+    .pills button { padding: 2px 7px; }
+    .model-item, .clip-row { padding: 10px; }
     .local, .shortcuts { display: none; }
     .notes { grid-template-columns: 1fr; gap: 14px; }
     .notes section + section { padding: 14px 0 0; border-left: 0; border-top: 1px solid var(--line); }
   }
+  @media (max-width: 980px) {
+    #studio { grid-template-columns: 1fr; }
+    #clipList { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px;
+                grid-auto-rows: max-content; align-content: start; }
+    .clip-row + .clip-row { margin-top: 0; }
+    .clip-panel { grid-column: auto; grid-row: auto; max-height: 310px; }
+    .bar { flex-wrap: wrap; }
+    #statSummary { order: 3; flex-basis: 100%; font-size: 12px; text-align: left; }
+  }
   @media (max-width: 800px) {
-    .bar { padding-block: 12px; flex-wrap: wrap; }
     .brand { font-size: 19px; }
-    .stats { flex: 1 0 100%; }
-    #statSummary { font-size: 12px; margin-right: 0; }
     .shell { grid-template-columns: 1fr; gap: 12px; margin: 12px auto; }
-    aside { position: static; max-height: 320px; }
+    aside { position: static; max-height: 372px; }
     .rail-controls { padding: 8px 14px 12px; gap: 8px; }
     #modelList { max-height: 166px; }
-    #searchBox { font-size: 16px; }
+    #searchBox, #reviewNote { font-size: 16px; }
+    #reviewNote::placeholder { font-size: 12px; }
     .model-item { padding: 9px 12px; }
     #wavePanel { padding: 15px; }
-    #btnRefresh { padding: 0 8px; flex-shrink: 0; }
-    .stage-head, .tools { padding: 10px 12px; }
   }
   @media (max-width: 560px) {
     .bar, .shell { padding-inline: 10px; }
+    .bar, .identity, .brand, .actions { gap: 6px; }
+    .brand svg { width: 28px; height: 28px; }
+    h1 { font-size: 14px; margin-left: 1px; padding-left: 7px; }
+    .actions .outline { font-size: 12px; padding: 0 8px; }
+    .actions svg { display: none; }
+    #views { gap: 12px; }
+    #views button { font-size: 13px; }
+    #views svg { display: none; }
+    .review-btn { gap: 4px; }
+    .stage-head { font-size: 11px; }
+    .stage-head button { padding: 0 6px; }
     .card { padding: 14px; }
     .keycap-tab { padding: 8px 12px; }
     #clipList { grid-template-columns: 1fr; }
@@ -186,21 +240,23 @@
     #clock { font-size: 12px; }
     #volume { display: none; }
   }
-  @media (max-height: 540px) { aside { position: static; max-height: 320px; } }
+  @media (max-height: 600px) { aside { position: static; max-height: 380px; } }
 </style>
 </head>
 <body>
 <header>
   <div class="bar between">
-    <div class="row">
+    <div class="identity row">
       <div class="brand row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 10v4"/></svg>KeyMind</div>
       <h1>键音复核台</h1><span class="local">本地</span>
     </div>
-    <div class="stats between">
-      <span id="statSummary" role="status">读取目录中…</span>
+    <div id="statSummary" role="status">读取目录中…</div>
+    <div class="actions row">
       <button class="outline" id="btnRefresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0 0 5M20 4v6h-6"/></svg>刷新目录</button>
+      <a class="outline primary" id="exportReviews" download href="/api/reviews/export"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>导出复核</a>
     </div>
   </div>
+  <p class="notice" id="ledgerWarning" role="alert" hidden></p>
 </header>
 <div class="shell">
   <aside aria-label="型号库">
@@ -211,13 +267,22 @@
       </div>
       <label class="row search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></svg>
-        <input id="searchBox" type="search" aria-label="搜索型号、品牌、KM 编号或轴体" placeholder="型号、品牌、KM 编号或轴体">
+        <input id="searchBox" type="search" aria-label="搜索型号、品牌、KM 编号、轴体或展示内容" placeholder="型号、品牌、编号、轴体、展示">
       </label>
       <div class="between wrap">
         <div class="seg" role="group" aria-label="品类">
           <button data-cat="all">全部</button><button data-cat="键盘">键盘</button><button data-cat="轴体">轴体</button>
         </div>
-        <label class="row toggle"><input type="checkbox" id="onlyWithClips" checked>仅可试听</label>
+        <label class="row toggle"><input type="checkbox" id="onlyWithClips" checked>仅含素材</label>
+      </div>
+      <div class="row wrap pills" role="group" aria-label="素材与复核状态">
+        <button data-filter="all">全部</button>
+        <button data-filter="video">有打字音 MP4</button>
+        <button data-filter="hd">有 1080p</button>
+        <button data-filter="showcase">有展示视频</button>
+        <button data-filter="missing">缺视频</button>
+        <button data-filter="issues">待查/剔除</button>
+        <button data-filter="pending">未复核</button>
       </div>
     </div>
     <div id="modelList"></div>
@@ -234,15 +299,26 @@
         <span id="counts" class="small"></span>
       </div>
       <h2 id="name"></h2>
+      <div class="row" id="views" role="group" aria-label="复核内容">
+        <button data-tab="typing" title="打字音复核 (T)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4.5-9v14M12 2v20m4.5-15v10M21 10v4"/></svg>
+          打字音复核 <span id="typingCount"></span>
+        </button>
+        <button data-tab="showcase" title="外观 / 结构展示 (T)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>
+          外观 / 结构展示 <span id="showcaseCount"></span>
+        </button>
+      </div>
       <div id="variants" class="row wrap" role="group"></div>
-      <p id="noClips" class="empty" hidden>这款商品暂时没有可试听的本地 WAV。</p>
+      <p id="noClips" class="empty" hidden>这款商品暂无可复核的本地录音或展示视频。</p>
       <div id="studio">
         <div class="stage">
           <div class="between wrap stage-head">
-            <div class="row">
+            <div class="row" id="typingModes">
               <button data-mode="wav" id="modeWav">无损 WAV</button>
               <button data-mode="video" id="modeVideo">本地 MP4</button>
             </div>
+            <strong id="showcaseMode" hidden></strong>
             <span class="num" id="format"></span>
           </div>
           <div class="screen">
@@ -264,7 +340,7 @@
               </div>
             </div>
           </div>
-          <div id="cutLine"><button id="btnCutMp4">生成并播放本段视频 (MP4)</button></div>
+          <div id="cutLine"><button id="btnCutMp4">生成 1080p 视频 (MP4)</button></div>
           <div class="row wrap tools">
             <span id="origin" class="num"></span>
             <button id="btnLoop" aria-pressed="true" class="active">循环播放</button>
@@ -273,14 +349,29 @@
           </div>
           <p id="notice" class="notice" role="status" hidden></p>
         </div>
+        <div id="reviewBar" role="group" aria-label="片段复核">
+          <div class="review-actions">
+            <button class="review-btn approved" data-status="approved">通过 <kbd>1</kbd></button>
+            <button class="review-btn flagged" data-status="flagged">待查 <kbd>2</kbd></button>
+            <button class="review-btn rejected" data-status="rejected">剔除 <kbd>3</kbd></button>
+            <button class="review-btn" data-status="" title="清除本段标记和备注">清除 <kbd>0</kbd></button>
+          </div>
+          <div class="row">
+            <input id="reviewNote" maxlength="200" aria-label="片段备注" placeholder="备注：如串款、人声过多、轴体有误、画面糊..." autocomplete="off">
+            <button id="saveNote" class="outline" title="保存备注 (Enter)">保存备注</button>
+          </div>
+          <div class="between small">
+            <span id="reviewHint" role="status"></span>
+            <span class="shortcuts"><kbd>空格</kbd> 播放 / 暂停　<kbd>←</kbd> <kbd>→</kbd> 切段　<kbd>V</kbd> 音画　<kbd>T</kbd> 切页</span>
+          </div>
+        </div>
         <div class="clip-panel">
-          <div class="panel-head between"><h3>试听片段</h3><span class="small" id="clipCount"></span></div>
+          <div class="panel-head between"><h3 id="panelTitle">试听片段</h3><span class="small" id="clipCount"></span></div>
           <div id="clipList"></div>
         </div>
       </div>
       <div class="between wrap small" id="clipInfo">
         <span id="evidence"></span>
-        <span class="shortcuts"><kbd>空格</kbd> 播放 / 暂停　<kbd>←</kbd> <kbd>→</kbd> 切换片段</span>
       </div>
     </section>
     <div class="card notes" id="notes" hidden>
@@ -295,9 +386,17 @@
 const $ = id => document.getElementById(id);
 const audio = $("wavPlayer"), video = $("videoPlayer"), canvas = $("wave");
 const search = $("searchBox"), playable = $("onlyWithClips");
-let catalog, product, group, clip, mode, category = "all";
-let selection = 0;
+let catalog, product, group, clip, mode, tab, lastClip;
+let category = "all", filter = "all", selection = 0;
 const cutting = new Set();
+const media = new Map();
+const angleNames = { appearance: "外观", teardown: "拆解", detail: "细节" };
+const reviewNames = { approved: "通过", flagged: "待查", rejected: "剔除" };
+const reviewKeys = new Map([["1", "approved"], ["2", "flagged"], ["3", "rejected"], ["0", ""]]);
+const mediaUrl = c => c.wav_url || c.video_url;
+const hd = quality => quality === "1080p" || quality === "best";
+const reviewCount = p => p.review_counts.approved + p.review_counts.flagged + p.review_counts.rejected;
+
 const sourceNames = new Map(Object.entries({
   ocr: "OCR 定位", chapter: "章节定位", specs: "规格时间定位", subtitle: "字幕定位",
   specs_backfill: "规格回填", video_metadata: "视频信息", none: "待复听"
@@ -337,56 +436,90 @@ function unit(p) {
 
 function updateStats() {
   const c = catalog;
-  $("statSummary").textContent =
-    `${c.products_with_clips}/${c.total_products} 款可听 · ${c.total_clips} 段 WAV · ${c.total_cached_videos} 段 MP4`;
+  const stats = [
+    `${c.products_with_clips}/${c.total_products} 款可听`,
+    `${c.total_clips} 段 WAV`,
+    `打字音 MP4 ${c.total_cached_videos} 段（1080p ${c.total_hd_videos} 段）`,
+    `展示视频 ${c.total_showcase_clips} 段`,
+    c.review_error ? "复核统计暂不可用" : `已复核 ${c.review_summary.reviewed} 段`
+  ];
+  $("statSummary").replaceChildren(...stats.flatMap((text, i) =>
+    [node("span", "", text + (i < stats.length - 1 ? " ·" : "")), " "]));
+}
+
+function badge(text, type = "") {
+  return node("span", "badge " + type, text);
+}
+
+function modelBadges(p) {
+  const badges = p.button.querySelector(".badges");
+  badges.replaceChildren();
+  if (p.hd_video_count) badges.append(badge("1080p ×" + p.hd_video_count));
+  else if (p.cached_video_count) badges.append(badge("MP4 ×" + p.cached_video_count, "neutral"));
+  if (p.showcase_count) badges.append(badge("展示 ×" + p.showcase_count, "showcase"));
+  const { approved, flagged, rejected } = p.review_counts;
+  if (reviewCount(p)) {
+    const count = badge("已核 ×" + reviewCount(p), rejected ? "rejected" : flagged ? "flagged" : "neutral");
+    count.title = `通过 ${approved} · 待查 ${flagged} · 剔除 ${rejected}`;
+    badges.append(count);
+  }
 }
 
 function modelButton(p) {
-  const title = node("span", "between", node("strong", "", p.brand + " " + p.model));
-  if (p.cached_video_count) title.append(node("span", "badge", "MP4 ×" + p.cached_video_count));
-  const info = node("span", "between small",
-    node("span", "num", p.product_id),
+  const title = node("strong", "", (p.brand + " " + p.model).trim() || p.product_id);
+  const info = node("span", "between small", node("span", "num", p.product_id),
     `${p.category} · ${p.variant_count} 组${unit(p)} · ${p.clip_count} 段`);
-  const button = node("button", "model-item", title, info);
-  active(button, product === p);
-  button.onclick = () => {
-    const previous = $("modelList").querySelector(".active");
-    if (previous) active(previous, false);
-    active(button, true);
-    showProduct(p);
-  };
-  return button;
+  p.button = node("button", "model-item", title, info, node("span", "row wrap badges"));
+  modelBadges(p);
+  p.button.onclick = () => showProduct(p);
+  return p.button;
 }
 
 function normalize(value) {
   return value.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 }
 
-function applyFilters(reset = false) {
+function matchesFilter(p) {
+  switch (filter) {
+    case "video": return p.cached_video_count > 0;
+    case "hd": return p.hd_video_count > 0 || p.showcase_clips.some(c => hd(c.quality));
+    case "showcase": return p.showcase_count > 0;
+    case "missing": return p.cached_video_count < p.clip_count;
+    case "issues": return p.review_counts.flagged + p.review_counts.rejected > 0;
+    case "pending": return p.typing.some(c => !c.review_status) || p.showcase_clips.some(c => !c.review_status);
+    default: return true;
+  }
+}
+
+// 保存或升级可能让当前款离开筛选结果。只更新列表，保留播放、焦点和复核位置。
+function applyFilters(reset = false, preserve = false) {
   for (const b of document.querySelectorAll("[data-cat]")) active(b, b.dataset.cat === category);
+  for (const b of document.querySelectorAll("[data-filter]")) active(b, b.dataset.filter === filter);
   if (!catalog) return;
   const q = normalize(search.value);
-  const list = catalog.products.filter(p =>
-    (category === "all" || p.category === category) && (!playable.checked || p.clip_count) &&
-    (!q || p.search.includes(q)));
+  const list = catalog.products.filter(p => {
+    p.button.hidden = (category !== "all" && p.category !== category) ||
+      (playable.checked && !p.clip_count && !p.showcase_count) || !matchesFilter(p) || !p.search.includes(q);
+    return !p.button.hidden;
+  });
+  $("resultCount").textContent = list.length + " 款";
+  if (preserve) return;
   const chosen = !reset && list.includes(product) ? product : list[0];
   if (chosen !== product || reset) showProduct(chosen);
-  $("resultCount").textContent = list.length + " 款";
-  const rail = $("modelList");
-  rail.replaceChildren(...list.map(modelButton));
-  rail.scrollTop = 0;
+  $("modelList").scrollTop = 0;
   if (!list.length) {
     $("empty").hidden = false;
     const empty = !catalog.products.length;
     $("emptyText").textContent = empty ? "暂无商品，请在生成派生数据后刷新目录。"
       : "没有匹配的型号，请调整搜索词或筛选条件。";
-    $("recover").textContent = !catalog.products_with_clips ? "查看全部型号" : "恢复默认";
+    $("recover").textContent = !catalog.products_with_clips && !catalog.products_with_showcase
+      ? "查看全部型号" : "恢复默认";
     $("recover").hidden = empty;
   }
 }
 
 function resetFilters() {
-  category = "all";
+  category = filter = "all";
   playable.checked = true;
   search.value = "";
   applyFilters(true);
@@ -407,77 +540,113 @@ function showNotes(specs) {
 }
 
 function showProduct(p, previousUrl) {
+  if (product) active(product.button, false);
   product = p;
   $("empty").hidden = !!p;
   $("product").hidden = $("notes").hidden = !p;
   if (!p) {
-    choose(null, null, false);
-    return;
-  }
-  $("kmId").textContent = p.product_id;
-  $("category").textContent = p.category;
-  $("name").textContent = (p.brand + " " + p.model).trim() || p.product_id;
-  $("counts").textContent = `${p.source_count} 条来源 · ${p.clip_count} 段录音`;
-  showNotes(p.specs);
-  const groups = p.clips_by_variant;
-  $("variants").setAttribute("aria-label", unit(p));
-  $("variants").replaceChildren(node("span", "small", unit(p)), ...groups.map(g => {
-    const tab = node("button", "keycap-tab", g.variant_label, node("span", "num", g.clip_count + " 段"));
-    tab.classList.toggle("pending", g.attribution_status !== "attributed" || g.variant_label === "未标明搭载整机");
-    tab.onclick = () => choose(g, g.clips[0], true);
-    return tab;
-  }));
-  $("variants").hidden = $("studio").hidden = $("clipInfo").hidden = !groups.length;
-  $("noClips").hidden = !!groups.length;
-  const selected = groups.find(g => g.clips.some(c => c.wav_url === previousUrl)) || groups[0];
-  choose(selected, selected?.clips.find(c => c.wav_url === previousUrl) || selected?.clips[0], false);
-}
-
-function renderClips() {
-  $("clipCount").textContent = `${group.clips.indexOf(clip) + 1} / ${group.clip_count}`;
-  $("clipList").replaceChildren(...group.clips.map((c, i) => {
-    const meta = node("span", "between small wrap",
-      node("span", "num", c.source_id), c.has_video ? node("span", "badge", "MP4") : "WAV");
-    const times = node("span", "between wrap",
-      node("strong", "", timeRange(c)), node("span", "num take", c.duration_sec.toFixed(1) + " s"));
-    const button = node("button", "clip-row", times, meta);
-    button.onclick = () => choose(group, c, true);
-    active(button, c === clip);
-    return button;
-  }));
-}
-
-function choose(g, item, autoplay) {
-  const changed = g !== group;
-  group = g;
-  clip = item;
-  if (!clip) {
+    clip = group = null;
     stopMedia();
     return;
   }
+  active(p.button, true);
+  $("kmId").textContent = p.product_id;
+  $("category").textContent = p.category;
+  $("name").textContent = (p.brand + " " + p.model).trim() || p.product_id;
+  $("counts").textContent = `${p.source_count} 条来源 · ${p.clip_count} 段录音 · ${p.showcase_count} 段展示`;
+  showNotes(p.specs);
+  $("typingCount").textContent = `(${p.clip_count} 段)`;
+  $("showcaseCount").textContent = `(${p.showcase_count} 段)`;
+  $("variants").setAttribute("aria-label", unit(p));
+  $("variants").replaceChildren(node("span", "small", unit(p)), ...p.clips_by_variant.map(g => {
+    const button = node("button", "keycap-tab", g.variant_label, node("span", "num", g.clip_count + " 段"));
+    button.classList.toggle("pending", g.attribution_status !== "attributed" || g.variant_label === "未标明搭载整机");
+    button.onclick = () => choose(g.clips[0], true);
+    return button;
+  }));
+  lastClip = { typing: p.typing[0], showcase: p.showcase_clips[0] };
+  for (const b of document.querySelectorAll("[data-tab]")) b.disabled = !lastClip[b.dataset.tab];
+  const selected = p.typing.find(c => c.wav_url === previousUrl)
+    || p.showcase_clips.find(c => c.video_url === previousUrl)
+    || lastClip.typing || lastClip.showcase;
+  $("noClips").hidden = !!selected;
+  $("views").hidden = $("studio").hidden = $("clipInfo").hidden = $("variants").hidden = !selected;
+  if (!selected) {
+    clip = group = null;
+    stopMedia();
+    return;
+  }
+  choose(selected, false);
+}
+
+function rowBadges(item) {
+  const row = node("span", "row wrap badges");
+  if (item.wav_url) {
+    row.append(badge(item.has_video ? item.video_quality || "MP4" : "WAV",
+      hd(item.video_quality) ? "" : "neutral"));
+  } else {
+    row.append(badge(angleNames[item.angle], "showcase"),
+      badge(item.source === "chapter" ? "章节" : "字幕", "neutral"), badge(item.quality));
+  }
+  if (item.review_status) row.append(badge(reviewNames[item.review_status], item.review_status));
+  return row;
+}
+
+function clipRow(item) {
+  const times = node("span", "between wrap",
+    node("strong", "", timeRange(item)), node("span", "num take", item.duration_sec.toFixed(1) + " s"));
+  const info = node("span", "between small wrap", node("span", "num", item.source_id));
+  const button = node("button", "clip-row", rowBadges(item));
+  if (!item.wav_url) {
+    if (item.label) button.append(node("span", "clip-label", item.label));
+    if (item.keywords.length) button.append(node("span", "small", item.keywords.join(" · ")));
+    info.append(node("span", "num", (item.size_kb / 1024).toFixed(1) + " MB"));
+  }
+  button.append(times, info);
+  button.onclick = () => choose(item, true);
+  active(button, item === clip);
+  return button;
+}
+
+function visibleClips() {
+  return group ? group.clips : product.showcase_clips;
+}
+
+function choose(item, autoplay) {
+  clip = item;
+  tab = item.wav_url ? "typing" : "showcase";
+  lastClip[tab] = clip;
+  const showcase = tab === "showcase";
+  group = showcase ? null : product.clips_by_variant.find(g => g.clips.includes(clip));
+  for (const b of document.querySelectorAll("[data-tab]")) active(b, b.dataset.tab === tab);
+  $("variants").hidden = showcase;
   $("variants").querySelectorAll("button").forEach((button, i) => {
     active(button, product.clips_by_variant[i] === group);
   });
-  $("evidence").textContent = [
-    sourceNames.get(clip.attribution_source) || "待复听",
-    clip.needs_attribution ? "合集归属待核对" : "",
-    "切片评分 " + clip.score.toFixed(1), clip.source_id
-  ].filter(Boolean).join(" · ");
-  $("prev").disabled = $("next").disabled = group.clips.length === 1;
-  renderClips();
-  if (changed) $("clipList").scrollTop = 0;
-  setMode(clip.has_video ? "video" : "wav", autoplay);
+  $("evidence").textContent = showcase
+    ? [clip.source_id, clip.label].filter(Boolean).join(" · ")
+    : [sourceNames.get(clip.attribution_source) || "待复听",
+       clip.needs_attribution ? "合集归属待核对" : "",
+       "切片评分 " + clip.score.toFixed(1), clip.source_id].filter(Boolean).join(" · ");
+  $("prev").disabled = $("next").disabled = product.typing.length < 2;
+  $("panelTitle").textContent = showcase ? "展示片段" : "试听片段";
+  const clips = visibleClips();
+  $("clipCount").textContent = `${clips.indexOf(clip) + 1} / ${clips.length}`;
+  const list = $("clipList");
+  list.replaceChildren(...clips.map(clipRow));
+  updateReview();
+  setMode(showcase || clip.has_video ? "video" : "wav", autoplay);
+  const current = list.querySelector(".active");
+  const bounds = list.getBoundingClientRect(), rect = current.getBoundingClientRect();
+  if (rect.top < bounds.top) list.scrollTop += rect.top - bounds.top;
+  else if (rect.bottom > bounds.bottom) list.scrollTop += rect.bottom - bounds.bottom;
 }
 
 function step(delta) {
-  if (!clip || group.clips.length < 2) return;
-  const clips = group.clips;
+  const clips = tab === "typing" ? product.typing : product.showcase_clips;
+  if (clips.length < 2) return;
   const index = (clips.indexOf(clip) + delta + clips.length) % clips.length;
-  choose(group, clips[index], true);
-  const list = $("clipList"), current = list.querySelector(".active");
-  const rect = current.getBoundingClientRect(), bounds = list.getBoundingClientRect();
-  if (rect.top < bounds.top) list.scrollTop += rect.top - bounds.top;
-  if (rect.bottom > bounds.bottom) list.scrollTop += rect.bottom - bounds.bottom;
+  choose(clips[index], true);
 }
 
 // 复用同一对媒体元素。暂停、换片和退出页面时一并释放播放与绘制任务。
@@ -601,28 +770,37 @@ function togglePlay() {
   player.play().catch(error => {
     if (id === selection && error.name !== "AbortError") {
       message(error.name === "NotAllowedError" ? "浏览器限制自动播放，请点播放按钮。"
-        : "片段无法播放，请刷新目录或切换到无损 WAV。");
+        : "片段无法播放，请刷新目录后重试。");
     }
   });
 }
 
 function updateCut() {
+  const upgrade = clip.has_video && clip.video_quality === "480p";
   const busy = cutting.has(clip.wav_url);
-  $("cutLine").hidden = !clip.bili_url || clip.has_video || mode !== "wav";
+  $("cutLine").hidden = tab !== "typing" || !clip.bili_url || mode === "bili" || (clip.has_video && !upgrade);
   $("btnCutMp4").disabled = busy;
-  $("btnCutMp4").textContent = busy ? "正在截取画面并合成 MP4… 可继续试听" : "生成并播放本段视频 (MP4)";
+  $("btnCutMp4").classList.toggle("upgrade", upgrade);
+  $("btnCutMp4").textContent = busy ? "正在截取画面并合成 MP4… 可继续试听"
+    : upgrade ? "升级 1080p" : "生成 1080p 视频 (MP4)";
   $("modeVideo").hidden = !clip.has_video;
 }
 
 function setMode(next, autoplay) {
   stopMedia();
   mode = next;
+  const showcase = tab === "showcase";
+  $("typingModes").hidden = showcase;
+  $("showcaseMode").hidden = !showcase;
+  if (showcase) $("showcaseMode").textContent = angleNames[clip.angle] + " · 原声旁白";
   video.hidden = mode !== "video";
   $("wavePanel").hidden = mode !== "wav";
   $("embed").hidden = mode !== "bili";
   $("btnLoop").hidden = mode === "bili";
-  $("btnBiliEmbed").hidden = $("biliLink").hidden = !clip.bili_url;
+  $("btnBiliEmbed").hidden = showcase || !clip.bili_url;
+  $("biliLink").hidden = !clip.bili_url;
   $("biliLink").href = clip.bili_url;
+
   $("origin").textContent = timeRange(clip);
   for (const button of document.querySelectorAll("[data-mode]")) active(button, mode === button.dataset.mode);
   updateCut();
@@ -645,102 +823,255 @@ function setMode(next, autoplay) {
     loadWaveform(clip);
     updatePlay();
   } else {
-    $("format").textContent = "H.264 · AAC";
+    const quality = showcase ? clip.quality : clip.video_quality;
+    $("format").textContent = [quality, "H.264", "AAC"].filter(Boolean).join(" · ");
     video.src = clip.video_url;
   }
   if (autoplay) togglePlay();
 }
 
-// 一段合集可关联多个型号。同步所有副本，切勿让旧请求改变新的播放选择。
-function markCached(url) {
-  const cached = new Set();
-  for (const p of catalog.products) {
-    p.cached_video_count = 0;
-    for (const g of p.clips_by_variant) {
-      for (const c of g.clips) {
-        if (c.wav_url === url) c.has_video = true;
-        if (c.has_video) cached.add(c.wav_url);
-      }
-      g.cached_video_count = g.clips.filter(c => c.has_video).length;
-      p.cached_video_count += g.cached_video_count;
-    }
+// 同一个 URL 在多个型号或版本中可能重复出现，复核与视频缓存都按素材同步。
+function indexProduct(p) {
+  p.typing = p.clips_by_variant.flatMap(g => g.clips);
+  for (const c of [...p.typing, ...p.showcase_clips]) {
+    const url = mediaUrl(c);
+    if (!media.has(url)) media.set(url, { copies: [], products: new Set() });
+    const record = media.get(url);
+    record.copies.push(c);
+    record.products.add(p);
   }
-  catalog.total_cached_videos = cached.size;
+  p.search = normalize([p.product_id, p.brand, p.model,
+    ...p.specs.variants.map(v => v.switch_name),
+    ...p.clips_by_variant.map(g => g.variant_label),
+    ...p.typing.map(c => c.attributed_switch),
+    ...p.showcase_clips.flatMap(c => [c.label, c.angle, angleNames[c.angle], ...c.keywords])
+  ].join(" "));
+  return modelButton(p);
+}
+
+function updateBadges(record) {
+  for (const p of record.products) modelBadges(p);
+  if (clip && record.products.has(product)) {
+    const rows = $("clipList").children;
+    visibleClips().forEach((c, i) => {
+      if (record.copies.includes(c)) rows[i].querySelector(".badges").replaceWith(rowBadges(c));
+    });
+  }
   updateStats();
-  const top = $("modelList").scrollTop;
-  applyFilters();
-  $("modelList").scrollTop = top;
+  applyFilters(false, true);
+}
+
+function markCached(url, data) {
+  const record = media.get(url);
+  const old = record.copies[0];
+  if (!old.has_video) catalog.total_cached_videos++;
+  catalog.total_hd_videos += Number(hd(data.quality)) - Number(hd(old.video_quality));
+  for (const c of record.copies) {
+    c.has_video = true;
+    c.video_quality = data.quality;
+    c.video_url = data.video_url;
+  }
+  for (const p of record.products) {
+    for (const g of p.clips_by_variant) {
+      g.cached_video_count = g.clips.filter(c => c.has_video).length;
+      g.hd_video_count = g.clips.filter(c => hd(c.video_quality)).length;
+    }
+    p.cached_video_count = p.typing.filter(c => c.has_video).length;
+    p.hd_video_count = p.typing.filter(c => hd(c.video_quality)).length;
+  }
+  updateBadges(record);
+}
+
+let loading = false, saving = 0;
+function refreshLock() {
+  $("btnRefresh").disabled = loading || saving > 0 || cutting.size > 0;
+}
+
+async function postJson(path, body) {
+  const response = await fetch(path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.error || "请求失败");
+  return data;
 }
 
 async function generateVideo() {
-  const { platform, source_id, file, wav_url } = clip;
-  if (cutting.has(wav_url)) return;
+  const { platform, source_id, file, wav_url, has_video } = clip;
+  if (loading || cutting.has(wav_url)) return;
   const id = selection;
+  const body = { platform, source_id, file, quality: "1080p" };
+  if (has_video) body.upgrade_quality = true;
   cutting.add(wav_url);
+  refreshLock();
   updateCut();
   message();
   try {
-    const response = await fetch("/api/ensure-video", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ platform, source_id, file })
-    });
-    const data = await response.json();
-    if (!response.ok || !data.ok) {
-      if (id === selection) message((data.error || "生成失败") + "。仍可试听 WAV。");
-      return;
-    }
-    markCached(wav_url);
-    if (clip) renderClips();
+    const data = await postJson("/api/ensure-video", body);
+    markCached(wav_url, data);
     if (id === selection) setMode("video", true);
-  } catch {
-    if (id === selection) message("未能连接本地服务，请检查服务后重试。");
+    else if (clip?.wav_url === wav_url && mode === "video") setMode("video", !video.paused);
+  } catch (error) {
+    if (clip?.wav_url === wav_url) message(error.message + "。仍可试听 WAV。");
   } finally {
     cutting.delete(wav_url);
+    refreshLock();
     if (clip) updateCut();
   }
 }
 
+function updateReview() {
+  if (catalog.review_error) return;
+  const record = media.get(mediaUrl(clip));
+  for (const b of document.querySelectorAll("[data-status]")) {
+    active(b, !!b.dataset.status && b.dataset.status === clip.review_status);
+  }
+  const note = record.draft ?? clip.review_note;
+  if ($("reviewNote").value !== note) $("reviewNote").value = note;
+  $("reviewHint").classList.toggle("error", !!record.failed);
+  $("reviewHint").textContent = record.pending ? "正在保存…" : record.failed ? "保存失败，请重试"
+    : note !== clip.review_note ? "备注未保存" : record.saved ? "已保存"
+    : reviewNames[clip.review_status] || "未复核";
+}
+
+function applyReview(record, { status, note }) {
+  const old = record.copies[0].review_status;
+  for (const c of record.copies) {
+    c.review_status = status;
+    c.review_note = note;
+  }
+  const summary = catalog.review_summary;
+  summary.reviewed += Number(!!status) - Number(!!old);
+  for (const counts of [summary, ...Array.from(record.products, p => p.review_counts)]) {
+    if (old) counts[old]--;
+    if (status) counts[status]++;
+  }
+  updateBadges(record);
+}
+
+// 同一片段的连续按键按顺序写入。异步回包不会切回旧片段或覆盖保存期间新输入的文字。
+function saveReview(status) {
+  if (loading || !clip || catalog.review_error) return;
+  const { platform, source_id, file } = clip;
+  const url = mediaUrl(clip), record = media.get(url);
+  const previous = record.pending, draft = record.draft;
+  const request = {
+    kind: tab, platform, source_id, file,
+    status: status ?? previous?.status ?? clip.review_status,
+    note: status === "" ? "" : $("reviewNote").value
+  };
+  const pending = record.pending = { status: request.status };
+  saving++;
+  refreshLock();
+  updateReview();
+  pending.done = (async () => {
+    try {
+      await previous?.done;
+      const data = await postJson("/api/review", request);
+      applyReview(record, data);
+      if (record.draft === draft && record.pending === pending) delete record.draft;
+      record.saved = true;
+      record.failed = false;
+    } catch {
+      record.failed = true;
+    } finally {
+      saving--;
+      refreshLock();
+      if (record.pending === pending) delete record.pending;
+      if (clip && mediaUrl(clip) === url) updateReview();
+    }
+  })();
+}
+
 async function loadCatalog() {
-  $("btnRefresh").disabled = true;
+  loading = true;
+  refreshLock();
+  $("reviewBar").inert = $("cutLine").inert = true;
   try {
     const response = await fetch("/api/catalog");
     if (!response.ok) throw new Error();
-    const data = await response.json();
-    for (const p of data.products) {
-      p.search = normalize([p.product_id, p.brand, p.model,
-        ...p.specs.variants.map(v => v.switch_name),
-        ...p.clips_by_variant.flatMap(g => [g.variant_label, ...g.clips.map(c => c.attributed_switch)])
-      ].join(" "));
+    catalog = await response.json();
+    const unavailable = !!catalog.review_error;
+    $("ledgerWarning").textContent = catalog.review_error || "";
+    $("ledgerWarning").hidden = !unavailable;
+    $("reviewBar").hidden = $("exportReviews").hidden = unavailable;
+    for (const b of document.querySelectorAll('[data-filter="issues"], [data-filter="pending"]')) {
+      b.disabled = unavailable;
+      if (unavailable && filter === b.dataset.filter) filter = "all";
     }
-    catalog = data;
+    const drafts = new Map();
+    for (const [url, record] of media) {
+      if (record.draft !== undefined) drafts.set(url, record.draft);
+    }
+    media.clear();
+    $("modelList").replaceChildren(...catalog.products.map(indexProduct));
+    for (const [url, draft] of drafts) {
+      if (media.has(url)) media.get(url).draft = draft;
+    }
     updateStats();
-    const refreshed = data.products.find(p => p.product_id === product?.product_id);
-    if (refreshed) showProduct(refreshed, clip?.wav_url);
+    const refreshed = catalog.products.find(p => p.product_id === product?.product_id);
+    if (refreshed) showProduct(refreshed, clip && mediaUrl(clip));
     applyFilters();
   } catch {
     $("statSummary").textContent = "目录读取失败，请重试";
     if (!catalog) $("emptyText").textContent = "无法读取本地目录，请检查服务后刷新。";
   } finally {
-    $("btnRefresh").disabled = false;
+    loading = false;
+    refreshLock();
+    $("reviewBar").inert = $("cutLine").inert = false;
   }
 }
 
 for (const b of document.querySelectorAll("[data-cat]")) {
   b.onclick = () => { category = b.dataset.cat; applyFilters(); };
 }
+for (const b of document.querySelectorAll("[data-filter]")) {
+  b.onclick = () => { filter = b.dataset.filter; applyFilters(); };
+}
 for (const b of document.querySelectorAll("[data-mode]")) {
   b.onclick = () => setMode(b.dataset.mode, true);
 }
+for (const b of document.querySelectorAll("[data-tab]")) {
+  b.onclick = () => {
+    if (tab !== b.dataset.tab) choose(lastClip[b.dataset.tab], true);
+  };
+}
+for (const b of document.querySelectorAll("[data-status]")) {
+  b.onclick = () => saveReview(b.dataset.status);
+}
+$("reviewNote").oninput = e => {
+  media.get(mediaUrl(clip)).draft = e.target.value;
+  updateReview();
+};
+$("reviewNote").onkeydown = e => {
+  if (e.key === "Enter" && !e.isComposing && !e.repeat) {
+    e.preventDefault();
+    saveReview();
+    e.target.blur();
+  }
+};
+$("saveNote").onclick = () => saveReview();
 search.oninput = playable.onchange = () => applyFilters();
 $("btnReset").onclick = resetFilters;
 $("recover").onclick = () => {
   resetFilters();
-  if (!catalog.products_with_clips) {
+  if (!catalog.products_with_clips && !catalog.products_with_showcase) {
     playable.checked = false;
     applyFilters();
   }
 };
+
 $("btnRefresh").onclick = loadCatalog;
+$("exportReviews").onclick = async e => {
+  if (!saving) return;
+  e.preventDefault();
+  const writes = [];
+  for (const record of media.values()) {
+    if (record.pending) writes.push(record.pending.done);
+  }
+  await Promise.all(writes);
+  $("exportReviews").click();
+};
 $("btnCutMp4").onclick = generateVideo;
 $("btnPlayWav").onclick = togglePlay;
 $("volume").oninput = e => {
@@ -753,8 +1084,11 @@ video.onvolumechange = () => {
   $("volume").value = video.muted ? 0 : video.volume;
 };
 video.onerror = () => {
-  if (currentPlayer() === video && video.error) message("视频加载失败，可切换至无损 WAV 或刷新目录。");
+  if (currentPlayer() === video && video.error) {
+    message(tab === "showcase" ? "展示视频加载失败，请刷新目录。" : "视频加载失败，可切换至无损 WAV 或刷新目录。");
+  }
 };
+
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 video.loop = audio.loop = true;
@@ -768,15 +1102,26 @@ canvas.onclick = e => {
 };
 document.addEventListener("keydown", e => {
   if (!clip || e.altKey || e.metaKey || e.ctrlKey || e.isComposing ||
-      e.target.closest("input, textarea, select, a, [contenteditable]")) return;
-  if (e.code === "Space" && currentPlayer() && !e.target.closest("button")) {
+      e.target.closest?.("input, textarea, select, a, [contenteditable]")) return;
+  const key = e.key.toLowerCase();
+  if ((e.code === "Space" || key === " ") && currentPlayer()) {
     e.preventDefault();
     if (!e.repeat) togglePlay();
-  } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+  } else if (key === "arrowleft" || key === "arrowright") {
     e.preventDefault();
-    step(e.key === "ArrowLeft" ? -1 : 1);
+    step(key === "arrowleft" ? -1 : 1);
+  } else if (!e.repeat && reviewKeys.has(key)) {
+    e.preventDefault();
+    saveReview(reviewKeys.get(key));
+  } else if (!e.repeat && key === "v" && tab === "typing" && clip.has_video) {
+    e.preventDefault();
+    setMode(mode === "video" ? "wav" : "video", true);
+  } else if (!e.repeat && key === "t" && lastClip.typing && lastClip.showcase) {
+    e.preventDefault();
+    choose(tab === "typing" ? lastClip.showcase : lastClip.typing, true);
   }
 });
+
 window.addEventListener("pagehide", () => {
   stopMedia();
   context?.close();
